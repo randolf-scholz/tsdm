@@ -2,7 +2,6 @@ r"""Provides utility functions."""
 
 __all__ = [
     # submodules
-    "funcutils",
     "helpers",
     "remote",
     "timetools",
@@ -16,7 +15,7 @@ __all__ = [
     "repr_object",
 ]
 
-from . import funcutils, helpers, remote, timetools
+from . import helpers, remote, timetools
 from .decorator import decorator
 from .helpers import *  # ruff: ignore[F403]
 from .interval import Interval
