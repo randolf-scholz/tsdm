@@ -110,7 +110,18 @@ import logging
 import pickle
 import random
 from abc import abstractmethod
-from collections.abc import Callable as Fn, Iterable, Iterator, Mapping, Sequence
+from collections.abc import (
+    Callable,
+    Callable as Fn,
+    Iterable,
+    Iterator,
+    Mapping,
+    Sequence,
+)
+from contextlib import (
+    AbstractContextManager,
+    ExitStack,
+)
 from copy import deepcopy
 from dataclasses import dataclass, fields, is_dataclass
 from functools import wraps
@@ -313,6 +324,99 @@ class EncoderMeta(ProtocolMeta):
         return new_type
 
 
+type Hook[T] = Callable[[T], None]
+type ContextHook[T] = Callable[[T], AbstractContextManager[None]]
+type ExceptionHook[T] = Callable[[T, Exception], None]
+
+
+class HookedCallable[T, **P, R](Protocol):
+    r"""A callable that can be hooked with pre-, context-, exception-, and post-hooks."""
+
+    @property
+    def __hook_owner__(self) -> object: ...
+    @property
+    def pre_hooks(self) -> list[Hook[T]]: ...
+    @property
+    def ctx_hooks(self) -> list[ContextHook[T]]: ...
+    @property
+    def exc_hooks(self) -> list[ExceptionHook[T]]: ...
+    @property
+    def post_hooks(self) -> list[Hook[T]]: ...
+    def __call__(self, inst: T, /, *args: P.args, **kwargs: P.kwargs) -> R: ...
+
+
+def register_hooks[T, **P, R](
+    func: Callable[Concatenate[T, P], R],
+    *,
+    pre_hooks: Sequence[Hook[T]] = (),
+    ctx_hooks: Sequence[ContextHook[T]] = (),
+    post_hooks: Sequence[Hook[T]] = (),
+    exc_hooks: Sequence[ExceptionHook[T]] = (),
+) -> Callable[Concatenate[T, P], R]:
+    if not (pre_hooks or ctx_hooks or post_hooks or exc_hooks):
+        # all hooks are empty, no need to wrap the function
+        return func
+
+    if getattr(func, "__hook_owner__", None) is func:
+        func = cast("HookedCallable[T, P, R]", func)
+        # function is already hooked, just extend the hooks
+        func.pre_hooks.extend(pre_hooks)
+        func.post_hooks.extend(post_hooks)
+        func.ctx_hooks.extend(ctx_hooks)
+        func.exc_hooks.extend(exc_hooks)
+        return func
+
+    # register the hooks
+    pre_hooks = list(pre_hooks)
+    ctx_hooks = list(ctx_hooks)
+    exc_hooks = list(exc_hooks)
+    post_hooks = list(post_hooks)
+
+    @wraps(func)
+    def wrapper(self: T, /, *args: P.args, **kwargs: P.kwargs) -> R:
+        for hook in pre_hooks:
+            # note: any failing pre-hook means the method should not proceed
+            hook(self)
+
+        try:
+            if ctx_hooks:
+                # run with contextual hooks
+                with ExitStack() as stack:
+                    for hook in ctx_hooks:
+                        stack.enter_context(hook(self))
+                    result = func(self, *args, **kwargs)
+            else:
+                # fast path skipping context manager
+                result = func(self, *args, **kwargs)
+
+        except Exception as exc:
+            for hook in exc_hooks:
+                hook(self, exc)
+            raise
+
+        for hook in post_hooks:
+            # note: any failing post-hook means the results are invalid
+            hook(self)
+        return result
+
+    wrapper.pre_hooks = pre_hooks  # type: ignore
+    wrapper.ctx_hooks = ctx_hooks  # type: ignore
+    wrapper.post_hooks = post_hooks  # type: ignore
+    wrapper.exc_hooks = exc_hooks  # type: ignore
+    wrapper.__hook_owner__ = wrapper  # type: ignore
+    return wrapper
+
+
+def assert_fitted(encoder: Encoder, exc: Exception | None = None, /) -> None:
+    if encoder.requires_fit:
+        msg = f"{type(encoder).__name__} requires fitting!"
+        raise AssertionError(msg) from exc
+
+
+def validate_params(encoder: BaseEncoder, /) -> None:
+    encoder.validate_params()
+
+
 class BaseEncoder[X, Y](Encoder[X, Y], metaclass=EncoderMeta):
     r"""Abstract base class for encoders."""
 
@@ -334,50 +438,13 @@ class BaseEncoder[X, Y](Encoder[X, Y], metaclass=EncoderMeta):
     def fit(self, x: X, /) -> None: ...
 
     # region hook interface ------------------------------------------------------------
-    # we offer pre- and post- hooks for fit, encode, and decode methods.
-    # as well as a general post-init hook
-    # hooks must be registered on the class-level as lists of callables.
-    # FIXME: https://github.com/python/mypy/pull/19466
-    # Due to incorrect variance inference with mypy, we annotate these with `Any` instead of ``Fn[[Self], None]``.
-    post_init_hooks: ClassVar[list[Fn[[Any], None]]] = []
-    pre_fit_hooks: ClassVar[list[Fn[[Any], None]]] = []
-    post_fit_hooks: ClassVar[list[Fn[[Any], None]]] = []
-    pre_encode_hooks: ClassVar[list[Fn[[Any], None]]] = []
-    post_encode_hooks: ClassVar[list[Fn[[Any], None]]] = []
-    pre_decode_hooks: ClassVar[list[Fn[[Any], None]]] = []
-    post_decode_hooks: ClassVar[list[Fn[[Any], None]]] = []
-    pre_hooks: ClassVar[dict[str, list[Fn[[Any], None]]]] = {}
-    post_hooks: ClassVar[dict[str, list[Fn[[Any], None]]]] = {}
-
     def __init_subclass__(cls) -> None:
         r"""Initialize subclass hooks."""
         super().__init_subclass__()
-        cls.encode = cls.with_hooks(cls.encode)  # ty: ignore[invalid-assignment]
-        cls.decode = cls.with_hooks(cls.decode)  # ty: ignore[invalid-assignment]
-        cls.fit = cls.with_hooks(cls.fit)  # ty: ignore[invalid-assignment]
-        cls.pre_hooks["fit"] = cls.pre_fit_hooks
-        cls.post_hooks["fit"] = cls.post_fit_hooks
-        cls.pre_hooks["encode"] = cls.pre_encode_hooks
-        cls.post_hooks["encode"] = cls.post_encode_hooks
-        cls.pre_hooks["decode"] = cls.pre_decode_hooks
-        cls.post_hooks["decode"] = cls.post_decode_hooks
-
-    @staticmethod
-    def with_hooks[T: BaseEncoder, **P, R](
-        method: Fn[Concatenate[T, P], R],
-    ) -> Fn[Concatenate[T, P], R]:
-        r"""Decorator to add hooks to methods."""
-
-        @wraps(method)
-        def wrapper(self: T, /, *args: P.args, **kwargs: P.kwargs) -> R:
-            for hook in self.pre_hooks[method.__name__]:  # ty: ignore[missing-attribute]
-                hook(self)
-            result = method(self, *args, **kwargs)
-            for hook in self.post_hooks[method.__name__]:  # ty: ignore[missing-attribute]
-                hook(self)
-            return result
-
-        return wrapper
+        cls.fit = register_hooks(cls.fit, post_hooks=[validate_params, assert_fitted])
+        # diagnose failing encode/decode by checking if the encoder is fitted
+        cls.encode = register_hooks(cls.encode, exc_hooks=[assert_fitted])
+        cls.decode = register_hooks(cls.decode, exc_hooks=[assert_fitted])
 
     # endregion hook interface ---------------------------------------------------------
 
@@ -844,14 +911,6 @@ class FittableEncoder[X, Y](BaseEncoder[X, Y]):
         if self.requires_fit:
             raise AssertionError("Encoder has not been fitted!")
 
-    # NOTE: not putting annotation on these makes mypy incredibly slow.
-    pre_encode_hooks: ClassVar[list[Fn[..., None]]] = [assert_fitted]
-    pre_decode_hooks: ClassVar[list[Fn[..., None]]] = [assert_fitted]
-    post_fit_hooks: ClassVar[list[Fn[..., None]]] = [
-        BaseEncoder.validate_params,
-        assert_fitted,
-    ]
-
 
 class StaticEncoder[X, Y](BaseEncoder[X, Y]):
     r"""An encoder that never requires fitting.
@@ -861,7 +920,11 @@ class StaticEncoder[X, Y](BaseEncoder[X, Y]):
     """
 
     requires_fit: Final[L[False]] = False  # pyright: ignore[reportIncompatibleMethodOverride] # ruff: ignore[PYI064]
-    post_fit_hooks = [BaseEncoder.validate_params]
+
+    def __init_subclass__(cls) -> None:
+        super().__init_subclass__()
+        # for a static encoder, params must be valid after initialization
+        cls.__init__ = register_hooks(cls.__init__, post_hooks=[validate_params])
 
     @final
     def fit(self, _: X, /) -> None:
