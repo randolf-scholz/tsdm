@@ -94,11 +94,16 @@ uv run ruff check --fix .
 uv run ruff format .
 ```
 
-Run both supported type checkers:
+Use Pyrefly for type checking.
 
 ```bash
 uv run pyrefly check
-uv run pyright
+```
+
+If Pyrefly is unavailable, use `ty`.
+
+```bash
+uv run ty check
 ```
 
 Run all configured `prek` hooks across the repository before committing:

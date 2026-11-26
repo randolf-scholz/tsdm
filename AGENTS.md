@@ -20,7 +20,7 @@ This file describes project conventions for automated agents contributing to `ts
 
 ### Annotation style
 
-- Type annotations are checked with `pyright` and `mypy`.
+- Use `pyrefly` as the primary type checker and `ty` as the fallback.
 - Use Python 3.12+ annotation syntax:
   - Use `type Alias = ...` instead of `Alias: TypeAlias = ...`.
   - Use `collections.abc` members instead of `typing` equivalents (`Iterable`, `Sequence`, `Mapping`, etc.)
@@ -46,7 +46,7 @@ This file describes project conventions for automated agents contributing to `ts
 
 ## Formatting and linting
 
-- Keep code compatible with the configured tooling in `pyproject.toml` (ruff, mypy, pyright, pylint).
+- Keep code compatible with the configured tooling in `pyproject.toml`, including Ruff, Pyrefly, ty, and Pylint.
 - Match existing project formatting (line length, imports, quotes) and do not introduce conflicting style rules.
 
 ## Docstrings
@@ -80,8 +80,8 @@ This file describes project conventions for automated agents contributing to `ts
 
 ### Running tests, formatting, and linting
 
-- use `uv run <tool>` for all project-local Python commands, including `python`, `pytest`, `ruff`, `pyrefly`, and
-  `pyright`.
+- Use `uv run <tool>` for all project-local Python commands, including `python`, `pytest`, and `ruff`.
+- Run `uv run pyrefly check` for type checking. Use `uv run ty check` when Pyrefly is unavailable.
 
 ## Shell commands and approvals
 
