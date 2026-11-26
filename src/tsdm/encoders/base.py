@@ -323,6 +323,9 @@ class BaseEncoder[X, Y](Encoder[X, Y], metaclass=EncoderMeta):
     def __call__(self, x: X, /) -> Y:
         return self.encode(x)
 
+    @property
+    @abstractmethod
+    def requires_fit(self) -> bool: ...
     @abstractmethod
     def encode(self, x: X, /) -> Y: ...
     @abstractmethod
@@ -417,14 +420,6 @@ class BaseEncoder[X, Y](Encoder[X, Y], metaclass=EncoderMeta):
     @property
     def params(self) -> dict[str, Any]:
         return {key: getattr(self, key) for key in self.FIELDS}
-
-    @property
-    def requires_fit(self) -> bool:
-        r"""Check if the encoder requires fitting."""
-        return any(
-            (val is UNDEFINED or getattr(val, "requires_fit", False))
-            for val in self.params.values()
-        )
 
     def validate_params(self) -> None:
         r"""Validate the encoder parameters.
@@ -835,6 +830,14 @@ class FittableEncoder[X, Y](BaseEncoder[X, Y]):
     def fit(self, x: X, /) -> None: ...
 
     # endregion abstract methods -------------------------------------------------------
+
+    @property
+    def requires_fit(self) -> bool:
+        r"""Check if the encoder requires fitting."""
+        return any(
+            (val is UNDEFINED or getattr(val, "requires_fit", False))
+            for val in self.params.values()
+        )
 
     def assert_fitted(self, /) -> None:
         r"""Assert that the encoder has been fitted."""
