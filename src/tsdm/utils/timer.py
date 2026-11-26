@@ -10,7 +10,7 @@ from contextlib import ContextDecorator
 from math import isfinite
 from time import perf_counter_ns
 from types import FrameType, TracebackType
-from typing import ClassVar, Never, Self
+from typing import ClassVar, Final, Never, Self
 
 
 class timer(ContextDecorator):
@@ -44,7 +44,7 @@ class timer(ContextDecorator):
     r"""The timeout exception from the current or most recent run, if any."""
     disable_gc: bool = False
     r"""Whether to disable garbage collection."""
-    timeout: float | None = None
+    timeout: Final[float | None]
     r"""Timeout in seconds."""
 
     def __init__(
@@ -204,12 +204,12 @@ class timer(ContextDecorator):
         ns = self.elapsed_nanos
 
         # Format nanoseconds into a human-readable string.
-        days, remainder = divmod(ns, 86_400_000_000_000)
-        hours, remainder = divmod(remainder, 3_600_000_000_000)
-        minutes, remainder = divmod(remainder, 60_000_000_000)
+        days, remainder = divmod(ns, 24 * 60 * 60 * 1_000_000_000)
+        hours, remainder = divmod(remainder, 60 * 60 * 1_000_000_000)
+        minutes, remainder = divmod(remainder, 60 * 1_000_000_000)
         seconds, remainder = divmod(remainder, 1_000_000_000)
         milliseconds, remainder = divmod(remainder, 1_000_000)
-        microseconds = remainder // 1_000
+        microseconds, nanoseconds = divmod(remainder, 1_000)
 
         if days:
             return f"{days}d {hours}h"
@@ -217,10 +217,10 @@ class timer(ContextDecorator):
             return f"{hours}h {minutes}m"
         if minutes:
             return f"{minutes}m {seconds}s"
-        if seconds:  # print 2 decimal places
-            return f"{seconds}.{remainder // 10**7:02d}s"
-        if milliseconds:  # print 2 decimal places
-            return f"{milliseconds}.{remainder // 10**4:02d}ms"
-        if microseconds:  # print 2 decimal places
-            return f"{microseconds}.{remainder // 10}µs"
-        return f"{remainder}ns"
+        if seconds:  # two decimal places.
+            return f"{seconds}.{milliseconds // 10:02d}s"
+        if milliseconds:  # two decimal places.
+            return f"{milliseconds}.{microseconds // 10:02d}ms"
+        if microseconds:  # two decimal places.
+            return f"{microseconds}.{nanoseconds // 10:02d}µs"
+        return f"{nanoseconds}ns"
