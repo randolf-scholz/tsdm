@@ -1,7 +1,7 @@
 r"""Tests for `tsdm.utils.funcutils` module."""
 # mypy: disable-error-code="no-untyped-def"
 
-from tsdm.utils.funcutils import (
+from .funcutils import (
     is_keyword_arg,
     is_keyword_only_arg,
     is_mandatory_arg,
