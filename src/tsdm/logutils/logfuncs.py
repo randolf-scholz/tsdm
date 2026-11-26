@@ -20,6 +20,7 @@ __all__ = [
 import inspect
 import json
 import math
+from collections import defaultdict
 from collections.abc import Callable, Mapping
 from pathlib import Path
 from typing import Any, Literal, Protocol, TypeIs
@@ -50,7 +51,6 @@ from tsdm.linalg import (
 )
 from tsdm.plotting import center_axes, kernel_heatmap, plot_spectrum, rasterize
 from tsdm.types import JSON, FilePath
-from tsdm.utils import transpose_list_of_dicts
 
 type Loss = Callable[..., Tensor]
 
@@ -377,8 +377,6 @@ def log_optimizer(
     The `log_norms`, `log_histograms`, and `log_extras` switches
     select aggregate norms, histograms, and additional state such as momentum.
     """
-    # NOTE: optimizer.state is of kind
-    #  dict[tensor, {step: Tensor, exp_avg: Tensor, exp_avg_sq: Tensor}}]
     optim_state: dict[Tensor, dict[str, Tensor]] = optimizer.state
 
     # get the variables and gradients
@@ -398,7 +396,15 @@ def log_optimizer(
             writer.add_histogram(f"{identifier}:model-gradients/{j}", g, step)
 
     if log_extras:
-        extras: dict[str, list[Tensor]] = transpose_list_of_dicts(optim_state.values())
+        # Each value holds one parameter's state, e.g. Adam's `step`, `exp_avg`,
+        # and `exp_avg_sq` tensors. Collect one list per field across parameters.
+        extras: defaultdict[str, list[Tensor]] = defaultdict(list)
+        for parameter_state in optim_state.values():
+            for key, value in parameter_state.items():
+                extras[key].append(value)
+
+        # Drop the update counters. For Adam this leaves
+        # {"exp_avg": [m0, m1, ...], "exp_avg_sq": [v0, v1, ...]}.
         extras.pop("step", None)
 
         if log_norms:

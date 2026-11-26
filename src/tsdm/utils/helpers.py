@@ -10,7 +10,6 @@ __all__ = [
     "is_classvar",
     "prompt_choice",
     "prompt_yes_no",
-    "transpose_list_of_dicts",
     "unflatten_dict",
 ]
 
@@ -252,30 +251,6 @@ def unflatten_dict[Key, Key_flat](
         else:
             result[outer_key] = item
     return result
-
-
-def transpose_list_of_dicts[K, V](lst: Iterable[dict[K, V]], /) -> dict[K, list[V]]:
-    r"""Collect values from dictionaries into one list per key.
-
-    Note:
-        The input must be nonempty and support repeated iteration. Every
-        dictionary must contain the same keys in the same order.
-
-    Example:
-        ```pycon
-        >>> list_of_dicts = [
-        ...     {"name": "Alice",   "age": 30},
-        ...     {"name": "Bob",     "age": 25},
-        ...     {"name": "Charlie", "age": 35},
-        ... ]  # fmt: skip
-        >>> transpose_list_of_dicts(list_of_dicts)
-        {'name': ['Alice', 'Bob', 'Charlie'], 'age': [30, 25, 35]}
-
-        ```
-    """
-    keys = next(iter(lst)).keys()
-    values = map(list, zip(*(d.values() for d in lst), strict=True))
-    return dict(zip(keys, values, strict=True))
 
 
 def prompt_yes_no(question: str, /, *, default: bool) -> bool:
