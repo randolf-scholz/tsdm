@@ -27,7 +27,7 @@ from typing import (
     overload,
 )
 
-from .funcutils import get_return_typehint
+from .helpers import get_return_typehint
 from .pprint import pretty_repr
 
 type Lazy[V] = Callable[[], V]

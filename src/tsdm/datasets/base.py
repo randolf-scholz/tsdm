@@ -44,8 +44,14 @@ from tqdm.auto import tqdm
 from tsdm import config
 from tsdm.constants import EMPTY_MAP, UNDEFINED
 from tsdm.types.aliases import FilePath, FileStream
-from tsdm.utils import LazyDict, prompt_yes_no, remote, repr_object, timer
-from tsdm.utils.funcutils import get_return_typehint
+from tsdm.utils import (
+    LazyDict,
+    get_return_typehint,
+    prompt_yes_no,
+    remote,
+    repr_object,
+    timer,
+)
 from tsdm.validation import (
     ErrorHandler,
     ValidationError,

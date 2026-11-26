@@ -80,7 +80,6 @@ from tqdm.auto import tqdm
 
 from tsdm.constants import EMPTY_MAP
 from tsdm.types import JSON, FilePath
-from tsdm.utils.funcutils import get_mandatory_kwargs
 from tsdm.utils.pprint import Identifier, pretty_repr, repr_object
 
 from .logfuncs import (
@@ -221,7 +220,12 @@ class BaseCallback:
     @property
     def required_kwargs(self) -> set[str]:
         r"""Names of the keyword arguments required by `__call__`."""
-        return get_mandatory_kwargs(self.__call__)
+        return {
+            p.name
+            for p in inspect.signature(self.__call__).parameters.values()
+            if p.default is p.empty
+            and p.kind in {p.POSITIONAL_OR_KEYWORD, p.KEYWORD_ONLY}
+        }
 
     @abstractmethod
     def __call__(self, step: int, /, **state_dict: Any) -> None:

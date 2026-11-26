@@ -6,6 +6,7 @@ __all__ = [
     "NestedMapping",
     # Functions
     "flatten_dict",
+    "get_return_typehint",
     "is_classvar",
     "is_dunder",
     "is_private",
@@ -16,6 +17,7 @@ __all__ = [
     "unflatten_dict",
 ]
 
+import inspect
 from annotationlib import ForwardRef
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any, ClassVar, TypeForm, cast, overload
@@ -404,3 +406,21 @@ def is_classvar(tp: TypeForm, /) -> bool:
     if (origin := getattr(tp, "__origin__", None)) is not None:
         return is_classvar(origin)
     return False
+
+
+def get_return_typehint(func: Callable, /) -> Any:
+    r"""Return a function's return annotation for display.
+
+    Return `"Unknown"` when no annotation is present and the type's name when
+    the annotation is a type. Other annotations are returned unchanged.
+    """
+    sig = inspect.signature(func)
+    ann = sig.return_annotation
+
+    match ann:
+        case sig.empty:
+            return "Unknown"
+        case type():
+            return ann.__name__
+        case _:
+            return ann

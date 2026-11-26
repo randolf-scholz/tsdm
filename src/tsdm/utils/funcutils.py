@@ -14,10 +14,8 @@ __all__ = [
     "get_exit_point_names",
     "get_function_args",
     "get_mandatory_argcount",
-    "get_mandatory_kwargs",
     "get_parameter",
     "get_parameter_kind",
-    "get_return_typehint",
     "is_keyword_arg",
     "is_keyword_only_arg",
     "is_mandatory_arg",
@@ -159,16 +157,6 @@ def get_mandatory_argcount(func: Fn, /) -> int:
     return sum(is_mandatory_arg(p) for p in sig.parameters.values())
 
 
-def get_mandatory_kwargs(func: Fn, /) -> set[str]:
-    r"""Get the mandatory keyword arguments of a function."""
-    sig = inspect.signature(func)
-    return {
-        name
-        for name, p in sig.parameters.items()
-        if is_mandatory_arg(p) and is_keyword_arg(p)
-    }
-
-
 def get_parameter(func: Fn, name: str, /) -> Parameter:
     r"""Get a named parameter from a function's signature."""
     sig = inspect.signature(func)
@@ -211,24 +199,6 @@ def get_exit_point_names(func: Fn, /) -> set[tuple[str, ...]]:
             case _:
                 raise TypeError("Return value must be a tuple.")
     return names
-
-
-def get_return_typehint(func: Fn, /) -> Any:
-    r"""Return a function's return annotation for display.
-
-    Return `"Unknown"` when no annotation is present and the type's name when
-    the annotation is a type. Other annotations are returned unchanged.
-    """
-    sig = inspect.signature(func)
-    ann = sig.return_annotation
-
-    match ann:
-        case sig.empty:
-            return "Unknown"
-        case type():
-            return ann.__name__
-        case _:
-            return ann
 
 
 @overload
