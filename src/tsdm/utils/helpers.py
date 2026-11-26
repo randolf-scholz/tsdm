@@ -8,9 +8,6 @@ __all__ = [
     "flatten_dict",
     "get_return_typehint",
     "is_classvar",
-    "is_dunder",
-    "is_private",
-    "is_zipfile",
     "prompt_choice",
     "prompt_yes_no",
     "transpose_list_of_dicts",
@@ -21,9 +18,6 @@ import inspect
 from annotationlib import ForwardRef
 from collections.abc import Callable, Iterable, Mapping
 from typing import Any, ClassVar, TypeForm, cast, overload
-from zipfile import BadZipFile, ZipFile
-
-from tsdm.types import FilePath
 
 type NestedMapping[K, V] = Mapping[K, V | NestedMapping[K, V]]
 r"""Type alias for mappings whose values are leaves or recursively nested mappings."""
@@ -355,45 +349,6 @@ def prompt_choice(
             return ids[int(choice)]
 
     raise RuntimeError("Too many invalid responses.")
-
-
-def is_dunder(name: str, /) -> bool:
-    r"""Check whether a valid identifier has exactly two boundary underscores.
-
-    The name must contain at least one character between the leading and trailing
-    underscore pairs. Names with three leading or trailing underscores are excluded.
-    """
-    return (
-        name.isidentifier()
-        and name.startswith("__")
-        and not name.startswith("___")
-        and name.endswith("__")
-        and not name.endswith("___")
-        and len(name) > 4
-    )
-
-
-def is_private(name: str, /) -> bool:
-    r"""Check whether a valid identifier starts with a single underscore.
-
-    A lone underscore and names starting with two underscores are excluded.
-    Trailing underscores are allowed.
-    """
-    return (
-        name.isidentifier()
-        and name.startswith("_")
-        and not name.startswith("__")
-        and len(name) > 1
-    )
-
-
-def is_zipfile(path: FilePath, /) -> bool:
-    r"""Return `True` if the file is a zipfile."""
-    try:
-        with ZipFile(path):
-            return True
-    except BadZipFile, IsADirectoryError:
-        return False
 
 
 def is_classvar(tp: TypeForm, /) -> bool:

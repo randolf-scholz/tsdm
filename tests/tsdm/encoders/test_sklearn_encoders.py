@@ -7,8 +7,6 @@ import pytest
 from sklearn.base import BaseEstimator, TransformerMixin
 from sklearn.utils.estimator_checks import check_estimator
 
-from tsdm.utils.helpers import is_private
-
 from .sklearn_import import (
     SKLEARN_ENCODERS,
     SKLEARN_TRANSFORMS,
@@ -91,3 +89,17 @@ def test_shared_attrs() -> None:
     )
     filtered_attrs = {attr for attr in shared_attrs if not is_private(attr)}
     assert defined_attrs <= filtered_attrs
+
+
+def is_private(name: str, /) -> bool:
+    r"""Check whether a valid identifier starts with a single underscore.
+
+    A lone underscore and names starting with two underscores are excluded.
+    Trailing underscores are allowed.
+    """
+    return (
+        name.isidentifier()
+        and name.startswith("_")
+        and not name.startswith("__")
+        and len(name) > 1
+    )

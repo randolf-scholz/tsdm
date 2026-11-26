@@ -61,7 +61,7 @@ from typing import (
     _ProtocolMeta as ProtocolMeta,
     cast,
 )
-from zipfile import ZipFile
+from zipfile import BadZipFile, ZipFile
 
 import torch
 import yaml
@@ -76,7 +76,6 @@ from tsdm.constants import UNDEFINED
 from tsdm.encoders import Encoder
 from tsdm.types import FilePath, FileStream
 from tsdm.utils import LazyDict
-from tsdm.utils.helpers import is_zipfile
 from tsdm.utils.pprint import repr_object
 from tsdm.utils.remote import import_from_url
 
@@ -556,3 +555,12 @@ def _strip_leading_dir_from_zip(filepath: FilePath, /) -> None:
             for item in tqdm(contents[1:], desc="Repackaging zip file"):
                 _, new_name = item.split(top, 1)
                 new_archive.writestr(new_name, old_archive.read(item))
+
+
+def is_zipfile(path: FilePath, /) -> bool:
+    r"""Return `True` if the file is a zipfile."""
+    try:
+        with ZipFile(path):
+            return True
+    except BadZipFile, IsADirectoryError:
+        return False
