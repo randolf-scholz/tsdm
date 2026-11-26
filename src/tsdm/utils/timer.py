@@ -7,18 +7,31 @@ import logging
 import signal
 import sys
 from contextlib import ContextDecorator
+from math import isfinite
 from time import perf_counter_ns
 from types import FrameType, TracebackType
-from typing import ClassVar, Never, Self, cast, overload
+from typing import ClassVar, Never, Self
 
 
-class timer[ExitT: (bool, None) = None](ContextDecorator):
+class timer(ContextDecorator):
     r"""Context manager for timing a block of code.
 
-    If supplied, `timeout` must be positive and uses `SIGALRM` to interrupt the
-    block. The timer suppresses its own timeout exception on exit; other
-    exceptions propagate. Garbage collection is disabled only when
-    `disable_gc=True`.
+    A timeout requires the main thread, an idle real-time alarm, and an existing
+    `SIGALRM` disposition of `SIG_DFL` or `SIG_IGN`. Contexts without a timeout
+    can nest. An instance can be reused after it exits.
+
+    Args:
+        timeout: Finite, positive timeout in seconds, or `None` to time the
+            block without an alarm. Fractional seconds are supported.
+        msg: Message for the exception raised when the timeout expires.
+        disable_gc: Temporarily disable automatic garbage collection and
+            restore its previous state on exit.
+
+    Raises:
+        ValueError: If the timeout is invalid or used outside the main thread.
+        RuntimeError: If the instance is already active, the real-time alarm is
+            armed, or `SIGALRM` is set to an unsupported handler.
+        TimeoutError: If the timeout expires. This exception propagates.
     """
 
     LOGGER: ClassVar[logging.Logger] = logging.getLogger(f"{__name__}.{__qualname__}")
@@ -27,19 +40,13 @@ class timer[ExitT: (bool, None) = None](ContextDecorator):
     r"""Start time of the timer."""
     end_time: int | None
     r"""End time of the timer."""
+    exception: TimeoutError | None
+    r"""The timeout exception from the current or most recent run, if any."""
     disable_gc: bool = False
     r"""Whether to disable garbage collection."""
     timeout: float | None = None
     r"""Timeout in seconds."""
 
-    @overload
-    def __init__(
-        self: timer[None], timeout: None = ..., *, disable_gc: bool = ...
-    ) -> None: ...
-    @overload
-    def __init__(
-        self: timer[bool], timeout: float, *, msg: str = ..., disable_gc: bool = ...
-    ) -> None: ...
     def __init__(
         self,
         timeout: float | None = None,
@@ -48,40 +55,73 @@ class timer[ExitT: (bool, None) = None](ContextDecorator):
         disable_gc: bool = False,
     ) -> None:
         super().__init__()
+        if timeout is not None and (not isfinite(timeout) or timeout <= 0):
+            raise ValueError("timeout must be finite and positive or None.")
         self.disable_gc = disable_gc
         self.timeout = timeout
-        self.exception = TimeoutError(msg)
+        self.exception = None
         self.start_time = None
         self.end_time = None
 
+        self._message = msg
+        self._active = False
+        self._previous_handler: signal.Handlers | None = None
+        self._gc_was_enabled: bool | None = None
+
     def _timeout_handler(self, signum: int, frame: FrameType | None, /) -> Never:  # ruff: ignore[ARG002]
-        self.exception.add_note(f"Timed out after {self.timeout} seconds.")
-        raise self.exception
+        exc = TimeoutError(self._message)
+        exc.add_note(f"Timed out after {self.timeout} seconds.")
+        self.exception = exc
+        raise exc
 
     def __enter__(self) -> Self:
         r"""Start the timer, optionally disabling garbage collection and setting an alarm."""
-        # flush pending writes
+        if self._active:
+            raise RuntimeError("Timer is already active.")
+
+        self.start_time = None
+        self.end_time = None
+        self.exception = None
+
+        # Flush buffered output and collect garbage before measuring the block.
         sys.stdout.flush()
         sys.stderr.flush()
-
-        # collect garbage
         gc.collect()
 
-        # disable garbage collection
-        if self.disable_gc:
-            gc.disable()
+        try:
+            self._active = True
 
-        if self.timeout is not None:
-            assert self.timeout > 0  # timeout must be positive
-            # Save previous state (supports nesting reasonably well)
-            self._old_handler = signal.getsignal(signal.SIGALRM)
-            self._old_itimer = signal.getitimer(signal.ITIMER_REAL)
-            signal.signal(signal.SIGALRM, self._timeout_handler)
-            signal.setitimer(signal.ITIMER_REAL, self.timeout)
+            if self.disable_gc:
+                self._gc_was_enabled = gc.isenabled()
+                gc.disable()
 
-        # start timer
-        self.start_time = perf_counter_ns()
+            if self.timeout is not None:
+                self._claim_alarm()
+                signal.setitimer(signal.ITIMER_REAL, self.timeout)
+
+            # Take the benchmark timestamp after all setup, including arming the alarm.
+            self.start_time = perf_counter_ns()
+        except BaseException:
+            # Python skips __exit__ if __enter__ raises.
+            if self._active:
+                self.start_time = None
+            self._cleanup()
+            raise
+
         return self
+
+    def _claim_alarm(self) -> None:
+        if any(signal.getitimer(signal.ITIMER_REAL)):
+            raise RuntimeError("The real-time alarm is already in use.")
+
+        match old_handler := signal.getsignal(signal.SIGALRM):
+            case signal.SIG_DFL | signal.SIG_IGN:
+                old_handler = signal.Handlers(old_handler)
+                # Installing the handler checks the calling thread before arming.
+                signal.signal(signal.SIGALRM, self._timeout_handler)
+                self._previous_handler = old_handler
+            case _:
+                raise RuntimeError("SIGALRM must be set to SIG_DFL or SIG_IGN.")
 
     def __exit__(
         self,
@@ -89,27 +129,34 @@ class timer[ExitT: (bool, None) = None](ContextDecorator):
         exc_val: BaseException | None,
         exc_tb: TracebackType | None,
         /,
-    ) -> ExitT:
-        r"""Stop timing, restore alarms, and re-enable GC if it was disabled here."""
-        self.end_time = perf_counter_ns()
+    ) -> None:
+        r"""Stop timing, release the alarm, and restore the handler and GC state."""
+        try:
+            # Stop measuring before restoring process state.
+            self.end_time = perf_counter_ns()
+        finally:
+            self._cleanup()
 
-        if self.timeout is not None:
-            # Cancel the scheduled alarm
-            signal.setitimer(signal.ITIMER_REAL, 0.0)
-            # Restore previous signal handler and itimer
-            signal.signal(signal.SIGALRM, self._old_handler)
-            signal.setitimer(
-                signal.ITIMER_REAL,
-                self._old_itimer[0],
-                self._old_itimer[1],
-            )
+    def _cleanup(self) -> None:
+        try:
+            if self._previous_handler is not None:
+                try:
+                    # Disarm the alarm before restoring the original handler.
+                    signal.setitimer(signal.ITIMER_REAL, 0)
+                finally:
+                    signal.signal(signal.SIGALRM, self._previous_handler)
+        finally:
+            match self._gc_was_enabled:
+                case True:
+                    gc.enable()
+                case False:
+                    gc.disable()
+                case None:
+                    pass
 
-        if self.disable_gc:
-            gc.enable()
-
-        return cast(
-            "ExitT", None if self.timeout is None else (exc_val is self.exception)
-        )
+            self._gc_was_enabled = None
+            self._previous_handler = None
+            self._active = False
 
     @property
     def elapsed_time(self) -> float:
@@ -118,10 +165,10 @@ class timer[ExitT: (bool, None) = None](ContextDecorator):
 
     @property
     def remaining_time(self) -> float | None:
-        r"""Remaining time in seconds (float)."""
+        r"""Seconds left until the timeout, or `None` without a timeout."""
         if self.timeout is None:
             return None
-        return self.timeout - self.elapsed_seconds
+        return max(0.0, self.timeout - self.elapsed_time)
 
     @property
     def elapsed_nanos(self) -> int:

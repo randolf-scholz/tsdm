@@ -117,7 +117,11 @@ def download_from_kaggle(
     timeout: float | None = _DEFAULT_TIMEOUT_SECONDS,
     **kaggle_options: Any,
 ) -> None:
-    r"""Import a dataset from Kaggle."""
+    r"""Import a dataset from Kaggle.
+
+    Raises:
+        TimeoutError: If the download exceeds `timeout` seconds.
+    """
     # check that kaggle is installed
     if not shutil.which("kaggle"):
         raise RuntimeError("Kaggle CLI is not installed!")
