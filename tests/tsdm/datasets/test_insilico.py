@@ -31,12 +31,12 @@ def test_caching() -> None:
     with timer() as t:
         _ = ds.timeseries
 
-    uncached_time = t.elapsed_time
+    uncached_time = t.elapsed_nanos
 
     with timer() as t:
         _ = ds.timeseries
 
-    cached_time = t.elapsed_time
+    cached_time = t.elapsed_nanos
 
     LOGGER.info("%f, %f", uncached_time, cached_time)
 

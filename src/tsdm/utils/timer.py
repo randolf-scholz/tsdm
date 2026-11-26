@@ -112,17 +112,19 @@ class timer[ExitT: (bool, None) = None](ContextDecorator):
         )
 
     @property
-    def remaining_time(self) -> float | None:
-        r"""Remaining time in seconds, or `None` when no timeout is configured.
+    def elapsed_time(self) -> float:
+        r"""Elapsed time in seconds (float)."""
+        return self.elapsed_nanos / 1_000_000_000
 
-        The value can be negative after the timeout has elapsed.
-        """
+    @property
+    def remaining_time(self) -> float | None:
+        r"""Remaining time in seconds (float)."""
         if self.timeout is None:
             return None
         return self.timeout - self.elapsed_seconds
 
     @property
-    def elapsed_time(self) -> int:
+    def elapsed_nanos(self) -> int:
         r"""Elapsed time in nanoseconds.
 
         Raises:
@@ -135,22 +137,35 @@ class timer[ExitT: (bool, None) = None](ContextDecorator):
         return self.end_time - self.start_time
 
     @property
-    def elapsed_seconds(self) -> float:
-        r"""Elapsed time in seconds."""
-        return self.elapsed_time / 1_000_000_000
+    def elapsed_seconds(self) -> int:
+        r"""Elapsed time in seconds (rounded)."""
+        return self.elapsed_nanos // 1_000_000_000
+
+    @property
+    def elapsed_milliseconds(self) -> int:
+        r"""Elapsed time in milliseconds (rounded)."""
+        return self.elapsed_nanos // 1_000_000
+
+    @property
+    def elapsed_microseconds(self) -> int:
+        r"""Elapsed time in microseconds (rounded)."""
+        return self.elapsed_nanos // 1_000
 
     @property
     def value(self) -> str:
         r"""Formatted elapsed time."""
-        ns = self.elapsed_time
+        ns = self.elapsed_nanos
 
         # Format nanoseconds into a human-readable string.
-        hours, remainder = divmod(ns, 3_600_000_000_000)
+        days, remainder = divmod(ns, 86_400_000_000_000)
+        hours, remainder = divmod(remainder, 3_600_000_000_000)
         minutes, remainder = divmod(remainder, 60_000_000_000)
         seconds, remainder = divmod(remainder, 1_000_000_000)
         milliseconds, remainder = divmod(remainder, 1_000_000)
         microseconds = remainder // 1_000
 
+        if days:
+            return f"{days}d {hours}h"
         if hours:
             return f"{hours}h {minutes}m"
         if minutes:
