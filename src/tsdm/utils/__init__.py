@@ -5,6 +5,7 @@ __all__ = [
     "helpers",
     "remote",
     "timetools",
+    "hooks",
     # classes
     "Interval",
     "LazyDict",
@@ -15,7 +16,7 @@ __all__ = [
     "repr_object",
 ]
 
-from . import helpers, remote, timetools
+from . import helpers, hooks, remote, timetools
 from .decorator import decorator
 from .helpers import *  # ruff: ignore[F403]
 from .interval import Interval

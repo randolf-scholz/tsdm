@@ -4,10 +4,11 @@ from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
 from functools import partial
 from inspect import unwrap
+from typing import TYPE_CHECKING
 
 import pytest
 
-from tsdm.utils.hooks import install_default_method_hooks, register_hooks
+from tsdm.utils.hooks import install_default_method_hooks, register_method_hooks
 
 
 @pytest.mark.parametrize("combined", [True, False], ids=["combined", "successive"])
@@ -26,16 +27,48 @@ def test_register_hooks_composes_post_hooks(combined: bool) -> None:
             events.append("second")
 
     if combined:
-        wrapped = register_hooks(
+        wrapped = register_method_hooks(
             Operation.run, post_hooks=(Operation.first, Operation.second)
         )
     else:
-        wrapped = register_hooks(Operation.run, post_hooks=(Operation.first,))
-        wrapped = register_hooks(wrapped, post_hooks=(Operation.second,))
+        wrapped = register_method_hooks(Operation.run, post_hooks=(Operation.first,))
+        wrapped = register_method_hooks(wrapped, post_hooks=(Operation.second,))
     Operation.run = wrapped
 
     Operation().run()
     assert events == ["run", "first", "second"]
+
+
+def test_register_method_hooks_uses_updated_callback_list() -> None:
+    r"""Editing a callback list in place updates the hooks that run."""
+    events: list[str] = []
+
+    class Operation:
+        def run(self, /) -> None:
+            events.append("run")
+
+        def original(self, /) -> None:
+            events.append("original")
+
+        def replacement(self, /) -> None:
+            events.append("replacement")
+
+        def appended(self, /) -> None:
+            events.append("appended")
+
+    wrapped = register_method_hooks(Operation.run, post_hooks=(Operation.original,))
+
+    if TYPE_CHECKING:
+        # reassignment illegal, since it wouldn't update the references held by wrapper
+        wrapped.__hooks__["post_hooks"] = []  # type: ignore
+
+    post_hooks = wrapped.__hooks__["post_hooks"]
+    post_hooks.clear()
+    post_hooks.append(Operation.replacement)
+    Operation.run = register_method_hooks(wrapped, post_hooks=(Operation.appended,))
+
+    Operation().run()
+    assert events == ["run", "replacement", "appended"]
 
 
 def test_register_hooks_extends_a_shared_wrapper() -> None:
@@ -61,7 +94,7 @@ def test_register_hooks_extends_a_shared_wrapper() -> None:
         pass
 
     install_default_method_hooks(Child, "run", pre_hooks=(child_hook,))
-    extended = register_hooks(Child.run, pre_hooks=(parent_hook, child_hook))
+    extended = register_method_hooks(Child.run, pre_hooks=(parent_hook, child_hook))
 
     assert extended is Parent.run
     assert Parent().run() == ["parent", "parent", "child", "run"]
@@ -106,12 +139,12 @@ def test_constructor_hook_runs_after_cooperative_initialization() -> None:
         def validate_params(self) -> None:
             self.events.append("validate")
 
-        @partial(register_hooks, post_hooks=(validate_params,))
+        @partial(register_method_hooks, post_hooks=(validate_params,))
         def __init__(self) -> None:
             self.events = ["parent"]
 
     class Child(Parent):
-        @partial(register_hooks, post_hooks=(Parent.validate_params,))
+        @partial(register_method_hooks, post_hooks=(Parent.validate_params,))
         def __init__(self) -> None:
             super().__init__()
             self.events.append("child")
@@ -174,7 +207,7 @@ class TestHookConstructor:
                     self.derived = 2 * self.value
 
         initializer = vars(Child)["__init__"]
-        wrapped = register_hooks(initializer, post_hooks=(Parent.validate,))
+        wrapped = register_method_hooks(initializer, post_hooks=(Parent.validate,))
         setattr(Child, wrapped.__name__, wrapped)
 
         instance = Child(3)
