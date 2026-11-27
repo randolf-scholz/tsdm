@@ -105,6 +105,16 @@ class TestHookConstructor:
         "custom-calls-post-init": (True, True, True),
     }
 
+    @pytest.mark.parametrize("name", ["__new__", "__init__", "__post_init__"])
+    def test_installer_rejects_constructor_methods(self, name: str) -> None:
+        class Example:
+            pass
+
+        with pytest.raises(
+            ValueError, match=f"{name} is a constructor lifecycle method"
+        ):
+            install_method_hooks(Example, name)
+
     @pytest.mark.parametrize("timing", ["subclass-creation", "after-dataclass"])
     @pytest.mark.parametrize("slots", [False, True], ids=["regular", "slotted"])
     @pytest.mark.parametrize("case", CASES)

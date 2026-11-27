@@ -143,7 +143,7 @@ from tsdm.constants import UNDEFINED
 from tsdm.types import DictArg, FilePath
 from tsdm.utils import pretty_repr
 from tsdm.utils.helpers import is_classvar
-from tsdm.utils.hooks import install_method_hooks, register_hooks
+from tsdm.utils.hooks import install_method_hooks
 
 
 class Reduction[Xs: tuple, Y](Protocol):
@@ -844,12 +844,6 @@ class StaticEncoder[X, Y](BaseEncoder[X, Y]):
     """
 
     requires_fit: Final[L[False]] = False  # pyright: ignore[reportIncompatibleMethodOverride] # ruff: ignore[PYI064]
-
-    def __init_subclass__(cls) -> None:
-        super().__init_subclass__()
-        if (init := cls.__dict__.get("__init__")) is not None:
-            # we only need to register hook if the class actually defines __init__
-            cls.__init__ = register_hooks(init, post_hooks=[validate_params])
 
     @final
     def fit(self, _: X, /) -> None:

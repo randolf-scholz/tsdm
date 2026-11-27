@@ -157,9 +157,10 @@ def install_method_hooks[T](
     is left alone. Call `register_hooks` directly to append to an existing
     wrapper deliberately.
 
-    Use this helper for regular instance methods. Installing an inherited
-    `__init__` during `__init_subclass__` can suppress dataclass constructor
-    generation. Constructor hooks need their own installation policy.
+    Constructor lifecycle methods (`__new__`, `__init__`, and `__post_init__`)
+    need their own installation policy. Class decorators can still supply the
+    final initializer after `__init_subclass__` runs. Installing an inherited
+    `__init__` at that point can prevent a dataclass from generating its own.
 
     Args:
         cls: Class on which to install a wrapper.
@@ -171,8 +172,17 @@ def install_method_hooks[T](
 
     Raises:
         TypeError: The attribute is a class method, static method, or noncallable.
-        ValueError: The method to wrap is installed under an alias for its `__name__`.
+        ValueError: The name is a constructor lifecycle method or an alias for
+            the method's original `__name__`.
     """
+    # Reject these names even if the method is absent. A class decorator may
+    # supply it later, so lookup cannot tell us whether construction is ready
+    # to be wrapped.
+    if name in {"__new__", "__init__", "__post_init__"}:
+        raise ValueError(
+            f"{name} is a constructor lifecycle method. Install its hooks separately."
+        )
+
     # Inspect the resolved attribute without binding descriptors. In particular,
     # a static method would look like a plain function after normal class lookup,
     # even though register_hooks expects the instance as its first argument.
