@@ -143,7 +143,7 @@ from tsdm.constants import UNDEFINED
 from tsdm.types import DictArg, FilePath
 from tsdm.utils import pretty_repr
 from tsdm.utils.helpers import is_classvar
-from tsdm.utils.hooks import install_method_hooks
+from tsdm.utils.hooks import install_default_method_hooks
 
 
 class Reduction[Xs: tuple, Y](Protocol):
@@ -366,9 +366,11 @@ class BaseEncoder[X, Y](Encoder[X, Y], metaclass=EncoderMeta):
         Explicitly wrapped methods supply their own hooks.
         """
         super().__init_subclass__()
-        install_method_hooks(cls, "fit", post_hooks=[validate_params, assert_fitted])
-        install_method_hooks(cls, "encode", exc_hooks=[assert_fitted])
-        install_method_hooks(cls, "decode", exc_hooks=[assert_fitted])
+        install_default_method_hooks(
+            cls, "fit", post_hooks=[validate_params, assert_fitted]
+        )
+        install_default_method_hooks(cls, "encode", exc_hooks=[assert_fitted])
+        install_default_method_hooks(cls, "decode", exc_hooks=[assert_fitted])
 
     # endregion hook interface ---------------------------------------------------------
 

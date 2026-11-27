@@ -7,7 +7,35 @@ from inspect import unwrap
 
 import pytest
 
-from tsdm.utils.hooks import install_method_hooks, register_hooks
+from tsdm.utils.hooks import install_default_method_hooks, register_hooks
+
+
+@pytest.mark.parametrize("combined", [True, False], ids=["combined", "successive"])
+def test_register_hooks_composes_post_hooks(combined: bool) -> None:
+    r"""Successive registrations run the same callbacks as one combined call."""
+    events: list[str] = []
+
+    class Operation:
+        def run(self, /) -> None:
+            events.append("run")
+
+        def first(self, /) -> None:
+            events.append("first")
+
+        def second(self, /) -> None:
+            events.append("second")
+
+    if combined:
+        wrapped = register_hooks(
+            Operation.run, post_hooks=(Operation.first, Operation.second)
+        )
+    else:
+        wrapped = register_hooks(Operation.run, post_hooks=(Operation.first,))
+        wrapped = register_hooks(wrapped, post_hooks=(Operation.second,))
+    Operation.run = wrapped
+
+    Operation().run()
+    assert events == ["run", "first", "second"]
 
 
 def test_register_hooks_extends_a_shared_wrapper() -> None:
@@ -27,12 +55,12 @@ def test_register_hooks_extends_a_shared_wrapper() -> None:
     def child_hook(instance: Parent, /) -> None:
         instance.events.append("child")
 
-    install_method_hooks(Parent, "run", pre_hooks=(parent_hook,))
+    install_default_method_hooks(Parent, "run", pre_hooks=(parent_hook,))
 
     class Child(Parent):
         pass
 
-    install_method_hooks(Child, "run", pre_hooks=(child_hook,))
+    install_default_method_hooks(Child, "run", pre_hooks=(child_hook,))
     extended = register_hooks(Child.run, pre_hooks=(parent_hook, child_hook))
 
     assert extended is Parent.run
@@ -51,7 +79,7 @@ def test_slotted_dataclass_runs_registered_hook_once_per_call() -> None:
     class Operation:
         def __init_subclass__(cls) -> None:
             super().__init_subclass__()
-            install_method_hooks(cls, "run", post_hooks=(count_call,))
+            install_default_method_hooks(cls, "run", post_hooks=(count_call,))
 
     @dataclass(slots=True)
     class SlottedOperation(Operation):
@@ -113,7 +141,7 @@ class TestHookConstructor:
         with pytest.raises(
             ValueError, match=f"{name} is a constructor lifecycle method"
         ):
-            install_method_hooks(Example, name)
+            install_default_method_hooks(Example, name)
 
     @pytest.mark.parametrize("slots", [False, True], ids=["regular", "slotted"])
     @pytest.mark.parametrize("case", CASES)
@@ -166,7 +194,7 @@ class TestSubclassing:
 
         def __init_subclass__(cls) -> None:
             super().__init_subclass__()
-            install_method_hooks(cls, "run", post_hooks=(cls._validate_run,))
+            install_default_method_hooks(cls, "run", post_hooks=(cls._validate_run,))
 
         @abstractmethod
         def run(self, value: int, /) -> None: ...
@@ -215,7 +243,8 @@ class TestSubclassing:
         def run(self, value: int, /) -> None:
             pass
 
-    assert "run" not in vars(Child)
+    def test_child_does_not_override_method(self) -> None:
+        assert "run" not in vars(TestSubclassing.Child)
 
     @pytest.mark.parametrize(
         "cls",
@@ -243,13 +272,13 @@ def test_exception_hook_runs_once_on_failure() -> None:
                 raise ValueError("negative input")
             return value
 
-    install_method_hooks(Parent, "run", exc_hooks=(Parent.record_failure,))
+    install_default_method_hooks(Parent, "run", exc_hooks=(Parent.record_failure,))
 
     class Child(Parent):
         def run(self, value: int, /) -> int:
             return 2 * super().run(value)
 
-    install_method_hooks(Child, "run", exc_hooks=(Child.record_failure,))
+    install_default_method_hooks(Child, "run", exc_hooks=(Child.record_failure,))
     instance = Child()
     assert instance.run(2) == 4
     assert instance.failure_count == 0
