@@ -32,13 +32,12 @@ __all__ = [
 ]
 
 from collections.abc import Callable as Fn, Iterator, Mapping, Sequence
-from dataclasses import KW_ONLY, dataclass, field, fields
+from dataclasses import KW_ONLY, dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar, Self, cast, overload
 
 import polars as pl
 
 from tsdm import datasets
-from tsdm.constants import UNDEFINED
 from tsdm.timeseries import abstract
 from tsdm.timeseries.abstract import RangeSelector
 from tsdm.utils import pretty_repr
@@ -96,10 +95,6 @@ class TimeSeries[TimeT = Any]:
             "timeindex",
             self.timeseries.get_column(self.time_column).unique(maintain_order=True),
         )
-
-        for f in fields(self):
-            if getattr(self, f.name, UNDEFINED) is UNDEFINED:
-                raise ValueError(f"The field '{f.name}' is undefined.")
 
     def __len__(self) -> int:
         r"""Return the number of distinct timestamps."""
@@ -273,10 +268,6 @@ class TimeSeriesCollection[KeyT, TimeT = Any](Mapping[KeyT, TimeSeries[TimeT]]):
                     "Expected static_covariates to contain all meta_columns"
                     f" {self.meta_columns}, got {self.static_covariates.columns}."
                 )
-
-        for f in fields(self):
-            if getattr(self, f.name, UNDEFINED) is UNDEFINED:
-                raise ValueError(f"The field '{f.name}' is undefined.")
 
     def __len__(self) -> int:
         r"""Return the number of distinct collection identifiers."""

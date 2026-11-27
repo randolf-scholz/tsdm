@@ -32,14 +32,13 @@ __all__ = [
 
 import warnings
 from collections.abc import Callable as Fn, Iterator, Mapping
-from dataclasses import KW_ONLY, asdict, dataclass, field, fields
+from dataclasses import KW_ONLY, asdict, dataclass, field
 from typing import TYPE_CHECKING, Any, ClassVar, Self, cast, overload
 
 import pandas as pd
 from pandas import DataFrame, Index, Series
 
 from tsdm import datasets
-from tsdm.constants import UNDEFINED
 from tsdm.datasets import Dataset
 from tsdm.timeseries import abstract
 from tsdm.timeseries.abstract import RangeSelector
@@ -100,7 +99,7 @@ class TimeSeries[TimeT = Any]:
         )
 
     def __post_init__(self) -> None:
-        r"""Validate the data, infer the time index, and reject undefined fields."""
+        r"""Validate the data and infer the time index."""
         if not isinstance(self.timeseries, DataFrame):
             raise TypeError(
                 f"Expected timeseries to be a pandas DataFrame,"
@@ -108,11 +107,6 @@ class TimeSeries[TimeT = Any]:
             )
 
         object.__setattr__(self, "timeindex", self._infer_timeindex())
-
-        # ensure no dataclass fields are undefined
-        for f in fields(self):
-            if getattr(self, f.name, UNDEFINED) is UNDEFINED:
-                raise ValueError(f"The field '{f.name}' is undefined.")
 
     def __len__(self) -> int:
         r"""Return the number of timestamps."""
@@ -249,7 +243,7 @@ class TimeSeriesCollection[KeyT, TimeT = Any](Mapping[KeyT, TimeSeries[TimeT]]):
         return cls(ds.name, **{k: ds.tables.get(k, None) for k in cls.FIELDS})
 
     def __post_init__(self) -> None:
-        r"""Infer indices, check static covariates, and reject undefined fields."""
+        r"""Validate the data and static covariates and infer both indices."""
         if not isinstance(self.timeseries, DataFrame):
             raise TypeError(
                 f"Expected timeseries to be a pandas DataFrame,"
@@ -261,11 +255,6 @@ class TimeSeriesCollection[KeyT, TimeT = Any](Mapping[KeyT, TimeSeries[TimeT]]):
 
         # ensure that the index of the static covariates is a subset of the metaindex
         self._validate_static_covariates()
-
-        # ensure no dataclass fields are undefined
-        for f in fields(self):
-            if getattr(self, f.name, UNDEFINED) is UNDEFINED:
-                raise ValueError(f"The field '{f.name}' is undefined.")
 
     def __len__(self) -> int:
         r"""Get the number of timeseries in the collection."""
