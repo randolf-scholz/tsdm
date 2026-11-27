@@ -1,5 +1,6 @@
 r"""Test tsdm.utils.pprint."""
 
+import datetime as dt
 import math
 from collections.abc import Callable, Iterator, Mapping, Sequence, Set as AbstractSet
 from dataclasses import dataclass
@@ -197,24 +198,33 @@ def test_pretty_repr_dispatch(
     assert repr_object(cls) == cls.__name__
 
 
-@pytest.mark.parametrize(
-    ("obj", "expected"),
-    [
-        (1, "1"),
-        (1.25, "1.25"),
-        (1.0 + 2.0j, "(1+2j)"),
-        ("a", "'a'"),
-        (None, "None"),
-        (True, "True"),
-        (False, "False"),
-        (Ellipsis, "Ellipsis"),
-        (NotImplemented, "NotImplemented"),
-    ],
-)
-def test_pprint_object(obj: object, expected: str) -> None:
-    r"""Test pprint_object."""
-    result = repr_object(obj)
-    assert result == expected
+BUILTIN_SCALARS: dict[str, tuple[object, str]] = {
+    "int": (1, "1"),
+    "float": (1.25, "1.25"),
+    "inf": (math.inf, "inf"),
+    "nan": (math.nan, "nan"),
+    "complex": (1.0 + 2.0j, "(1+2j)"),
+    "str": ("a", "'a'"),
+    "bytes": (b"a", "b'a'"),
+    "datetime": (dt.datetime(2024, 1, 1), "datetime.datetime(2024, 1, 1, 0, 0)"),
+    "timedelta": (dt.timedelta(seconds=1), "datetime.timedelta(seconds=1)"),
+    "none": (None, "None"),
+    "true": (True, "True"),
+    "false": (False, "False"),
+    "ellipsis": (Ellipsis, "Ellipsis"),
+    "not_implemented": (NotImplemented, "NotImplemented"),
+    "sentinel": (sentinel("MISSING"), "MISSING"),
+    "sentinel_custom_repr": (sentinel("MISSING", repr="<missing>"), "<missing>"),
+    "sentinel_empty_repr": (sentinel("MISSING", repr=""), ""),
+}
+
+
+@pytest.mark.parametrize("case", BUILTIN_SCALARS)
+def test_builtins(case: str) -> None:
+    r"""Check both representations of supported Python scalars."""
+    obj, expected = BUILTIN_SCALARS[case]
+    assert repr_object(obj) == expected
+    assert repr_compact(obj) == expected
 
 
 @pytest.mark.parametrize(
@@ -538,11 +548,9 @@ def test_pprint_datetime_subclass(obj: object) -> None:
     [
         (pd.NA, "NAType()"),  # unfortunate.
         (pd.NaT, "NaT"),
-        (math.inf, "inf"),
-        (math.nan, "nan"),
-        (None, "None"),
     ],
 )
-def test_print_scalar(obj, expected: str) -> None:
+def test_pprint_pandas_missing(obj: object, expected: str) -> None:
+    r"""Check both representations of pandas missing values."""
     assert repr_object(obj) == expected
     assert repr_compact(obj) == expected

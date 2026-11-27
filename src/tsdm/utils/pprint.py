@@ -163,6 +163,8 @@ def _repr_python_scalar(arg: object, /) -> str | None:
         return str.__repr__(cast("str", arg))
     if issubclass(cls, bytes):
         return bytes.__repr__(cast("bytes", arg))
+    if issubclass(cls, bool):
+        return bool.__repr__(cast("bool", arg))
     if issubclass(cls, int):
         return int.__repr__(cast("int", arg))
     if issubclass(cls, float):
@@ -171,6 +173,8 @@ def _repr_python_scalar(arg: object, /) -> str | None:
         return complex.__repr__(cast("complex", arg))
     if issubclass(cls, (dt.datetime, dt.timedelta)):
         # Subclasses can carry state the builtin repr loses, such as nanoseconds.
+        return repr(arg)
+    if issubclass(cls, sentinel):
         return repr(arg)
     return None
 
