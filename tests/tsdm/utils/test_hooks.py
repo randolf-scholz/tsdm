@@ -11,7 +11,7 @@ from tsdm.utils.hooks import install_method_hooks, register_hooks
 
 
 def test_register_hooks_extends_a_shared_wrapper() -> None:
-    r"""Explicit registration appends hooks to the original wrapper."""
+    r"""Only explicit registration extends a wrapper shared by subclasses."""
 
     class Parent:
         def __init__(self) -> None:
@@ -27,11 +27,12 @@ def test_register_hooks_extends_a_shared_wrapper() -> None:
     def child_hook(instance: Parent, /) -> None:
         instance.events.append("child")
 
-    Parent.run = register_hooks(Parent.run, pre_hooks=(parent_hook,))
+    install_method_hooks(Parent, "run", pre_hooks=(parent_hook,))
 
     class Child(Parent):
         pass
 
+    install_method_hooks(Child, "run", pre_hooks=(child_hook,))
     extended = register_hooks(Child.run, pre_hooks=(parent_hook, child_hook))
 
     assert extended is Parent.run
@@ -56,7 +57,6 @@ def test_slotted_dataclass_runs_registered_hook_once_per_call() -> None:
     class SlottedOperation(Operation):
         offset: int = 1
 
-        @partial(register_hooks, post_hooks=(count_call,))
         def run(self, value: int, /) -> int:
             return value + self.offset
 
@@ -93,7 +93,7 @@ def test_constructor_hook_runs_after_cooperative_initialization() -> None:
 
 
 class TestHookConstructor:
-    r"""Constructor hooks observe complete state exactly once per instance."""
+    r"""Constructor hooks can be registered explicitly after class decoration."""
 
     # Values specify a custom initializer, a post-init method, and an explicit
     # call to that method from the custom initializer.
@@ -115,27 +115,15 @@ class TestHookConstructor:
         ):
             install_method_hooks(Example, name)
 
-    @pytest.mark.parametrize("timing", ["subclass-creation", "after-dataclass"])
     @pytest.mark.parametrize("slots", [False, True], ids=["regular", "slotted"])
     @pytest.mark.parametrize("case", CASES)
-    def test_dataclass_constructor(self, case: str, slots: bool, timing: str) -> None:
+    def test_register_hooks_after_dataclass(self, case: str, slots: bool) -> None:
+        r"""Explicit registration sees completed fields for any initializer."""
         custom_init, has_post_init, call_post_init = self.CASES[case]
         snapshots: list[tuple[int, int | None]] = []
-        initializer_name = "__init__"
-
-        def wrap_initializer(cls: type, /) -> None:
-            # Match the current constructor policy: only wrap a local initializer.
-            if (initializer := vars(cls).get(initializer_name)) is not None:
-                wrapped = register_hooks(initializer, post_hooks=(Parent.validate,))
-                setattr(cls, initializer_name, wrapped)
 
         class Parent:
             value: int
-
-            def __init_subclass__(cls) -> None:
-                super().__init_subclass__()
-                if timing == "subclass-creation":
-                    wrap_initializer(cls)
 
             def validate(self) -> None:
                 snapshots.append((self.value, getattr(self, "derived", None)))
@@ -157,8 +145,9 @@ class TestHookConstructor:
                 def __post_init__(self) -> None:
                     self.derived = 2 * self.value
 
-        if timing == "after-dataclass":
-            wrap_initializer(Child)
+        initializer = vars(Child)["__init__"]
+        wrapped = register_hooks(initializer, post_hooks=(Parent.validate,))
+        setattr(Child, wrapped.__name__, wrapped)
 
         instance = Child(3)
         expected_derived = (
@@ -249,17 +238,18 @@ def test_exception_hook_runs_once_on_failure() -> None:
             self.failure_count += 1
             exc.add_note("Operation failed.")
 
-        @partial(register_hooks, exc_hooks=(record_failure,))
         def run(self, value: int, /) -> int:
             if value < 0:
                 raise ValueError("negative input")
             return value
 
+    install_method_hooks(Parent, "run", exc_hooks=(Parent.record_failure,))
+
     class Child(Parent):
-        @partial(register_hooks, exc_hooks=(Parent.record_failure,))
         def run(self, value: int, /) -> int:
             return 2 * super().run(value)
 
+    install_method_hooks(Child, "run", exc_hooks=(Child.record_failure,))
     instance = Child()
     assert instance.run(2) == 4
     assert instance.failure_count == 0

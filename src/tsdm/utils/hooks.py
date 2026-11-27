@@ -186,11 +186,10 @@ def install_method_hooks[T](
     # Inspect the resolved attribute without binding descriptors. In particular,
     # a static method would look like a plain function after normal class lookup,
     # even though register_hooks expects the instance as its first argument.
-    method = getattr_static(cls, name, None)
-    if method is None:
-        return
+    if (method := getattr_static(cls, name, None)) is None:
+        raise TypeError(f"{cls.__qualname__}.{name} is not an instance method.")
     if isinstance(method, (classmethod, staticmethod)) or not callable(method):
-        raise TypeError(f"{cls.__qualname__}.{name} must be an instance method.")
+        raise TypeError(f"{cls.__qualname__}.{name} is not an instance method.")
 
     # Inherited wrappers may be shared with siblings. A slotted dataclass also
     # creates a replacement class that copies the wrapper and runs
