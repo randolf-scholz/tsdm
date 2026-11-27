@@ -94,6 +94,11 @@ def register_method_hooks[T, **P, R](
     Each call appends its callbacks in the order supplied within each hook
     kind. Existing wrappers are extended in place, so classes sharing a
     wrapper see the appended hooks.
+
+    Use `install_default_method_hooks` for automatic setup in `__init_subclass__`.
+    Calling `register_method_hooks` there can append callbacks to a wrapper shared
+    with a base class or register the same callbacks twice when a slotted
+    dataclass recreates the class.
     """
     if is_hooked(func):
         __logger__.debug("Extending existing hooks on method %r", func)
@@ -171,13 +176,16 @@ def install_default_method_hooks[T](
 ) -> None:
     r"""Install a local wrapper for an unhooked concrete instance method.
 
-    Use this in `__init_subclass__` to give subclasses default hooks. Lookup
-    follows the class's method resolution order, so a concrete implementation
-    inherited from a mixin can receive hooks. An existing wrapper takes
-    precedence, including one inherited from a base or copied by a slotted
-    dataclass. Use `register_method_hooks` to append callbacks to a shared wrapper.
+    Call this after `super().__init_subclass__()` to give subclasses default
+    hooks. Method lookup follows the subclass's method resolution order, so a
+    concrete implementation inherited from a mixin can receive hooks. The
+    wrapper is installed on `cls`.
 
-    Abstract methods and empty callback lists leave the class unchanged.
+    An existing wrapper takes precedence over the defaults. This lets a
+    subclass reuse an inherited wrapper and a slotted dataclass reuse the
+    wrapper copied into its replacement class. A concrete, unwrapped
+    override gets its own wrapper. Abstract methods and empty callback lists
+    leave the class unchanged.
 
     Constructor lifecycle methods (`__new__`, `__init__`, and `__post_init__`)
     need their own installation policy. Class decorators can still supply the
@@ -195,8 +203,31 @@ def install_default_method_hooks[T](
     Raises:
         TypeError: The attribute is missing, a class method, a static method,
             or noncallable.
-        ValueError: The name is a constructor lifecycle method or an alias for
-            the method's original `__name__`.
+        ValueError: The name is a constructor lifecycle method.
+
+    Examples:
+        ```pycon
+        >>> from tsdm.utils.hooks import install_default_method_hooks
+        >>> class Task:
+        ...     def __init_subclass__(cls) -> None:
+        ...         super().__init_subclass__()
+        ...         install_default_method_hooks(cls, "run", post_hooks=(cls.report,))
+        ...
+        ...     def report(self, /) -> None:
+        ...         print("Task finished")
+        ...
+        >>> class Compute(Task):
+        ...     def run(self, /) -> int:
+        ...         return 42
+        ...
+        >>> class DerivedTask(Compute):
+        ...     pass
+        ...
+        >>> DerivedTask().run()
+        Task finished
+        42
+
+        ```
     """
     real_name = f"{cls.__qualname__}.{name}"
     # Reject these names even if the method is absent. A class decorator may
