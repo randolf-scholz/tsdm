@@ -26,7 +26,6 @@ import torch as pt
 from numpy import ndarray
 from torch import Tensor
 
-from tsdm import constants
 from tsdm.types import SupportsArray
 
 from . import (
@@ -289,8 +288,7 @@ def _gather_types(obj: object, /) -> set[BackendID]:
         case ndarray():
             return {"numpy"}
         case (
-            constants.UNDEFINED
-            | None
+            None
             | bool()
             | int()
             | float()
@@ -300,6 +298,7 @@ def _gather_types(obj: object, /) -> set[BackendID]:
             | timedelta()
             | EllipsisType()
             | NotImplementedType()
+            | sentinel()
         ):
             # FIXME: https://github.com/python/cpython/issues/106246
             # use PythonScalar instead of Scalar when the above issue is fixed
