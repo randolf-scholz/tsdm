@@ -32,8 +32,7 @@ from dataclasses import KW_ONLY, dataclass
 from typing import Any
 
 from tsdm.backend import Backend, get_backend
-from tsdm.constants import UNDEFINED
-from tsdm.encoders.base import FittableEncoder
+from tsdm.encoders.base import UNDEFINED, FittableEncoder
 from tsdm.utils import pretty_repr
 
 type Array = Any

@@ -8,8 +8,7 @@ from typing import Final
 import torch
 from torch import Tensor, nn
 
-from tsdm.constants import UNDEFINED
-from tsdm.encoders.base import StaticEncoder
+from tsdm.encoders.base import UNDEFINED, StaticEncoder
 from tsdm.utils import pretty_repr
 
 

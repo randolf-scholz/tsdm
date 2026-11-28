@@ -6,8 +6,7 @@ from dataclasses import field
 
 import polars as pl
 
-from tsdm.constants import UNDEFINED
-from tsdm.encoders.base import Encoder, EncoderDict
+from tsdm.encoders.base import UNDEFINED, Encoder, EncoderDict
 from tsdm.utils import pretty_repr
 
 

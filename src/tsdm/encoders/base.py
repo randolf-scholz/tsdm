@@ -48,6 +48,7 @@ Their operator methods currently raise `NotImplementedError`.
 
 __all__ = [
     # constants
+    "UNDEFINED",
     "ID",
     "CLONE",
     "WRAP_TUPLE",
@@ -57,7 +58,6 @@ __all__ = [
     "Encoder",
     "EncoderDict",
     "EncoderList",
-    "EncoderMeta",
     "EncoderProtocol",
     "FittableEncoder",
     "ParametrizedEncoder",
@@ -106,23 +106,14 @@ __all__ = [
     "replicate",
 ]
 
-import inspect
 import logging
 import pickle
 import random
 from abc import abstractmethod
-from collections.abc import (
-    Callable as Fn,
-    Iterable,
-    Iterator,
-    Mapping,
-    Sequence,
-)
-from contextlib import (
-    suppress,
-)
+from collections.abc import Callable as Fn, Iterable, Iterator, Mapping, Sequence
+from contextlib import suppress
 from copy import deepcopy
-from dataclasses import dataclass, fields, is_dataclass
+from dataclasses import dataclass
 from pathlib import Path
 from typing import (
     Any,
@@ -131,7 +122,6 @@ from typing import (
     Literal as L,
     Protocol,
     Self,
-    _ProtocolMeta as ProtocolMeta,
     assert_type,
     cast,
     final,
@@ -139,11 +129,12 @@ from typing import (
     runtime_checkable,
 )
 
-from tsdm.constants import UNDEFINED
 from tsdm.types import DictArg, FilePath
 from tsdm.utils import pretty_repr
-from tsdm.utils.helpers import is_classvar
 from tsdm.utils.hooks import install_default_method_hooks
+
+UNDEFINED: Final[Any] = sentinel("UNDEFINED")
+r"""Sentinel distinguishing an omitted argument from an explicitly supplied value."""
 
 
 class Reduction[Xs: tuple, Y](Protocol):
@@ -287,41 +278,6 @@ class ParametrizedEncoder[X, Y](EncoderProtocol[X, Y], Protocol):
     # endregion mixin methods ---------------------------------------------------------
 
 
-class EncoderMeta(ProtocolMeta):
-    r"""Metaclass for Encoders."""
-
-    LOGGER: logging.Logger = logging.getLogger(__name__)
-
-    @property
-    def FIELDS(cls) -> frozenset[str]:  # ruff: ignore[N802]
-        r"""Fields that are considered for the encoder."""
-        if is_dataclass(cls):
-            return frozenset({f.name for f in fields(cls)})
-
-        # Fallback: inspect the annotations of the class.
-        annotations = getattr(cls, "__annotations__", {})
-        return frozenset(
-            key for key, val in annotations.items() if not is_classvar(val)
-        )
-
-    def __new__(
-        cls,
-        name: str,
-        bases: tuple[type, ...],
-        namespace: dict[str, Any],
-        /,
-        **kwds: Any,
-    ) -> type:
-        r"""Create a new Encoder class."""
-        if "FIELDS" not in namespace and not inspect.isabstract(cls):
-            # use the default, but users can override it.
-            namespace["FIELDS"] = cls.FIELDS
-
-        new_type = super().__new__(cls, name, bases, namespace, **kwds)
-        new_type.__annotations__["FIELDS"] = ClassVar[frozenset[str]]
-        return new_type
-
-
 def assert_fitted(encoder: Encoder, exc: Exception | None = None, /) -> None:
     if encoder.requires_fit:
         msg = f"{type(encoder).__name__} requires fitting!"
@@ -339,7 +295,7 @@ def validate_params(encoder: BaseEncoder, /) -> None:
     encoder.validate_params()
 
 
-class BaseEncoder[X, Y](Encoder[X, Y], metaclass=EncoderMeta):
+class BaseEncoder[X, Y](Encoder[X, Y]):
     r"""Abstract base class for encoders."""
 
     LOGGER: ClassVar[logging.Logger] = logging.getLogger(f"{__name__}.{__qualname__}")
@@ -407,12 +363,12 @@ class BaseEncoder[X, Y](Encoder[X, Y], metaclass=EncoderMeta):
     # endregion simplify interface -----------------------------------------------------
 
     # region parameter interface -------------------------------------------------------
-    FIELDS: ClassVar[frozenset[str]]
+    PARAMETERS: ClassVar[tuple[str, ...]] = ()
     r"""Fields that are considered for the encoder."""
 
     @property
-    def params(self) -> dict[str, Any]:
-        return {key: getattr(self, key) for key in self.FIELDS}
+    def params(self) -> Mapping[str, object]:
+        return frozendict((key, getattr(self, key)) for key in self.PARAMETERS)
 
     def validate_params(self) -> None:
         r"""Validate the encoder parameters.
@@ -421,8 +377,7 @@ class BaseEncoder[X, Y](Encoder[X, Y], metaclass=EncoderMeta):
         """
         errors: list[Exception] = []
 
-        for key in self.FIELDS:
-            val = getattr(self, key)
+        for key, val in self.params.items():
             if val is UNDEFINED:
                 msg = f"Parameter '{key}' is not defined."
                 errors.append(AssertionError(msg))
@@ -996,7 +951,7 @@ class EncoderDict[
 class WrappedEncoder[X, Y](FittableEncoder[X, Y]):
     r"""Wraps an `Encoder` to a `BaseEncoder`."""
 
-    FIELDS: ClassVar[frozenset[str]] = frozenset({"encoder", "decoder"})
+    PARAMETERS = ("encoder", "decoder")
     r"""The names of the parameters of the encoder."""
 
     encoder: SupportsEncode[X, Y] | Fn[[X], Y] | None = None
@@ -1157,7 +1112,7 @@ def map_encoders[X, Y](
 class IdentityEncoder(StaticEncoder[Any, Any]):
     r"""Identity function as an encoder."""
 
-    FIELDS: ClassVar[frozenset[str]] = frozenset()
+    PARAMETERS = ()
     r"""The names of the parameters of the encoder."""
 
     def __invert__(self) -> Self:
@@ -1176,7 +1131,7 @@ class IdentityEncoder(StaticEncoder[Any, Any]):
 class DeepcopyEncoder(StaticEncoder[Any, Any]):
     r"""Encoder that deepcopies the input."""
 
-    FIELDS: ClassVar[frozenset[str]] = frozenset()
+    PARAMETERS = ()
     r"""The names of the parameters of the encoder."""
 
     def __invert__(self) -> Self:
@@ -1195,7 +1150,7 @@ class DeepcopyEncoder(StaticEncoder[Any, Any]):
 class TupleWrapper(StaticEncoder[Any, tuple[Any]]):
     r"""Wraps input into a tuple."""
 
-    FIELDS: ClassVar[frozenset[str]] = frozenset()
+    PARAMETERS = ()
     r"""The names of the parameters of the encoder."""
 
     def __invert__(self) -> TupleUnwrapper:
@@ -1214,7 +1169,7 @@ class TupleWrapper(StaticEncoder[Any, tuple[Any]]):
 class TupleUnwrapper(StaticEncoder[tuple[Any], Any]):
     r"""Unwraps input from a tuple."""
 
-    FIELDS: ClassVar[frozenset[str]] = frozenset()
+    PARAMETERS = ()
     r"""The names of the parameters of the encoder."""
 
     def __invert__(self) -> TupleWrapper:
@@ -1264,7 +1219,7 @@ class InverseEncoder[X, Y](FittableEncoder[Y, X]):
         ```
     """
 
-    FIELDS: ClassVar[frozenset[str]] = frozenset({"encoder"})
+    PARAMETERS = ("encoder",)
     r"""The names of the parameters of the encoder."""
 
     encoder: Encoder[X, Y]

@@ -14,8 +14,7 @@ from dataclasses import KW_ONLY, dataclass, field
 from typing import Any, cast, overload
 
 from tsdm.backend import get_backend
-from tsdm.constants import UNDEFINED
-from tsdm.encoders.base import FittableEncoder, StaticEncoder
+from tsdm.encoders.base import UNDEFINED, FittableEncoder, StaticEncoder
 from tsdm.types import Axis, IndexArgND
 from tsdm.utils import pretty_repr
 

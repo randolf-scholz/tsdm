@@ -9,8 +9,7 @@ from typing import ClassVar
 import pandas as pd
 from pandas._typing import DtypeObj
 
-from tsdm.constants import UNDEFINED
-from tsdm.encoders.base import FittableEncoder, WrappedEncoder
+from tsdm.encoders.base import UNDEFINED, FittableEncoder, WrappedEncoder
 from tsdm.utils import pretty_repr
 
 from .frame_encoder import FrameEncoder

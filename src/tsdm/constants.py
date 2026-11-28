@@ -4,7 +4,6 @@ __all__ = [
     # Constants
     "__version__",
     "EMPTY_MAP",
-    "UNDEFINED",
 ]
 
 from collections.abc import Mapping
@@ -20,5 +19,3 @@ if metadata.version(__package__ or __name__) != __version__:
 
 EMPTY_MAP: Final[Mapping[Any, Never]] = frozendict()
 r"""Immutable empty mapping for use as a default argument."""
-UNDEFINED: Final[Any] = sentinel("UNDEFINED")
-r"""Sentinel distinguishing an omitted argument from an explicitly supplied value."""

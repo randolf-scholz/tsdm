@@ -25,11 +25,10 @@ from numpy.typing import NDArray
 from scipy.optimize import minimize
 from scipy.special import erfinv
 
-from tsdm.constants import UNDEFINED
 from tsdm.types import SupportsArrayUfunc
 from tsdm.utils import pretty_repr
 
-from .base import FittableEncoder, StaticEncoder
+from .base import UNDEFINED, FittableEncoder, StaticEncoder
 
 _ROOT_3: Final[float] = 1.7320508075688772  # sqrt(3)
 

@@ -19,8 +19,7 @@ import torch
 from pandas import DataFrame
 from torch import Tensor
 
-from tsdm.constants import UNDEFINED
-from tsdm.encoders.base import FittableEncoder
+from tsdm.encoders.base import UNDEFINED, FittableEncoder
 from tsdm.utils import pretty_repr
 
 type PandasDType = Any

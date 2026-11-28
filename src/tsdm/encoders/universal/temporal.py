@@ -13,8 +13,7 @@ import numpy as np
 from pyarrow import ArrowNotImplementedError
 
 from tsdm.backend import Backend, get_backend
-from tsdm.constants import UNDEFINED
-from tsdm.encoders.base import FittableEncoder
+from tsdm.encoders.base import UNDEFINED, FittableEncoder
 from tsdm.utils import pretty_repr
 from tsdm.utils.timetools import timedelta, timestamp
 

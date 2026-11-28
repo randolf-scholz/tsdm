@@ -8,8 +8,7 @@ import numpy as np
 import pandas as pd
 from pandas._typing import DtypeObj
 
-from tsdm.constants import UNDEFINED
-from tsdm.encoders.base import FittableEncoder
+from tsdm.encoders.base import UNDEFINED, FittableEncoder
 from tsdm.utils import pretty_repr
 
 

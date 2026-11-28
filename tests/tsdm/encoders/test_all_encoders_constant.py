@@ -14,7 +14,7 @@ def test_fields_classvar(name: str) -> None:
     r"""Check if the encoder has implemented the `params` property."""
     cls = ENCODERS[name]
 
-    actual_fields = cls.FIELDS
+    actual_fields = cls.PARAMETERS
     if issubclass(cls, DataclassType):  # type: ignore
         expected_fields = {f.name for f in fields(cls)}
         assert actual_fields == expected_fields
