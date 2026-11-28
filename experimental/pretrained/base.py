@@ -72,7 +72,6 @@ from torch.optim.lr_scheduler import LRScheduler as TorchLRScheduler
 from tqdm.asyncio import tqdm
 
 from tsdm import config
-from tsdm.constants import UNDEFINED
 from tsdm.encoders import Encoder
 from tsdm.types import FilePath, FileStream
 from tsdm.utils import LazyDict
@@ -117,7 +116,7 @@ class PreTrainedBase(metaclass=PreTrainedMetaClass):
     r"""Logger for the class."""
     CHECKPOINT_URL: ClassVar[str | None] = None
     r"""URL with overview of available model checkpoints."""
-    DOWNLOAD_URL: ClassVar[str] = UNDEFINED
+    DOWNLOAD_URL: ClassVar[str | None] = None
     r"""URL from which model checkpoints can be downloaded."""
     DOCUMENTATION_URL: ClassVar[str | None] = None
     r"""URL of online documentation for the model."""
