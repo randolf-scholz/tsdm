@@ -20,8 +20,8 @@ __all__ = [
     "utils",
 ]
 
+__version__: str = "0.8.1"
 
-from .constants import __version__
 lazy from . import (
     backend,
     config,
