@@ -15,7 +15,7 @@ from io import IOBase
 from pathlib import Path, PurePosixPath
 from types import TracebackType
 from typing import IO, Any
-from urllib.parse import unquote, urljoin, urlparse
+from urllib.parse import unquote, urljoin, urlparse, urlsplit
 from zipfile import ZIP_DEFLATED, ZipFile
 
 from httpx2 import Client, Timeout
@@ -119,6 +119,7 @@ def download(
     r"""Download a file from a URL.
 
     This is essentially a wrapper around `httpx` with a progress bar.
+    If `fname` is omitted, the URL path must end in a filename.
     """
     if isinstance(fname, IOBase | IO):
         _download_io(
@@ -132,35 +133,27 @@ def download(
         )
         return
 
-    # construct the path
-    path = Path(url.rsplit("/", maxsplit=1)[-1] if fname is None else fname)
-    target_directory = path.parent
-    if not target_directory.exists():
-        target_directory.mkdir(parents=True, exist_ok=True)
+    fname = urlsplit(url).path.rsplit("/", maxsplit=1)[-1] if fname is None else fname
+    if not fname:
+        raise ValueError("URL path has no filename. Pass `fname` explicitly.")
+    path = Path(fname)
 
-    # check if the file already exists
-    if skip_existing and path.exists():
-        # skip download, but validate the hash
-        if hash_value is not None:
-            validate_file_hash(path, hash_value, hash_algorithm=hash_algorithm)
-        return
+    if not (skip_existing and path.exists()):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        with (
+            _delete_if_failed(path),
+            path.open("wb") as file,
+        ):
+            _download_io(
+                url,
+                file,
+                username=username,
+                password=password,
+                headers=headers,
+                request_options=request_options,
+                chunk_size=chunk_size,
+            )
 
-    # attempt to download the file
-    with (
-        _delete_if_failed(path),
-        path.open("wb") as file,
-    ):
-        _download_io(
-            url,
-            file,
-            username=username,
-            password=password,
-            headers=headers,
-            request_options=request_options,
-            chunk_size=chunk_size,
-        )
-
-    # validate the file hash
     if hash_value is not None:
         validate_file_hash(path, hash_value, hash_algorithm=hash_algorithm)
 
