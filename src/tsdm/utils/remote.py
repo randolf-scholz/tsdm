@@ -18,7 +18,7 @@ from typing import IO, Any
 from urllib.parse import unquote, urljoin, urlparse
 from zipfile import ZIP_DEFLATED, ZipFile
 
-from httpx2 import Client, Response, Timeout
+from httpx2 import Client, Timeout
 from tqdm.auto import tqdm
 
 from tsdm.types.aliases import FilePath, FileStream
@@ -193,9 +193,10 @@ def _download_io(
         c.stream("GET", url, **request_opts) as response,  # ty: ignore[invalid-argument-type]
     ):
         response.raise_for_status()
+        content_length = response.headers.get("Content-Length")
         with tqdm(
             desc=f"Downloading {url}",
-            total=_get_content_length(response),
+            total=None if content_length is None else int(content_length),
             unit="iB",
             unit_scale=True,
             unit_divisor=1024,
@@ -238,14 +239,6 @@ class _delete_if_failed(AbstractContextManager):
                 f" deleting partially downloaded file."
             )
             self.path.unlink()
-
-
-def _get_content_length(response: Response, /) -> int | None:
-    r"""Get the content length in bytes from an httpx Response."""
-    content_length = response.headers.get("Content-Length")
-    if content_length is None:
-        return None
-    return int(content_length)
 
 
 def _url_to_relative_path(base_url: str, file_url: str) -> PurePosixPath:
