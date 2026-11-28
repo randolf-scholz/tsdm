@@ -201,7 +201,6 @@ def _download_io(
                 if data:
                     file.write(data)
                     progress_bar.update(len(data))
-                    progress_bar.refresh()
 
 
 class _delete_if_failed(AbstractContextManager):
