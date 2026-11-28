@@ -11,9 +11,9 @@ from dataclasses import KW_ONLY, dataclass, field
 from itertools import chain
 from typing import Any, cast, overload
 
-from numpy.random import Generator
+from numpy.random import Generator, default_rng
 
-from tsdm.constants import EMPTY_MAP, RNG
+from tsdm.constants import EMPTY_MAP
 from tsdm.types import IndexableDataset, MapDataset, SupportsGetItem
 from tsdm.utils import pretty_repr
 
@@ -25,7 +25,7 @@ r"""Type alias for a generic dataset."""
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class HierarchicalSampler[K, K2](BaseSampler[tuple[K, K2]]):
     r"""Flatten a mapping of datasets into pairs of outer and inner keys.
 
@@ -58,16 +58,16 @@ class HierarchicalSampler[K, K2](BaseSampler[tuple[K, K2]]):
 
     data: MapDataset[K, Dataset[K2]]
     r"""Mapping of outer keys to the datasets being sampled."""
+    subsamplers: Mapping[K, Sampler[K2]] = EMPTY_MAP
+    r"""Sampler assigned to each nested dataset."""
 
     _: KW_ONLY
 
-    subsamplers: Mapping[K, Sampler[K2]]
-    r"""Sampler assigned to each nested dataset."""
     early_stop: bool = False
     r"""Whether each group is limited to the smallest sampler length."""
     shuffle: bool = False
     r"""Whether the combined key-pair schedule is shuffled."""
-    rng: Generator = RNG
+    rng: Generator = field(default_factory=default_rng)
     r"""Generator used to shuffle the combined schedule."""
 
     # derived fields
@@ -80,11 +80,11 @@ class HierarchicalSampler[K, K2](BaseSampler[tuple[K, K2]]):
         self,
         data: MapDataset[K, Dataset[K2]],
         /,
-        subsamplers: Mapping[K, Sampler[K2]] = EMPTY_MAP,
+        subsamplers: Mapping[K, Sampler[K2]] | None = None,
         *,
         early_stop: bool = False,
         shuffle: bool = False,
-        rng: Generator = RNG,
+        rng: Generator | int | None = None,
     ) -> None:
         super().__init__(shuffle=shuffle, rng=rng)
         self.data = data
@@ -92,7 +92,7 @@ class HierarchicalSampler[K, K2](BaseSampler[tuple[K, K2]]):
 
         self.subsamplers = (
             dict(subsamplers)
-            if subsamplers is not EMPTY_MAP
+            if subsamplers is not None
             else {
                 key: RandomSampler(self.data[key], shuffle=self.shuffle)
                 for key in self.keys()

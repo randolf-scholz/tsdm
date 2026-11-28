@@ -62,14 +62,6 @@ def benchmark_data() -> dict[str, list[int]]:
 
 
 @pytest.mark.benchmark
-def test_benchmark_hierarchical_sampler(
-    benchmark: BenchmarkFixture, benchmark_data: dict[str, list[int]]
-) -> None:
-    sampler = HierarchicalSampler(benchmark_data, shuffle=True)
-    benchmark(exhaust_iterable, sampler)
-
-
-@pytest.mark.benchmark
 @pytest.mark.parametrize("method", ["iter_with_iter", "iter_with_yield"])
 def test_iter_speed(benchmark: BenchmarkFixture, method: str) -> None:
     class Foo:

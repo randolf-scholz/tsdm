@@ -31,19 +31,25 @@ class RandomSampler[T](BaseSampler[T]):  # +T
     r"""Whether to permute the dataset before yielding its items."""
     rng: Generator = RNG
     r"""Generator used to create the optional permutation."""
-
     index: Sequence = field(init=False)
 
-    def __post_init__(self) -> None:
+    def __init__(
+        self,
+        data: Dataset[T],
+        /,
+        *,
+        shuffle: bool = False,
+        rng: Generator | int | None = None,
+    ) -> None:
+        super().__init__(shuffle=shuffle, rng=rng)
+        self.data = data
         match self.data:
             case MapDataset() as dataset:
-                index = list(dataset.keys())
+                self.index = list(dataset.keys())
             case IndexableDataset() as dataset:
-                index = list(range(len(dataset)))
+                self.index = list(range(len(dataset)))
             case _:
                 raise TypeError(f"Got unsupported data type {type(self.data)}.")
-
-        object.__setattr__(self, "index", index)
 
     @property
     def size(self) -> int:

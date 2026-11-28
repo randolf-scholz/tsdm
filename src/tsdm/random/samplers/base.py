@@ -9,12 +9,9 @@ __all__ = ["BaseSampler", "Sampler"]
 
 from abc import abstractmethod
 from collections.abc import Iterator
-from dataclasses import KW_ONLY, dataclass
 from typing import Protocol, runtime_checkable
 
-from numpy.random import Generator
-
-from tsdm.constants import RNG
+from numpy.random import Generator, default_rng
 
 
 @runtime_checkable
@@ -44,20 +41,21 @@ class Sampler[T](Protocol):  # +T
         ...
 
 
-@dataclass(slots=True)
-class BaseSampler[T](metaclass=type(Protocol)):  # pyrefly: ignore[invalid-inheritance]
+class BaseSampler[T]:
     r"""Provide common shuffle and random-generator state for samplers."""
 
-    _: KW_ONLY
+    __slots__ = ("rng", "shuffle")
 
-    shuffle: bool = False
+    shuffle: bool
     r"""Whether iteration order is randomized."""
-    rng: Generator = RNG
+    rng: Generator
     r"""Generator used when randomized iteration is enabled."""
 
-    # def __init__(self, *, shuffle: bool = False, rng: Generator = RNG) -> None:
-    #     self.shuffle = shuffle
-    #     self.rng = rng
+    def __init__(
+        self, *, shuffle: bool = False, rng: Generator | int | None = None
+    ) -> None:
+        self.shuffle = shuffle
+        self.rng = default_rng(rng)
 
     @abstractmethod
     def __len__(self) -> int:

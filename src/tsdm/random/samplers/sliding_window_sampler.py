@@ -25,7 +25,6 @@ from numpy.lib.stride_tricks import sliding_window_view
 from numpy.random import Generator
 from numpy.typing import NDArray
 
-from tsdm.constants import RNG
 from tsdm.types import IndexableDataset, Seq
 from tsdm.utils.interval import HalfOpenInterval, Interval
 from tsdm.utils.timetools import timedelta, timestamp
@@ -412,7 +411,7 @@ class SlidingWindowSampler[
             *,
             mode: Literal["slice", MODE.SLICE],
             horizons: Seq[str | TD],
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         @overload
         def __init__[DT: TimeLikeScalar, TD: SpanLikeScalar](
@@ -422,7 +421,7 @@ class SlidingWindowSampler[
             *,
             mode: Literal["bounds", MODE.BOUNDS],
             horizons: Seq[str | TD],
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         @overload
         def __init__[DT: TimeLikeScalar, TD: SpanLikeScalar](
@@ -432,7 +431,7 @@ class SlidingWindowSampler[
             *,
             mode: Literal["mask", MODE.MASK],
             horizons: Seq[str | TD],
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         @overload
         def __init__[DT: TimeLikeScalar, TD: SpanLikeScalar](
@@ -442,7 +441,7 @@ class SlidingWindowSampler[
             *,
             mode: Literal["interval", MODE.INTERVAL],
             horizons: Seq[str | TD],
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         @overload
         def __init__[DT: TimeLikeScalar, TD: SpanLikeScalar](
@@ -452,7 +451,7 @@ class SlidingWindowSampler[
             *,
             mode: Literal["index", MODE.INDEX],
             horizons: Seq[str | TD],
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         @overload
         def __init__[DT: TimeLikeScalar, TD: SpanLikeScalar](
@@ -462,7 +461,7 @@ class SlidingWindowSampler[
             *,
             mode: Literal["points", MODE.POINTS],
             horizons: Seq[str | TD],
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         @overload  # unknown mode
         def __init__[DT: TimeLikeScalar, TD: SpanLikeScalar](
@@ -472,7 +471,7 @@ class SlidingWindowSampler[
             *,
             mode: MODE | Mode | str,
             horizons: Seq[str | TD],
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         # HORIZON=ONE ------------------------------------------------------------------
         @overload
@@ -483,7 +482,7 @@ class SlidingWindowSampler[
             *,
             mode: Literal["slice", MODE.SLICE],
             horizons: str | TD,
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         @overload
         def __init__[DT: TimeLikeScalar, TD: SpanLikeScalar](
@@ -493,7 +492,7 @@ class SlidingWindowSampler[
             *,
             mode: Literal["bounds", MODE.BOUNDS],
             horizons: str | TD,
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         @overload
         def __init__[DT: TimeLikeScalar, TD: SpanLikeScalar](
@@ -503,7 +502,7 @@ class SlidingWindowSampler[
             *,
             mode: Literal["mask", MODE.MASK],
             horizons: str | TD,
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         @overload
         def __init__[DT: TimeLikeScalar, TD: SpanLikeScalar](
@@ -513,7 +512,7 @@ class SlidingWindowSampler[
             *,
             mode: Literal["index", MODE.INDEX],
             horizons: str | TD,
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         @overload
         def __init__[DT: TimeLikeScalar, TD: SpanLikeScalar](
@@ -523,7 +522,7 @@ class SlidingWindowSampler[
             *,
             mode: Literal["points", MODE.POINTS],
             horizons: str | TD,
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         @overload
         def __init__[DT: TimeLikeScalar, TD: SpanLikeScalar](
@@ -533,7 +532,7 @@ class SlidingWindowSampler[
             *,
             mode: MODE | Mode | str,
             horizons: str | TD,
-            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator = ...,
+            stride: str | TD, shuffle: bool = ..., drop_last: bool = ..., rng: Generator | int | None = None,
         ) -> None: ...
         # fmt: on
         # endregion __init__  overloads ------------------------------------------------
@@ -548,7 +547,7 @@ class SlidingWindowSampler[
         stride: str | TD,
         drop_last: bool = False,
         shuffle: bool = False,
-        rng: Generator = RNG,
+        rng: Generator | int | None = None,
     ) -> None:
         super().__init__(shuffle=shuffle, rng=rng)
 
