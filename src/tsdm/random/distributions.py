@@ -18,8 +18,6 @@ import numpy as np
 from numpy.random import Generator
 from numpy.typing import ArrayLike, NDArray
 
-from tsdm.constants import RNG
-
 type Size = int | tuple[int, ...]
 
 
@@ -119,7 +117,7 @@ class Dirichlet:
         r"""Random variates of the Dirichlet distribution."""
         alphas = np.asarray(alphas)
         size = (size,) if isinstance(size, int) else size
-        rng = RNG if random_state is None else np.random.default_rng(random_state)
+        rng = np.random.default_rng(random_state)
         x = rng.gamma(shape=alphas, size=size + alphas.shape)
         x /= x.sum(axis=-1, keepdims=True)
         return x
