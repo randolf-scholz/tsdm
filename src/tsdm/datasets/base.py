@@ -42,7 +42,7 @@ import polars as pl
 from tqdm.auto import tqdm
 
 from tsdm import config
-from tsdm.constants import EMPTY_MAP, UNDEFINED
+from tsdm.constants import EMPTY_MAP
 from tsdm.types.aliases import FilePath, FileStream
 from tsdm.utils import (
     LazyDict,
@@ -186,8 +186,8 @@ class BaseDataset[Key: str, T](Mapping[Key, T], metaclass=DatasetMeta):  # Key, 
     r"""Logger for the dataset."""
     DEFAULT_FILE_FORMAT: ClassVar[str] = "parquet"
     r"""Default format for the dataset."""
-    SOURCE_URL: ClassVar[str] = UNDEFINED
-    r"""URL from which the dataset can be downloaded."""
+    SOURCE_URL: ClassVar[str | None] = None
+    r"""URL for the default downloader, or `None` to skip the download."""
     INFO_URL: ClassVar[str | None] = None
     r"""URL containing additional information about the dataset."""
     DATASET_ROOT_DIR: ClassVar[Path]  # on class:  ~/.tsdm/datasets/<name>/
@@ -518,11 +518,10 @@ class BaseDataset[Key: str, T](Mapping[Key, T], metaclass=DatasetMeta):  # Key, 
 
         Override this method for custom download logic.
         """
-        if self.SOURCE_URL is UNDEFINED:
+        if (url := self.SOURCE_URL) is None:
             self.LOGGER.debug("Dataset provides no base_url. Assumed offline")
             return
 
-        url = self.SOURCE_URL
         if url.endswith("/"):
             url = url + fname
         elif len(self.rawdata_paths) > 1:

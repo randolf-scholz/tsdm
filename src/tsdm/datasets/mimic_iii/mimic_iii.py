@@ -614,6 +614,9 @@ class MIMIC_III(BaseDataset[MIMIC_III_Key, pl.LazyFrame]):
                 " does not provide legacy versions of the MIMIC-III dataset."
             )
 
+        if (url := self.SOURCE_URL) is None:
+            raise TypeError("A source URL is required to download MIMIC-III.")
+
         print(
             "\n\t\033[1;33mWARNING\033[0m"
             "\n\tDownloading MIMIC-III requires a PhysioNet account and signing the"
@@ -625,7 +628,7 @@ class MIMIC_III(BaseDataset[MIMIC_III_Key, pl.LazyFrame]):
         )
 
         remote.download(
-            self.SOURCE_URL + f"{self.version}/",
+            f"{url}{self.version}/",
             self.rawdata_paths[fname],
             username=input("\nMIMIC-III username: "),
             password=getpass(prompt="MIMIC-III password: ", stream=None),
