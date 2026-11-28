@@ -79,17 +79,16 @@ class Logger[CallbackT: CallbackSequence](Protocol):  # +CallbackT
         ...
 
 
-@dataclass(slots=True)
 class BaseLogger(Mapping[str, CallbackList]):
     r"""Base class for loggers."""
+
+    __slots__ = ("callbacks",)
 
     LOGGER: ClassVar[logging.Logger] = logging.getLogger(f"{__name__}.{__qualname__}")
     r"""Diagnostic logger for this class."""
 
-    _: KW_ONLY
-
-    # Note: default_factory needed for superclasses that to no use this classes init.
-    callbacks: dict[str, CallbackList] = field(default_factory=dict)
+    callbacks: dict[str, CallbackList]
+    r"""Callback lists indexed by event key."""
 
     def __init__(
         self,
@@ -157,6 +156,9 @@ class DefaultLogger(BaseLogger):
     output. Relative `logs`, `results`, and `checkpoints` paths are interpreted
     under `run_dir`. Absolute paths are used as supplied.
     """
+
+    callbacks: dict[str, CallbackList] = field(init=False, default_factory=dict)
+    r"""Callback groups registered during setup or added through `add_callbacks`."""
 
     writer_or_path: InitVar[SummaryWriter | FilePath]
     r"""Existing TensorBoard writer or directory in which to create one."""
