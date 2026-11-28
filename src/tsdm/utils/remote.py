@@ -9,7 +9,7 @@ __all__ = [
 import io
 from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from contextlib import AbstractContextManager, nullcontext
+from contextlib import AbstractContextManager
 from html.parser import HTMLParser
 from io import IOBase
 from pathlib import Path, PurePosixPath
@@ -169,7 +169,6 @@ def _download_io(
     url: str,
     file: io.Writer[bytes],
     *,
-    client: Client | None = None,
     username: str | None = None,
     password: str | None = None,
     # auxiliary request options
@@ -185,12 +184,8 @@ def _download_io(
         "timeout": timeout,
     } | dict(request_options)
     with (
-        (
-            Client(headers=headers, timeout=timeout)
-            if client is None
-            else nullcontext(client)
-        ) as c,
-        c.stream("GET", url, **request_opts) as response,  # ty: ignore[invalid-argument-type]
+        Client(headers=headers, timeout=timeout) as client,
+        client.stream("GET", url, **request_opts) as response,  # ty: ignore[invalid-argument-type]
     ):
         response.raise_for_status()
         content_length = response.headers.get("Content-Length")
