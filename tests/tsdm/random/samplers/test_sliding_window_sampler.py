@@ -9,7 +9,6 @@ import pandas as pd
 import pytest
 from numpy.typing import NDArray
 
-from tsdm.constants import RNG
 from tsdm.random.samplers import SlidingWindowSampler
 from tsdm.types import IndexableDataset
 
@@ -998,7 +997,8 @@ def test_series_with_nonconsecutive_index() -> None:
 
 def test_pandas_timestamps() -> None:
     r"""Test the SlidingWindowSampler."""
-    timedeltas = pd.Series(pd.to_timedelta(RNG.uniform(size=200), "m"))
+    rng = np.random.default_rng()
+    timedeltas = pd.Series(pd.to_timedelta(rng.uniform(size=200), "m"))
     tmin = pd.Timestamp(0)
     time = pd.concat(
         [

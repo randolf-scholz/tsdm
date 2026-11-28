@@ -6,9 +6,8 @@ from collections.abc import Iterator, Sequence
 from dataclasses import KW_ONLY, dataclass, field
 from typing import Any, Final
 
-from numpy.random import Generator
+from numpy.random import Generator, default_rng
 
-from tsdm.constants import RNG
 from tsdm.types import IndexableDataset, MapDataset
 from tsdm.utils import pretty_repr
 
@@ -29,7 +28,7 @@ class RandomSampler[T](BaseSampler[T]):  # +T
 
     shuffle: bool = False
     r"""Whether to permute the dataset before yielding its items."""
-    rng: Generator = RNG
+    rng: Generator = field(default_factory=default_rng)
     r"""Generator used to create the optional permutation."""
     index: Sequence = field(init=False)
 

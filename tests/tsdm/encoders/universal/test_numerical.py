@@ -12,7 +12,6 @@ import pytest
 import torch
 
 from tsdm.backend.generic import get_broadcast
-from tsdm.constants import RNG
 from tsdm.encoders import LinearScaler, MinMaxScaler, StandardScaler
 from tsdm.encoders.universal.linear import reduce_axes
 from tsdm.types.aliases import Axis
@@ -36,6 +35,8 @@ DATA_2D = [
     [ 0.0,  0.3,  0.5,  1.0],
     [ 1.5,  2.0,  2.5,  3.0],
 ]  # fmt: skip
+
+RNG = np.random.default_rng()
 
 
 @pytest.mark.parametrize(

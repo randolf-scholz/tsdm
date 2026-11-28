@@ -5,7 +5,6 @@ import logging
 import numpy as np
 import torch
 
-from tsdm.constants import RNG
 from tsdm.encoders import PositionalEncoder
 from tsdm.encoders.torch import (
     PositionalEncoding as PositionalEncoder_Torch,
@@ -20,10 +19,11 @@ def test_positional_encoder() -> None:
     LOGGER = __logger__.getChild(PositionalEncoder.__name__)
     LOGGER.info("Testing.")
 
+    rng = np.random.default_rng()
     scale = 1.23
     N = 10
     num_dim = 6
-    t = np.sort(RNG.uniform(size=N))
+    t = np.sort(rng.uniform(size=N))
     LOGGER.info("Start Testing")
 
     try:

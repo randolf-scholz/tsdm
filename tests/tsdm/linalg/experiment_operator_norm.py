@@ -6,7 +6,6 @@ from matplotlib import colormaps
 from numpy.typing import ArrayLike, NDArray
 
 from tests.test_utils import get_results_dir
-from tsdm.constants import RNG
 
 RESULTS_DIR = get_results_dir(__file__)
 
@@ -47,7 +46,8 @@ def gmean(x: ArrayLike) -> np.floating:
 def exp_scaled_norm() -> None:
     r"""Plot the scaled Lᴾ norm for different values of p."""
     N = 7
-    x = RNG.normal(size=N)
+    rng = np.random.default_rng()
+    x = rng.normal(size=N)
     p = np.logspace(-3, 3, 1000)
 
     fig, ax = plt.subplots()

@@ -1,9 +1,10 @@
 r"""Check pandas MultiIndex Slicing."""
 
+import numpy as np
 import pandas as pd
 import pytest
 
-from tsdm.constants import RNG
+RNG = np.random.default_rng()
 
 
 def test_multiindex_slicing_0level() -> None:
