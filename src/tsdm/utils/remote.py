@@ -7,8 +7,8 @@ __all__ = [
 ]
 
 import io
+from collections import deque
 from collections.abc import Iterator, Mapping
-from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import AbstractContextManager
 from html.parser import HTMLParser
 from io import IOBase
@@ -44,8 +44,6 @@ def download_directory_to_zip(
     # zip options
     add_toplevel_dir: bool = False,
     zip_options: Mapping[str, Any] = frozendict(),
-    # concurrency options
-    max_workers: int = 8,
     # client options
     username: str | None = None,
     password: str | None = None,
@@ -55,9 +53,9 @@ def download_directory_to_zip(
     chunk_size: int = _DEFAULT_CHUNK_SIZE,
     request_options: Mapping[str, Any] = frozendict(),
 ) -> None:
-    r"""Download a directory from a URL to a zip file (concurrent fetch, serial zip write)."""
+    r"""Download a directory by streaming one file at a time into a ZIP archive."""
     zipfile_path = Path(zip_filename)
-    stem = f"{zipfile_path.stem}/" if add_toplevel_dir else ""
+    prefix = PurePosixPath(zipfile_path.stem if add_toplevel_dir else ".")
     zip_options = {"mode": "w", "compression": ZIP_DEFLATED} | dict(zip_options)
 
     if zipfile_path.suffix != ".zip":
@@ -69,36 +67,19 @@ def download_directory_to_zip(
     with (
         _delete_if_failed(zipfile_path),
         ZipFile(zipfile_path, **zip_options) as archive,  # type: ignore
-        ThreadPoolExecutor(max_workers=max_workers) as pool,
         Client(auth=auth, headers=headers, timeout=timeout) as client,
     ):
-        response = client.get(url)
-        response.raise_for_status()
-
-        if not (content := sorted(_yield_suburls(url, client=client))):
+        if not (files := sorted(_yield_files(url, client=client))):
             raise RuntimeError(f"No files found at {url}.")
 
-        filenames = {
-            href: stem / _sanitize_zip_path(_url_to_relative_path(url, href))
-            for href in content
-        }
-
-        futures = {
-            pool.submit(
-                _fetch_bytes,
-                client,
-                href,
-                chunk_size=chunk_size,
-                **request_options,
-            ): href
-            for href in content
-        }
-
-        for fut in tqdm(as_completed(futures), total=len(futures)):
-            href = futures[fut]
-            data = fut.result()
-            with archive.open(str(filenames[href]), "w", force_zip64=True) as f:
-                f.write(data)
+        for href, path in tqdm(files):
+            with (
+                client.stream("GET", href, **request_options) as response,
+                archive.open(str(prefix / path), "w", force_zip64=True) as entry,
+            ):
+                response.raise_for_status()
+                for chunk in response.iter_bytes(chunk_size=chunk_size):
+                    entry.write(chunk)
 
 
 def download(
@@ -171,11 +152,8 @@ def _download_io(
     request_options: Mapping[str, Any] = frozendict(),
 ) -> None:
     r"""Download a file from a URL to an IO stream using httpx."""
-    request_opts: Mapping[str, Any] = {
-        "headers": headers,
-        "auth": None if username is None else (username, password),
-        "timeout": timeout,
-    } | dict(request_options)
+    auth = None if username is None else (username, password)
+    request_opts: Mapping[str, Any] = {"auth": auth} | dict(request_options)
     with (
         Client(headers=headers, timeout=timeout) as client,
         client.stream("GET", url, **request_opts) as response,  # ty: ignore[invalid-argument-type]
@@ -228,29 +206,47 @@ class _delete_if_failed(AbstractContextManager):
             self.path.unlink()
 
 
-def _url_to_relative_path(base_url: str, file_url: str) -> PurePosixPath:
-    r"""Convert a URL to a relative path based on a base URL.
+def _url_to_relative_path(base_url: str, url: str) -> PurePosixPath | None:
+    r"""Return a validated relative path, or `None` for an out-of-scope or unsafe path.
 
-    Decode URL paths before computing the relative path. Both URLs must share
-    a scheme and host, and the file path must lie under the base path.
+    Both URLs must share a scheme and authority, and the decoded path must lie
+    under the base path without traversing parents.
+
+    Examples:
+        ```pycon
+        >>> base = "https://example.com/data/"
+        >>> _url_to_relative_path(base, f"{base}nested/run%201.csv?download=1")
+        PurePosixPath('nested/run 1.csv')
+        >>> _url_to_relative_path(base, "https://example.com/other/file.csv") is None
+        True
+
+        ```
     """
     base = urlparse(base_url)
-    file = urlparse(file_url)
+    target = urlparse(url)
 
-    if (base.scheme != file.scheme) or (base.netloc != file.netloc):
-        raise ValueError(f"URL {file_url!r} is not under base URL {base_url!r}.")
+    if (base.scheme, base.netloc) != (target.scheme, target.netloc):
+        return None
 
     base_path = PurePosixPath(unquote(base.path))
-    file_path = PurePosixPath(unquote(file.path))
-    return file_path.relative_to(base_path)
+    target_path = PurePosixPath(unquote(target.path))
+    if not target_path.is_relative_to(base_path):
+        return None
+
+    path = target_path.relative_to(base_path)
+    name = path.as_posix()
+    if ".." in path.parts or "\\" in name or "\x00" in name:
+        return None
+    return path
 
 
 class _LinkParser(HTMLParser):
     r"""Parse links from an HTML page."""
 
-    def __init__(self) -> None:
+    def __init__(self, html: str, /) -> None:
         super().__init__()
         self.links: list[str] = []
+        self.feed(html)
 
     def handle_starttag(self, tag: str, attrs: list[tuple[str, str | None]]) -> None:
         if tag == "a":
@@ -259,46 +255,32 @@ class _LinkParser(HTMLParser):
                     self.links.append(value)
 
 
-def _yield_suburls(url: str, /, *, client: Client) -> Iterator[str]:
-    r"""Recursively yield file URLs from linked directory listings using httpx."""
-    response = client.get(url)
-    response.raise_for_status()
+def _iter_listing_links(url: str, /, *, client: Client) -> Iterator[str]:
+    r"""Fetch a directory listing and resolve its links."""
+    response = client.get(url).raise_for_status()
+    return (urljoin(url, link) for link in _LinkParser(response.text).links)
 
-    parser = _LinkParser()
-    parser.feed(response.text)
 
-    for link in parser.links:
-        if link == "../":
+def _yield_files(url: str, /, *, client: Client) -> Iterator[tuple[str, PurePosixPath]]:
+    r"""Yield file URLs and relative paths from directory listings under the given URL."""
+    root_path = PurePosixPath(".")
+    visited = {root_path}
+
+    pending = deque(_iter_listing_links(url, client=client))
+
+    while pending:
+        href = pending.popleft()
+        path = _url_to_relative_path(url, href)
+
+        if path != root_path and not urlsplit(href).path.endswith("/"):
+            if path is None:
+                raise ValueError(f"URL {href!r} has no safe path relative to {url!r}.")
+
+            yield href, path
             continue
-        if link.endswith("/"):  # Recursion
-            yield from _yield_suburls(urljoin(url, link), client=client)
-        else:
-            yield urljoin(url, link)
 
+        if path is None or path in visited:
+            continue
 
-def _fetch_bytes(
-    client: Client,
-    url: str,
-    *,
-    chunk_size: int = _DEFAULT_CHUNK_SIZE,
-    **request_options: Any,
-) -> bytes:
-    r"""Download a URL and return its content as bytes using httpx."""
-    with client.stream("GET", url, **request_options) as response:
-        response.raise_for_status()
-        return b"".join(response.iter_bytes(chunk_size=chunk_size))
-
-
-def _sanitize_zip_path(filepath: FilePath, /) -> PurePosixPath:
-    r"""Sanitize a file path for inclusion in a zip archive."""
-    path = PurePosixPath(filepath)
-
-    if "\x00" in str(path):
-        raise ValueError(f"Null byte in zip path: {path!r}")
-    if "\\" in str(path):
-        raise ValueError(f"Backslashes are not allowed in zip paths: {path!r}")
-    if path.is_absolute():
-        raise ValueError(f"Absolute paths are not allowed in zip files: {path!r}")
-    if any(part in {"", ".", ".."} for part in path.parts):
-        raise ValueError(f"Unsafe path segments in zip path: {path!r}")
-    return path
+        visited.add(path)
+        pending.extend(_iter_listing_links(href, client=client))
