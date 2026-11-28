@@ -17,7 +17,6 @@ depends_on = [
     "tsdm.linalg",
     "tsdm.logutils",
     "tsdm.losses",
-    "tsdm.pretrained",
     "tsdm.random",
     "tsdm.tasks",
     "tsdm.timeseries",
@@ -80,20 +79,6 @@ depends_on = [
 [[modules]]
 path = "tsdm.losses"
 depends_on = []
-
-[[modules]]
-path = "tsdm.pretrained"
-depends_on = [
-    "tsdm.encoders",
-    "tsdm.types",
-]
-
-[[modules]]
-path = "tsdm.pprint"
-depends_on = [
-    "tsdm.types",
-]
-utility = true
 
 [[modules]]
 path = "tsdm.random"
