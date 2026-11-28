@@ -31,7 +31,7 @@ def test_base_logger() -> None:
     writer = SummaryWriter(RESULT_DIR)
     cb = tsdm.logutils.MetricsCallback(metrics, writer=writer)
     assert cb.required_kwargs == {"targets", "predictions"}
-    logger.add_callback("batch", cb)
+    logger.add_callbacks("batch", [cb])
     # run callbacks
     y = torch.randn(10, 3)
     y_pred = torch.randn(10, 3)
@@ -43,16 +43,17 @@ def test_default_logger() -> None:
     r"""Test the DefaultLogger class."""
     # initialize logger
     logger = DefaultLogger(
-        log_dir=RESULT_DIR / "logs",
-        results_dir=RESULT_DIR / "results",
-        checkpoint_dir=RESULT_DIR / "checkpoints",
+        RESULT_DIR,
+        logs="logs",
+        results="results",
+        checkpoints="checkpoints",
     )
 
     assert isinstance(logger, BaseLogger)
 
     logger["batch"].callback(1)
     logger["epoch"].callback(1)
-    logger["results"].callback(1)
+    logger["result"].callback(1)
     print(logger)
 
 

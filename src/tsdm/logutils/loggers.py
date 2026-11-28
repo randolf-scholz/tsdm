@@ -19,7 +19,7 @@ Example:
 
 
     logger = BaseLogger()
-    logger.add_callback("batch", WrapCallback(log_loss))
+    logger.add_callbacks("batch", [WrapCallback(log_loss)])
     logger.log_batch_end(1, loss=0.5)
     ```
 """
@@ -33,10 +33,11 @@ __all__ = [
 ]
 
 import logging
+import os
 from abc import abstractmethod
-from collections import defaultdict
-from collections.abc import Callable, Iterator, Mapping
-from dataclasses import KW_ONLY, dataclass, field
+from collections.abc import Callable, Iterable, Iterator, Mapping, Sequence
+from dataclasses import KW_ONLY, InitVar, dataclass, field
+from pathlib import Path
 from typing import Any, ClassVar, Protocol
 
 import polars as pl
@@ -47,7 +48,6 @@ from torch.optim.lr_scheduler import LRScheduler
 from torch.utils.data import DataLoader
 from torch.utils.tensorboard.writer import SummaryWriter
 
-from tsdm.constants import UNDEFINED
 from tsdm.types import JSON, FilePath
 from tsdm.utils.pprint import Identifier, pretty_repr, repr_object
 
@@ -86,10 +86,23 @@ class BaseLogger(Mapping[str, CallbackList]):
     LOGGER: ClassVar[logging.Logger] = logging.getLogger(f"{__name__}.{__qualname__}")
     r"""Diagnostic logger for this class."""
 
-    callbacks: dict[str, CallbackList] = field(
-        default_factory=lambda: defaultdict(CallbackList)
-    )
-    r"""Callback lists indexed by event key, such as `batch`, `epoch`, or `result`."""
+    _: KW_ONLY
+
+    # Note: default_factory needed for superclasses that to no use this classes init.
+    callbacks: dict[str, CallbackList] = field(default_factory=dict)
+
+    def __init__(
+        self,
+        callbacks: Mapping[str, Sequence[Callback]]
+        | Iterable[tuple[str, Sequence[Callback]]] = (),
+        /,
+        **kwargs: Sequence[Callback],
+    ) -> None:
+        self.callbacks = {}
+        for k, v in dict(callbacks).items():
+            self.callbacks.setdefault(k, CallbackList()).extend(v)
+        for k, v in kwargs.items():
+            self.callbacks.setdefault(k, CallbackList()).extend(v)
 
     def __repr__(self) -> str:
         r"""Display the callback groups as a mapping."""
@@ -104,57 +117,72 @@ class BaseLogger(Mapping[str, CallbackList]):
     def __getitem__(self, key: str, /) -> CallbackList:
         return self.callbacks[key]
 
-    def add_callback(self, key: str, callback: Callback) -> None:
-        r"""Append a callback to the group identified by `key`."""
-        self.callbacks[key].append(callback)
-
-    def log_epoch_end(self, step: int, /, **state_dict: Any) -> None:
-        r"""Log the end of an epoch."""
-        self["epoch"].callback(step, **state_dict)
+    def add_callbacks(self, key: str, callbacks: Iterable[Callback]) -> None:
+        r"""Extend the group identified by `key`, creating it if absent."""
+        self.callbacks.setdefault(key, CallbackList()).extend(callbacks)
 
     def log_batch_end(self, step: int, /, **state_dict: Any) -> None:
-        r"""Log the end of a batch."""
+        r"""Log the end of a batch.
+
+        Raises:
+            KeyError: If the `batch` group is absent.
+        """
         self["batch"].callback(step, **state_dict)
 
+    def log_epoch_end(self, step: int, /, **state_dict: Any) -> None:
+        r"""Log the end of an epoch.
+
+        Raises:
+            KeyError: If the `epoch` group is absent.
+        """
+        self["epoch"].callback(step, **state_dict)
+
     def log_results(self, step: int, /, **state_dict: Any) -> None:
-        r"""Log the results of the experiment."""
+        r"""Log the results of the experiment.
+
+        Raises:
+            KeyError: If the `result` group is absent.
+        """
         self["result"].callback(step, **state_dict)
 
 
 @pretty_repr
 @dataclass(slots=True)
 class DefaultLogger(BaseLogger):
-    r"""Register batch, epoch, and result callbacks for the supplied objects."""
+    r"""Register batch, epoch, and result callbacks for the supplied objects.
+
+    The default callbacks write TensorBoard events, history CSVs, and YAML
+    result reports to the writer's directory. Checkpoints go in `checkpoint_dir`.
+    The `log_dir` and `results_dir` attributes are available for caller-managed
+    output. Relative `logs`, `results`, and `checkpoints` paths are interpreted
+    under `run_dir`. Absolute paths are used as supplied.
+    """
+
+    writer_or_path: InitVar[SummaryWriter | FilePath]
+    r"""Existing TensorBoard writer or directory in which to create one."""
 
     _: KW_ONLY
 
-    log_dir: FilePath
-    r"""Path to the logging directory."""
-    results_dir: FilePath
-    r"""Path to the results directory."""
-    checkpoint_dir: FilePath
+    logs: InitVar[FilePath] = "logs"
+    r"""Path used to derive `log_dir` for caller-managed logs."""
+    results: InitVar[FilePath] = "results"
+    r"""Path used to derive `results_dir` for caller-managed results."""
+    checkpoints: InitVar[FilePath] = "checkpoints"
     r"""Path to the checkpoint directory."""
 
     # Optional Arguments
     checkpoint_frequency: int = 1
     r"""Positive number of epoch steps between checkpoints."""
-
     config: JSON | None = None
     r"""Configuration of the experiment."""
     dataloaders: dict[str, DataLoader] | None = None
     r"""Dataloaders used for evaluation."""
     kernel: Tensor | None = None
     r"""Kernel used for the model."""
-    history: pl.DataFrame | None = field(default=None, init=False)
-    r"""Raw history owned and constructed by the evaluation callback, when present."""
-    best_history: pl.DataFrame | None = field(default=None, init=False)
-    r"""Winning-row history owned by the optional best-epoch callback."""
     selection_column: str | None = None
     r"""Enable best-epoch tracking for this score column when supplied."""
     selection_window: int = 1
     r"""Number of evaluations used to smooth the selection column."""
-    best_epoch: BestEpochTracker | None = field(default=None, init=False)
-    r"""Optional best-epoch callback, constructed after the evaluation callback."""
     hparam_dict: dict[str, Any] | None = None
     r"""Hyperparameters used for the experiment."""
     lr_scheduler: LRScheduler | None = None
@@ -169,31 +197,58 @@ class DefaultLogger(BaseLogger):
     r"""Function called as `predict_fn(model, batch)` to return targets and predictions."""
     checkpointable_objects: dict[str, Any] | None = None
     r"""Objects to be checkpointed."""
-    # derived from other arguments
-    writer: SummaryWriter = UNDEFINED
-    r"""TensorBoard writer; created from `log_dir` when not supplied."""
 
-    def __post_init__(self) -> None:
+    # derived from other arguments
+    writer: SummaryWriter = field(init=False)
+    r"""Supplied TensorBoard writer or a new writer created from `writer_or_path`."""
+    run_dir: Path = field(init=False)
+    r"""Absolute path to the TensorBoard writer's directory."""
+    log_dir: Path = field(init=False)
+    r"""Absolute path for caller-managed logs."""
+    checkpoint_dir: Path = field(init=False)
+    r"""Path to the checkpoint directory."""
+    results_dir: Path = field(init=False)
+    r"""Absolute path for caller-managed results."""
+
+    history: pl.DataFrame | None = field(init=False, default=None)
+    r"""Raw history owned and constructed by the evaluation callback, when present."""
+    best_history: pl.DataFrame | None = field(init=False, default=None)
+    r"""Winning-row history owned by the optional best-epoch callback."""
+    best_epoch: BestEpochTracker | None = field(init=False, default=None)
+    r"""Optional best-epoch callback, constructed after the evaluation callback."""
+
+    def __post_init__(
+        self,
+        writer_or_path: SummaryWriter | FilePath,
+        logs: FilePath,
+        results: FilePath,
+        checkpoints: FilePath,
+    ) -> None:
         r"""Initialize the writer, evaluation history, and default callback groups."""
         self.writer = (
-            SummaryWriter(log_dir=self.log_dir)
-            if self.writer is UNDEFINED
-            else self.writer
+            writer_or_path
+            if isinstance(writer_or_path, SummaryWriter)
+            else SummaryWriter(log_dir=os.fspath(writer_or_path))
         )
+        self.run_dir = Path(self.writer.log_dir).absolute()
+        self.log_dir = self.run_dir / logs
+        self.checkpoint_dir = self.run_dir / checkpoints
+        self.results_dir = self.run_dir / results
 
         # add default objects to checkpointable objects
-        objects: dict[str, Any] = {}
-        for key in ("config", "model", "optimizer", "lr_scheduler"):
-            if (val := getattr(self, key)) is not None:
-                objects[key] = val
+        objects: dict[str, Any] = {
+            key: val
+            for key in ("config", "model", "optimizer", "lr_scheduler")
+            if (val := getattr(self, key)) is not None
+        }
 
         if self.checkpointable_objects is not None and objects:
             self.checkpointable_objects = objects | dict(self.checkpointable_objects)
 
         # set default callbacks
-        self.callbacks["batch"].extend(self.make_default_batch_callbacks())
-        self.callbacks["epoch"].extend(self.make_default_epoch_callbacks())
-        self.callbacks["result"].extend(self.make_default_result_callbacks())
+        self.add_callbacks("batch", self.make_default_batch_callbacks())
+        self.add_callbacks("epoch", self.make_default_epoch_callbacks())
+        self.add_callbacks("result", self.make_default_result_callbacks())
 
     def log_results(self, step: int, /, **state_dict: Any) -> None:
         r"""Process pending evaluations before logging the experiment's results.

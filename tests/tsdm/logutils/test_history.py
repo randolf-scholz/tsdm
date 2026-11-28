@@ -474,14 +474,11 @@ def test_callback_frequencies_and_final_reporting(
 ) -> None:
     model = nn.Linear(1, 1, bias=False)
     logger = DefaultLogger(
-        log_dir=tmp_path,
-        results_dir=tmp_path,
-        checkpoint_dir=tmp_path,
+        tmp_path,
         model=model,
         predict_fn=predict,
         dataloaders=dict.fromkeys(scores(0), make_loader()),
         metrics={"loss": mse, "error": mae},
-        writer=writers(tmp_path),
         selection_column="holdout/loss",
         selection_window=3,
         hparam_dict={"lr": 0.1},
@@ -644,14 +641,11 @@ def test_default_logger_optional_tracking(
 ) -> None:
     loader = make_loader()
     logger = DefaultLogger(
-        log_dir=tmp_path,
-        results_dir=tmp_path,
-        checkpoint_dir=tmp_path,
+        tmp_path,
         model=nn.Identity(),
         predict_fn=predict,
         dataloaders={"holdout": loader, "test": loader},
         metrics={"mse": mse},
-        writer=writers(tmp_path),
         selection_column="holdout/mse" if track else None,
         hparam_dict={"lr": 0.1},
     )
