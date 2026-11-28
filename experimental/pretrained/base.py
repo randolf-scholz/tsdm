@@ -41,6 +41,7 @@ import json
 import logging
 import pickle
 import shutil
+import subprocess
 import sys
 import warnings
 import webbrowser
@@ -61,6 +62,7 @@ from typing import (
     _ProtocolMeta as ProtocolMeta,
     cast,
 )
+from urllib.parse import urlparse
 from zipfile import BadZipFile, ZipFile
 
 import torch
@@ -74,9 +76,9 @@ from tqdm.asyncio import tqdm
 from tsdm import config
 from tsdm.encoders import Encoder
 from tsdm.types import FilePath, FileStream
-from tsdm.utils import LazyDict
+from tsdm.utils import LazyDict, timer
 from tsdm.utils.pprint import repr_object
-from tsdm.utils.remote import import_from_url
+from tsdm.utils.remote import _DEFAULT_TIMEOUT_SECONDS, download
 
 
 class PreTrainedMetaClass(ProtocolMeta):
@@ -563,3 +565,102 @@ def is_zipfile(path: FilePath, /) -> bool:
             return True
     except BadZipFile, IsADirectoryError:
         return False
+
+
+def download_from_kaggle(
+    url: str,
+    fname: FilePath,
+    /,
+    timeout: float | None = _DEFAULT_TIMEOUT_SECONDS,
+    **kaggle_options: Any,
+) -> None:
+    r"""Import a dataset from Kaggle.
+
+    Raises:
+        TimeoutError: If the download exceeds `timeout` seconds.
+    """
+    # check that kaggle is installed
+    if not shutil.which("kaggle"):
+        raise RuntimeError("Kaggle CLI is not installed!")
+
+    # check that the URL is a Kaggle URL
+    parsed_url = urlparse(url)
+    if not parsed_url.netloc == "www.kaggle.com":
+        raise ValueError(f"{url=} is not a Kaggle URL!")
+
+    # construct the path
+    path = Path(fname)
+    target_directory = path.parent
+    if not target_directory.exists():
+        target_directory.mkdir(parents=True, exist_ok=True)
+
+    # download the dataset
+    kaggle_name = Path(urlparse(url).path).name
+    kaggle_opts = [
+        item for k, v in kaggle_options.items() for item in (f"--{k}", str(v))
+    ]
+    with timer(timeout=timeout):
+        subprocess.run(
+            [  # ruff: ignore[S607]
+                "kaggle",
+                "competitions",
+                "download",
+                "-p",
+                str(target_directory),
+                "-c",
+                kaggle_name,
+                *kaggle_opts,
+            ],
+            check=True,
+        )
+
+
+def download_from_github(url: str, fname: FilePath, /, **svn_options: Any) -> None:
+    r"""Import a file from GitHub."""
+    # check that svn is installed
+    if not shutil.which("svn"):
+        raise RuntimeError("Subversion (svn) is not installed!")
+
+    # check that the URL is a GitHub URL
+    parsed_url = urlparse(url)
+    if not parsed_url.netloc == "github.com":
+        raise ValueError(f"{url=} is not a GitHub URL!")
+
+    # construct the path
+    path = Path(fname)
+    target_directory = path.parent
+    if not target_directory.exists():
+        target_directory.mkdir(parents=True, exist_ok=True)
+
+    # download the file
+    svn_url = url.replace("tree/main", "trunk")
+    svn_opts = [item for k, v in svn_options.items() for item in (f"--{k}", str(v))]
+    subprocess.run(
+        [
+            "/usr/bin/svn",
+            "export",
+            "--force",
+            svn_url,
+            str(target_directory),
+            *svn_opts,
+        ],
+        check=True,
+    )
+
+
+def import_from_url(
+    url: str, fname: FilePath | None = None, /, *args: Any, **kwargs: Any
+) -> None:
+    r"""Wrap download so that it works with Kaggle and GitHub."""
+    parsed_url = urlparse(url)
+    path = Path(url.rsplit("/", maxsplit=1)[-1] if fname is None else fname)
+    logger = logging.getLogger(__name__)
+    logger.info("Downloading %s to %s", url, path)
+
+    match parsed_url.netloc:
+        case "www.kaggle.com":
+            download_from_kaggle(url, path, **kwargs)
+        case "github.com":
+            download_from_github(url, path, **kwargs)
+        case _:  # default parsing, including for UCI dataset
+            download(url, path, *args, **kwargs)

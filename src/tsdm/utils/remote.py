@@ -4,15 +4,9 @@ __all__ = [
     # Functions
     "download",
     "download_directory_to_zip",
-    "download_from_github",
-    "download_from_kaggle",
-    "import_from_url",
 ]
 
 import io
-import logging
-import shutil
-import subprocess
 from collections.abc import Iterator, Mapping
 from concurrent.futures import ThreadPoolExecutor, as_completed
 from contextlib import AbstractContextManager, nullcontext
@@ -29,8 +23,6 @@ from tqdm.auto import tqdm
 
 from tsdm.types.aliases import FilePath, FileStream
 from tsdm.validation import validate_file_hash
-
-from .timer import timer
 
 _DEFAULT_CHUNK_SIZE = 1024 * 1024
 r"""Default chunk size for downloads (1 MiB)."""
@@ -109,87 +101,6 @@ def download_directory_to_zip(
                 f.write(data)
 
 
-def download_from_kaggle(
-    url: str,
-    fname: FilePath,
-    /,
-    timeout: float | None = _DEFAULT_TIMEOUT_SECONDS,
-    **kaggle_options: Any,
-) -> None:
-    r"""Import a dataset from Kaggle.
-
-    Raises:
-        TimeoutError: If the download exceeds `timeout` seconds.
-    """
-    # check that kaggle is installed
-    if not shutil.which("kaggle"):
-        raise RuntimeError("Kaggle CLI is not installed!")
-
-    # check that the URL is a Kaggle URL
-    parsed_url = urlparse(url)
-    if not parsed_url.netloc == "www.kaggle.com":
-        raise ValueError(f"{url=} is not a Kaggle URL!")
-
-    # construct the path
-    path = Path(fname)
-    target_directory = path.parent
-    if not target_directory.exists():
-        target_directory.mkdir(parents=True, exist_ok=True)
-
-    # download the dataset
-    kaggle_name = Path(urlparse(url).path).name
-    kaggle_opts = [
-        item for k, v in kaggle_options.items() for item in (f"--{k}", str(v))
-    ]
-    with timer(timeout=timeout):
-        subprocess.run(
-            [  # ruff: ignore[S607]
-                "kaggle",
-                "competitions",
-                "download",
-                "-p",
-                str(target_directory),
-                "-c",
-                kaggle_name,
-                *kaggle_opts,
-            ],
-            check=True,
-        )
-
-
-def download_from_github(url: str, fname: FilePath, /, **svn_options: Any) -> None:
-    r"""Import a file from GitHub."""
-    # check that svn is installed
-    if not shutil.which("svn"):
-        raise RuntimeError("Subversion (svn) is not installed!")
-
-    # check that the URL is a GitHub URL
-    parsed_url = urlparse(url)
-    if not parsed_url.netloc == "github.com":
-        raise ValueError(f"{url=} is not a GitHub URL!")
-
-    # construct the path
-    path = Path(fname)
-    target_directory = path.parent
-    if not target_directory.exists():
-        target_directory.mkdir(parents=True, exist_ok=True)
-
-    # download the file
-    svn_url = url.replace("tree/main", "trunk")
-    svn_opts = [item for k, v in svn_options.items() for item in (f"--{k}", str(v))]
-    subprocess.run(
-        [
-            "/usr/bin/svn",
-            "export",
-            "--force",
-            svn_url,
-            str(target_directory),
-            *svn_opts,
-        ],
-        check=True,
-    )
-
-
 def download(
     url: str,
     fname: FilePath | FileStream | None = None,
@@ -252,24 +163,6 @@ def download(
     # validate the file hash
     if hash_value is not None:
         validate_file_hash(path, hash_value, hash_algorithm=hash_algorithm)
-
-
-def import_from_url(
-    url: str, fname: FilePath | None = None, /, *args: Any, **kwargs: Any
-) -> None:
-    r"""Wrap download so that it works with Kaggle and GitHub."""
-    parsed_url = urlparse(url)
-    path = Path(url.rsplit("/", maxsplit=1)[-1] if fname is None else fname)
-    logger = logging.getLogger(__name__)
-    logger.info("Downloading %s to %s", url, path)
-
-    match parsed_url.netloc:
-        case "www.kaggle.com":
-            download_from_kaggle(url, path, **kwargs)
-        case "github.com":
-            download_from_github(url, path, **kwargs)
-        case _:  # default parsing, including for UCI dataset
-            download(url, path, *args, **kwargs)
 
 
 def _download_io(
