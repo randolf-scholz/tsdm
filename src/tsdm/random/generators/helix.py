@@ -78,14 +78,14 @@ class Helix(BaseIVP_Generator):
         r"""Noise distribution."""
         return multivariate_normal(mean=np.zeros(3), cov=0.1, seed=self.rng)  # type: ignore
 
-    def _get_initial_state_impl(self, *, size: Size = ()) -> NDArray:
+    def _get_initial_state_impl(self, *, size: Size = ()) -> NDArray:  # Float[..., 3]
         p = self.initial_state_dist
         return p.rvs(size=size, random_state=self.rng)
 
-    def _make_observations_impl(self, state: NDArray, /) -> NDArray:
+    def _make_observations_impl(self, state: NDArray, /) -> NDArray:  # Float[..., 3]
         r"""Add observation noise to the solution."""
         p = self.observation_noise_dist
-        return state + p.rvs(size=state.shape, random_state=self.rng)
+        return state + p.rvs(size=state.shape[:-1], random_state=self.rng)
 
     def system(self, t: ArrayLike, state: ArrayLike) -> NDArray:
         r"""System function."""

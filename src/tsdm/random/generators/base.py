@@ -34,11 +34,10 @@ from enum import StrEnum
 from typing import Any, Literal, Protocol, final, runtime_checkable
 
 import numpy as np
-from numpy.random import Generator
+from numpy.random import Generator, default_rng
 from numpy.typing import ArrayLike, NDArray
 from scipy.integrate import solve_ivp as scipy_solve_ivp
 
-from tsdm.constants import RNG
 from tsdm.random.distributions import TimeSeriesRV
 from tsdm.utils import pretty_repr
 
@@ -232,8 +231,11 @@ class IVP_Generator[T: ArrayLike](TimeSeriesRV[T], Protocol):  # +T
 class BaseIVP_Generator(IVP_Generator[NDArray]):
     r"""Base class for IVP generators using NumPy arrays."""
 
-    rng: Generator = RNG
+    rng: Generator
     r"""Internal random number generator."""
+
+    def __init__(self, *, rng: Generator | int | None = None) -> None:
+        self.rng = default_rng(rng)
 
     @property
     def ivp_solver(self) -> IVP_Solver[NDArray]:
@@ -270,13 +272,7 @@ class BaseIVP_Generator(IVP_Generator[NDArray]):
     # endregion implementation ---------------------------------------------------------
     def set_rng(self, random_state: int | Generator | None, /) -> None:
         r"""Set the internal random number generator of the IVP_Generator."""
-        match random_state:
-            case (None | int()) as seed:
-                self.rng = np.random.default_rng(seed)
-            case Generator() as generator:
-                self.rng = generator
-            case _:
-                raise TypeError(f"Unsupported {type(random_state)=}")
+        self.rng = default_rng(random_state)
 
     @final
     def get_initial_state(self, size: Size = ()) -> NDArray:

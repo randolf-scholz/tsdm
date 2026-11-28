@@ -16,6 +16,7 @@ from tsdm.random.generators import (
     BouncingBall,
     DampedPendulum,
     DampedPendulumXY,
+    DuffingOscillator,
     LotkaVolterra,
 )
 
@@ -165,3 +166,30 @@ def test_sir_model() -> None:
 
     # save plot
     fig.savefig(RESULT_DIR / "sir_model.png")
+
+
+def test_duffing_oscillator() -> None:
+    r"""Plot a damped, periodically driven Duffing oscillator."""
+    seed = 0
+    t = np.linspace(0, 20, 256)
+    y = DuffingOscillator(delta=0.2, gamma=0.3).rvs(t, random_state=seed)
+    x, v = y.T
+
+    ax0: Axes
+    ax1: Axes
+    fig, [[ax0, ax1]] = plt.subplots(
+        ncols=2, figsize=(12, 6), constrained_layout=True, squeeze=False
+    )
+    ax0.plot(t, x, ".", label="Position")
+    ax0.plot(t, v, ".", label="Velocity")
+    ax0.set_xlabel("Time")
+    ax0.set_title("Time Series Plot")
+    ax0.legend()
+    ax1.plot(x, v, ".")
+    ax1.set_xlabel("Position")
+    ax1.set_ylabel("Velocity")
+    ax1.set_title("Phase Plot")
+    fig.suptitle(f"Duffing Oscillator (generated {datetime.now()})")
+
+    fig.savefig(RESULT_DIR / "duffing_oscillator.png")
+    plt.close(fig)

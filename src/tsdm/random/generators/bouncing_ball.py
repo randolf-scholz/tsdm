@@ -60,7 +60,13 @@ class BouncingBall(BaseIVP_Generator):
         # cf. https://docs.scipy.org/doc/scipy/reference/generated/scipy.stats.truncnorm.html
         lower = (self.x_min - x) / self.y_noise
         upper = (self.x_max - x) / self.y_noise
-        y = truncnorm.rvs(lower, upper, loc=x, scale=self.y_noise)
+        y = truncnorm.rvs(
+            lower,
+            upper,
+            loc=x,
+            scale=self.y_noise,
+            random_state=self.rng,
+        )
         return np.asarray(y)
 
     def _solve_ivp_impl(self, t: ArrayLike, *, y0: ArrayLike) -> NDArray:
