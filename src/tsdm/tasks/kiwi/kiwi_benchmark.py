@@ -12,12 +12,13 @@ from functools import cached_property
 from random import Random
 from typing import Any, Literal, NamedTuple
 
+import numpy as np
 import torch
 from pandas import DataFrame, MultiIndex
 from torch import Tensor, nan as NAN
 from torch.nn.utils.rnn import pad_sequence
 
-from tsdm.constants import EMPTY_MAP, RNG
+from tsdm.constants import EMPTY_MAP
 from tsdm.encoders import (
     BoundaryEncoder,
     BoxCoxEncoder,
@@ -349,7 +350,7 @@ class KiwiBenchmark(
         stride = sampler_kwargs.pop("stride")
         early_stop = sampler_kwargs.pop("early_stop")
         shuffle = sampler_kwargs.pop("shuffle")
-        rng = sampler_kwargs.pop("rng", RNG)
+        rng = sampler_kwargs.pop("rng", np.random.default_rng())
 
         if sampler_kwargs:
             raise ValueError(f"Unknown sampler_kwargs: {sampler_kwargs}")
