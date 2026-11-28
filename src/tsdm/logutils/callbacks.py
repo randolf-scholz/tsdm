@@ -78,7 +78,6 @@ from torch.utils.data import DataLoader
 from torch.utils.tensorboard.writer import SummaryWriter
 from tqdm.auto import tqdm
 
-from tsdm.constants import EMPTY_MAP
 from tsdm.types import JSON, FilePath
 from tsdm.utils.pprint import Identifier, pretty_repr, repr_object
 
@@ -955,8 +954,8 @@ class PlotCallback(BaseCallback):
 
     _: KW_ONLY
 
-    plot_kwargs: Mapping[str, Any] = EMPTY_MAP
-    rasterization_options: Mapping[str, Any] = EMPTY_MAP
+    plot_kwargs: Mapping[str, Any] = frozendict()
+    rasterization_options: Mapping[str, Any] = frozendict()
 
     writer: SummaryWriter
     identifier: str = "plot"

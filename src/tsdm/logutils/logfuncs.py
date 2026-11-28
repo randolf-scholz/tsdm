@@ -34,7 +34,6 @@ from torch.optim import Optimizer
 from torch.optim.lr_scheduler import LRScheduler as TorchLRScheduler
 from torch.utils.tensorboard.writer import SummaryWriter
 
-from tsdm.constants import EMPTY_MAP
 from tsdm.linalg import (
     col_corr,
     erank,
@@ -472,7 +471,7 @@ def log_plot(
     /,
     fig: Figure,
     *,
-    rasterization_options: Mapping[str, Any] = EMPTY_MAP,
+    rasterization_options: Mapping[str, Any] = frozendict(),
     identifier: str = "forecastplot",
 ) -> None:
     r"""Rasterize an existing Matplotlib figure and log it to TensorBoard.

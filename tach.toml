@@ -35,11 +35,6 @@ depends_on = []
 utility = true
 
 [[modules]]
-path = "tsdm.constants"
-depends_on = []
-utility = true
-
-[[modules]]
 path = "tsdm.datasets"
 depends_on = [
     "tsdm.backend",

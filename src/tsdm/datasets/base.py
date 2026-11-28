@@ -42,7 +42,6 @@ import polars as pl
 from tqdm.auto import tqdm
 
 from tsdm import config
-from tsdm.constants import EMPTY_MAP
 from tsdm.types.aliases import FilePath, FileStream
 from tsdm.utils import (
     LazyDict,
@@ -218,19 +217,18 @@ class BaseDataset[Key: str, T](Mapping[Key, T], metaclass=DatasetMeta):  # Key, 
     r"""READ-ONLY: The names of the tables that make up the dataset."""
 
     # optional attributes
-    # TODO: Use frozendict with python 3.15
     # Note: Bug in pyright means subclasses need to annotate these https://github.com/microsoft/pyright/issues/6513
-    rawdata_hashes: Mapping[str, str | None] = EMPTY_MAP
+    rawdata_hashes: Mapping[str, str | None] = frozendict()
     r"""READ-ONLY: Optional hashes of the raw dataset files."""
-    rawdata_schemas: Mapping[str, Mapping[str, Any]] = EMPTY_MAP
+    rawdata_schemas: Mapping[str, Mapping[str, Any]] = frozendict()
     r"""READ-ONLY: Schemas for the raw dataset tables."""
-    rawdata_shapes: Mapping[str, tuple[int, ...]] = EMPTY_MAP
+    rawdata_shapes: Mapping[str, tuple[int, ...]] = frozendict()
     r"""READ-ONLY: Shapes for the raw dataset tables."""
-    dataset_hashes: Mapping[Key, str | None] = EMPTY_MAP
+    dataset_hashes: Mapping[Key, str | None] = frozendict()
     r"""READ-ONLY: Hashes of the cleaned dataset files."""
-    table_schemas: Mapping[Key, Mapping[str, Any]] = EMPTY_MAP
+    table_schemas: Mapping[Key, Mapping[str, Any]] = frozendict()
     r"""READ-ONLY: Schemas of the in-memory cleaned dataset tables."""
-    table_shapes: Mapping[Key, tuple[int, ...]] = EMPTY_MAP
+    table_shapes: Mapping[Key, tuple[int, ...]] = frozendict()
     r"""READ-ONLY: Shapes of the in-memory cleaned dataset tables."""
     # endregion instance attributes ----------------------------------------------------
 
@@ -652,7 +650,7 @@ class BaseDataset[Key: str, T](Mapping[Key, T], metaclass=DatasetMeta):  # Key, 
             self.LOGGER.info("Serialized table <%s> in %s", key, t.value)
 
         # Validate the cleaned table
-        if validate and self.dataset_hashes is not EMPTY_MAP:
+        if validate and self.dataset_hashes:
             self.validate_dataset(key)
 
     # endregion cleaning mechanism -----------------------------------------------------
@@ -738,7 +736,7 @@ class BaseDataset[Key: str, T](Mapping[Key, T], metaclass=DatasetMeta):  # Key, 
             self.clean(key, force=force, validate=validate)
 
         # Validate file if hash is provided.
-        if validate and self.dataset_hashes is not EMPTY_MAP:
+        if validate and self.dataset_hashes:
             self.validate_dataset(key)
 
         # Load the table, make sure to use the cached version if it exists.

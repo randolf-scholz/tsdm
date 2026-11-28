@@ -13,7 +13,6 @@ from typing import Any, cast, overload
 
 from numpy.random import Generator, default_rng
 
-from tsdm.constants import EMPTY_MAP
 from tsdm.types import IndexableDataset, MapDataset, SupportsGetItem
 from tsdm.utils import pretty_repr
 
@@ -58,7 +57,7 @@ class HierarchicalSampler[K, K2](BaseSampler[tuple[K, K2]]):
 
     data: MapDataset[K, Dataset[K2]]
     r"""Mapping of outer keys to the datasets being sampled."""
-    subsamplers: Mapping[K, Sampler[K2]] = EMPTY_MAP
+    subsamplers: Mapping[K, Sampler[K2]] = frozendict()
     r"""Sampler assigned to each nested dataset."""
 
     _: KW_ONLY

@@ -31,8 +31,6 @@ from scipy.stats import mode
 from torch import Tensor
 from torch.linalg import eigvals
 
-from .constants import EMPTY_MAP
-
 type Location = Literal[
     "upper right",
     "upper left",
@@ -194,13 +192,13 @@ def shared_grid_plot(
     /,
     *,
     plot_func: Callable[..., None],
-    plot_kwargs: Mapping[str, Any] = EMPTY_MAP,
+    plot_kwargs: Mapping[str, Any] = frozendict(),
     titles: list[str] | None = None,
     row_headers: list[str] | None = None,
     col_headers: list[str] | None = None,
     xlabels: list[str] | None = None,
     ylabels: list[str] | None = None,
-    subplots_kwargs: Mapping[str, Any] = EMPTY_MAP,
+    subplots_kwargs: Mapping[str, Any] = frozendict(),
     # FIXME: https://github.com/numpy/numpy/issues/24738
 ) -> tuple[Figure, NDArray]:
     r"""Create a grid of plots with shared axes and optional row and column headers.
@@ -304,9 +302,9 @@ def plot_spectrum(
     /,
     *,
     style: str = "ggplot",
-    axis_kwargs: Mapping[str, Any] = EMPTY_MAP,
-    figure_kwargs: Mapping[str, Any] = EMPTY_MAP,
-    scatter_kwargs: Mapping[str, Any] = EMPTY_MAP,
+    axis_kwargs: Mapping[str, Any] = frozendict(),
+    figure_kwargs: Mapping[str, Any] = frozendict(),
+    scatter_kwargs: Mapping[str, Any] = frozendict(),
 ) -> Figure:
     r"""Plot a square matrix's eigenvalues in the complex plane.
 

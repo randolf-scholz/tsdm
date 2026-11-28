@@ -9,7 +9,6 @@ from typing import Any, ClassVar
 
 import pandas as pd
 
-from tsdm.constants import EMPTY_MAP
 from tsdm.encoders.base import StaticEncoder
 from tsdm.types.aliases import FilePath
 from tsdm.utils import pretty_repr
@@ -37,8 +36,8 @@ class CSVEncoder(StaticEncoder[pd.DataFrame, Path]):
         self,
         filename_or_generator: FilePath | Callable[[pd.DataFrame], Path],
         *,
-        csv_write_options: Mapping[str, Any] = EMPTY_MAP,
-        csv_read_options: Mapping[str, Any] = EMPTY_MAP,
+        csv_write_options: Mapping[str, Any] = frozendict(),
+        csv_read_options: Mapping[str, Any] = frozendict(),
     ) -> None:
         self.csv_read_options = self.DEFAULT_READ_OPTIONS | dict(csv_read_options)
         self.csv_write_options = self.DEFAULT_WRITE_OPTIONS | dict(csv_write_options)

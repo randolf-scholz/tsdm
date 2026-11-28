@@ -18,7 +18,6 @@ from pandas import DataFrame, MultiIndex
 from torch import Tensor, nan as NAN
 from torch.nn.utils.rnn import pad_sequence
 
-from tsdm.constants import EMPTY_MAP
 from tsdm.encoders import (
     BoundaryEncoder,
     BoxCoxEncoder,
@@ -144,10 +143,10 @@ class KiwiBenchmark(
         *,
         # observation_horizon: str = "2h",
         # forecasting_horizon: str = "1h",
-        fold_kwargs: Mapping[str, Any] = EMPTY_MAP,
-        sampler_kwargs: Mapping[str, Any] = EMPTY_MAP,
-        generator_kwargs: Mapping[str, Any] = EMPTY_MAP,
-        dataloader_kwargs: Mapping[str, Any] = EMPTY_MAP,
+        fold_kwargs: Mapping[str, Any] = frozendict(),
+        sampler_kwargs: Mapping[str, Any] = frozendict(),
+        generator_kwargs: Mapping[str, Any] = frozendict(),
+        dataloader_kwargs: Mapping[str, Any] = frozendict(),
         train_batch_size: int = 32,
         eval_batch_size: int = 128,
     ) -> None:

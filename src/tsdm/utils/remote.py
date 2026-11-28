@@ -27,7 +27,6 @@ from zipfile import ZIP_DEFLATED, ZipFile
 from httpx2 import Client, Response, Timeout
 from tqdm.auto import tqdm
 
-from tsdm.constants import EMPTY_MAP
 from tsdm.types.aliases import FilePath, FileStream
 from tsdm.validation import validate_file_hash
 
@@ -52,17 +51,17 @@ def download_directory_to_zip(
     *,
     # zip options
     add_toplevel_dir: bool = False,
-    zip_options: Mapping[str, Any] = EMPTY_MAP,
+    zip_options: Mapping[str, Any] = frozendict(),
     # concurrency options
     max_workers: int = 8,
     # client options
     username: str | None = None,
     password: str | None = None,
-    headers: Mapping[str, str] = EMPTY_MAP,
+    headers: Mapping[str, str] = frozendict(),
     timeout: Timeout | float | None = _DEFAULT_TIMEOUT,
     # auxiliary request options
     chunk_size: int = _DEFAULT_CHUNK_SIZE,
-    request_options: Mapping[str, Any] = EMPTY_MAP,
+    request_options: Mapping[str, Any] = frozendict(),
 ) -> None:
     r"""Download a directory from a URL to a zip file (concurrent fetch, serial zip write)."""
     zipfile_path = Path(zip_filename)
@@ -198,8 +197,8 @@ def download(
     # request options
     username: str | None = None,
     password: str | None = None,
-    headers: Mapping[str, str] = EMPTY_MAP,
-    request_options: Mapping[str, Any] = EMPTY_MAP,
+    headers: Mapping[str, str] = frozendict(),
+    request_options: Mapping[str, Any] = frozendict(),
     chunk_size: int = _DEFAULT_CHUNK_SIZE,
     # file options
     skip_existing: bool = False,
@@ -281,10 +280,10 @@ def _download_io(
     username: str | None = None,
     password: str | None = None,
     # auxiliary request options
-    headers: Mapping[str, str] = EMPTY_MAP,
+    headers: Mapping[str, str] = frozendict(),
     timeout: Timeout | float | None = _DEFAULT_TIMEOUT,
     chunk_size: int = _DEFAULT_CHUNK_SIZE,
-    request_options: Mapping[str, Any] = EMPTY_MAP,
+    request_options: Mapping[str, Any] = frozendict(),
 ) -> None:
     r"""Download a file from a URL to an IO stream using httpx."""
     request_opts: Mapping[str, Any] = {
