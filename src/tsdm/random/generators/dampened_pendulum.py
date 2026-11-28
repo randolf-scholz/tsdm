@@ -165,7 +165,12 @@ class DampedPendulumXY(DampedPendulum):
         lower = (loc_min - loc) / noise
         upper = (loc_max - loc) / noise
         result = truncnorm.rvs(
-            lower, upper, loc=loc, scale=noise, random_state=self.rng
+            lower,
+            upper,
+            loc=loc,
+            scale=noise,
+            size=loc.shape,
+            random_state=self.rng,
         )
         return np.asarray(result)
 

@@ -65,6 +65,7 @@ class BouncingBall(BaseIVP_Generator):
             upper,
             loc=x,
             scale=self.y_noise,
+            size=x.shape,
             random_state=self.rng,
         )
         return np.asarray(y)

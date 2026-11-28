@@ -29,7 +29,7 @@ __all__ = [
 
 from abc import abstractmethod
 from collections.abc import Callable
-from dataclasses import KW_ONLY, asdict, dataclass
+from dataclasses import KW_ONLY, dataclass, fields
 from enum import StrEnum
 from typing import Any, Literal, Protocol, final, runtime_checkable
 
@@ -148,20 +148,49 @@ class ScipyIVPSolver(FrozenIVPSolver[NDArray]):
 
     def __call__(self, t: ArrayLike, /, *, y0: ArrayLike, **kwargs: Any) -> NDArray:
         r"""Solve the initial value problem."""
-        options = asdict(self)
-        system = options.pop("system")
+        options = {
+            option.name: value
+            for option in fields(self)
+            if option.name != "system"
+            if (value := getattr(self, option.name)) is not None
+        }
         options |= kwargs
-        return solve_ivp(system, t, y0=y0, **options)
+        return solve_ivp(self.system, t, y0=y0, **options)
 
 
+# Float[..., D], Float[$N] -> Float[..., $N, D]
 def solve_ivp(system: ODE, t: ArrayLike, /, *, y0: ArrayLike, **kwargs: Any) -> NDArray:
-    r"""Wrapped version of `scipy.integrate.solve_ivp` that matches the `IVP_Solver` protocol."""
+    r"""Solve an initial value problem independently for each initial state.
+
+    The evaluation grid is shared across all initial states. Floating or complex
+    initial states with shape `(..., d)` yield solutions with shape
+    `(..., len(t), d)` and the same dtype. The solver raises `RuntimeError` if
+    any trajectory ends before the last evaluation time.
+    """
     y0 = np.asarray(y0)
+    if not np.issubdtype(y0.dtype, np.inexact):
+        raise TypeError(
+            f"Initial state must have a floating or complex dtype, got {y0.dtype}."
+        )
+
     t_eval = np.asarray(t)
     t_span = (t_eval.min(), t_eval.max())
-    sol = scipy_solve_ivp(system, t_span=t_span, y0=y0, t_eval=t_eval, **kwargs)
-    # NOTE: output shape: (d, n_timestamps), move time axis to the front
-    return np.moveaxis(sol.y, -1, 0)
+    *batch_shape, dim = y0.shape  # implicitly checks y.ndim ≥ 1
+    [num_steps] = t_eval.shape  # implicitly checks t.ndim == 1
+
+    trajectories: list[NDArray] = []
+    for initial_state in y0.reshape(-1, dim):
+        sol = scipy_solve_ivp(
+            system, t_span=t_span, y0=initial_state, t_eval=t_eval, **kwargs
+        )
+        if np.shape(sol.t) != t_eval.shape:
+            raise RuntimeError(
+                f"Integration did not produce full trajectory."
+                f" expected {num_steps=}, got {len(sol.t)}"
+            )
+        trajectories.append(np.moveaxis(sol.y, -1, 0))
+
+    return np.concatenate(trajectories, axis=0).reshape(*batch_shape, num_steps, dim)
 
 
 @runtime_checkable

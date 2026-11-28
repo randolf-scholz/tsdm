@@ -78,14 +78,22 @@ class Helix(BaseIVP_Generator):
         r"""Noise distribution."""
         return multivariate_normal(mean=np.zeros(3), cov=0.1, seed=self.rng)  # type: ignore
 
-    def _get_initial_state_impl(self, *, size: Size = ()) -> NDArray:  # Float[..., 3]
+    # size=[...] -> Float[..., 3]
+    def _get_initial_state_impl(self, *, size: Size = ()) -> NDArray:
         p = self.initial_state_dist
-        return p.rvs(size=size, random_state=self.rng)
+        size = (size,) if isinstance(size, int) else size
+        # Restore singleton sample axes squeezed by SciPy.
+        return p.rvs(size=size, random_state=self.rng).reshape((*size, 3))
 
-    def _make_observations_impl(self, state: NDArray, /) -> NDArray:  # Float[..., 3]
+    # Float[..., 3] -> Float[..., 3]
+    def _make_observations_impl(self, state: NDArray, /) -> NDArray:
         r"""Add observation noise to the solution."""
         p = self.observation_noise_dist
-        return state + p.rvs(size=state.shape[:-1], random_state=self.rng)
+        noise = p.rvs(size=state.shape[:-1], random_state=self.rng)
+        # Restore singleton sample axes squeezed by scipy.stats.multivariate_normal.rvs.
+        # https://github.com/scipy/scipy/issues/16278
+        # https://github.com/scipy/scipy/issues/7689
+        return state + noise.reshape(state.shape)
 
     def system(self, t: ArrayLike, state: ArrayLike) -> NDArray:
         r"""System function."""

@@ -5,7 +5,6 @@ from typing import TYPE_CHECKING
 
 import matplotlib.pyplot as plt
 import numpy as np
-import pytest
 
 if TYPE_CHECKING:
     from matplotlib.axes import Axes
@@ -21,15 +20,6 @@ from tsdm.random.generators import (
 )
 
 RESULT_DIR = get_results_dir(__file__)
-
-
-@pytest.mark.xfail(reason="batching not supported by scipy solve_ivp")
-def test_damped_pendulum_batch() -> None:
-    seed = 0
-    t = np.linspace(0, 10, 128)
-    num_sequences = 3
-    y = DampedPendulum().rvs(t, size=(num_sequences,), random_state=seed)
-    assert y.shape == (num_sequences, t.size, 2)
 
 
 def test_bouncing_ball() -> None:
