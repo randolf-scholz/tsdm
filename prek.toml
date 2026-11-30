@@ -59,20 +59,6 @@ hooks = [
     { id = "ruff-check", files = "^src/|^tests/" },
 ]
 
-[[repos]]
-repo = "https://github.com/astral-sh/uv-pre-commit"
-rev = "0.13.8"
-hooks = [
-    { id = "uv-lock" },
-    {
-        id = "uv-export",
-        args = ["--no-dev", "--no-hashes", "--frozen", "--output-file=requirements.txt"],
-    },
-    {
-        id = "uv-export",
-        args = ["--no-dev", "--frozen", "--output-file=pylock.toml"],
-    },
-]
 
 [[repos]]
 repo = "local"
