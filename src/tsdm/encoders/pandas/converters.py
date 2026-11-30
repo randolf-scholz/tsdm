@@ -9,9 +9,9 @@ __all__ = [
 ]
 
 from collections.abc import Iterable, Mapping
-from dataclasses import dataclass
+from dataclasses import InitVar, dataclass, field
 from types import EllipsisType
-from typing import Any
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -35,6 +35,8 @@ class FrameAsTensor(FittableEncoder[DataFrame, Tensor]):
         - This encoder requires that the DataFrame is canonically indexed. (i.e. `index = range(len(df))`)
         - This encoder requires that the DataFrame is of a single (numerical) dtype.
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("dtype", "device", "original_schema")
 
     dtype: torch.dtype | None = None
     r"""The default dtype."""
@@ -101,6 +103,15 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
         >>> pd.testing.assert_frame_equal(df, decoded)
         ```
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "schema",
+        "device",
+        "dtypes",
+        "original_index",
+        "original_schema",
+        "target_schema",
+    )
 
     # Attributes (type hints represent post-fit attributes)
     schema: Mapping[str, list[str] | EllipsisType]
@@ -221,7 +232,7 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class FrameDTypeConverter(FittableEncoder[DataFrame, DataFrame]):
     r"""Converts dtypes of a DataFrame.
 
@@ -232,13 +243,18 @@ class FrameDTypeConverter(FittableEncoder[DataFrame, DataFrame]):
           (Ellipsis will be removed during `.fit()`)
     """
 
-    target_dtypes: dict[Any, PandasDTypeArg] = UNDEFINED
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("target_dtypes", "original_schema")
+
+    dtypes: InitVar[PandasDTypeArg | Mapping[Any, PandasDTypeArg]]
+
+    target_dtypes: dict[Any, PandasDTypeArg] = field(init=False)
     r"""The target dtypes."""
-    original_schema: dict[str, Any] = UNDEFINED
+    original_schema: dict[str, Any] = field(init=False, default=UNDEFINED)
     r"""The original dtypes."""
 
-    def __init__(self, dtypes: PandasDTypeArg | Mapping[Any, PandasDTypeArg]) -> None:
-        super().__init__()
+    def __post_init__(
+        self, dtypes: PandasDTypeArg | Mapping[Any, PandasDTypeArg]
+    ) -> None:
         self.target_dtypes = (
             dict(dtypes) if isinstance(dtypes, Mapping) else {...: dtypes}
         )
@@ -299,6 +315,12 @@ class FrameAsDict(FittableEncoder[DataFrame, dict[str, DataFrame]]):
         - Each column must be assigned to exactly one group.
         - The special value `...` (`Ellipsis`) can be used to indicate that all unspecified columns belong to a group.
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "schema",
+        "original_schema",
+        "target_schema",
+    )
 
     # Attributes (type hints represent post-fit attributes)
     schema: dict[str, list[str] | EllipsisType]
