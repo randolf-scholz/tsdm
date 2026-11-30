@@ -2,7 +2,7 @@ r"""Test numerical encoders."""
 
 import logging
 import pickle
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from tempfile import TemporaryFile
 from typing import Any, assert_type
 
@@ -282,7 +282,7 @@ def test_scaler_dataframe[
 
     # check parameters
     params = encoder.params
-    assert isinstance(params, dict)
+    assert isinstance(params, Mapping)
 
     # test pickling
     with TemporaryFile() as f:
