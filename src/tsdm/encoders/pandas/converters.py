@@ -114,11 +114,11 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
     # Attributes (type hints represent post-fit attributes)
     groups: InitVar[Mapping[str, EllipsisType | list[str] | str]]
     r"""The schema for grouping the columns (group_name -> columns)."""
-    dtype: InitVar[
+    dtypes: InitVar[
         Mapping[str | EllipsisType, None | torch.dtype] | (torch.dtype | None)
     ] = None
     r"""The dtype for each group (group_name -> dtype)."""
-    device: InitVar[
+    devices: InitVar[
         Mapping[str | EllipsisType, None | str | torch.device]
         | (torch.device | str | None)
     ] = None
@@ -150,8 +150,8 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
     def __post_init__(
         self,
         groups: Mapping[str, EllipsisType | list[str] | str],
-        dtype: Mapping[str | EllipsisType, torch.dtype | None] | (torch.dtype | None),
-        device: Mapping[str | EllipsisType, torch.device | str | None]
+        dtypes: Mapping[str | EllipsisType, torch.dtype | None] | (torch.dtype | None),
+        devices: Mapping[str | EllipsisType, torch.device | str | None]
         | (torch.device | str | None),
     ) -> None:
         self.target_groups = {  # type: ignore
@@ -159,14 +159,14 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
             for k, v in groups.items()
         }
         self.target_dtypes = (
-            dict(dtype)  # type: ignore
-            if isinstance(dtype, Mapping)
-            else dict.fromkeys(self.target_groups, dtype)
+            dict(dtypes)  # type: ignore
+            if isinstance(dtypes, Mapping)
+            else dict.fromkeys(self.target_groups, dtypes)
         )
         self.target_devices = (
-            dict(device)  # type: ignore
-            if isinstance(device, Mapping)
-            else dict.fromkeys(self.target_groups, device)
+            dict(devices)  # type: ignore
+            if isinstance(devices, Mapping)
+            else dict.fromkeys(self.target_groups, devices)
         )
 
     def fit(self, data: DataFrame, /) -> None:
