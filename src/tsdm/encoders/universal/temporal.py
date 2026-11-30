@@ -85,6 +85,7 @@ class DateTimeEncoder[X: DateTimeArray, Y: FloatArray](FittableEncoder[X, Y]):
         "offset",
         "unit",
         "rounding",
+        "backend",
         "datetime_dtype",
         "timedelta_dtype",
     )
