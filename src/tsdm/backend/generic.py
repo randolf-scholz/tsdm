@@ -197,8 +197,8 @@ def get_broadcast(
         >>> broadcast = get_broadcast(arr.shape, axis=ax)
         >>> m = np.mean(arr, axis=ax)
         >>> m_ref = np.mean(arr, axis=ax, keepdims=True)
-        >>> m[broadcast].shape == m_ref.shape
-        True
+        >>> assert m[broadcast].shape == m_ref.shape
+
         ```
 
         For shape `(2, 3, 4, 5, 6, 7)` and contracted axes `(0, 2, -1)`,
