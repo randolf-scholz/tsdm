@@ -29,11 +29,17 @@ TEST_FRAME = DataFrame(
 def test_frame_as_tensor_dict(df: DataFrame, schema: dict) -> None:
     r"""Test `FrameAsTensorDict` encoder."""
     encoder = FrameAsTensorDict(schema)
+    assert encoder.target_dtypes == {"key": None, "M": None, "Position": None}
+    assert encoder.target_devices == {"key": None, "M": None, "Position": None}
+    assert encoder.target_groups["key"] == ["ID"]
+    assert encoder.target_groups["M"] == ["Mask"]
+    assert encoder.target_groups["Position"] in (..., ["X", "Y"])
 
     # test fit
     encoder.fit(df)
     assert not encoder.requires_fit
-    assert encoder.dtypes == {"key": None, "M": None, "Position": None}
+    expected_groups = {"key": ["ID"], "M": ["Mask"], "Position": ["X", "Y"]}
+    assert encoder.target_groups == expected_groups
 
     # test encode
     encoded = encoder.encode(df)

@@ -11,7 +11,7 @@ __all__ = [
 from collections.abc import Iterable, Mapping
 from dataclasses import InitVar, dataclass, field
 from types import EllipsisType
-from typing import Any, ClassVar
+from typing import Any, ClassVar, cast
 
 import numpy as np
 import pandas as pd
@@ -60,7 +60,7 @@ class FrameAsTensor(FittableEncoder[DataFrame, Tensor]):
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
     r"""Encodes a DataFrame as a dict of Tensors.
 
@@ -105,45 +105,71 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (
-        "schema",
-        "device",
-        "dtypes",
         "original_index",
         "original_schema",
-        "target_schema",
+        "target_groups",
+        "target_devices",
+        "target_dtypes",
     )
 
     # Attributes (type hints represent post-fit attributes)
-    schema: Mapping[str, list[str] | EllipsisType]
-    r"""The schema for grouping the columns (group-name -> col-name(s))."""
-    device: dict[str | EllipsisType, None | str | torch.device]
-    r"""The device for each group (group-name -> device)."""
-    dtypes: dict[str | EllipsisType, None | torch.dtype]
-    r"""The dtype for each group (group-name -> dtype)."""
+    schema: InitVar[Mapping[str, EllipsisType | list[str] | str]]
+    r"""The schema for grouping the columns (group_name -> columns)."""
+    dtype: InitVar[
+        Mapping[str | EllipsisType, None | torch.dtype] | (torch.dtype | None)
+    ] = None
+    r"""The dtype for each group (group_name -> dtype)."""
+    device: InitVar[
+        Mapping[str | EllipsisType, None | str | torch.device]
+        | (torch.device | str | None)
+    ] = None
+    r"""The device for each group (group_name -> device)."""
 
     # Fitted attributes
-    original_index: list[str] = UNDEFINED
-    original_schema: Mapping[str, Any] = UNDEFINED  # cols -> dtype
-    target_schema: Mapping[str, list[str]] = UNDEFINED
+    original_index: list[str] = field(init=False, default=UNDEFINED)
+    r"""The original index columns."""
+    original_schema: dict[str, Any] = field(init=False, default=UNDEFINED)
+    r"""The original schema (columns -> dtype)."""
+    target_groups: dict[str, list[str]] = field(init=False, default=UNDEFINED)
+    r"""The target groups (group_name -> columns)."""
+    target_devices: dict[str, torch.device | str | None] = field(
+        init=False, default=UNDEFINED
+    )
+    r"""The target device (group_name -> device)."""
+    target_dtypes: dict[str, torch.dtype | None] = field(init=False, default=UNDEFINED)
+    r"""The target dtypes (group_name -> dtype)."""
 
-    def __init__(
+    def __post_init__(
         self,
-        schema: Mapping[str, str | list[str] | EllipsisType],
-        *,
-        device: str
-        | torch.device
-        | Mapping[str | EllipsisType, None | str | torch.device]
-        | None = None,
-        dtypes: torch.dtype
-        | Mapping[str | EllipsisType, None | torch.dtype]
-        | None = None,
+        schema: Mapping[str, EllipsisType | list[str] | str],
+        dtype: Mapping[str | EllipsisType, torch.dtype | None] | (torch.dtype | None),
+        device: Mapping[str | EllipsisType, torch.device | str | None]
+        | (torch.device | str | None),
     ) -> None:
-        self.schema = {
-            k: v if isinstance(v, list | EllipsisType) else [v]
+        ellipsis = cast("Any", ...)
+        self.target_groups = {
+            k: (ellipsis if v is ... else [v] if isinstance(v, str) else v)
             for k, v in schema.items()
         }
-        self.dtypes = dict(dtypes) if isinstance(dtypes, Mapping) else {...: dtypes}
-        self.device = dict(device) if isinstance(device, Mapping) else {...: device}
+        self.target_dtypes = (
+            dict(dtype)  # type: ignore
+            if isinstance(dtype, Mapping)
+            else dict.fromkeys(self.target_groups, dtype)
+        )
+        self.target_devices = (
+            dict(device)  # type: ignore
+            if isinstance(device, Mapping)
+            else dict.fromkeys(self.target_groups, device)
+        )
+
+    @property
+    def requires_fit(self) -> bool:
+        return (
+            super().requires_fit
+            or ... in self.target_groups.values()
+            or ... in self.target_dtypes
+            or ... in self.target_devices
+        )
 
     def fit(self, data: DataFrame, /) -> None:
         # check the index of the dataframe
@@ -158,34 +184,37 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
 
         # get the original dtypes
         self.original_schema = data.dtypes.to_dict()
-        self.target_schema = {}
-        ellipsis_cols: list[str] = get_ellipsis_cols(data, self.schema.values())
-        for group, cols in self.schema.items():
+
+        # substitute the ellipsis in target_groups values
+        ellipsis_cols: list[str] = get_ellipsis_cols(data, self.target_groups.values())
+        for group, cols in self.target_groups.items():
             if cols is ...:  # NOTE: https://github.com/microsoft/pyright/issues/10721
-                self.target_schema[group] = ellipsis_cols
+                self.target_groups[group] = ellipsis_cols
             else:
-                self.target_schema[group] = cols
-        assert self.target_schema.keys() == self.schema.keys()
+                self.target_groups[group] = cols
 
-        # fill in the dtype for missing groups
-        dtype = None if Ellipsis not in self.dtypes else self.dtypes.pop(Ellipsis)
-        for group in self.target_schema.keys() - self.dtypes.keys():
-            self.dtypes[group] = dtype
+        # substitute the ellipsis in target_groups keys
+        dtype = self.target_dtypes.pop(Ellipsis, None)  # type: ignore
+        for group in self.target_groups.keys() - self.target_dtypes.keys():
+            self.target_dtypes[group] = dtype
 
-        # fill in the device for missing groups
-        device = None if Ellipsis not in self.device else self.device.pop(Ellipsis)
-        for group in self.target_schema.keys() - self.device.keys():
-            self.device[group] = device
+        # substitute the ellipsis in target_devices keys
+        device = self.target_devices.pop(Ellipsis, None)  # type: ignore
+        for group in self.target_groups.keys() - self.target_devices.keys():
+            self.target_devices[group] = device
 
-        if self.dtypes.keys() & self.device.keys() != self.target_schema.keys():
+        if (
+            self.target_dtypes.keys() & self.target_devices.keys()
+            != self.target_groups.keys()
+        ):
             raise ValueError(
                 "Schema, dtypes and device columns must share groups!"
-                f"\nSchema: {self.target_schema}"
-                f"\ndtypes: {self.dtypes}"
-                f"\ndevice: {self.device}"
+                f"\nSchema: {self.target_groups}"
+                f"\ndtypes: {self.target_dtypes}"
+                f"\ndevice: {self.target_devices}"
             )
 
-        schema_cols = {*cols for cols in self.target_schema.values()}  # pyrefly: ignore[not-a-type]
+        schema_cols = {*cols for cols in self.target_groups.values()}  # pyrefly: ignore[not-a-type]
         data_cols = set(data.columns)
         if missing_cols := schema_cols - data_cols:
             raise ValueError(f"Missing columns {missing_cols}!")
@@ -203,16 +232,16 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
             # FIXME: https://github.com/pandas-dev/pandas/issues/22791
             group: torch.tensor(
                 np.stack([data[col].to_numpy() for col in cols], axis=-1),
-                device=self.device[group],
-                dtype=self.dtypes[group],
+                device=self.target_devices[group],
+                dtype=self.target_dtypes[group],
             ).squeeze()
-            for group, cols in self.target_schema.items()
+            for group, cols in self.target_groups.items()
         }
 
     def decode(self, data: Mapping[str, Tensor], /) -> DataFrame:
         # convert the tensors to dataframes
         dfs = [
-            DataFrame(tensor.detach().cpu().numpy(), columns=self.target_schema[group])
+            DataFrame(tensor.detach().cpu().numpy(), columns=self.target_groups[group])
             for group, tensor in data.items()
         ]
 
