@@ -3,9 +3,9 @@ r"""Encoders for ensuring bounds on the input data."""
 __all__ = ["BoundaryEncoder"]
 
 import math
-from dataclasses import dataclass, field
+from dataclasses import KW_ONLY, InitVar, dataclass, field
 from enum import StrEnum
-from typing import Any
+from typing import Any, ClassVar
 
 from tsdm.backend import Backend, get_backend
 from tsdm.encoders.base import UNDEFINED, FittableEncoder
@@ -15,7 +15,7 @@ type FloatArray = Any
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class BoundaryEncoder(FittableEncoder[Any, Any]):
     r"""Clip or mask values outside a given range.
 
@@ -40,6 +40,18 @@ class BoundaryEncoder(FittableEncoder[Any, Any]):
         - `BoundaryEncoder(0, mode=('mask', 'clip'))` will mask values below 0 and clip values above 1 to `data_max`.
     """
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "lower_bound",
+        "upper_bound",
+        "lower_included",
+        "upper_included",
+        "lower_mode",
+        "upper_mode",
+        "backend",
+        "lower_value",
+        "upper_value",
+    )
+
     class MODES(StrEnum):
         r"""Type Hint for clipping mode."""
 
@@ -49,31 +61,25 @@ class BoundaryEncoder(FittableEncoder[Any, Any]):
     lower_bound: float | None = UNDEFINED
     upper_bound: float | None = UNDEFINED
 
+    _: KW_ONLY
+
     lower_included: bool = True
     upper_included: bool = True
-    lower_mode: MODES = UNDEFINED
-    upper_mode: MODES = UNDEFINED
 
-    # derived attributes
+    mode: InitVar[MODES | str | tuple[MODES | str, MODES | str]] = "mask"
+
+    # derived fields
+    lower_mode: MODES = field(init=False)
+    upper_mode: MODES = field(init=False)
+    # fitted fields
     backend: Backend = field(init=False, default=UNDEFINED)
     lower_value: float = field(init=False, default=UNDEFINED)
     upper_value: float = field(init=False, default=UNDEFINED)
 
-    def __init__(
-        self,
-        lower_bound: float | None = UNDEFINED,
-        upper_bound: float | None = UNDEFINED,
-        *,
-        lower_included: bool = True,
-        upper_included: bool = True,
-        mode: MODES | str | tuple[MODES | str, MODES | str] = "mask",
+    def __post_init__(
+        self, mode: MODES | str | tuple[MODES | str, MODES | str]
     ) -> None:
         r"""Initialize the BoundaryEncoder."""
-        self.lower_included = lower_included
-        self.upper_included = upper_included
-        self.lower_bound = lower_bound
-        self.upper_bound = upper_bound
-
         match mode:
             case (self.MODES() | str()) as value:
                 self.lower_mode = self.MODES(value)
@@ -87,25 +93,25 @@ class BoundaryEncoder(FittableEncoder[Any, Any]):
             case _:
                 raise ValueError(f"Invalid mode: {mode}")
 
-    def _validate(self) -> None:
+        if self.lower_mode == self.MODES.clip and not self.lower_included:
+            raise ValueError(
+                f"Incompatible combination: {self.lower_included=} and {self.lower_mode=!s}."
+            )
+        if self.upper_mode == self.MODES.clip and not self.upper_included:
+            raise ValueError(
+                f"Incompatible combination: {self.upper_included=} and {self.upper_mode=!s}."
+            )
+
+    def validate_params(self) -> None:
         r"""Validate the encoder configuration."""
+        super().validate_params()  # check for UNDEFINED
+
         if (
             self.upper_bound is not None
-            and self.upper_bound is not UNDEFINED
             and self.lower_bound is not None
-            and self.lower_bound is not UNDEFINED
             and self.upper_bound <= self.lower_bound
         ):
             raise ValueError("lower_bound must be smaller than upper_bound.")
-
-        if self.lower_included and self.lower_mode == self.MODES.clip:
-            raise ValueError(
-                "Incompatible combination: lower_included=True and lower_mode='clip'."
-            )
-        if self.upper_included and self.upper_mode == self.MODES.clip:
-            raise ValueError(
-                "Incompatible combination: upper_included=True and upper_mode='clip'."
-            )
 
     def fit(self, data: FloatArray, /) -> None:
         if len(data.shape) != 1:

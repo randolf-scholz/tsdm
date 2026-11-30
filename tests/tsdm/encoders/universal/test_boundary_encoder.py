@@ -59,10 +59,17 @@ def test_boundary_encoder_rejects_non_1d(valid: Any, invalid: Any) -> None:
     encoder.fit(valid)
 
 
-@pytest.mark.parametrize("upper_included", [True, False])
-@pytest.mark.parametrize("lower_included", [True, False])
 @pytest.mark.parametrize("bounds", BOUNDS, ids=str)
-@pytest.mark.parametrize("mode", ["clip", "mask"])
+@pytest.mark.parametrize(
+    ("mode", "lower_included", "upper_included"),
+    [
+        ("clip", True, True),
+        ("mask", True, True),
+        ("mask", True, False),
+        ("mask", False, True),
+        ("mask", False, False),
+    ],
+)
 # @pytest.mark.parametrize("data", TENSORS.values())
 @pytest.mark.parametrize("case", TENSORS)
 def test_boundary_encoder2(
