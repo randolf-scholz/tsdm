@@ -12,8 +12,8 @@ from pandas._typing import DtypeObj
 from tsdm.encoders.base import UNDEFINED, FittableEncoder
 from tsdm.utils import pretty_repr
 
+from .cyclic import CyclicEncoder
 from .frame_encoder import FrameEncoder
-from .positional import PeriodicEncoder
 
 
 @pretty_repr
@@ -112,7 +112,7 @@ class PeriodicSocialTimeEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
         frequencies: Mapping[str, int] = DEFAULT_FREQUENCIES,
     ) -> None:
         encoder = SocialTimeEncoder(levels) >> FrameEncoder(
-            {level: PeriodicEncoder(period=frequencies[level]) for level in levels}
+            {level: CyclicEncoder(period=frequencies[level]) for level in levels}
         )
         super().__init__()
         object.__setattr__(self, "encoder", encoder)

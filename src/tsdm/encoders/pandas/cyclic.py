@@ -1,6 +1,6 @@
 r"""Periodic encoding for numeric Series."""
 
-__all__ = ["PeriodicEncoder"]
+__all__ = ["CyclicEncoder"]
 
 from dataclasses import KW_ONLY, dataclass, field
 from math import isfinite, pi
@@ -16,8 +16,10 @@ from tsdm.utils import pretty_repr
 
 @pretty_repr
 @dataclass(slots=True)
-class PeriodicEncoder(FittableEncoder[Series, DataFrame]):
+class CyclicEncoder(FittableEncoder[Series, DataFrame]):
     r"""Encode a numeric Series with Fourier harmonics.
+
+    $$ yₖ = (\cos(ωₖx), \sin(ωₖx)) \qquad  ωₖ = (2π/ρ)k $$
 
     Set `period` to the length of one full cycle in the input's units, such as
     `7` for a weekday index or `24` for hours since midnight.
@@ -54,9 +56,9 @@ class PeriodicEncoder(FittableEncoder[Series, DataFrame]):
         >>> import numpy as np
         >>> from pandas import Series
         >>> from pandas.testing import assert_series_equal
-        >>> from tsdm.encoders.pandas import PeriodicEncoder
+        >>> from tsdm.encoders.pandas import CyclicEncoder
         >>> weekday = Series(range(7), name="weekday")
-        >>> encoder = PeriodicEncoder(period=7, num_harmonics=3, use_bias=True)
+        >>> encoder = CyclicEncoder(period=7, num_harmonics=3, use_bias=True)
         >>> encoder.fit(weekday)
         >>> features = encoder.encode(weekday)
         >>> features.shape
@@ -77,7 +79,7 @@ class PeriodicEncoder(FittableEncoder[Series, DataFrame]):
         "period",
         "num_harmonics",
         "use_bias",
-        "frequency",
+        "frequencies",
         "original_dtype",
         "original_name",
         "rounding",
@@ -94,7 +96,8 @@ class PeriodicEncoder(FittableEncoder[Series, DataFrame]):
     r"""Whether to prepend a constant column of ones."""
 
     # derived fields
-    frequency: float = field(init=False)
+    frequencies: list[float] = field(init=False)
+    r"""Angular frequencies of the positive harmonics, in ascending order."""
 
     # fitted fields
     original_dtype: object = field(init=False, default=UNDEFINED)
@@ -111,7 +114,8 @@ class PeriodicEncoder(FittableEncoder[Series, DataFrame]):
         if not isfinite(self.period) or self.period <= 0:
             raise ValueError("period must be finite and positive.")
 
-        self.frequency = 2 * pi / self.period
+        fundamental = 2 * pi / self.period
+        self.frequencies = [k * fundamental for k in range(1, self.num_harmonics + 1)]
 
     def fit(self, x: Series, /) -> None:
         r"""Fit the encoder."""
@@ -122,12 +126,12 @@ class PeriodicEncoder(FittableEncoder[Series, DataFrame]):
     def encode(self, x: Series, /) -> DataFrame:
         r"""Evaluate each harmonic and preserve the input index."""
         # Reduce the input modulo the period to preserve precision for large values.
-        phase = self.frequency * (x % self.period)
+        position = x % self.period
         columns: dict[str, Series] = {}
         if self.use_bias:
             columns[f"{self.original_name}_cos_0"] = Series(1.0, index=x.index)
-        for k in range(1, self.num_harmonics + 1):
-            angle = k * phase
+        for k, frequency in enumerate(self.frequencies, start=1):
+            angle = frequency * position
             columns[f"{self.original_name}_cos_{k}"] = np.cos(angle)
             columns[f"{self.original_name}_sin_{k}"] = np.sin(angle)
         return DataFrame(columns, index=x.index)
@@ -140,7 +144,7 @@ class PeriodicEncoder(FittableEncoder[Series, DataFrame]):
         """
         cosine = y[f"{self.original_name}_cos_1"]
         sine = y[f"{self.original_name}_sin_1"]
-        position = np.arctan2(sine, cosine) / self.frequency
+        position = np.arctan2(sine, cosine) / self.frequencies[0]
         if self.rounding:
             position = position.round()
         return Series(
