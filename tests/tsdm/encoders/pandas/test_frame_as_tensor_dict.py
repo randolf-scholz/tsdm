@@ -67,7 +67,7 @@ def test_frame2tensordict() -> None:
             "D": [1, 2, 3],
         }
     )
-    encoder = FrameAsTensorDict(schema={"X": ["B"], "Y": ...})
+    encoder = FrameAsTensorDict(groups={"X": ["B"], "Y": ...})
     encoder.fit(df)
     encoded = encoder.encode(df)
     X = encoded["X"].numpy()

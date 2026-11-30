@@ -5,13 +5,12 @@ __all__ = [
     "FrameAsTensorDict",
     "FrameDTypeConverter",
     "FrameAsDict",
-    "get_ellipsis_cols",
 ]
 
 from collections.abc import Iterable, Mapping
 from dataclasses import InitVar, dataclass, field
 from types import EllipsisType
-from typing import Any, ClassVar, cast
+from typing import Any, ClassVar
 
 import numpy as np
 import pandas as pd
@@ -113,7 +112,7 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
     )
 
     # Attributes (type hints represent post-fit attributes)
-    schema: InitVar[Mapping[str, EllipsisType | list[str] | str]]
+    groups: InitVar[Mapping[str, EllipsisType | list[str] | str]]
     r"""The schema for grouping the columns (group_name -> columns)."""
     dtype: InitVar[
         Mapping[str | EllipsisType, None | torch.dtype] | (torch.dtype | None)
@@ -139,17 +138,25 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
     target_dtypes: dict[str, torch.dtype | None] = field(init=False, default=UNDEFINED)
     r"""The target dtypes (group_name -> dtype)."""
 
+    @property
+    def requires_fit(self) -> bool:
+        return (
+            super().requires_fit
+            or ... in self.target_groups.values()
+            or ... in self.target_dtypes
+            or ... in self.target_devices
+        )
+
     def __post_init__(
         self,
-        schema: Mapping[str, EllipsisType | list[str] | str],
+        groups: Mapping[str, EllipsisType | list[str] | str],
         dtype: Mapping[str | EllipsisType, torch.dtype | None] | (torch.dtype | None),
         device: Mapping[str | EllipsisType, torch.device | str | None]
         | (torch.device | str | None),
     ) -> None:
-        ellipsis = cast("Any", ...)
-        self.target_groups = {
-            k: (ellipsis if v is ... else [v] if isinstance(v, str) else v)
-            for k, v in schema.items()
+        self.target_groups = {  # type: ignore
+            k: (... if v is ... else [v] if isinstance(v, str) else v)
+            for k, v in groups.items()
         }
         self.target_dtypes = (
             dict(dtype)  # type: ignore
@@ -160,15 +167,6 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
             dict(device)  # type: ignore
             if isinstance(device, Mapping)
             else dict.fromkeys(self.target_groups, device)
-        )
-
-    @property
-    def requires_fit(self) -> bool:
-        return (
-            super().requires_fit
-            or ... in self.target_groups.values()
-            or ... in self.target_dtypes
-            or ... in self.target_devices
         )
 
     def fit(self, data: DataFrame, /) -> None:
@@ -186,7 +184,7 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
         self.original_schema = data.dtypes.to_dict()
 
         # substitute the ellipsis in target_groups values
-        ellipsis_cols: list[str] = get_ellipsis_cols(data, self.target_groups.values())
+        ellipsis_cols: list[str] = _get_ellipsis_cols(data, self.target_groups.values())
         for group, cols in self.target_groups.items():
             if cols is ...:  # NOTE: https://github.com/microsoft/pyright/issues/10721
                 self.target_groups[group] = ellipsis_cols
@@ -293,7 +291,7 @@ class FrameDTypeConverter(FittableEncoder[DataFrame, DataFrame]):
 
         if Ellipsis in self.target_dtypes:
             fill_dtype = self.target_dtypes.pop(Ellipsis)
-            ellipsis_cols: list = get_ellipsis_cols(data, self.target_dtypes)
+            ellipsis_cols: list = _get_ellipsis_cols(data, self.target_dtypes)
             for col in ellipsis_cols:
                 self.target_dtypes[col] = fill_dtype
 
@@ -304,7 +302,7 @@ class FrameDTypeConverter(FittableEncoder[DataFrame, DataFrame]):
         return data.astype({k: self.original_schema[k] for k in data.columns})
 
 
-def get_ellipsis_cols[T](
+def _get_ellipsis_cols[T](
     df: DataFrame, /, schema: Iterable[EllipsisType | T | list[T]]
 ) -> list[T]:
     r"""Determine the column name for the ellipsis."""
@@ -336,7 +334,7 @@ def get_ellipsis_cols[T](
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class FrameAsDict(FittableEncoder[DataFrame, dict[str, DataFrame]]):
     r"""Encodes a DataFrame as a dict of DataFrames.
 
@@ -345,42 +343,40 @@ class FrameAsDict(FittableEncoder[DataFrame, dict[str, DataFrame]]):
         - The special value `...` (`Ellipsis`) can be used to indicate that all unspecified columns belong to a group.
     """
 
-    PARAMETERS: ClassVar[tuple[str, ...]] = (
-        "schema",
-        "original_schema",
-        "target_schema",
-    )
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("original_schema", "target_groups")
 
     # Attributes (type hints represent post-fit attributes)
-    schema: dict[str, list[str] | EllipsisType]
-    r"""The schema for grouping the columns (group-name -> col-name(s))."""
+    groups: InitVar[Mapping[str, list[str] | EllipsisType]]
+    r"""The schema for grouping the columns (group_name -> columns)."""
 
     # Fitted attributes
-    original_schema: Mapping[str, Any] = UNDEFINED  # cols -> dtype
-    target_schema: Mapping[str, list[str]] = UNDEFINED
+    original_schema: dict[str, Any] = field(init=False, default=UNDEFINED)
+    target_groups: dict[str, list[str]] = field(init=False, default=UNDEFINED)
 
-    def __init__(
-        self,
-        schema: Mapping[str, str | list[str] | EllipsisType],
+    @property
+    def requires_fit(self) -> bool:
+        return super().requires_fit or ... in self.target_groups.values()
+
+    def __post_init__(
+        self, groups: Mapping[str, EllipsisType | list[str] | str]
     ) -> None:
-        self.schema = {
-            k: v if isinstance(v, list | EllipsisType) else [v]
-            for k, v in schema.items()
+        self.target_groups = {  # type: ignore
+            k: (... if v is ... else [v] if isinstance(v, str) else v)
+            for k, v in groups.items()
         }
 
     def fit(self, data: DataFrame, /) -> None:
         # get the original dtypes
         self.original_schema = data.dtypes.to_dict()
 
-        self.target_schema = {}
-        ellipsis_cols: list[str] = get_ellipsis_cols(data, self.schema.values())
-        for group, cols in self.schema.items():
+        ellipsis_cols: list[str] = _get_ellipsis_cols(data, self.target_groups.values())
+        for group, cols in self.target_groups.items():
             if cols is ...:  # NOTE: https://github.com/microsoft/pyright/issues/10721
-                self.target_schema[group] = ellipsis_cols
+                self.target_groups[group] = ellipsis_cols
             else:
-                self.target_schema[group] = cols
+                self.target_groups[group] = cols
 
-        schema_cols = {*cols for cols in self.target_schema.values()}  # pyrefly: ignore[not-a-type]
+        schema_cols = {*cols for cols in self.target_groups.values()}  # pyrefly: ignore[not-a-type]
         data_cols = set(data.columns)
         if missing_cols := schema_cols - data_cols:
             raise ValueError(f"Missing columns {missing_cols}!")
@@ -393,7 +389,7 @@ class FrameAsDict(FittableEncoder[DataFrame, dict[str, DataFrame]]):
         Each group contains the columns selected by the fitted schema. All selected
         columns must be present; missing columns raise `KeyError`.
         """
-        return {key: data[cols] for key, cols in self.target_schema.items()}
+        return {key: data[cols] for key, cols in self.target_groups.items()}
 
     def decode(self, data: Mapping[str, DataFrame], /) -> DataFrame:
         # Assemble the DataFrame
