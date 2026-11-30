@@ -7,7 +7,7 @@ __all__ = [
 
 
 from dataclasses import dataclass, field
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 import numpy as np
 from pyarrow import ArrowNotImplementedError
@@ -23,27 +23,29 @@ type FloatArray = Any
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class TimeDeltaEncoder[X: TimeDeltaArray, Y: FloatArray](FittableEncoder[X, Y]):
     r"""Encode TimeDelta as Float."""
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "unit",
+        "rounding",
+        "backend",
+        "timedelta_dtype",
+    )
+
     unit: Any = UNDEFINED
     r"""The base frequency to convert timedeltas to."""
-    timedelta_dtype: Any = UNDEFINED
-    r"""The original dtype of the Series."""
-    round: bool = True
+    rounding: bool = True
     r"""Whether to round to the next unit."""
 
+    # fitted fields
     backend: Backend = field(init=False, default=UNDEFINED)
+    timedelta_dtype: Any = field(init=False, default=UNDEFINED)
+    r"""The original dtype of the Series."""
 
-    def __init__(
-        self,
-        *,
-        unit: Any = UNDEFINED,
-        rounding: bool = True,
-    ) -> None:
-        self.unit = UNDEFINED if unit is UNDEFINED else timedelta(unit)
-        self.round = rounding
+    def __post_init__(self) -> None:
+        self.unit = UNDEFINED if self.unit is UNDEFINED else timedelta(self.unit)
 
     def fit(self, data: X, /) -> None:
         self.backend = get_backend(data)
@@ -62,7 +64,7 @@ class TimeDeltaEncoder[X: TimeDeltaArray, Y: FloatArray](FittableEncoder[X, Y]):
         return cast("Y", x / self.unit)
 
     def decode(self, y: Y, /) -> X:
-        if self.round:
+        if self.rounding:
             y = y.round()
 
         try:
@@ -75,29 +77,36 @@ class TimeDeltaEncoder[X: TimeDeltaArray, Y: FloatArray](FittableEncoder[X, Y]):
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class DateTimeEncoder[X: DateTimeArray, Y: FloatArray](FittableEncoder[X, Y]):
     r"""Encode Datetime as Float."""
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "offset",
+        "unit",
+        "rounding",
+        "datetime_dtype",
+        "timedelta_dtype",
+    )
 
     offset: Any = UNDEFINED
     r"""The starting point of the timeseries."""
     unit: Any = UNDEFINED
     r"""The base frequency to convert timedeltas to."""
-    datetime_dtype: Any = UNDEFINED
+    rounding: bool = True
+    r"""Whether to round the encoded values."""
+
+    # fitted fields
+    backend: Backend[Any] = field(init=False, default=UNDEFINED)
+    r"""The backend to use for encoding."""
+    datetime_dtype: Any = field(init=False, default=UNDEFINED)
     r"""The original dtype of the Series."""
-    timedelta_dtype: Any = UNDEFINED
+    timedelta_dtype: Any = field(init=False, default=UNDEFINED)
     r"""The dtype of the timedelta."""
 
-    def __init__(
-        self,
-        *,
-        unit: Any = UNDEFINED,
-        offset: Any = UNDEFINED,
-        rounding: bool = True,
-    ) -> None:
-        self.unit = UNDEFINED if unit is UNDEFINED else timedelta(unit)
-        self.offset = UNDEFINED if offset is UNDEFINED else timestamp(offset)
-        self.round = rounding
+    def __post_init__(self) -> None:
+        self.unit = UNDEFINED if self.unit is UNDEFINED else timedelta(self.unit)
+        self.offset = UNDEFINED if self.offset is UNDEFINED else timestamp(self.offset)
 
     def fit(self, data: X, /) -> None:
         # get the datetime dtype
@@ -127,7 +136,7 @@ class DateTimeEncoder[X: DateTimeArray, Y: FloatArray](FittableEncoder[X, Y]):
         return cast("Y", (x - self.offset) / self.unit)
 
     def decode(self, y: Y, /) -> X:
-        if self.round:
+        if self.rounding:
             y = y.round()
 
         try:
