@@ -10,14 +10,16 @@ from tsdm.types.dataclass import DataclassType
 
 
 @pytest.mark.parametrize("name", ENCODERS)
-def test_fields_classvar(name: str) -> None:
-    r"""Check if the encoder has implemented the `params` property."""
+def test_parameters_match_dataclass_fields(name: str) -> None:
+    r"""Check that registered dataclass encoders declare their parameter fields."""
     cls = ENCODERS[name]
+    parameter_names = set(cls.PARAMETERS)
 
-    actual_fields = cls.PARAMETERS
     if issubclass(cls, DataclassType):  # type: ignore
-        expected_fields = {f.name for f in fields(cls)}
-        assert actual_fields == expected_fields
+        expected_fields = {
+            f.name for f in fields(cls) if f.metadata.get("parameter", True)
+        }
+        assert parameter_names == expected_fields
 
 
 @pytest.mark.parametrize(
