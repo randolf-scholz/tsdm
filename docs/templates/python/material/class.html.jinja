@@ -56,14 +56,19 @@
 
 {% block signature scoped %}
   {% if reorder_docstring %}
-    {# The scoped block passes the placement flag to the upstream bases block. #}
-    {% set render_bases_before_summary = true %}
-    {% block bases_before_summary scoped %}
-      {{ self.bases() }}
-    {% endblock bases_before_summary %}
-    {% with docstring_sections = summary_sections %}
-      {% include "docstring.html.jinja" with context %}
-    {% endwith %}
+    {% set subtitle %}
+      {% with docstring_sections = summary_sections %}
+        {% include "docstring.html.jinja" with context %}
+      {% endwith %}
+      {# The scoped block passes the placement flag to the upstream bases block. #}
+      {% set render_bases_in_subtitle = true %}
+      {% block subtitle_bases scoped %}
+        {{ self.bases() }}
+      {% endblock subtitle_bases %}
+    {% endset %}
+    {% if subtitle | trim %}
+      <div class="doc-class-subtitle">{{ subtitle }}</div>
+    {% endif %}
   {% endif %}
   {% if reorder_docstring and implementation_with_parameters and not config.overloads_only %}
     {# The contents block renders the implementation with its parameters. #}
@@ -80,7 +85,7 @@
 {% endblock signature %}
 
 {% block bases scoped %}
-  {% if render_bases_before_summary | default(not reorder_docstring) %}
+  {% if render_bases_in_subtitle | default(not reorder_docstring) %}
     {{ super() }}
   {% endif %}
 {% endblock bases %}
