@@ -3,8 +3,8 @@ r"""Encode timeseries in triplet format."""
 __all__ = ["TripletEncoder", "TripletDecoder"]
 
 import math
-from collections.abc import Iterable, Mapping
-from dataclasses import dataclass, field
+from collections.abc import Mapping
+from dataclasses import KW_ONLY, dataclass, field
 from typing import Any, ClassVar
 
 import pandas as pd
@@ -14,13 +14,23 @@ from tsdm.utils import pretty_repr
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class TripletEncoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
     r"""Convert a wide DataFrame to a tall DataFrame.
 
     All columns must share the same data type. Missing values are omitted from
     the tall representation. If `sparse=True`, variable labels are represented
     by sparse one-hot columns instead of a categorical variable column.
+
+    Args:
+        sparse: Whether to use a sparse representation.
+        var_name: The name of the variable column.
+        value_name: The name of the value column.
+
+    Attributes:
+        value_dtype: The dtype of the value column.
+        original_schema: The original schema (column -> dtype).
+        categories: The stored categories.
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (
@@ -32,34 +42,16 @@ class TripletEncoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
         "categories",
     )
 
+    _: KW_ONLY
+
     sparse: bool = False
-    r"""Whether to use a sparse representation."""
     var_name: str = "variable"
-    r"""The name of the variable column."""
     value_name: str = "value"
-    r"""The name of the value column."""
 
     # derived fields
     value_dtype: Any = field(init=False, default=UNDEFINED)
-    r"""The dtype of the value column."""
     original_schema: pd.Series = field(init=False, default=UNDEFINED)
-    r"""The original schema (column -> dtype)."""
     categories: pd.CategoricalDtype = field(init=False, default=UNDEFINED)
-    r"""The stored categories."""
-
-    def __init__(
-        self,
-        *,
-        sparse: bool = False,
-        var_name: str = "variable",
-        value_name: str = "value",
-    ) -> None:
-        self.sparse = sparse
-        self.var_name = var_name
-        self.value_name = value_name
-        self.value_dtype = UNDEFINED
-        self.original_schema = UNDEFINED
-        self.categories = UNDEFINED
 
     def fit(self, data: pd.DataFrame, /) -> None:
         self.original_schema = data.dtypes
@@ -130,9 +122,24 @@ class TripletEncoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class TripletDecoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
-    r"""Convert a tall DataFrame to a wide DataFrame."""
+    r"""Convert a tall DataFrame to a wide DataFrame.
+
+    Args:
+        categories: The stored categories.
+        sparse: Whether to use a sparse representation.
+        value_name: The name of the value column.
+        var_name: The name of the variable column.
+
+    Attributes:
+        categories: The stored categories.
+        sparse: Whether to use a sparse representation.
+        value_name: The name of the value column.
+        var_name: The name of the variable column.
+        original_schema: The original dtypes.
+        value_dtype: The dtype of the value column.
+    """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (
         "sparse",
@@ -143,39 +150,17 @@ class TripletDecoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
         "value_dtype",
     )
 
+    categories: pd.CategoricalDtype | Any = UNDEFINED
+
+    _: KW_ONLY
+
     sparse: bool = False
-    r"""Whether to use a sparse representation."""
     value_name: str = UNDEFINED
-    r"""The name of the value column."""
     var_name: str = UNDEFINED
-    r"""The name of the variable column."""
-    categories: pd.CategoricalDtype = UNDEFINED
-    r"""The stored categories."""
 
-    # derived fields
+    # fitted fields
     original_schema: Mapping[str, Any] = field(init=False, default=UNDEFINED)
-    r"""The original dtypes."""
     value_dtype: Any = field(init=False, default=UNDEFINED)
-    r"""The dtype of the value column."""
-
-    def __init__(
-        self,
-        *,
-        sparse: bool = UNDEFINED,
-        value_name: str = UNDEFINED,
-        var_name: str = UNDEFINED,
-        categories: pd.CategoricalDtype | Iterable = UNDEFINED,
-    ) -> None:
-        self.sparse = sparse
-        self.var_name = var_name
-        self.value_name = value_name
-        self.categories = (
-            pd.CategoricalDtype(categories)
-            if isinstance(categories, Iterable)
-            else categories
-        )
-        self.original_schema = UNDEFINED
-        self.value_dtype = UNDEFINED
 
     def fit(self, data: pd.DataFrame, /) -> None:
         if self.sparse is UNDEFINED:
@@ -184,14 +169,12 @@ class TripletDecoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
             self.var_name = "variable" if self.sparse else str(data.columns[0])
         if self.value_name is UNDEFINED:
             self.value_name = str(data.columns[-1])
-
-        self.categories = (
-            self.categories
-            if self.categories is not UNDEFINED
-            else pd.CategoricalDtype(data.columns[:-1])
-            if self.sparse
-            else pd.CategoricalDtype(data[self.var_name].unique())
-        )
+        if self.categories is UNDEFINED:
+            self.categories = pd.CategoricalDtype(
+                data.columns[:-1] if self.sparse else data[self.var_name].unique()
+            )
+        elif not isinstance(self.categories, pd.CategoricalDtype):
+            self.categories = pd.CategoricalDtype(self.categories)
 
         self.value_dtype = data[self.value_name].dtype
         self.original_schema = data.dtypes.to_dict()
