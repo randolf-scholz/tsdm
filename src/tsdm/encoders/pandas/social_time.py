@@ -112,7 +112,7 @@ class PeriodicSocialTimeEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
         frequencies: Mapping[str, int] = DEFAULT_FREQUENCIES,
     ) -> None:
         encoder = SocialTimeEncoder(levels) >> FrameEncoder(
-            {level: CyclicEncoder(period=frequencies[level]) for level in levels}
+            {level: CyclicEncoder(frequencies=[frequencies[level]]) for level in levels}
         )
         super().__init__()
         object.__setattr__(self, "encoder", encoder)
