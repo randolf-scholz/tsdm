@@ -15,7 +15,7 @@ __all__ = [
 ]
 
 from collections.abc import Callable, ItemsView, Iterable, Mapping, ValuesView
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, dataclass, field
 from typing import (
     TYPE_CHECKING,
     Any,
@@ -34,19 +34,28 @@ type Lazy[V] = Callable[[], V]
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class LazyValue[V]:  # +V
-    r"""A placeholder for uninitialized values."""
+    r"""A placeholder for uninitialized values.
+
+    Args:
+        func: The function to evaluate.
+        args: The positional arguments to pass to the function.
+        kwargs: The keyword arguments to pass to the function.
+        type_hint: The type hint of the value.
+    """
 
     MARKER: ClassVar[Final] = sentinel("MARKER")  # marker for uninitialized value
 
     func: Callable[..., V]
-    args: tuple[Any, ...]
-    kwargs: dict[str, Any]
-    type_hint: str
+    args: tuple[object, ...] = ()
+    kwargs: Mapping[str, object] = frozendict()
 
-    # private
-    _value: V | MARKER  # type: ignore
+    _: KW_ONLY
+
+    type_hint: str | None = None
+
+    _value: V | LazyValue.MARKER = field(init=False, repr=False, compare=False)  # type: ignore
 
     @property
     def value(self) -> V:
@@ -59,29 +68,18 @@ class LazyValue[V]:  # +V
             self._value = value
         return self._value
 
+    def __post_init__(self) -> None:
+        if isinstance(self.func, LazyValue) and (self.args or self.kwargs):
+            raise ValueError("Got unexpected args or kwargs for LazyValue.")
+
+        self._value = LazyValue.MARKER
+
+        self.type_hint = (
+            get_return_typehint(self.func) if self.type_hint is None else self.type_hint
+        )
+
     def __call__(self) -> V:  # for compatibility with Callable[[], V]
         return self.value
-
-    def __init__(
-        self,
-        func: Callable[..., V],
-        /,
-        args: tuple[Any, ...] = (),
-        kwargs: dict[str, Any] | None = None,
-        *,
-        type_hint: str | None = None,
-    ) -> None:
-        self.func = func
-        self.args = args
-        self.kwargs = {} if kwargs is None else kwargs
-        self.type_hint = (
-            get_return_typehint(self.func) if type_hint is None else type_hint
-        )
-        self._value = self.MARKER
-
-        # validation
-        if isinstance(func, LazyValue) and (self.args or self.kwargs):
-            raise ValueError("Got unexpected args or kwargs for LazyValue.")
 
     @staticmethod
     def unwrap[T](arg: T | LazyValue[T], /) -> T:
@@ -151,7 +149,7 @@ class LazyDict[K = Any, V = Any](dict[K, V]):
         /,
         *,
         args: tuple = (),
-        kwargs: dict[str, Any] | None = None,
+        kwargs: Mapping[str, object] = frozendict(),
         type_hint: str | None = None,
     ) -> LazyDict[K, V]:
         r"""Create a new LazyDict by passing the keys to a function.
@@ -203,8 +201,8 @@ class LazyDict[K = Any, V = Any](dict[K, V]):
         key: K,
         value: Lazy[V],
         *,
-        args: tuple[Any, ...] = (),
-        kwargs: dict[str, Any] | None = None,
+        args: tuple[object, ...] = (),
+        kwargs: Mapping[str, object] = frozendict(),
     ) -> None:
         r"""Set the value wrapped as LazyValue."""
         lazy_value = LazyValue(value, args=args, kwargs=kwargs)
