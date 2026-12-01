@@ -6,3 +6,18 @@
 .admonition.signature > .admonition-title {
     margin-bottom: 0;      /* removes space under the title */
 }
+
+.md-typeset .doc-constructor-implementation {
+    margin: 1em 0;
+    padding-inline: 0.8em;
+    border: 1px solid var(--md-default-fg-color--lightest);
+    border-radius: 0.25rem;
+}
+
+.md-typeset .doc-constructor-implementation > .doc-signature {
+    margin-inline: -0.8em;
+}
+
+.md-typeset .doc-constructor-implementation > .doc-signature > pre {
+    margin: 0;
+}

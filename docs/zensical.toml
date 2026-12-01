@@ -1,4 +1,7 @@
 [project]
+# XREF: https://zensical.org/docs/authoring/markdown/
+# XREF: https://zensical.org/docs/customization/
+# XREF: https://zensical.org/docs/setup/basics/
 docs_dir = "build/sources"
 site_dir = "build/site"
 # The build script stages authored Markdown, generated API pages, and static assets.
@@ -83,6 +86,7 @@ quote = "octicons/quote-16"
 
 [project.plugins.mkdocstrings]
 default_handler = "python"
+custom_templates = "templates"
 
 [project.plugins.mkdocstrings.handlers.python]
 paths = ["../src"]
@@ -98,6 +102,7 @@ inventories = [
 
 [project.plugins.mkdocstrings.handlers.python.options]
 # general
+show_bases = true
 show_source = true
 # headings
 heading_level = 1
@@ -117,8 +122,10 @@ docstring_options = { ignore_init_summary = true, trim_doctest_flags = true }
 # signatures
 line_length = 88
 overloads_only = true
+merge_init_into_class = true
 separate_signature = true
 show_signature_annotations = true
+show_signature_type_parameters = true
 signature_crossrefs = true
 type_parameter_headings = true
 

@@ -143,7 +143,7 @@ def get_kinds(nodes: Sequence[ast.stmt], exports: Collection[str]) -> dict[str, 
 
 
 def get_class_members(nodes: Sequence[ast.stmt]) -> list[str]:
-    r"""Return the public methods and attributes declared directly by a class."""
+    r"""Return distinct public methods and attributes in declaration order."""
     members: list[str] = []
     for node in nodes:
         match node:
@@ -159,7 +159,7 @@ def get_class_members(nodes: Sequence[ast.stmt]) -> list[str]:
             case ast.AnnAssign(target=ast.Name(id=name)) | ast.ClassDef(name=name):
                 if not name.startswith("_"):
                     members.append(name)
-    return members
+    return list(dict.fromkeys(members))
 
 
 def get_modules(source_dir: Path, /) -> dict[str, Module]:
