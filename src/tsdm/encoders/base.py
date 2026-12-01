@@ -55,19 +55,12 @@ __all__ = [
     "UNWRAP_TUPLE",
     # protocols & abcs
     "BaseEncoder",
-    "Encoder",
     "EncoderDict",
     "EncoderList",
-    "EncoderProtocol",
     "FittableEncoder",
-    "ParametrizedEncoder",
     # types
     "Reduction",
     "StaticEncoder",
-    "SupportsDecode",
-    "SupportsEncode",
-    "SupportsFit",
-    "SupportSimplify",
     # classes
     "DeepcopyEncoder",
     "IdentityEncoder",
@@ -113,7 +106,7 @@ from abc import abstractmethod
 from collections.abc import Callable as Fn, Iterable, Iterator, Mapping, Sequence
 from contextlib import suppress
 from copy import deepcopy
-from dataclasses import dataclass
+from dataclasses import dataclass, fields, is_dataclass
 from pathlib import Path
 from typing import (
     Any,
@@ -126,12 +119,18 @@ from typing import (
     cast,
     final,
     overload,
-    runtime_checkable,
 )
 
 from tsdm.types import DictArg, FilePath
 from tsdm.utils import pretty_repr
 from tsdm.utils.hooks import install_default_method_hooks
+
+from .abstract import (
+    Encoder,
+    SupportsEncode,
+    SupportsFit,
+    SupportSimplify,
+)
 
 UNDEFINED: Final[Any] = sentinel("UNDEFINED")
 r"""Sentinel distinguishing an omitted argument from an explicitly supplied value."""
@@ -143,145 +142,37 @@ class Reduction[Xs: tuple, Y](Protocol):
     def __call__(self, xs: Xs, /) -> Y: ...
 
 
-@runtime_checkable
-class SupportsEncode[X, Y](Protocol):
-    r"""Protocol for objects that support encoding."""
+def assert_initialized(e: Encoder, exc: Exception | None = None, /) -> None:
+    try:
+        _ = e.params
+    except Exception:
+        if (names := getattr(e, "PARAMETERS", None)) is None:
+            msg = f"{type(e).__name__} is not initialized."
+        else:
+            # better debugging
+            s = sentinel("")
+            missing = [name for name in names if getattr(e, name, s) is s]
+            msg = f"{type(e).__name__} has uninitialized fields: {missing}."
 
-    def encode(self, x: X, /) -> Y: ...
-
-
-@runtime_checkable
-class SupportsDecode[X, Y](Protocol):
-    r"""Protocol for objects that support decoding."""
-
-    def decode(self, y: Y, /) -> X: ...
-
-
-@runtime_checkable
-class SupportsFit[X](Protocol):
-    r"""Protocol for objects that support fitting."""
-
-    def fit(self, x: X, /) -> None: ...
-
-
-@runtime_checkable
-class SupportSimplify(Protocol):  # Encoder[X, Y]
-    r"""Protocol for objects that support simplification."""
-
-    def simplify(self) -> Any: ...
-
-
-@runtime_checkable
-class EncoderProtocol[X, Y](Protocol):
-    r"""Minimal Protocol for Encoders.
-
-    This protocol should be used in applications that only use encoders, but do not need to
-    worry about creating new encoders or chaining them together.
-    """
-
-    @abstractmethod
-    def fit(self, x: X, /) -> None: ...
-    @abstractmethod
-    def encode(self, x: X, /) -> Y: ...
-    @abstractmethod
-    def decode(self, y: Y, /) -> X: ...
-
-
-class Encoder[X, Y](Protocol):
-    r"""Protocol for Encoders with algebraic mixin methods."""
-
-    # region abstract methods ----------------------------------------------------------
-    @property
-    @abstractmethod
-    def params(self) -> Mapping[str, Any]: ...
-
-    @property
-    @abstractmethod
-    def requires_fit(self) -> bool: ...
-
-    @abstractmethod
-    def fit(self, x: X, /) -> None: ...
-    @abstractmethod
-    def encode(self, x: X, /) -> Y: ...
-    @abstractmethod
-    def decode(self, y: Y, /) -> X: ...
-
-    # endregion abstract methods -------------------------------------------------------
-
-    # @property
-    # def required_params(self) -> frozenset[str]:
-    #     r"""The required parameters to initialize the encoder."""
-    #     return frozenset(self.params)
-
-    # def simplify(self) -> "Encoder[X, Y]":
-    #     r"""Simplify the encoder."""
-    #     return self
-
-    # region scikit-learn compatibility ------------------------------------------------
-    # def fit_transform(self, x: X, /) -> Y:
-    #     r"""Fit the encoder to the data and apply the transformation."""
-    #     self.fit(x)
-    #     return self.encode(x)
-    #
-    # def transform(self, x: X, /) -> Y:
-    #     r"""Alias for encode."""
-    #     return self.encode(x)
-    #
-    # def inverse_transform(self, y: Y, /) -> X:
-    #     r"""Alias for decode."""
-    #     return self.decode(y)
-    #
-
-    #
-    # endregion scikit-learn compatibility ---------------------------------------------
-
-    # region magic methods -------------------------------------------------------------
-    # NOTE: We exclude the magic methods from the protocol, because diverging
-    #   protocols raise recursion error in mypy. They might be added later.
-    # FIXME: https://github.com/python/mypy/issues/17326
-    # endregion magic methods ----------------------------------------------------------
-
-
-class ParametrizedEncoder[X, Y](EncoderProtocol[X, Y], Protocol):
-    r"""Protocol for encoders with parameters."""
-
-    @property
-    @abstractmethod
-    def required_params(self) -> frozenset[str]: ...
-
-    @property
-    @abstractmethod
-    def params(self) -> dict[str, Any]: ...
-
-    @abstractmethod
-    def set_params(self, mapping: Mapping[str, Any], /, **kwargs: Any) -> None: ...
-
-    # region mixin methods -------------------------------------------------------------
-    @classmethod
-    def from_params(cls, mapping: Mapping[str, Any], /, **kwargs: Any) -> Self:
-        r"""Create an encoder from parameters."""
-        options = dict(mapping, **kwargs)
-        obj = object.__new__(cls)
-        obj.set_params(options)
-        return obj
-
-    @property
-    def requires_fit(self) -> bool:
-        r"""Check if the encoder requires fitting."""
-        params = self.params
-        return any(params[key] is UNDEFINED for key in self.required_params)
-
-    def get_params(self, *, deep: bool = True) -> dict[str, Any]:  # ruff: ignore[ARG002]
-        r"""Alias for `self.params`."""
-        return self.params
-
-    # endregion mixin methods ---------------------------------------------------------
+        if exc is None:
+            raise AssertionError(msg) from exc
+        exc.add_note(msg)
+        raise exc from None
 
 
 def assert_fitted(encoder: Encoder, exc: Exception | None = None, /) -> None:
-    if encoder.requires_fit:
-        msg = f"{type(encoder).__name__} requires fitting!"
-        raise AssertionError(msg) from exc
+    try:
+        requires_fit = encoder.requires_fit
+    except Exception as e:
+        raise RuntimeError("Failed to determine if encoder is fitted.") from e
+    else:
+        if requires_fit:
+            msg = f"{type(encoder).__name__} requires fitting!"
+
+            if exc is None:
+                raise AssertionError(msg) from exc
+            exc.add_note(msg)
+            raise exc from None
 
 
 def fitted_diagnostic(encoder: Encoder, exc: Exception, /) -> None:
@@ -293,6 +184,33 @@ def fitted_diagnostic(encoder: Encoder, exc: Exception, /) -> None:
 
 def validate_params(encoder: BaseEncoder, /) -> None:
     encoder.validate_params()
+
+
+def _check_parameters_classvar(cls: type[BaseEncoder], /) -> None:
+    parameters = cls.__dict__.get("PARAMETERS")
+    name = cls.__name__
+    if not isinstance(parameters, tuple) or any(
+        not isinstance(item, str) for item in parameters
+    ):
+        raise TypeError(
+            f"{name} must define class level 'PARAMETERS' constant as a tuple of strings."
+        )
+
+    # check for duplicates
+    params: set[str] = set(parameters)
+    if len(params) != len(parameters):
+        raise ValueError(f"{name} defines duplicate parameters.")
+
+    # check for compatibility with superclasses
+    for parent in cls.__mro__[1:]:
+        if issubclass(parent, BaseEncoder) and not (set(parent.PARAMETERS) <= params):
+            raise ValueError(
+                f"{name}.PARAMETERS does not extend {parent.__name__}.PARAMETERS."
+            )
+
+    # special check for dataclasses
+    if is_dataclass(cls) and params != {f.name for f in fields(cls)}:
+        raise ValueError(f"{name}.PARAMETERS does not match dataclass fields.")
 
 
 class BaseEncoder[X, Y](Encoder[X, Y]):
@@ -322,8 +240,13 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
         Explicitly wrapped methods supply their own hooks.
         """
         super().__init_subclass__()
+        _check_parameters_classvar(cls)
+
         install_default_method_hooks(
-            cls, "fit", post_hooks=[validate_params, assert_fitted]
+            cls,
+            "fit",
+            pre_hooks=[assert_initialized],
+            post_hooks=[validate_params, assert_fitted],
         )
         install_default_method_hooks(cls, "encode", exc_hooks=[assert_fitted])
         install_default_method_hooks(cls, "decode", exc_hooks=[assert_fitted])
@@ -367,8 +290,8 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     r"""Fields that are considered for the encoder."""
 
     @property
-    def params(self) -> Mapping[str, object]:
-        return frozendict((key, getattr(self, key)) for key in self.PARAMETERS)
+    def params(self) -> Mapping[str, Any]:
+        return frozendict((key, getattr(self, key)) for key in type(self).PARAMETERS)
 
     def validate_params(self) -> None:
         r"""Validate the encoder parameters.
@@ -769,6 +692,8 @@ def simplify[X, Y](encoder: Encoder[X, Y], /) -> Encoder[X, Y]:  # fmt: skip
 class FittableEncoder[X, Y](BaseEncoder[X, Y]):
     r"""Base class for encoders implemented within this package."""
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = ()
+
     # region abstract methods ----------------------------------------------------------
     @abstractmethod
     def encode(self, x: X, /) -> Y: ...
@@ -800,6 +725,8 @@ class StaticEncoder[X, Y](BaseEncoder[X, Y]):
     provided/determined at initialization time.
     """
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = ()
+
     requires_fit: Final[L[False]] = False  # pyright: ignore[reportIncompatibleMethodOverride] # ruff: ignore[PYI064]
 
     @final
@@ -826,6 +753,8 @@ class EncoderList[
     2. Dependent extra data, that can be derived from the encoders.
     3. Independent extra data.
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("encoders",)
 
     def __init__(self, encoders: Iterable[E] = (), /) -> None:
         self._encoders: Final[Sequence[E]] = list(encoders)
@@ -891,6 +820,8 @@ class EncoderDict[
     E: Encoder = Encoder,  # covariant
 ](FittableEncoder[X, Y], Mapping[K, E]):
     r"""Wraps dictionary of encoders."""
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("encoders",)
 
     @classmethod
     def new[K2, E2: Encoder](
@@ -966,6 +897,14 @@ class WrappedEncoder[X, Y](FittableEncoder[X, Y]):
     def params(self) -> dict[str, Any]:
         return getattr(self.encoder, "params", {})
 
+    @property
+    def requires_fit(self) -> bool:
+        encoder = self.encoder if self.encoder is not None else self.decoder
+        requires_fit = getattr(encoder, "requires_fit", None)
+        if isinstance(requires_fit, bool):
+            return requires_fit
+        return super().requires_fit
+
     def fit(self, x: X, /) -> None:
         r"""Fit the encoder if it is a `FittableEncoder`."""
         match self.encoder:
@@ -1039,8 +978,11 @@ class MappedEncoder[
         >>> e2 = wrap(lambda x: f"2 * {x}")
         >>> enc = MappedEncoder({"key1": e1, "key2": e2})
         >>> assert enc({"key1": "a", "key2": "b"}) == {"key1": "a + 1", "key2": "2 * b"}
+
         ```
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = EncoderDict.PARAMETERS
 
     @classmethod
     def new[X, Y](  # pyrefly: ignore[bad-override]
@@ -1216,6 +1158,7 @@ class InverseEncoder[X, Y](FittableEncoder[Y, X]):
         >>> assert enc("a") == "a - 1"
         >>> enc = ~enc
         >>> assert enc("a") == "a + 1"
+
         ```
     """
 
@@ -1276,6 +1219,8 @@ class Diagonal(StaticEncoder[Any, tuple[Any, ...]]):
         slightly different. In this case, an aggregation function needs to be supplied.
     """
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("num", "reduction")
+
     num: Final[int]
     r"""The number of elements in the tuple."""
     reduction: Final[Reduction[tuple[Any, ...], Any]]
@@ -1328,8 +1273,11 @@ class Choice(StaticEncoder[tuple[Any, ...], Any]):
         >>> enc = Choice()  # variable number of elements
         >>> assert enc((1, 2)) in (1, 2)
         >>> assert enc((1, 2, 3, 4)) in (1, 2, 3, 4)
+
         ```
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("num",)
 
     num: Final[int | None] = None
     r"""The number of elements to choose from. If `None`, the encoder will not be invertible."""
@@ -1385,6 +1333,7 @@ class Pipe[X, Y, E: Encoder = Encoder](EncoderList[X, Y, E]):
         >>> assert enc("a") == "2 * ((a) + 1)"
         >>> enc = e2 >> e1
         >>> assert enc("a") == "(2 * (a)) + 1"
+
         ```
 
 
@@ -1397,6 +1346,8 @@ class Pipe[X, Y, E: Encoder = Encoder](EncoderList[X, Y, E]):
 
         $$ (A ≫ B)⁻¹(y) = A⁻¹(B⁻¹(y)) $$
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = EncoderList.PARAMETERS
 
     def get_slice(self, arg: slice, /) -> Pipe:
         return Pipe(self.encoders[arg])
@@ -1526,6 +1477,8 @@ class Repeat[T, E: Encoder = Encoder](Pipe[T, T]):
     Equivalent to `f >> f >> ... >> f` (n times).
     """
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = (*Pipe.PARAMETERS, "num")
+
     encoder: E
     r"""The encoder to repeat."""
     num: int
@@ -1613,8 +1566,11 @@ class Parallel[
         >>> e2 = wrap(lambda x: f"2 * {x}")
         >>> enc = e1 ^ e2
         >>> assert enc(("a", "b")) == ("a + 1", "2 * b")
+
         ```
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = EncoderList.PARAMETERS
 
     def get_slice[U, V](
         self: Parallel[tuple[U, ...], tuple[V, ...]] | Parallel, arg: slice, /
@@ -1711,8 +1667,11 @@ class Replicate[
         >>> e = wrap(lambda x: f"{x} + 1")
         >>> enc = e % 3
         >>> assert enc(("a", "b", "c")) == ("a + 1", "b + 1", "c + 1")
+
         ```
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (*Parallel.PARAMETERS, "num")
 
     kind: Final[type[Encoder]]
     num: Final[int]
@@ -1897,8 +1856,11 @@ class Fork[
         >>> assert enc("a") == ("a + 1", "2 * a", "a**3")
         >>> enc = e1 | e2
         >>> assert enc("a") == ("a + 1", "2 * a")
+
         ```
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (*EncoderList.PARAMETERS, "reduction")
 
     reduction: Final[Reduction[tuple[X, ...], X]]
 
@@ -2027,8 +1989,11 @@ class Duplicate[
         >>> e = wrap(lambda x: f"{x} + 1")
         >>> enc = e * 3
         >>> assert enc("a") == ("a + 1", "a + 1", "a + 1")
+
         ```
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (*Fork.PARAMETERS, "num")
 
     num: Final[int]
 
@@ -2227,6 +2192,7 @@ class Meet[TupleIn: tuple, Y, E: Encoder = Encoder](EncoderList[TupleIn, Y, E]):
         >>> e = wrap(lambda x: f"({x} + 1)")
         >>> enc = Meet(e, e, e, reduction="*".join)
         >>> assert enc(("a", "b", "c")) == "(a + 1)*(b + 1)*(c + 1)"
+
         ```
 
     Examples:
@@ -2236,6 +2202,8 @@ class Meet[TupleIn: tuple, Y, E: Encoder = Encoder](EncoderList[TupleIn, Y, E]):
         - `sum`, `mean`, `prod`, `std`, `var`, `logsumexp` for numerical data
         - `stack`, `concat` for tensor data
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (*EncoderList.PARAMETERS, "reduction")
 
     reduction: Final[Reduction[tuple[Y, ...], Y]]
 
@@ -2372,8 +2340,11 @@ class Fold[Xs: tuple, Y](Meet[Xs, Y]):  # (tuple[X, ...], Y]):
         >>> e = wrap(lambda x: f"({x} + 1)")
         >>> enc = Fold(e, 3, reduction="*".join)
         >>> assert enc(("a", "b", "c")) == "(a + 1)*(b + 1)*(c + 1)"
+
         ```
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (*Meet.PARAMETERS, "num")
 
     kind: Final[type[Encoder[Any, Y]]]
     num: Final[int]
