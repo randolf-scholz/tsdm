@@ -297,7 +297,7 @@ def construct_wasserstein_loss_logit_normal(
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class BoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
     r"""Encode nonnegative data with a fitted offset $c$ that makes $x+c > 0$.
 
@@ -320,6 +320,13 @@ class BoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
        At least two distinct, finite observations are required.
 
     Matching centers and rescales only during fitting; encoding returns $\log(x+c)$.
+
+    Args:
+        bounds: bounds for the offset $c$.
+        method: method to fit the offset $c$.
+        offset: offset $c$.
+        offset_guess: initial guess for the offset $c$.
+        verbose: verbosity level.
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (
@@ -347,26 +354,10 @@ class BoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
     offset_guess: float = 1.0
     verbose: bool = False
 
-    # FIXME: simplify if a converter option is added to the dataclass.field
-    def __init__(
-        self,
-        *,
-        bounds: tuple[float, float] = (0.0, 1.0),
-        offset_guess: float = 1.0,
-        method: METHOD | str = "minimum",
-        offset: float = UNDEFINED,
-        verbose: bool = False,
-    ) -> None:
-        if method not in self.METHOD:
-            raise ValueError(f"{method=} unknown. Available: {', '.join(self.METHOD)}")
+    def __post_init__(self) -> None:
+        self.method = self.METHOD(self.method)
 
-        self.bounds = bounds
-        self.offset_guess = offset_guess
-        self.method = self.METHOD(method)
-        self.offset = offset
-        self.verbose = verbose
-
-        if self.method == self.METHOD.fixed:
+        if self.method is self.METHOD.fixed:
             self.offset = self.offset_guess
             self.validate_params()
 
@@ -400,19 +391,20 @@ class BoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
                 stacklevel=2,
             )
 
-        match self.METHOD(self.method):
-            case self.METHOD.fixed:
+        M = self.METHOD
+        match M(self.method):
+            case M.fixed:
                 offset = self.offset_guess
 
-            case self.METHOD.minimum:
+            case M.minimum:
                 offset = array[array > 0].min() / 2
 
-            case self.METHOD.quartile:
+            case M.quartile:
                 offset = (
                     np.nanquantile(array, 0.25) / np.nanquantile(array, 0.75)
                 ) ** 2
 
-            case self.METHOD.match_uniform:
+            case M.match_uniform:
                 fun = construct_wasserstein_loss_boxcox_uniform(array)
                 x0 = np.float64(self.offset_guess)
                 sol = minimize(
@@ -424,7 +416,7 @@ class BoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
                 )
                 offset = sol.x
 
-            case self.METHOD.match_normal:
+            case M.match_normal:
                 fun = construct_wasserstein_loss_boxcox_normal(array)
                 x0 = np.float64(self.offset_guess)
                 sol = minimize(
@@ -443,7 +435,7 @@ class BoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class LogitBoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
     r"""Encode data from the unit interval with a fitted offset logit.
 
@@ -468,6 +460,13 @@ class LogitBoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
        mean zero and variance one. At least two distinct, finite values are required.
 
     Matching centers and rescales only during fitting; encoding returns the logit.
+
+    Args:
+        bounds: bounds for the offset $c$.
+        method: method to fit the offset $c$.
+        offset: offset $c$.
+        offset_guess: initial guess for the offset $c$.
+        verbose: verbosity level.
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (
@@ -495,24 +494,8 @@ class LogitBoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
     offset_guess: float = 0.1
     verbose: bool = False
 
-    # FIXME: simplify if a converter option is added to the dataclass.field
-    def __init__(
-        self,
-        *,
-        bounds: tuple[float, float] = (0.0, 1.0),
-        method: METHOD | str = METHOD.match_uniform,
-        offset: float = UNDEFINED,
-        offset_guess: float = 0.1,
-        verbose: bool = False,
-    ) -> None:
-        if method not in self.METHOD:
-            raise ValueError(f"{method=} unknown. Available: {', '.join(self.METHOD)}")
-
-        self.bounds = bounds
-        self.offset_guess = offset_guess
-        self.method = self.METHOD(method)
-        self.offset = offset
-        self.verbose = verbose
+    def __post_init__(self) -> None:
+        self.method = self.METHOD(self.method)
 
         if self.method is self.METHOD.fixed:
             self.offset = self.offset_guess
@@ -546,16 +529,17 @@ class LogitBoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
                 stacklevel=2,
             )
 
-        match self.method:
-            case self.METHOD.fixed:
+        M = self.METHOD
+        match M(self.method):
+            case M.fixed:
                 offset = self.offset_guess
 
-            case self.METHOD.minimum:
+            case M.minimum:
                 lower = array[array > 0].min() / 2
                 upper = (1 - array[array < 1].max()) / 2
                 offset = (lower + upper) / 2
 
-            case self.METHOD.quartile:
+            case M.quartile:
                 lower = (np.nanquantile(array, 0.25) / np.nanquantile(array, 0.75)) ** 2
                 upper = (
                     (1 - np.nanquantile(array, 0.75))
@@ -563,7 +547,7 @@ class LogitBoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
                 ) ** 2
                 offset = (lower + upper) / 2
 
-            case self.METHOD.match_uniform:
+            case M.match_uniform:
                 fun = construct_wasserstein_loss_logit_uniform(array)
                 x0 = np.float64(self.offset_guess)
                 sol = minimize(
@@ -575,7 +559,7 @@ class LogitBoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
                 )
                 offset = sol.x.squeeze()
 
-            case self.METHOD.match_normal:
+            case M.match_normal:
                 fun = construct_wasserstein_loss_logit_normal(array)
                 x0 = np.float64(self.offset_guess)
                 sol = minimize(
@@ -612,10 +596,15 @@ class LogEncoder(FittableEncoder[NDArray, NDArray]):
     Negative fitting values are rejected. NaNs propagate through encoding and
     decoding. They are not excluded during fitting, so a NaN in the fitting data
     also makes the threshold and replacement NaN.
+
+    Args:
+        threshold: threshold $τ$.
+        replacement: replacement value for zeros.
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = ("threshold", "replacement")
 
+    _: KW_ONLY
     threshold: NDArray = UNDEFINED
     replacement: NDArray = UNDEFINED
 
