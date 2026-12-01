@@ -16,7 +16,7 @@ import torch
 from numpy.typing import NDArray
 from torch import Tensor
 
-from tsdm.encoders.base import Encoder, FittableEncoder, StaticEncoder, invert, simplify
+from tsdm.encoders import Encoder, FittableEncoder, StaticEncoder, invert, simplify
 from tsdm.utils import pretty_repr
 
 type NestedBuiltin[T] = (
