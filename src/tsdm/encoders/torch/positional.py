@@ -3,7 +3,7 @@ r"""Positional Encoding in torch."""
 __all__ = ["PositionalEncoding", "PositionalEncoder"]
 
 from dataclasses import KW_ONLY, dataclass, field
-from typing import Final
+from typing import ClassVar, Final
 
 import torch
 from torch import Tensor, nn
@@ -24,6 +24,12 @@ class PositionalEncoding(nn.Module):
     Use an even `num_dim` greater than two and a positive scale.
     Decoding uses the arcsine of the first component, so it recovers the input
     only on $[-π/2, π/2]$.
+
+    References:
+        - Attention is All You Need <br>
+          Vaswani et al. <bt>
+          Advances in Neural Information Processing Systems 2017
+          <https://proceedings.neurips.cc/paper/2017/hash/3f5ee243547dee91fbd053c1c4a845aa-Abstract.html>
     """
 
     # Constants
@@ -75,6 +81,8 @@ class PositionalEncoder(StaticEncoder[Tensor, Tensor]):
     The wrapped module concatenates sine components followed by cosine components.
     Its dimension, scale, and decoding restrictions also apply here.
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("num_dim", "scale", "scales", "encoder")
 
     _: KW_ONLY
 

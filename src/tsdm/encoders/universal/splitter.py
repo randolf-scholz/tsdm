@@ -29,7 +29,7 @@ __all__ = [
 ]
 
 from dataclasses import KW_ONLY, dataclass
-from typing import Any
+from typing import Any, ClassVar
 
 from tsdm.backend import Backend, get_backend
 from tsdm.encoders.base import UNDEFINED, FittableEncoder
@@ -42,6 +42,8 @@ type Array = Any
 @dataclass(slots=True)
 class TensorSplitter[Arr: Array](FittableEncoder[Arr, list[Arr]]):
     r"""Split tensor along specified axis."""
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("indices", "axis", "backend")
 
     _: KW_ONLY
     indices: int | list[int] = 1
@@ -67,6 +69,8 @@ class TensorSplitter[Arr: Array](FittableEncoder[Arr, list[Arr]]):
 @dataclass(slots=True)
 class TensorConcatenator[Arr: Array](FittableEncoder[list[Arr], Arr]):
     r"""Concatenate multiple tensors."""
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("indices", "axis", "backend")
 
     _: KW_ONLY
     indices: int | list[int] = UNDEFINED

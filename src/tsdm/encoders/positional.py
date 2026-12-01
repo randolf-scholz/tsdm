@@ -3,7 +3,7 @@ r"""Positional encoding for numpy."""
 __all__ = ["PositionalEncoder"]
 
 from dataclasses import dataclass
-from typing import Final
+from typing import ClassVar, Final
 
 import numpy as np
 from numpy.typing import NDArray
@@ -30,6 +30,8 @@ class PositionalEncoder[T: SupportsArrayUfunc](StaticEncoder[T, T]):
     Decoding uses the arcsine of the first component, so it recovers the input
     only on $[-π/2, π/2]$.
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("num_dim", "scale", "scales")
 
     # Constants
     num_dim: Final[int]

@@ -19,6 +19,12 @@ from tsdm.utils import pretty_repr
 class CSVEncoder(StaticEncoder[pd.DataFrame, Path]):
     r"""Encode the data into a CSV file."""
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "path_generator",
+        "csv_read_options",
+        "csv_write_options",
+    )
+
     DEFAULT_READ_OPTIONS: ClassVar[dict] = {}
     DEFAULT_WRITE_OPTIONS: ClassVar[dict] = {"index": False}
 

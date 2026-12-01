@@ -11,7 +11,7 @@ __all__ = [
 ]
 
 from dataclasses import KW_ONLY, dataclass, field
-from typing import Any, cast, overload
+from typing import Any, ClassVar, cast, overload
 
 from tsdm.backend import get_backend
 from tsdm.encoders.base import UNDEFINED, FittableEncoder, StaticEncoder
@@ -139,6 +139,8 @@ class LinearScaler[Arr: FloatArray](StaticEncoder[Arr, Arr]):
         axis: Must be `None`; explicit axis selection is not implemented.
     """
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("loc", "scale", "axis")
+
     loc: Any = 0.0
     scale: Any = 1.0
     r"""The scaling factor."""
@@ -181,6 +183,14 @@ class StandardScaler[Arr: FloatArray](FittableEncoder[Arr, Arr]):
     The remaining axes are reduced. `axis=()` fits global statistics; `axis=None`
     retains every axis. The fitted parameters must broadcast to the input shape.
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "mean",
+        "stdv",
+        "axis",
+        "mean_learnable",
+        "stdv_learnable",
+    )
 
     mean: Any = UNDEFINED
     r"""The mean value."""
@@ -269,6 +279,20 @@ class MinMaxScaler[Arr: FloatArray](FittableEncoder[Arr, Arr]):
         then y∈[y_min, y_max], i.e. the result should be within bounds.
         This might be violated due to numerical roundoff, so we need to be careful.
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "ymin",
+        "ymax",
+        "xmin",
+        "xmax",
+        "axis",
+        "safe_computation",
+        "xbar",
+        "ybar",
+        "scale",
+        "xmin_learnable",
+        "xmax_learnable",
+    )
 
     ymin: Any = 0.0
     ymax: Any = 1.0

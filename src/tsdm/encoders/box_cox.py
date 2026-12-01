@@ -17,7 +17,7 @@ import warnings
 from collections.abc import Callable
 from dataclasses import KW_ONLY, dataclass
 from enum import StrEnum
-from typing import Final, assert_never
+from typing import ClassVar, Final, assert_never
 
 import numpy as np
 from numpy import pi as PI
@@ -322,6 +322,14 @@ class BoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
     Matching centers and rescales only during fitting; encoding returns $\log(x+c)$.
     """
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "bounds",
+        "method",
+        "offset",
+        "offset_guess",
+        "verbose",
+    )
+
     class METHOD(StrEnum):
         r"""Methods to fit the Box-Cox parameter."""
 
@@ -462,6 +470,14 @@ class LogitBoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
     Matching centers and rescales only during fitting; encoding returns the logit.
     """
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "bounds",
+        "method",
+        "offset",
+        "offset_guess",
+        "verbose",
+    )
+
     class METHOD(StrEnum):
         r"""Methods to fit the Box-Cox parameter."""
 
@@ -598,6 +614,8 @@ class LogEncoder(FittableEncoder[NDArray, NDArray]):
     also makes the threshold and replacement NaN.
     """
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("threshold", "replacement")
+
     threshold: NDArray = UNDEFINED
     replacement: NDArray = UNDEFINED
 
@@ -632,6 +650,8 @@ class LogitEncoder[T: SupportsArrayUfunc](StaticEncoder[T, T]):
 
     $$ \op{decode}(y) = \clip\left(\frac{1}{1+e⁻ʸ}, 0, 1\right) $$
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = ()
 
     def encode[Arr: SupportsArrayUfunc](self, data: Arr, /) -> Arr:
         # NOTE: do not replace with np.any(data <= 0) since it gives wrong results for NaNs.

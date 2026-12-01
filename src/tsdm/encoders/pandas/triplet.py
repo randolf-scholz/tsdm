@@ -5,7 +5,7 @@ __all__ = ["TripletEncoder", "TripletDecoder"]
 import math
 from collections.abc import Iterable, Mapping
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, ClassVar
 
 import pandas as pd
 
@@ -22,6 +22,15 @@ class TripletEncoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
     the tall representation. If `sparse=True`, variable labels are represented
     by sparse one-hot columns instead of a categorical variable column.
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "sparse",
+        "var_name",
+        "value_name",
+        "value_dtype",
+        "original_schema",
+        "categories",
+    )
 
     sparse: bool = False
     r"""Whether to use a sparse representation."""
@@ -124,6 +133,15 @@ class TripletEncoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
 @dataclass(slots=True, init=False)
 class TripletDecoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
     r"""Convert a tall DataFrame to a wide DataFrame."""
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "sparse",
+        "value_name",
+        "var_name",
+        "categories",
+        "original_schema",
+        "value_dtype",
+    )
 
     sparse: bool = False
     r"""Whether to use a sparse representation."""

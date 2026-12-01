@@ -3,7 +3,7 @@ r"""Implementation of Time2Vec."""
 __all__ = ["Time2VecEncoder", "Time2Vec"]
 
 from dataclasses import KW_ONLY, dataclass, field
-from typing import Final
+from typing import ClassVar, Final
 
 import torch
 from torch import Tensor, nn
@@ -66,6 +66,14 @@ class Time2Vec(nn.Module):
 @dataclass(slots=True)
 class Time2VecEncoder(StaticEncoder[Tensor, Tensor]):
     r"""Wraps Time2Vec encoder."""
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "num_dim",
+        "activation",
+        "freq",
+        "phase",
+        "encoder",
+    )
 
     _: KW_ONLY
 

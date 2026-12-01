@@ -8,7 +8,7 @@ __all__ = [
 ]
 
 from dataclasses import KW_ONLY, dataclass, field
-from typing import Any, cast
+from typing import Any, ClassVar, cast
 
 from tsdm.backend import Backend, get_backend
 from tsdm.encoders.base import UNDEFINED, FittableEncoder, StaticEncoder
@@ -27,6 +27,8 @@ class LinearScaler[T: FloatArray](StaticEncoder[T, T]):
         scale: the scaling factor.
     """
 
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("loc", "scale")
+
     loc: float = 0.0
     scale: float = 1.0
 
@@ -41,6 +43,8 @@ class LinearScaler[T: FloatArray](StaticEncoder[T, T]):
 @dataclass(slots=True)
 class StandardScaler[T: FloatArray](FittableEncoder[T, T]):
     r"""Transforms data linearly $x ↦ (x-μ)/σ$."""
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("mean", "stdv")
 
     mean: float = UNDEFINED
     r"""The mean value."""
@@ -78,6 +82,19 @@ class MinMaxScaler[T: FloatArray](FittableEncoder[T, T]):
         Equal input bounds cause division by zero during fitting; this implementation
         does not provide a constant-input fallback.
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        "ymin",
+        "ymax",
+        "xmin",
+        "xmax",
+        "safe_computation",
+        "xmin_learnable",
+        "xmax_learnable",
+        "xbar",
+        "ybar",
+        "scale",
+    )
 
     ymin: float = 0.0
     ymax: float = 1.0
