@@ -204,7 +204,7 @@ def rotating_partitions[T, K](
           with intact groups. With `shuffle=True`, allocation uses group counts.
         - [`RepeatedKFold`][sklearn.model_selection.RepeatedKFold]: Repeats full
           k-fold cycles with new randomization for each cycle.
-        - [`random_partitions`][tsdm.tasks.utils.random_partitions]: Independent
+        - [`random_partitions`][tsdm.tasks.partitions.random_partitions]: Independent
           random partitions without coordinated rotation.
 
     Examples:
@@ -423,7 +423,7 @@ def random_partitions[T, K](
           Repeated random train/test splits with intact groups; sizes count groups.
         - [`train_test_split`][sklearn.model_selection.train_test_split]: A single
           train/test split, optionally stratified by class labels.
-        - [`rotating_partitions`][tsdm.tasks.utils.rotating_partitions]: Partitions
+        - [`rotating_partitions`][tsdm.tasks.partitions.rotating_partitions]: Partitions
           coordinated by rotating chunks after one shuffle.
 
     Examples:
