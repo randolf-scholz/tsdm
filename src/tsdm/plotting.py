@@ -71,7 +71,7 @@ def plot_zero_count(
         ValueError: If `data` is not two-dimensional, or `time` is not
             one-dimensional with one coordinate per row.
 
-    Example:
+    Examples:
         >>> ax = plot_zero_count([[0, 1], [0, 0], [-1, 2]])
         >>> ax.lines[0].get_ydata().tolist()
         [1, 2, 0]

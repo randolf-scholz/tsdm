@@ -189,8 +189,7 @@ def get_broadcast(
         axis: The axes to contract, or `None` to select all axes.
         keepdim: Whether `axis` selects retained axes instead of contracted axes.
 
-    Example:
-        ```pycon
+    Examples:
         >>> import numpy as np
         >>> arr = np.ones([1, 2, 3, 4, 5])
         >>> ax = (1, -1)
@@ -198,8 +197,6 @@ def get_broadcast(
         >>> m = np.mean(arr, axis=ax)
         >>> m_ref = np.mean(arr, axis=ax, keepdims=True)
         >>> assert m[broadcast].shape == m_ref.shape
-
-        ```
 
         For shape `(2, 3, 4, 5, 6, 7)` and contracted axes `(0, 2, -1)`,
         the indexer is `(None, slice(None), None, slice(None), slice(None), None)`.

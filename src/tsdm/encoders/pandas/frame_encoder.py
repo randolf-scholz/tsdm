@@ -22,7 +22,6 @@ class FrameEncoder[K](EncoderDict[pd.DataFrame, pd.DataFrame, K, Encoder]):
     unchanged. The original index and dtypes are restored when decoding.
 
     Examples:
-        ```pycon
         >>> from pandas import DataFrame
         >>> from pandas.testing import assert_frame_equal
         >>> from tsdm.encoders import wrap
@@ -34,8 +33,6 @@ class FrameEncoder[K](EncoderDict[pd.DataFrame, pd.DataFrame, K, Encoder]):
         >>> encoded.to_dict("list")
         {'value': [2, 3], 'label': ['a', 'b']}
         >>> assert_frame_equal(frame, encoder.decode(encoded))
-
-        ```
 
     Note:
         `...` (`Ellipsis`) is treated as an ordinary mapping key, not as a wildcard for unassigned

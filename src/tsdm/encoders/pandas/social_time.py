@@ -22,7 +22,6 @@ class SocialTimeEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
     r"""Encode a datetime Series as a DataFrame of calendar components.
 
     Examples:
-        ```pycon
         >>> from pandas import Series, to_datetime
         >>> from pandas.testing import assert_series_equal
         >>> from tsdm.encoders.pandas import SocialTimeEncoder
@@ -35,8 +34,6 @@ class SocialTimeEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
         0  2024      1            0    1     8      15       0
         1  2024      1            1    2    17      30      45
         >>> assert_series_equal(encoder.decode(encoded), s)
-
-        ```
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (

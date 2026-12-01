@@ -82,6 +82,7 @@ class Electricity(PolarsDataset[Literal["timeseries"]]):
           in Portuguese local time. Zeros representing these gaps should be
           treated as missing measurements rather than measured consumption.
 
+    Examples:
         The following example makes these patterns visible. It requires
         downloading and preprocessing the dataset and is intended for
         interactive use.

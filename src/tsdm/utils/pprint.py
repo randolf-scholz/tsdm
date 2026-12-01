@@ -812,7 +812,6 @@ def _repr_table(
     `len()` when available, and displays as `*` otherwise.
 
     Examples:
-        ```pycon
         >>> from types import SimpleNamespace
         >>> import pandas as pd
         >>> import polars as pl
@@ -829,8 +828,6 @@ def _repr_table(
         >>> view = SimpleNamespace(__dataframe__=pa.table(data).__dataframe__)
         >>> _repr_table(view)
         'SimpleNamespace<*,3>[STRING8, FLOAT64, INT64]'
-
-        ```
     """
     match obj:  # determine dtypes
         case object(dtypes=native_dtypes):  # type: ignore
@@ -1016,13 +1013,10 @@ def repr_object(
     formatter choose its default.
 
     Examples:
-        ```pycon
         >>> repr_object(1)
         '1'
         >>> repr_object(3.14)
         '3.14'
-
-        ```
     """
     label = _repr_identifier(options.get("identifier") or "")
 

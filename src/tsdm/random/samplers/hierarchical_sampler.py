@@ -36,16 +36,13 @@ class HierarchicalSampler[K, K2](BaseSampler[tuple[K, K2]]):
     exposes the outer groups, and `dict(sampler)` maps those groups to their
     subsamplers.
 
-    Example:
-        ```pycon
+    Examples:
         >>> from tsdm.random.samplers import HierarchicalSampler, RandomSampler
         >>> sampler = HierarchicalSampler(
         ...     {"A": [1, 2, 3], "B": [4, 5, 6]}, shuffle=False
         ... )
         >>> list(sampler)
         [('A', 1), ('A', 2), ('A', 3), ('B', 4), ('B', 5), ('B', 6)]
-
-        ```
 
     Args:
         data: Mapping from outer keys to datasets.

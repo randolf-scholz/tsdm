@@ -29,7 +29,6 @@ class FrameEncoder[K: str](
     fitted column dtypes are restored when decoding.
 
     Examples:
-        ```pycon
         >>> import polars as pl
         >>> from polars.testing import assert_frame_equal
         >>> from tsdm.encoders import wrap
@@ -40,8 +39,6 @@ class FrameEncoder[K: str](
         >>> encoded.to_dict(as_series=False)
         {'id': [10, 20], 'value': [2, 3], 'label': ['a', 'b']}
         >>> assert_frame_equal(frame, encoder.decode(encoded))
-
-        ```
 
     Todo:
         Add support for applying one encoder to a group of columns.

@@ -206,7 +206,6 @@ def install_default_method_hooks[T](
         ValueError: The name is a constructor lifecycle method.
 
     Examples:
-        ```pycon
         >>> from tsdm.utils.hooks import install_default_method_hooks
         >>> class Task:
         ...     def __init_subclass__(cls) -> None:
@@ -215,19 +214,14 @@ def install_default_method_hooks[T](
         ...
         ...     def report(self, /) -> None:
         ...         print("Task finished")
-        ...
         >>> class Compute(Task):
         ...     def run(self, /) -> int:
         ...         return 42
-        ...
         >>> class DerivedTask(Compute):
         ...     pass
-        ...
         >>> DerivedTask().run()
         Task finished
         42
-
-        ```
     """
     real_name = f"{cls.__qualname__}.{name}"
     # Reject these names even if the method is absent. A class decorator may

@@ -213,14 +213,11 @@ def _url_to_relative_path(base_url: str, url: str) -> PurePosixPath | None:
     under the base path without traversing parents.
 
     Examples:
-        ```pycon
         >>> base = "https://example.com/data/"
         >>> _url_to_relative_path(base, f"{base}nested/run%201.csv?download=1")
         PurePosixPath('nested/run 1.csv')
         >>> _url_to_relative_path(base, "https://example.com/other/file.csv") is None
         True
-
-        ```
     """
     base = urlparse(base_url)
     target = urlparse(url)

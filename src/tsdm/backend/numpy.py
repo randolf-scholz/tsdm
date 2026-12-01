@@ -101,12 +101,9 @@ def round_relative(x: np.ndarray, /, *, decimals: int = 2) -> np.ndarray:
     zero; negative values produce `NaN` because their logarithm is undefined.
 
     Examples:
-        ```pycon
         >>> with np.printoptions(precision=6, floatmode="fixed", suppress=True):
         ...     round_relative(np.array([1234.5678, 0.12345678]), decimals=2)
         array([1230.000000,    0.123000])
-
-        ```
     """
     order = np.where(x == 0, 0, np.floor(np.log10(x)))
     digits = decimals - order

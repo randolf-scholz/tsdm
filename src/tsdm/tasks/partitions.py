@@ -210,7 +210,6 @@ def rotating_partitions[T, K](
     Examples:
         Rotate training and test splits over two folds for four elements.
 
-        ```pycon
         >>> items = [0, 1, 2, 3]
         >>> rotating_partitions(items, num=2, chunks=[1, 1])
         [([0, 1], [2, 3]), ([2, 3], [0, 1])]
@@ -218,8 +217,6 @@ def rotating_partitions[T, K](
         [([0, 2], [1, 3]), ([1, 3], [0, 2])]
         >>> rotating_partitions(items, num=2, chunks={"train": 1, "test": 1}, rng=0)
         [{'train': [0, 2], 'test': [1, 3]}, {'train': [1, 3], 'test': [0, 2]}]
-
-        ```
     """
     _validate_args(items, num, group_labels=group_labels)
     counts = _normalize_counts(chunks, name="chunks")
@@ -429,7 +426,6 @@ def random_partitions[T, K](
     Examples:
         Specify exact counts or named relative weights.
 
-        ```pycon
         >>> [partition] = random_partitions(range(4), num=1, sizes=[2, 2], rng=0)
         >>> partition
         ([0, 2], [1, 3])
@@ -439,12 +435,9 @@ def random_partitions[T, K](
         >>> partition
         {'train': [0, 2], 'test': [1, 3]}
 
-        ```
-
         Items with the same group label count as one unit: "a1" and "a2" form
         one group, so `sizes=[1, 2]` allocates three groups containing four items.
 
-        ```pycon
         >>> # "a1" and "a2" count as one unit because they share a group label.
         >>> [partition] = random_partitions(
         ...     ["a1", "b1", "a2", "c1"],
@@ -456,15 +449,10 @@ def random_partitions[T, K](
         >>> partition
         (['a1', 'a2'], ['b1', 'c1'])
 
-        ```
-
         Draw several partitions with one advancing RNG.
 
-        ```pycon
         >>> random_partitions(range(4), num=2, sizes=[2, 2], rng=2022)
         [([0, 3], [1, 2]), ([1, 3], [0, 2])]
-
-        ```
     """
     _validate_args(items, num, group_labels=group_labels)
     rng = _normalize_rng(rng)

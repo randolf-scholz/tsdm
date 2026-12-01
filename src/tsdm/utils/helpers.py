@@ -62,37 +62,27 @@ def flatten_dict[Key, Key_flat](
         split_fn: Function to split keys.
             Defaults to `lambda s: s.split(".")`, assuming that all keys are strings.
 
-    Example: Flattening with string keys.
+    Examples: Flattening with string keys.
         When `join_fn` and `split_fn` are not provided, they default to
         `join_fn = ".".join` and `split_fn = lambda s: s.split(".")`,
         implicitly assuming that all keys are strings.
         This will combine string keys like `"a"` and `"b"` into `"a.b"`.
 
-        ```pycon
         >>> flatten_dict({"a": {"b": 1, "c": 2}})
         {'a.b': 1, 'a.c': 2}
 
-        ```
-
-        ```pycon
         >>> flatten_dict({"a": {"b": {"x": 2}, "c": 2}})
         {'a.b.x': 2, 'a.c': 2}
 
-        ```
-
-    Example: Flattening with custom key functions.
+    Examples: Flattening with custom key functions.
         Using `join_fn = tuple` and `split_fn = lambda s: s` combines
         keys such as `"a"`, `"b"`, and `"c"` along a nested path into
         the tuple `("a", "b", "c")`.
         This choice works for arbitrary key types.
 
-        ```pycon
         >>> flatten_dict({"a": {"b": 1, "c": 2}}, join_fn=tuple, split_fn=lambda x: x)
         {('a', 'b'): 1, ('a', 'c'): 2}
 
-        ```
-
-        ```pycon
         >>> flatten_dict(
         ...     {"a": {"b": {"x": 2}, "c": 2}},
         ...     join_fn=tuple,
@@ -100,32 +90,21 @@ def flatten_dict[Key, Key_flat](
         ... )
         {('a', 'b', 'x'): 2, ('a', 'c'): 2}
 
-        ```
-
-    Example: Partial flattening with `recursive`.
-        ```pycon
+    Examples: Partial flattening with recursive.
         >>> flatten_dict({"a": {"i": {"x": 0}, "b": {"y": 1}}})
         {'a.i.x': 0, 'a.b.y': 1}
 
-        ```
-
-        ```pycon
         >>> flatten_dict(
         ...     {"a": {"i": {"x": 0}, "b": {"y": 1}}},
         ...     recursive=2,
         ... )
         {'a.i': {'x': 0}, 'a.b': {'y': 1}}
 
-        ```
-
-        ```pycon
         >>> flatten_dict(
         ...     {"a": {"i": {"x": 0}, "b": {"y": 1}}},
         ...     recursive=1,
         ... )
         {'a': {'i': {'x': 0}, 'b': {'y': 1}}}
-
-        ```
     """
     recursive = recursive if isinstance(recursive, bool) else recursive - 1
     result: dict[Key_flat, Any] = {}
@@ -184,23 +163,19 @@ def unflatten_dict[Key, Key_flat](
     Raises:
         KeyError: If an expanded key conflicts with an existing value.
 
-    Example: Unflattening with string keys.
+    Examples: Unflattening with string keys.
         When `join_fn` and `split_fn` are not provided, they default to
         `join_fn = ".".join` and `split_fn = lambda s: s.split(".")`,
         implicitly assuming that all keys are strings.
         This will split up keys like `"a.b"` into `{"a": {"b": ...}}`.
 
-        ```pycon
         >>> unflatten_dict({"a.b": 1, "a.c": 2})
         {'a': {'b': 1, 'c': 2}}
 
-        ```
-
-    Example: Unflattening with custom key functions.
+    Examples: Unflattening with custom key functions.
         Using `join_fn = tuple` and `split_fn = lambda s: s` will split up
         keys like `("a", "b", "c")` into `{"a": {"b": {"c": ...}}}`.
 
-        ```pycon
         >>> unflatten_dict(
         ...     {("a", 17): "foo", ("a", 18): "bar"},
         ...     join_fn=tuple,
@@ -208,26 +183,15 @@ def unflatten_dict[Key, Key_flat](
         ... )
         {'a': {17: 'foo', 18: 'bar'}}
 
-        ```
-
-    Example: Partial unflattening with `recursive`.
-        ```pycon
+    Examples: Partial unflattening with recursive.
         >>> unflatten_dict({"a.b.c.d": 0, "a.x.y.z": 1})
         {'a': {'b': {'c': {'d': 0}}, 'x': {'y': {'z': 1}}}}
 
-        ```
-
-        ```pycon
         >>> unflatten_dict({"a.b.c.d": 0, "a.x.y.z": 1}, recursive=2)
         {'a': {'b': {'c.d': 0}, 'x': {'y.z': 1}}}
 
-        ```
-
-        ```pycon
         >>> unflatten_dict({"a.b.c.d": 0, "a.x.y.z": 1}, recursive=1)
         {'a': {'b.c.d': 0, 'x.y.z': 1}}
-
-        ```
     """
     recursive = recursive if isinstance(recursive, bool) else recursive - 1
     result: dict[Key, Any] = {}

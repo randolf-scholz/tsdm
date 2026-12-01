@@ -217,16 +217,14 @@ def total_variation_distance(p: ArrayLike, q: ArrayLike, /) -> NDArray[np.float6
         100 samples from counts `(80, 10, 10)` to `(60, 20, 20)` requires moving
         10 samples from the first category to each of the other two.
 
+    Examples: Integer rounding
         For a target ratio `4:2:1`, integer rounding also matters. Suppose 100
         samples are assigned counts `(60, 30, 10)`. Comparing these counts with
         the target probabilities `(4/7, 2/7, 1/7)` gives:
 
-        ```pycon
         >>> target, realized = [4, 2, 1], [60, 30, 10]
         >>> total_variation_distance(target, realized).round(6).item()
         0.042857
-
-        ```
 
         The distance $3/70≈0.042857$ means moving about 4.29% of the probability
         mass from the first two categories to the third to match the target.
@@ -236,20 +234,16 @@ def total_variation_distance(p: ArrayLike, q: ArrayLike, /) -> NDArray[np.float6
         The closest integer allocation is `(57, 29, 14)`: move three samples
         from the first category and one from the second, all to the third:
 
-        ```pycon
         >>> total_variation_distance(realized, [57, 29, 14]).round(6).item()
         0.04
         >>> total_variation_distance(target, [57, 29, 14]).round(6).item()
         0.004286
 
-        ```
-
         The first result corresponds to reassigning four of the 100 samples.
         The second is the minimum remaining discrepancy from `4:2:1` due to
         integer rounding.
 
-    Example: Basic numerical examples
-        ```pycon
+    Examples: Basic numerical examples
         >>> total_variation_distance([3, 1, 1], [8, 1, 1]).round(10).item()
         0.2
         >>> total_variation_distance([1, 2], [2, 4]).item()
@@ -262,8 +256,6 @@ def total_variation_distance(p: ArrayLike, q: ArrayLike, /) -> NDArray[np.float6
         0.75
         >>> total_variation_distance([[1, 0], [1, 1]], [0, 1])
         array([1. , 0.5])
-
-        ```
     """
     x, y = _validate_weights(p, q)
     x = _normalize(x)
