@@ -51,9 +51,7 @@
     {% set implementation_with_parameters = (
         has_parameter_docs
         and config.show_signature
-        and config.show_overloads
         and constructor
-        and constructor.overloads
     ) %}
 {% endif %}
 
@@ -102,12 +100,10 @@
         {% endif %}
     {% endif %}
 
-    {% if (
-        reorder_docstring
-        and implementation_with_parameters
-        and not config.overloads_only
-    ) %}
-        {# Leave the implementation signature next to its parameter docs. #}
+    {% if not (reorder_docstring and implementation_with_parameters) %}
+        {{ super() }}
+    {% elif config.show_overloads and constructor.overloads %}
+        {# Keep overloads above the implementation and its parameter docs. #}
         <div class="doc-overloads">
             {% for overload in constructor.overloads %}
                 {{ class.name | format_signature(
@@ -118,8 +114,6 @@
                 ) | safe }}
             {% endfor %}
         </div>
-    {% else %}
-        {{ super() }}
     {% endif %}
 {% endblock signature %}
 
