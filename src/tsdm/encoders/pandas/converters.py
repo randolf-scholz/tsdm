@@ -100,6 +100,7 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
         >>> assert isinstance(encoded, dict)
         >>> decoded = encoder.decode(encoded)
         >>> pd.testing.assert_frame_equal(df, decoded)
+
         ```
     """
 

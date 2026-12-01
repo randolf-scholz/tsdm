@@ -3,10 +3,12 @@ r"""Encoder for column-wise Polars DataFrame transforms."""
 __all__ = ["FrameEncoder"]
 
 from dataclasses import field
+from typing import ClassVar
 
 import polars as pl
 
-from tsdm.encoders.base import UNDEFINED, Encoder, EncoderDict
+from tsdm.encoders.abstract import Encoder
+from tsdm.encoders.base import UNDEFINED, EncoderDict
 from tsdm.utils import pretty_repr
 
 
@@ -38,6 +40,7 @@ class FrameEncoder[K: str](
         >>> encoded.to_dict(as_series=False)
         {'id': [10, 20], 'value': [2, 3], 'label': ['a', 'b']}
         >>> assert_frame_equal(frame, encoder.decode(encoded))
+
         ```
 
     Todo:
@@ -46,6 +49,8 @@ class FrameEncoder[K: str](
     See Also:
         Similar to `sklearn.compose.ColumnTransformer`.
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (*EncoderDict.PARAMETERS, "original_schema")
 
     # fitted attributes
     original_schema: pl.Schema = field(init=False, default=UNDEFINED)
