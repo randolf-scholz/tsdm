@@ -99,6 +99,7 @@ typing = [
 ]
 
 [tool.tach]
+# XREF: https://docs.gauge.sh/usage/configuration/
 forbid_circular_dependencies = true
 exact = true
 
@@ -274,6 +275,7 @@ required-environments = [
 ]
 
 [tool.ty]
+# XREF: https://docs.astral.sh/ty/configuration/
 [tool.ty.environment]
 python-version = "3.15"
 
@@ -291,6 +293,7 @@ replace-imports-with-any = [
 ]
 
 [tool.pyrefly]
+# XREF: https://pyrefly.org/en/docs/configuration/
 python-version = "3.15"
 output-format = "min-text"
 search-path = ["src/", "."]
@@ -301,10 +304,38 @@ replace_imports_with_any = [
     "sklearn.*",
 ]
 
+
+preset = "strict"
+treat-all-caps-as-final = true
+
 [tool.pyrefly.errors]
-invalid-overload = false
-unused-ignore = true
+unused-ignore = "error"
 unused-type-ignore = "warn"
+
+# Exceptions to strict mode
+invalid-overload = "ignore"
+implicit-any = "ignore"
+possibly-uninitialized-attribute = "ignore"
+missing-override-decorator = "ignore"
+
+# Additional correctness checks
+missing-super-call = "error"
+incompatible-comparison = "error"
+non-exhaustive-match = "error"
+string-as-iterable = "error"
+implicit-reexport = "error"
+
+# Additional warnings
+redundant-cast = "warn"
+redundant-condition = "warn"
+unnecessary-comparison = "warn"
+unnecessary-type-conversion = "warn"
+unreachable = "warn"
+
+# Awaiting next release
+# ignore-without-code = "error"
+# unnecessary-type-var = "warn"
+# redundant-type-check = "warn"
 
 [tool.mypy]
 # SEE: https://mypy.readthedocs.io/en/stable/config_file.html
