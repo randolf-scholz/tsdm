@@ -2,7 +2,7 @@ r"""Positional encoding for numpy."""
 
 __all__ = ["PositionalEncoder"]
 
-from dataclasses import dataclass
+from dataclasses import KW_ONLY, InitVar, dataclass, field
 from typing import ClassVar, Final
 
 import numpy as np
@@ -15,7 +15,7 @@ from .base import StaticEncoder
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(slots=True)
 class PositionalEncoder[T: SupportsArrayUfunc](StaticEncoder[T, T]):
     r"""Encode time using sine and cosine components.
 
@@ -29,24 +29,28 @@ class PositionalEncoder[T: SupportsArrayUfunc](StaticEncoder[T, T]):
     The output has $2m$ components along its last axis.
     Decoding uses the arcsine of the first component, so it recovers the input
     only on $[-π/2, π/2]$.
+
+    Args:
+        scale: Scale factor for positional encoding.
+        num: Number of dimensions.
+
+    Attributes:
+        scales: Scale factors for positional encoding.
     """
 
-    PARAMETERS: ClassVar[tuple[str, ...]] = ("num_dim", "scale", "scales")
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("scales",)
 
-    # Constants
-    num_dim: Final[int]
-    r"""Number of dimensions."""
+    scale: InitVar[float]
 
-    # Buffers
-    scale: Final[float]
-    r"""Scale factor for positional encoding."""
-    scales: Final[NDArray]
-    r"""Scale factors for positional encoding."""
+    _: KW_ONLY
 
-    def __init__(self, num_dim: int, scale: float) -> None:
-        self.num_dim = num_dim
-        self.scale = float(scale)
-        self.scales = self.scale ** (-np.arange(0, num_dim + 2, 2) / num_dim)
+    num: InitVar[int]
+
+    # derived fields
+    scales: Final[NDArray] = field(init=False)
+
+    def __post_init__(self, scale: float, num: int) -> None:
+        self.scales = float(scale) ** (-np.arange(0, num + 2, 2) / num)  # type: ignore
         if self.scales[0] != 1.0:
             raise ValueError("Initial scale must be 1.0")
 

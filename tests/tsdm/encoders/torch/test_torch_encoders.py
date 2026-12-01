@@ -22,13 +22,13 @@ def test_positional_encoder() -> None:
     rng = np.random.default_rng()
     scale = 1.23
     N = 10
-    num_dim = 6
+    num = 6
     t = np.sort(rng.uniform(size=N))
     LOGGER.info("Start Testing")
 
     try:
         LOGGER.info("Initialization")
-        encoder = PositionalEncoder(num_dim, scale)
+        encoder = PositionalEncoder(scale, num=num)
     except Exception as E:
         LOGGER.exception("Initialization failed")
         raise RuntimeError from E
