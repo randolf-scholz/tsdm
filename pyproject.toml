@@ -2,6 +2,7 @@
 requires = ["uv_build>=0.13.0,<0.14"]
 build-backend = "uv_build"
 
+
 [project]
 authors = [{ name = "Randolf Scholz", email = "randolf.scholz@gmail.com" }]
 name = "tsdm"
@@ -39,6 +40,7 @@ dependencies = [
     "tqdm>=4.70.1",
 ]
 
+
 [dependency-groups]
 dev = [
     { include-group = "docs" },
@@ -61,7 +63,7 @@ docs = [
 ]
 linters = [
     "mdformat>=1.0.0",
-    "packaging>=26.4", # for some git hooks
+    "packaging>=26.4",  # for some git hooks
     "prek>=0.5.12",
     "ruff>=0.17.6",
     "tach>=0.35.3",
@@ -98,14 +100,19 @@ typing = [
     "typing-extensions>=4.16.0",
 ]
 
+
 [tool.tach]
 # XREF: https://docs.gauge.sh/usage/configuration/
 forbid_circular_dependencies = true
 exact = true
 
+
 [tool.tombi]
+# XREF: https://tombi-toml.github.io/tombi/main/docs/configuration
 lint.rules.tables-out-of-order = "off"
 format.rules.indent-width = 4
+format.rules.table-blank-lines = 2
+
 
 [[tool.tombi.schemas]]
 # XREF: https://tombi-toml.github.io/tombi/docs/formatter/auto-sorting/
@@ -117,11 +124,13 @@ format.rules.table-keys-order.enabled = false
 
 # region ruff
 [tool.ruff]
+# XREF: https://docs.astral.sh/ruff/configuration/
 src = ["src/", "tests/"]
 indent-width = 4
 line-length = 88
 target-version = "py315"
 output-format = "concise"
+
 
 [tool.ruff.format]
 quote-style = "double"
@@ -136,98 +145,99 @@ docstring-code-line-length = "dynamic"
 select = ["ALL"]
 ignore = [
     # fully ignored:
-    "ANN", # missing-annotations
-    "C90", # too-complex
-    "COM", # comma
-    "CPY", # missing-copyright
-    "DTZ", # timezone-naive-datetime
-    "EM", # error-messages
-    "ERA", # commented-out-code
-    "FIX", # fixme
-    "T20", # flake8-print
-    "TD", # todo
+    "ANN",  # missing-annotations
+    "C90",  # too-complex
+    "COM",  # comma
+    "CPY",  # missing-copyright
+    "DTZ",  # timezone-naive-datetime
+    "EM",  # error-messages
+    "ERA",  # commented-out-code
+    "FIX",  # fixme
+    "T20",  # flake8-print
+    "TD",  # todo
     # blind-except
     "BLE001",
     # pydocstyle
-    "D102", # Missing docstring in public method
-    "D103", # Missing docstring in public function
-    "D105", # Missing docstring in magic method
-    "D107", # Missing docstring in __init__
+    "D102",  # Missing docstring in public method
+    "D103",  # Missing docstring in public function
+    "D105",  # Missing docstring in magic method
+    "D107",  # Missing docstring in __init__
     # pydoclint
-    "DOC201", # docstring-missing-returns
-    "DOC402", # docstring-missing-yields
-    "DOC501", # docstring-missing-exception
+    "DOC201",  # docstring-missing-returns
+    "DOC402",  # docstring-missing-yields
+    "DOC501",  # docstring-missing-exception
     # pycodestyle
-    "E201", # Whitespace after '('
-    "E202", # Whitespace before ')'
-    "E203", # Whitespace before ':'
-    "E221", # Multiple spaces before operator
-    "E222", # Multiple spaces after operator
-    "E731", # Do not assign a lambda expression, use a def
-    "E741", # Ambiguous variable name (like l, O, or I)
-    "E701", # Multiple statements on one line (colon)
-    "E241", # Multiple spaces after comma
-    "E271", # Multiple spaces after keyword
-    "E272", # Multiple spaces before keyword
+    "E201",  # Whitespace after '('
+    "E202",  # Whitespace before ')'
+    "E203",  # Whitespace before ':'
+    "E221",  # Multiple spaces before operator
+    "E222",  # Multiple spaces after operator
+    "E731",  # Do not assign a lambda expression, use a def
+    "E741",  # Ambiguous variable name (like l, O, or I)
+    "E701",  # Multiple statements on one line (colon)
+    "E241",  # Multiple spaces after comma
+    "E271",  # Multiple spaces after keyword
+    "E272",  # Multiple spaces before keyword
     # naming
-    "N801", # class names should use CapWords convention
-    "N803", # argument name should be lowercase
-    "N806", # variable in function should be lowercase
-    "N812", # lowercase imported as non-lowercase
-    "N817", # camelcase imported as acronym
+    "N801",  # class names should use CapWords convention
+    "N803",  # argument name should be lowercase
+    "N806",  # variable in function should be lowercase
+    "N812",  # lowercase imported as non-lowercase
+    "N817",  # camelcase imported as acronym
     # pandas
-    "PD002", # pandas-use-of-inplace-argument
-    "PD010", # pandas-use-of-dot-pivot-or-unstack
-    "PD011", # pandas-use-of-dot-values
-    "PD013", # pandas-use-of-dot-stack
-    "PD101", # pandas-nunique-constant-series-check
+    "PD002",  # pandas-use-of-inplace-argument
+    "PD010",  # pandas-use-of-dot-pivot-or-unstack
+    "PD011",  # pandas-use-of-dot-values
+    "PD013",  # pandas-use-of-dot-stack
+    "PD101",  # pandas-nunique-constant-series-check
     # pygrep-hooks
-    "PGH003", # blanket-type-ignore
+    "PGH003",  # blanket-type-ignore
     # pylint
-    "PLC2401", # non-ascii-name
-    "PLC2801", # unnecessary-dunder-call
-    "PLR0124", # Name compared with itself
-    "PLR2004", # Magic value used in comparison
-    "PLR6104", # non-augmented-assignment
-    "PLR6301", # no-self-use
+    "PLC2401",  # non-ascii-name
+    "PLC2801",  # unnecessary-dunder-call
+    "PLR0124",  # Name compared with itself
+    "PLR2004",  # Magic value used in comparison
+    "PLR6104",  # non-augmented-assignment
+    "PLR6301",  # no-self-use
     # pylint-refactor
-    "PLR0904", # Too many public methods
-    "PLR0911", # Too many return statements
-    "PLR0912", # Too many branches
-    "PLR0913", # Too many arguments in function definition
-    "PLR0914", # Too many local variables
-    "PLR0915", # Too many statements
-    "PLR0916", # Too many boolean expressions
-    "PLR0917", # Too many positional arguments
+    "PLR0904",  # Too many public methods
+    "PLR0911",  # Too many return statements
+    "PLR0912",  # Too many branches
+    "PLR0913",  # Too many arguments in function definition
+    "PLR0914",  # Too many local variables
+    "PLR0915",  # Too many statements
+    "PLR0916",  # Too many boolean expressions
+    "PLR0917",  # Too many positional arguments
     # pylint warning rules
-    "PLW1641", # eq-without-hash
+    "PLW1641",  # eq-without-hash
     # flake8-use-pathlib
-    "PTH123", # builtin-open
+    "PTH123",  # builtin-open
     # RET
-    "RET504", # unnecessary-assign
+    "RET504",  # unnecessary-assign
     # RUFF
-    "RUF001", # ambiguous-unicode-character-string
-    "RUF002", # ambiguous-unicode-character-docstring
-    "RUF003", # ambiguous-unicode-character-comment
-    "RUF012", # Mutable class attributes should be annotated with typing.ClassVar # FIXME: PEP 603
-    "RUF022", # __all__ not sorted
-    "RUF036", # None not at the end of type annotation
-    "RUF067", # non-empty-init-module
-    "RUF106", # rule-codes-in-suppression-comments
+    "RUF001",  # ambiguous-unicode-character-string
+    "RUF002",  # ambiguous-unicode-character-docstring
+    "RUF003",  # ambiguous-unicode-character-comment
+    "RUF012",  # Mutable class attributes should be annotated with typing.ClassVar # FIXME: PEP 603
+    "RUF022",  # __all__ not sorted
+    "RUF036",  # None not at the end of type annotation
+    "RUF067",  # non-empty-init-module
+    "RUF106",  # rule-codes-in-suppression-comments
     # flake8-bandit
-    "S101", # assert statement
-    "S301", # suspicious-pickle-usage
-    "S311", # standard-random-usage
-    "S403", # suspicious-pickle-import
-    "S404", # suspicious-subprocess-import
-    "S603", # subprocess-without-shell-equals-true
+    "S101",  # assert statement
+    "S301",  # suspicious-pickle-usage
+    "S311",  # standard-random-usage
+    "S403",  # suspicious-pickle-import
+    "S404",  # suspicious-subprocess-import
+    "S603",  # subprocess-without-shell-equals-true
     # type-checking
-    "TC001", # Move application library import into a type-checking block
-    "TC002", # Move third-party library import into a type-checking block
-    "TC003", # Move standard library import into a type-checking block
+    "TC001",  # Move application library import into a type-checking block
+    "TC002",  # Move third-party library import into a type-checking block
+    "TC003",  # Move standard library import into a type-checking block
     # tryceratops
-    "TRY003", # Avoid specifying long messages outside the exception class
+    "TRY003",  # Avoid specifying long messages outside the exception class
 ]
+
 
 [tool.ruff.lint.per-file-ignores]
 "**/test*" = [
@@ -245,6 +255,7 @@ ignore = [
     "UP018",
 ]
 
+
 [tool.ruff.lint.pylint]
 allow-dunder-method-names = [
     "__array__",
@@ -253,34 +264,44 @@ allow-dunder-method-names = [
     "_repr_html_",
 ]
 
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
+
 
 [tool.ruff.lint.pycodestyle]
 max-doc-length = 120
 max-line-length = 120
 ignore-overlong-task-comments = true
 
+
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false
 mark-parentheses = false
 
+
 [tool.ruff.lint.isort]
 combine-as-imports = true
 # endregion ruff
+
 
 [tool.uv]
 required-environments = [
     "sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
 
+
 [tool.ty]
+
+
 # XREF: https://docs.astral.sh/ty/configuration/
 [tool.ty.environment]
 python-version = "3.15"
 
+
 [tool.ty.terminal]
 output-format = "concise"
+
 
 [tool.ty.analysis]
 respect-type-ignore-comments = true
@@ -291,6 +312,7 @@ replace-imports-with-any = [
     "pytest_benchmark.**",
     "sklearn.**",
 ]
+
 
 [tool.pyrefly]
 # XREF: https://pyrefly.org/en/docs/configuration/
@@ -304,9 +326,9 @@ replace_imports_with_any = [
     "sklearn.*",
 ]
 
-
 preset = "strict"
 treat-all-caps-as-final = true
+
 
 [tool.pyrefly.errors]
 unused-ignore = "error"
@@ -337,6 +359,7 @@ unreachable = "warn"
 # unnecessary-type-var = "warn"
 # redundant-type-check = "warn"
 
+
 [tool.mypy]
 # SEE: https://mypy.readthedocs.io/en/stable/config_file.html
 follow_imports = "silent"
@@ -345,12 +368,12 @@ platform = "linux"
 plugins = []
 python_version = "3.15"
 disable_error_code = [
-    "func-returns-value", # SEE: https://github.com/python/mypy/issues/6549
-    "method-assign", # SEE: https://github.com/python/mypy/issues/2427#issuecomment-1419206807
-    "no-overload-impl", # SEE: https://github.com/python/mypy/issues/17618
+    "func-returns-value",  # SEE: https://github.com/python/mypy/issues/6549
+    "method-assign",  # SEE: https://github.com/python/mypy/issues/2427#issuecomment-1419206807
+    "no-overload-impl",  # SEE: https://github.com/python/mypy/issues/17618
     # "overload-overlap",   # SEE: https://mypy.readthedocs.io/en/stable/more_types.html#type-checking-the-variants
-    "no-untyped-def", # using ruff for this instead.
-    "var-annotated", # prevents gradual typing.
+    "no-untyped-def",  # using ruff for this instead.
+    "var-annotated",  # prevents gradual typing.
 ]
 
 # warnings
@@ -396,6 +419,7 @@ show_column_numbers = true
 show_error_code_links = false
 show_error_context = true
 
+
 [[tool.mypy.overrides]]
 module = [
     "pandas.*",
@@ -405,9 +429,9 @@ module = [
 ]
 ignore_missing_imports = true
 
+
 [tool.pyright]
 # SEE: https://microsoft.github.io/pyright/#/configuration
-
 # Environment Options
 include = ["src/", "tests/"]
 exclude = []
@@ -523,7 +547,9 @@ reportUnusedImport = "error"  # default: "none"
 reportUnusedVariable = "error"  # default: "none"
 reportWildcardImportFromLibrary = "error"  # default: "warning"
 
+
 [tool.pytest]
+# XREF: https://docs.pytest.org/en/stable/reference/customize.html
 minversion = "9.0.2"
 pythonpath = ["src"]
 testpaths = ["src/", "tests/"]
@@ -544,7 +570,7 @@ required_plugins = [
 ]
 addopts = [
     "-p",
-    "no:tach", # FIXME: https://github.com/tach-org/tach/issues/903
+    "no:tach",  # FIXME: https://github.com/tach-org/tach/issues/903
     "--doctest-modules",
     # "--junit-xml=.reports/pytest.xml",
     # rerunfailures options
@@ -552,8 +578,8 @@ addopts = [
     #    "--reruns-delay=",    # add time (seconds) delay between reruns.
     #    "--only-rerun=",      # If passed, only rerun errors matching the regex provided.
     # xdists options
-    "--numprocesses=0", # number of parallel processes
-    "--dist=loadfile", # distribute tests by scope (module or class)
+    "--numprocesses=0",  # number of parallel processes
+    "--dist=loadfile",  # distribute tests by scope (module or class)
     # coverage options
     #    "--cov=tsdm",
     #    "--cov-report=term:skip-covered",
