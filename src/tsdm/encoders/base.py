@@ -326,9 +326,10 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __rshift__[U, V, W](self: Encoder[U, V], other: Encoder[V, W], /) -> Pipe[U, W]:
         r"""Apply encoders in order (`>>`).
 
-        ```text
-        x ───▶ f₁ ───▶ f₂ ───▶ ... ───▶ fₙ ───▶ y
-        ```
+        Diagram:
+            ```text
+            x ───▶ f₁ ───▶ f₂ ───▶ ... ───▶ fₙ ───▶ y
+            ```
 
         See Also:
             `Pipe`, `pipe`
@@ -340,9 +341,10 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     ) -> Pipe[U, W]:
         r"""Apply encoders in order (`>>`).
 
-        ```text
-        x ───▶ f₁ ───▶ f₂ ───▶ ... ───▶ fₙ ───▶ y
-        ```
+        Diagram:
+            ```text
+            x ───▶ f₁ ───▶ f₂ ───▶ ... ───▶ fₙ ───▶ y
+            ```
 
         See Also:
             `Pipe`, `pipe`
@@ -352,9 +354,10 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __pow__[T](self: Encoder[T, T], num: int, /) -> Repeat[T]:
         r"""Repeat an encoder n times (`**`).
 
-        ```text
-        x ───▶ f ──▶ f(x) ──▶ f(f(x)) ──▶ ... ──▶ fⁿ(x)
-        ```
+        Diagram:
+            ```text
+            x ───▶ f ──▶ f(x) ──▶ f(f(x)) ──▶ ... ──▶ fⁿ(x)
+            ```
 
         See Also:
             `Repeat`, `repeat`
@@ -367,12 +370,13 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __xor__[X2, Y2](self, other: Encoder[X2, Y2], /) -> Parallel[tuple[X, X2], tuple[Y, Y2]]:  # fmt: skip
         r"""Return product encoders.
 
-        ```text
-        x₁ ───▶ f₁(x₁)
-        x₂ ───▶ f₂(x₂)
-        ⋮         ⋮
-        xₙ ───▶ fₙ(xₙ)
-        ```
+        Diagram:
+            ```text
+            x₁ ───▶ f₁(x₁)
+            x₂ ───▶ f₂(x₂)
+            ⋮         ⋮
+            xₙ ───▶ fₙ(xₙ)
+            ```
 
         See Also:
             `Parallel`
@@ -382,12 +386,13 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __rxor__[X2, Y2](self, other: Encoder[X2, Y2], /) -> Parallel[tuple[X2, X], tuple[Y2, Y]]:  # fmt: skip
         r"""Return product encoders.
 
-        ```text
-        x₁ ───▶ f₁(x₁)
-        x₂ ───▶ f₂(x₂)
-        ⋮         ⋮
-        xₙ ───▶ fₙ(xₙ)
-        ```
+        Diagram:
+            ```text
+            x₁ ───▶ f₁(x₁)
+            x₂ ───▶ f₂(x₂)
+            ⋮         ⋮
+            xₙ ───▶ fₙ(xₙ)
+            ```
 
         See Also:
             `Parallel`
@@ -397,12 +402,13 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __mod__(self, num: int, /) -> Parallel[tuple[X, ...], tuple[Y, ...]]:
         r"""Apply copies of the encoder to separate inputs (`%`).
 
-        ```text
-        x₁ ───▶ f(x₁)
-        x₂ ───▶ f(x₂)
-        ⋮        ⋮
-        xₙ ───▶ f(xₙ)
-        ```
+        Diagram:
+            ```text
+            x₁ ───▶ f(x₁)
+            x₂ ───▶ f(x₂)
+            ⋮        ⋮
+            xₙ ───▶ f(xₙ)
+            ```
 
         See Also:
             `Replicate`, `Parallel`
@@ -416,12 +422,13 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __or__[Y2](self, other: Encoder[X, Y2], /) -> Fork[X, tuple[Y, Y2]]:
         r"""Execute multiple encoders with the same input (`|`).
 
-        ```text
-              ┌────▶ f₁(x)
-        x ────┼────▶ f₂(x)
-              │        ⋮
-              └────▶ fₙ(x)
-        ```
+        Diagram:
+            ```text
+                  ┌────▶ f₁(x)
+            x ────┼────▶ f₂(x)
+                  │        ⋮
+                  └────▶ fₙ(x)
+            ```
 
         See Also:
             `Fork`
@@ -435,12 +442,13 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __ror__[Y2](self, other: Encoder[X, Y2], /) -> Fork[X, tuple[Y2, Y]]:
         r"""Execute multiple encoders with the same input (`|`).
 
-        ```text
-              ┌────▶ f₁(x)
-        x ────┼────▶ f₂(x)
-              │        ⋮
-              └────▶ fₙ(x)
-        ```
+        Diagram:
+            ```text
+                  ┌────▶ f₁(x)
+            x ────┼────▶ f₂(x)
+                  │        ⋮
+                  └────▶ fₙ(x)
+            ```
 
         See Also:
             `Fork`
@@ -453,12 +461,13 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __mul__(self, other: int, /) -> Fork[X, tuple[Y, ...]]:
         r"""Duplicate the encoder multiple times (`*`).
 
-        ```text
-              ┌────▶ f(x)
-        x ────┼────▶ f(x)
-              │        ⋮
-              └────▶ f(x)
-        ```
+        Diagram:
+            ```text
+                  ┌────▶ f(x)
+            x ────┼────▶ f(x)
+                  │        ⋮
+                  └────▶ f(x)
+            ```
 
         See Also:
             `Duplicate`, `Fork`
@@ -471,12 +480,13 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __and__[X2](self, other: Encoder[X2, Y], /) -> Meet[tuple[X, X2], Y]:
         r"""Combine two encoders into a single encoder (`&`).
 
-        ```text
-        x₁ ────┐
-        x₂ ────┼────▶ choice([f₁(x₁), f₂(x₂), ..., fₙ(xₙ)])
-        ⋮      │
-        xₙ ────┘
-        ```
+        Diagram:
+            ```text
+            x₁ ────┐
+            x₂ ────┼────▶ choice([f₁(x₁), f₂(x₂), ..., fₙ(xₙ)])
+            ⋮      │
+            xₙ ────┘
+            ```
 
         See Also:
             `Meet`
@@ -486,12 +496,13 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __rand__[X2](self, other: Encoder[X2, Y], /) -> Meet[tuple[X2, X], Y]:
         r"""Combine two encoders into a single encoder (`&`).
 
-        ```text
-        x₁ ────┐
-        x₂ ────┼────▶ choice([f₁(x₁), f₂(x₂), ..., fₙ(xₙ)])
-        ⋮      │
-        xₙ ────┘
-        ```
+        Diagram:
+            ```text
+            x₁ ────┐
+            x₂ ────┼────▶ choice([f₁(x₁), f₂(x₂), ..., fₙ(xₙ)])
+            ⋮      │
+            xₙ ────┘
+            ```
 
         See Also:
             `Meet`
@@ -502,12 +513,13 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __floordiv__(self, other: int, /) -> Meet[tuple[X, ...], Y]:
         r"""Aggregate multiple outputs via reduction (`//`).
 
-        ```text
-        x₁ ────┐
-        x₂ ────┼────▶ choice([f₁(x₁), f₂(x₂), ..., fₙ(xₙ)])
-         ⋮     │
-        xₙ ────┘
-        ```
+        Diagram:
+            ```text
+            x₁ ────┐
+            x₂ ────┼────▶ choice([f₁(x₁), f₂(x₂), ..., fₙ(xₙ)])
+             ⋮     │
+            xₙ ────┘
+            ```
 
         See Also:
             `Meet`
@@ -520,9 +532,10 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __add__(self, other: Any, /) -> Any:
         r"""Add two encoders together (`+`).
 
-        ```text
-        x ───▶ f(x) + g(x)
-        ```
+        Diagram:
+            ```text
+            x ───▶ f(x) + g(x)
+            ```
 
         See Also:
             `Sum`, `add`
@@ -532,9 +545,10 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __radd__(self, other: Any, /) -> Any:
         r"""Add two encoders together (`+`).
 
-        ```text
-        x ───▶ f(x) + g(x)
-        ```
+        Diagram:
+            ```text
+            x ───▶ f(x) + g(x)
+            ```
 
         See Also:
             `Sum`, `add`
@@ -544,9 +558,10 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __sub__(self, other: Any, /) -> Any:
         r"""Subtract two encoders (`-`).
 
-        ```text
-        x ───▶ f(x) - g(x)
-        ```
+        Diagram:
+            ```text
+            x ───▶ f(x) - g(x)
+            ```
 
         See Also:
             `Difference`, `subtract`
@@ -556,9 +571,10 @@ class BaseEncoder[X, Y](Encoder[X, Y]):
     def __rsub__(self, other: Any, /) -> Any:
         r"""Subtract two encoders (`-`).
 
-        ```text
-        x ───▶ f(x) - g(x)
-        ```
+        Diagram:
+            ```text
+            x ───▶ f(x) - g(x)
+            ```
 
         See Also:
             `Difference`, `subtract`
@@ -964,22 +980,20 @@ class MappedEncoder[
 ](EncoderDict[MappingIn, MappingOut, str, Encoder]):  # Encoder[X, Y]
     r"""Maps encoders to keys.
 
-    ```text
-    (k₁, x₁) ────▶ fₖ₁(x₁)
-    (k₂, x₂) ────▶ fₖ₂(x₂)
-        ⋮              ⋮
-    (kₙ, xₙ) ────▶ fₖₙ(xₙ)
-    ```
+    Diagram:
+        ```text
+        (k₁, x₁) ────▶ fₖ₁(x₁)
+        (k₂, x₂) ────▶ fₖ₂(x₂)
+            ⋮              ⋮
+        (kₙ, xₙ) ────▶ fₖₙ(xₙ)
+        ```
 
-    Example:
-        ```pycon
+    Examples:
         >>> from tsdm.encoders import MappedEncoder, wrap
         >>> e1 = wrap(lambda x: f"{x} + 1")
         >>> e2 = wrap(lambda x: f"2 * {x}")
         >>> enc = MappedEncoder({"key1": e1, "key2": e2})
         >>> assert enc({"key1": "a", "key2": "b"}) == {"key1": "a + 1", "key2": "2 * b"}
-
-        ```
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = EncoderDict.PARAMETERS
@@ -1032,12 +1046,13 @@ def map_encoders[X, Y](
 ) -> MappedEncoder[Mapping[str, X], Mapping[str, Y]]:
     r"""Map encoders.
 
-    ```text
-    (k₁, x₁) ────▶ fₖ₁(x₁)
-    (k₂, x₂) ────▶ fₖ₂(x₂)
-               ⋮
-    (kₙ, xₙ) ────▶ fₖₙ(xₙ)
-    ```
+    Diagram:
+        ```text
+        (k₁, x₁) ────▶ fₖ₁(x₁)
+        (k₂, x₂) ────▶ fₖ₂(x₂)
+                    ⋮
+        (kₙ, xₙ) ────▶ fₖₙ(xₙ)
+        ```
 
     See Also:
         `MappedEncoder`
@@ -1146,8 +1161,7 @@ r"""Canonical tuple decoder."""
 class InverseEncoder[X, Y](FittableEncoder[Y, X]):
     r"""Applies an encoder in reverse.
 
-    Example:
-        ```pycon
+    Examples:
         >>> from tsdm.encoders import WrappedEncoder
         >>> enc = WrappedEncoder(
         ...     encoder=lambda x: f"{x} + 1",
@@ -1158,8 +1172,6 @@ class InverseEncoder[X, Y](FittableEncoder[Y, X]):
         >>> assert enc("a") == "a - 1"
         >>> enc = ~enc
         >>> assert enc("a") == "a + 1"
-
-        ```
     """
 
     PARAMETERS = ("encoder",)
@@ -1203,12 +1215,13 @@ def invert[X, Y](encoder: Encoder[X, Y], /) -> BaseEncoder[Y, X]:
 class Diagonal(StaticEncoder[Any, tuple[Any, ...]]):
     r"""Encodes the input into a tuple of itself (SIMO).
 
-    ```text
-         ┌───▶ x
-    x ───┼───▶ x
-         │     ⋮
-         └───▶ x
-    ```
+    Diagram:
+        ```text
+             ┌───▶ x
+        x ───┼───▶ x
+             │     ⋮
+             └───▶ x
+        ```
 
     Note:
         `Diagonal(n)` is equivalent to `Duplicate(ID, n)`, where `ID` is the identity encoder.
@@ -1258,23 +1271,21 @@ def diagonal[T](num: int, /, reduction: Reduction[tuple[T, ...], T] = random.cho
 class Choice(StaticEncoder[tuple[Any, ...], Any]):
     r"""Encoder that randomly selects one of the input values.
 
-    ```text
-    x₁ ────┐
-    x₂ ────┼────▶ choice(x₁, x₂, ..., xₙ)
-    ⋮      │
-    xₙ ────┘
-    ```
+    Diagram:
+        ```text
+        x₁ ────┐
+        x₂ ────┼────▶ choice(x₁, x₂, ..., xₙ)
+        ⋮      │
+        xₙ ────┘
+        ```
 
-    Example:
-        ```pycon
+    Examples:
         >>> from tsdm.encoders import Choice
         >>> enc = Choice(3)
         >>> assert enc((1, 2, 3)) in (1, 2, 3)
         >>> enc = Choice()  # variable number of elements
         >>> assert enc((1, 2)) in (1, 2)
         >>> assert enc((1, 2, 3, 4)) in (1, 2, 3, 4)
-
-        ```
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = ("num",)
@@ -1320,12 +1331,12 @@ def choice(num: int | None = None, /) -> Choice:
 class Pipe[X, Y, E: Encoder = Encoder](EncoderList[X, Y, E]):
     r"""Represents function composition of encoders.
 
-    ```text
-    x ───▶ f₁ ───▶ f₂ ───▶ ... ───▶ fₙ ───▶ y
-    ```
+    Diagram:
+        ```text
+        x ───▶ f₁ ───▶ f₂ ───▶ ... ───▶ fₙ ───▶ y
+        ```
 
-    Example:
-        ```pycon
+    Examples:
         >>> from tsdm.encoders import wrap
         >>> e1 = wrap(lambda x: f"({x}) + 1")
         >>> e2 = wrap(lambda x: f"2 * ({x})")
@@ -1333,9 +1344,6 @@ class Pipe[X, Y, E: Encoder = Encoder](EncoderList[X, Y, E]):
         >>> assert enc("a") == "2 * ((a) + 1)"
         >>> enc = e2 >> e1
         >>> assert enc("a") == "(2 * (a)) + 1"
-
-        ```
-
 
     Note:
         `A >> B` applies `A` first and `B` second. Piping is associative:
@@ -1470,9 +1478,10 @@ def pipe(*es: Encoder) -> Pipe:
 class Repeat[T, E: Encoder = Encoder](Pipe[T, T]):
     r"""Repeat copies of an encoder n times (`**`).
 
-    ```text
-    x ───▶ f ──▶ f(x) ──▶ f(f(x)) ──▶ ... ──▶ fⁿ(x)
-    ```
+    Diagram:
+        ```text
+        x ───▶ f ──▶ f(x) ──▶ f(f(x)) ──▶ ... ──▶ fⁿ(x)
+        ```
 
     Equivalent to `f >> f >> ... >> f` (n times).
     """
@@ -1520,9 +1529,10 @@ class Repeat[T, E: Encoder = Encoder](Pipe[T, T]):
 def repeat[T](e: Encoder[T, T], n: int, /) -> Repeat[T]:
     r"""Repeat an encoder n times (`**`).
 
-    ```text
-    x ───▶ f ──▶ f(x) ──▶ f(f(x)) ──▶ ... ──▶ fⁿ(x)
-    ```
+    Diagram:
+        ```text
+        x ───▶ f ──▶ f(x) ──▶ f(f(x)) ──▶ ... ──▶ fⁿ(x)
+        ```
 
     See Also:
         `Repeat`
@@ -1545,13 +1555,6 @@ class Parallel[
 ](EncoderList[TupleIn, TupleOut, E]):
     r"""Apply multiple encoders in parallel on tuples of data (MIMO).
 
-    ```text
-    x₁ ────▶ f₁(x₁)
-    x₂ ────▶ f₂(x₂)
-         ⋮
-    xₙ ────▶ fₙ(xₙ)
-    ```
-
     $$\begin{aligned}
         Fun(X₁，Y₁) × … × Fun(Xₙ，Yₙ) &⟶ Fun(X₁×…×Xₙ，Y₁×…×Yₙ) \\
         (f₁，…，fₙ) &⟶ \op{parallel}(f₁，…，fₙ) \\
@@ -1559,15 +1562,20 @@ class Parallel[
         (x₁，…，xₙ) &⟶ (f₁(x₁)，…，fₙ(xₙ))
     \end{aligned}$$
 
-    Example:
-        ```pycon
+    Diagram:
+        ```text
+        x₁ ────▶ f₁(x₁)
+        x₂ ────▶ f₂(x₂)
+             ⋮
+        xₙ ────▶ fₙ(xₙ)
+        ```
+
+    Examples:
         >>> from tsdm.encoders import Parallel, wrap
         >>> e1 = wrap(lambda x: f"{x} + 1")
         >>> e2 = wrap(lambda x: f"2 * {x}")
         >>> enc = e1 ^ e2
         >>> assert enc(("a", "b")) == ("a + 1", "2 * b")
-
-        ```
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = EncoderList.PARAMETERS
@@ -1634,12 +1642,13 @@ def parallel(*encoders: Encoder) -> Parallel[tuple, tuple]: ...
 def parallel(*encoders: Encoder) -> Parallel[tuple, tuple]:
     r"""Apply multiple encoders in parallel on tuples of data (MIMO).
 
-    ```text
-    x₁ ────▶ f₁(x₁)
-    x₂ ────▶ f₂(x₂)
-         ⋮
-    xₙ ────▶ fₙ(xₙ)
-    ```
+    Diagram:
+        ```text
+        x₁ ────▶ f₁(x₁)
+        x₂ ────▶ f₂(x₂)
+             ⋮
+        xₙ ────▶ fₙ(xₙ)
+        ```
 
     See Also:
         `Parallel`
@@ -1654,21 +1663,19 @@ class Replicate[
 ](Parallel[TupleIn, TupleOut]):
     r"""Apply copies of single encoder in parallel to multiple inputs (MIMO).
 
-    ```text
-    x₁ ────▶ f(x₁)
-    x₂ ────▶ f(x₂)
-         ⋮
-    xₙ ────▶ f(xₙ)
-    ```
+    Diagram:
+        ```text
+        x₁ ────▶ f(x₁)
+        x₂ ────▶ f(x₂)
+             ⋮
+        xₙ ────▶ f(xₙ)
+        ```
 
-    Example:
-        ```pycon
+    Examples:
         >>> from tsdm.encoders import Replicate, wrap
         >>> e = wrap(lambda x: f"{x} + 1")
         >>> enc = e % 3
         >>> assert enc(("a", "b", "c")) == ("a + 1", "b + 1", "c + 1")
-
-        ```
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (*Parallel.PARAMETERS, "num")
@@ -1692,6 +1699,12 @@ class Replicate[
         num: int,
         /,
     ) -> None:
+        r"""Initialize a Replicate encoder.
+
+        Args:
+            encoder: The encoder to replicate.
+            num: The number of times to replicate the encoder.
+        """
         if num < 0:
             raise ValueError(f"n must be non-negative, got {num}")
 
@@ -1759,16 +1772,17 @@ def replicate[X, Y](e: Encoder[X, Y], num: int, /) -> Replicate[tuple[X, ...], t
 def replicate[X, Y](e: Encoder[X, Y], num: int, /) -> Replicate[tuple, tuple]:
     r"""Create copies of an Encoder in parallel.
 
-    ```text
-    x₁ ────▶ f(x₁)
-    x₂ ────▶ f(x₂)
-         ⋮
-    xₙ ────▶ f(xₙ)
-    ```
-
     Args:
         e: The encoder to duplicate.
         num: The number of copies. Must be non-negative.
+
+    Diagram:
+        ```text
+        x₁ ────▶ f(x₁)
+        x₂ ────▶ f(x₂)
+             ⋮
+        xₙ ────▶ f(xₙ)
+        ```
     """
     return Replicate(e, num)
 
@@ -1827,13 +1841,6 @@ class Fork[
 ](EncoderList[X, TupleOut, E]):
     r"""Apply multiple encoders to the same input (SIMO).
 
-    ```text
-          ┌────▶ f₁(x)
-    x ────┼────▶ f₂(x)
-          │        ⋮
-          └────▶ fₙ(x)
-    ```
-
     $$\begin{aligned}
         Fun(X₁，Y₁) × … × Fun(Xₙ，Yₙ) &⟶ Fun(X₁∩…∩Xₙ，Y₁×…×Yₙ) \\
         (f₁，…，fₙ) &⟼ \op{fork}(f₁，…，fₙ) \\
@@ -1841,13 +1848,20 @@ class Fork[
         x &⟼ (f₁(x), ..., fₙ(x))
     \end{aligned}$$
 
+    Diagram:
+        ```text
+              ┌────▶ f₁(x)
+        x ────┼────▶ f₂(x)
+              │        ⋮
+              └────▶ fₙ(x)
+        ```
+
     Note:
         `Fork` is essentially a heterogeneous `Duplicate` encoder.
         `Fork(f1, ..., fn)` is equivalent to `Diagonal(n) >> Parallel(f1, ..., fn)`.
         Hence, `~Fork(f1, ..., fn) = Parallel(~f1, ..., ~fn) >> Choice(n)`.
 
-    Example:
-        ```pycon
+    Examples:
         >>> from tsdm.encoders import Fork, wrap
         >>> e1 = wrap(lambda x: f"{x} + 1")
         >>> e2 = wrap(lambda x: f"2 * {x}")
@@ -1856,8 +1870,6 @@ class Fork[
         >>> assert enc("a") == ("a + 1", "2 * a", "a**3")
         >>> enc = e1 | e2
         >>> assert enc("a") == ("a + 1", "2 * a")
-
-        ```
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (*EncoderList.PARAMETERS, "reduction")
@@ -1942,12 +1954,13 @@ def fork[X, Y](*es: Encoder[X, Y]) -> Fork[X, tuple[Y, ...]]: ...
 def fork[X, Y](*encoders: Encoder[X, Y]) -> Fork[X, tuple]:
     r"""Apply multiple encoders to the same input (SIMO).
 
-    ```text
-          ┌────▶ f₁(x)
-    x ────┼────▶ f₂(x)
-          │        ⋮
-          └────▶ fₙ(x)
-    ```
+    Diagram:
+        ```text
+              ┌────▶ f₁(x)
+        x ────┼────▶ f₂(x)
+              │        ⋮
+              └────▶ fₙ(x)
+        ```
 
     See Also:
         `Fork`
@@ -1983,14 +1996,11 @@ class Duplicate[
         equivalent to `Diagonal(n) >> Replicate(f, n)`. Its inverse is a `Fold`
         over inverse copies, using the same reduction to reconstruct the input.
 
-    Example:
-        ```pycon
+    Examples:
         >>> from tsdm.encoders import Duplicate, wrap
         >>> e = wrap(lambda x: f"{x} + 1")
         >>> enc = e * 3
         >>> assert enc("a") == ("a + 1", "a + 1", "a + 1")
-
-        ```
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (*Fork.PARAMETERS, "num")
@@ -2094,6 +2104,7 @@ def duplicate[X, Y](
 ) -> Fork[X, tuple]:
     r"""Apply copies of a single encoder to the same input (SIMO).
 
+    Diagram:
     ```text
           ┌────▶ f(x)
     x ────┼────▶ f(x)
@@ -2169,33 +2180,31 @@ def duplicate[X, Y](
 class Meet[TupleIn: tuple, Y, E: Encoder = Encoder](EncoderList[TupleIn, Y, E]):
     r"""Combine the outputs of multiple encoders into a single value (MISO).
 
-    ```text
-    x₁ ────┐
-    x₂ ────┼────▶ reduction([f₁(x₁), f₂(x₂), ..., fₙ(xₙ)])
-    ⋮      │
-    xₙ ────┘
-    ```
-
     $$\begin{aligned}
         \op{meet}(f₁, …, fₙ)\colon X₁ × … × Xₙ &⟶ Y \\
         (x₁, …, xₙ) &⟼ \op{reduction}(f₁(x₁), …, fₙ(xₙ))
     \end{aligned}$$
 
+    Diagram:
+        ```text
+        x₁ ────┐
+        x₂ ────┼────▶ reduction([f₁(x₁), f₂(x₂), ..., fₙ(xₙ)])
+        ⋮      │
+        xₙ ────┘
+        ```
+
     Assumptions:
         - All encoders map into the same type `Y`.
         - The reduction function combines the outputs of the encoders into a single value.
 
-
-    Example:
-        ```pycon
+    Examples:
         >>> from tsdm.encoders import Meet, wrap
         >>> e = wrap(lambda x: f"({x} + 1)")
         >>> enc = Meet(e, e, e, reduction="*".join)
         >>> assert enc(("a", "b", "c")) == "(a + 1)*(b + 1)*(c + 1)"
 
-        ```
+        **Reduction functions**
 
-    Examples:
         - `random.choice` for generic data
         - `min`, `max`, `median` for ordered data
         - `any`, `all` for boolean data
@@ -2301,12 +2310,13 @@ def meet[Y](
 ) -> Meet[tuple, Any]:
     r"""Combine the outputs of multiple encoders into a single value (MISO).
 
-    ```text
-    x₁ ────┐
-    x₂ ────┼────▶ reduction([f₁(x₁), f₂(x₂), ..., fₙ(xₙ)])
-    ⋮      │
-    xₙ ────┘
-    ```
+    Diagram:
+        ```text
+        x₁ ────┐
+        x₂ ────┼────▶ reduction([f₁(x₁), f₂(x₂), ..., fₙ(xₙ)])
+        ⋮      │
+        xₙ ────┘
+        ```
 
     See Also:
         `Meet`
@@ -2317,31 +2327,29 @@ def meet[Y](
 class Fold[Xs: tuple, Y](Meet[Xs, Y]):  # (tuple[X, ...], Y]):
     r"""Apply copies of a single encoder to separate inputs and reduce the outputs (MISO).
 
-    ```text
-    x₁ ────┐
-    x₂ ────┼────▶ reduction([f(x₁), f(x₂), ..., f(xₙ)])
-    ⋮      │
-    xₙ ────┘
-    ```
-
     $$\begin{aligned}
         \op{fold}(f, n)\colon  Xⁿ &⟶ Y \\
         (x₁, …, xₙ) &⟼ \op{reduction}(f(x₁), …, f(xₙ))
     \end{aligned}$$
+
+    Diagram:
+        ```text
+        x₁ ────┐
+        x₂ ────┼────▶ reduction([f(x₁), f(x₂), ..., f(xₙ)])
+        ⋮      │
+        xₙ ────┘
+        ```
 
     Note:
         `Fold` is a homogeneous `Meet` encoder. It applies a copy of `f` to each
         input and then reduces the results. Decoding applies each copy's decoder
         to the same reduced value; arbitrary reductions need not be invertible.
 
-    Example:
-        ```pycon
+    Examples:
         >>> from tsdm.encoders import Fold, wrap
         >>> e = wrap(lambda x: f"({x} + 1)")
         >>> enc = Fold(e, 3, reduction="*".join)
         >>> assert enc(("a", "b", "c")) == "(a + 1)*(b + 1)*(c + 1)"
-
-        ```
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (*Meet.PARAMETERS, "num")
@@ -2454,12 +2462,13 @@ def fold[X, Y](
 ) -> Meet[tuple, Y]:
     r"""Apply copies of a single encoder to separate inputs and reduce the outputs (MISO).
 
-    ```text
-    x₁ ────┐
-    x₂ ────┼────▶ reduction([f(x₁), f(x₂), ..., f(xₙ)])
-    ⋮      │
-    xₙ ────┘
-    ```
+    Diagram:
+        ```text
+        x₁ ────┐
+        x₂ ────┼────▶ reduction([f(x₁), f(x₂), ..., f(xₙ)])
+        ⋮      │
+        xₙ ────┘
+        ```
 
     Args:
         e: The encoder to fork.
