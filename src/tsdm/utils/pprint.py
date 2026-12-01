@@ -99,7 +99,7 @@ ALIGN: Final[bool] = True
 r"""Whether mapping keys are aligned by default."""
 
 
-class ReprOptions(TypedDict, total=False):
+class ReprOptions(TypedDict, closed=True, total=False):
     r"""Keyword options shared by recursive representation functions."""
 
     align: bool
