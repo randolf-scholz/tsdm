@@ -3,10 +3,12 @@ r"""Encoder for column-wise transforms."""
 __all__ = ["FrameEncoder"]
 
 from dataclasses import field
+from typing import ClassVar
 
 import pandas as pd
 
-from tsdm.encoders.base import UNDEFINED, Encoder, EncoderDict
+from tsdm.encoders.abstract import Encoder
+from tsdm.encoders.base import UNDEFINED, EncoderDict
 from tsdm.utils import pretty_repr
 
 
@@ -32,6 +34,7 @@ class FrameEncoder[K](EncoderDict[pd.DataFrame, pd.DataFrame, K, Encoder]):
         >>> encoded.to_dict("list")
         {'value': [2, 3], 'label': ['a', 'b']}
         >>> assert_frame_equal(frame, encoder.decode(encoded))
+
         ```
 
     Note:
@@ -45,6 +48,12 @@ class FrameEncoder[K](EncoderDict[pd.DataFrame, pd.DataFrame, K, Encoder]):
     See Also:
         Similar to `sklearn.compose.ColumnTransformer`.
     """
+
+    PARAMETERS: ClassVar[tuple[str, ...]] = (
+        *EncoderDict.PARAMETERS,
+        "original_index",
+        "original_schema",
+    )
 
     # fitted attributes
     original_index: pd.Index = field(init=False, default=UNDEFINED)
