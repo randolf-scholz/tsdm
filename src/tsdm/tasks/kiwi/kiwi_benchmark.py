@@ -320,7 +320,7 @@ class KiwiBenchmark(
             },
             elapsed_time=DateTimeEncoder() >> MinMaxScaler(),
         ) >> FrameAsTensorDict(
-            schema={
+            groups={
                 "T": ["elapsed_time"],
                 "X": ...,
             },
