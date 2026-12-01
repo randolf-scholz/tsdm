@@ -1157,7 +1157,7 @@ r"""Canonical tuple decoder."""
 ########################################################################################
 
 
-@dataclass(slots=True, frozen=True, repr=False)
+@dataclass(slots=True, frozen=True)
 class InverseEncoder[X, Y](FittableEncoder[Y, X]):
     r"""Applies an encoder in reverse.
 
