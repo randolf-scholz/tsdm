@@ -1,12 +1,14 @@
-/* Apply to your custom class only */
+/* Remove extra bottom padding from signature admonitions. */
 .admonition.signature {
-    padding-bottom: 0;     /* removes extra space for body */
+    padding-bottom: 0;
 }
 
+/* Remove the gap below the signature admonition title. */
 .admonition.signature > .admonition-title {
-    margin-bottom: 0;      /* removes space under the title */
+    margin-bottom: 0;
 }
 
+/* Group the constructor signature and parameter documentation in a bordered panel. */
 .md-typeset .doc-constructor-implementation {
     margin: 1em 0;
     padding-inline: 0.8em;
@@ -14,10 +16,12 @@
     border-radius: 0.25rem;
 }
 
+/* Offset the panel's inline padding so the signature spans its full width. */
 .md-typeset .doc-constructor-implementation > .doc-signature {
     margin-inline: -0.8em;
 }
 
+/* Remove the code block margins to tighten spacing around the signature. */
 .md-typeset .doc-constructor-implementation > .doc-signature > pre {
     margin: 0;
 }

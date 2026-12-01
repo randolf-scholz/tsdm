@@ -1,30 +1,35 @@
-/* Render adjacent-page navigation directly below the document content. */
+/* Separate adjacent-page navigation from the document with a thin divider and spacing. */
 .adjacent-navigation {
     border-top: 0.05rem solid var(--md-default-fg-color--lightest);
     margin-top: 1.5rem;
     padding: 0.2rem 0;
 }
 
+/* Match the document's link color and add vertical space around each link. */
 .md-footer__link {
     color: var(--md-typeset-a-color);
     margin: 0.35rem 0;
 }
 
+/* Use compact type and spacing for page titles. */
 .md-footer__title {
     font-size: 0.7rem;
     margin-bottom: 0.1rem;
     padding: 0 0.4rem;
 }
 
+/* Keep the navigation arrows close to the page titles. */
 .md-footer__button {
     margin: 0;
     padding: 0.2rem;
 }
 
+/* Set the previous and next labels in smaller type than the page titles. */
 .md-footer__direction {
     font-size: 0.55rem;
 }
 
+/* Give each navigation link one third of the available width on wider screens. */
 @media screen and (min-width: 45em) {
     .adjacent-navigation .md-footer__link {
         flex: 0 0 33.333%;
