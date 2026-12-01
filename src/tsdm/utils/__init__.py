@@ -9,6 +9,7 @@ __all__ = [
     # classes
     "Interval",
     "LazyDict",
+    "LazyValue",
     "decorator",
     "timer",
     "pretty_repr",
@@ -20,7 +21,7 @@ from . import helpers, hooks, remote, timetools
 from .decorator import decorator
 from .helpers import *  # ruff: ignore[F403]
 from .interval import Interval
-from .lazydict import LazyDict
+from .lazydict import LazyDict, LazyValue
 from .pprint import pretty_repr, repr_compact, repr_object
 from .timer import timer
 
