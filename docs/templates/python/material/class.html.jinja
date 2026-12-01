@@ -1,39 +1,66 @@
 {% extends "_base/class.html.jinja" %}
-{% set reorder_docstring = config.merge_init_into_class and config.separate_signature and (not root or config.show_root_heading) %}
+
+{# The custom layout starts in the signature block, which requires a visible class heading. #}
+{% set reorder_docstring = (
+    config.merge_init_into_class
+    and config.separate_signature
+    and (not root or config.show_root_heading)
+) %}
+
 {% if reorder_docstring %}
     {% set class_sections = class.docstring.parsed if class.docstring else [] %}
     {% set summary_sections = [] %}
-    {# Split a standalone summary line while keeping the rest of the Markdown together. #}
-    {% if class_sections and class_sections[0].kind.value == "text" %}
-        {% set first = class_sections[0] %}
+
+    {# Move a standalone opening line and leave multiline prose and Markdown blocks in the body. #}
+    {% set first = class_sections | first %}
+    {% if first is defined and first.kind.value == "text" %}
+        {% set block_starters = '#', '```', '~~~', '>', '<', '|', '- ', '* ', '+ ', '$$' %}
         {% set summary, _, body = first.value.partition("\n\n") %}
-        {% if summary and "\n" not in summary and not summary.startswith(("#", "```", "~~~", ">", "<", "|", "- ", "* ", "+ ", "$$")) %}
+        {% if summary and "\n" not in summary and not summary.startswith(block_starters) %}
             {% set summary_sections = [dict(kind=first.kind, value=summary)] %}
-            {% set class_sections = ([dict(kind=first.kind, value=body)] if body else []) + class_sections[1:] %}
+            {% set body_sections = [dict(kind=first.kind, value=body)] if body else [] %}
+            {% set class_sections = body_sections + class_sections[1:] %}
         {% endif %}
     {% endif %}
-    {# Match the base template's rules for merging an inherited constructor docstring. #}
+
+    {# Include inherited constructor prose only when mkdocstrings would include that member. #}
     {% set constructor = class.all_members.get("__init__") %}
     {% set include_inherited_init = config.inherited_members is true or (
         config.inherited_members is iterable and "__init__" in config.inherited_members
     ) %}
     {% set init = constructor if include_inherited_init else class.members.get("__init__") %}
     {% set init_sections = init.docstring.parsed if init and init.has_docstring else [] %}
+
+    {# Keep each docstring paired with its owner so relative references resolve in the right scope. #}
     {% set docstrings = [(class, class_sections)] %}
     {% if init_sections %}
         {% set docstrings = docstrings + [(init, init_sections)] %}
     {% endif %}
-    {% set parameter_sections = (class_sections + init_sections) | selectattr("kind.value", "equalto", "parameters") | list %}
+
+    {% set has_parameter_docs = config.show_docstring_parameters and (
+        (class_sections + init_sections) | selectattr("kind.value", "equalto", "parameters") | first is defined
+    ) %}
     {% set implementation_with_parameters = (
-        config.show_signature and config.show_overloads and config.show_docstring_parameters
-        and constructor and constructor.overloads and parameter_sections
+        has_parameter_docs
+        and config.show_signature
+        and config.show_overloads
+        and constructor
+        and constructor.overloads
     ) %}
 {% endif %}
+
 {% block heading scoped %}
-    {% if config.show_signature_type_parameters and config.separate_signature and class.is_generic and not (root and config.heading) %}
+    {% if (
+        config.show_signature_type_parameters
+        and config.separate_signature
+        and class.is_generic
+        and not (root and config.heading)
+    ) %}
         {% if config.show_symbol_type_heading %}
             <code class="doc-symbol doc-symbol-heading doc-symbol-class"></code>
         {% endif %}
+
+        {# Use the stock inline formatter for a compact heading. #}
         <span class="doc doc-object-name doc-class-name">
             {{- class_name -}}
             {%- with config = dict(
@@ -48,12 +75,14 @@
         {{ super() }}
     {% endif %}
 {% endblock heading %}
+
 {% block signature scoped %}
     {% if reorder_docstring %}
         {% set subtitle %}
             {% with docstring_sections = summary_sections %}
                 {% include "docstring.html.jinja" with context %}
             {% endwith %}
+
             {# The scoped block passes the placement flag to the upstream bases block. #}
             {% set render_bases_in_subtitle = true %}
             {% block subtitle_bases scoped %}
@@ -64,28 +93,32 @@
             <div class="doc-class-subtitle">{{ subtitle }}</div>
         {% endif %}
     {% endif %}
+
     {% if reorder_docstring and implementation_with_parameters and not config.overloads_only %}
-        {# The contents block renders the implementation with its parameters. #}
+        {# Render the overloads here and defer the implementation to the parameter block. #}
         <div class="doc-overloads">
             {% for overload in constructor.overloads %}
-                {% filter format_signature(overload, config.line_length, annotations=True, crossrefs=config.signature_crossrefs) %}
-          {{ class.name }}
-        {% endfilter %}
+                {{ class.name | format_signature(
+                    overload, config.line_length, annotations=true, crossrefs=config.signature_crossrefs
+                ) | safe }}
             {% endfor %}
         </div>
     {% else %}
         {{ super() }}
     {% endif %}
 {% endblock signature %}
+
 {% block bases scoped %}
     {% if render_bases_in_subtitle | default(not reorder_docstring) %}
         {{ super() }}
     {% endif %}
 {% endblock bases %}
+
 {% block contents scoped %}
-    {% if reorder_docstring and config.show_docstring_parameters %}
+    {% if reorder_docstring and has_parameter_docs %}
         {% set standard_title = '<p><span class="doc-section-title">' %}
         {% set admonition_title = '<p class="admonition-title"><span class="doc-section-title">' | safe %}
+
         {% set parameter_content %}
             {% for obj, sections in docstrings %}
                 {% for section in sections | selectattr("kind.value", "equalto", "parameters") %}
@@ -94,6 +127,8 @@
                             {% include "docstring.html.jinja" with context %}
                         {% endwith %}
                     {% endset %}
+
+                    {# The implementation signature replaces the title, while an admonition uses it as its header. #}
                     {% set has_title = parameters.lstrip().startswith(standard_title) %}
                     {% if implementation_with_parameters and has_title %}
                         {{ parameters.partition("</p>")[2] }}
@@ -107,19 +142,20 @@
                 {% endfor %}
             {% endfor %}
         {% endset %}
+
         {% if implementation_with_parameters %}
             <div class="doc-constructor-implementation">
-                {% filter format_signature(constructor, config.line_length, crossrefs=config.signature_crossrefs) %}
-          {{ class.name }}
-        {% endfilter %}
+                {{ class.name | format_signature(constructor, config.line_length, crossrefs=config.signature_crossrefs) | safe }}
                 {{ parameter_content }}
             </div>
         {% else %}
             {{ parameter_content }}
         {% endif %}
     {% endif %}
+
     {{ super() }}
 {% endblock contents %}
+
 {% block docstring scoped %}
     {% if reorder_docstring %}
         {% for obj, sections in docstrings %}
@@ -127,6 +163,8 @@
                 {% include "docstring.html.jinja" with context %}
             {% endwith %}
         {% endfor %}
+
+        {# Put Attributes after the body of both docstrings. #}
         {% for obj, sections in docstrings %}
             {% with docstring_sections = sections | selectattr("kind.value", "equalto", "attributes") | list %}
                 {% include "docstring.html.jinja" with context %}
