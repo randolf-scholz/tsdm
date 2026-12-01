@@ -28,6 +28,9 @@ class TripletEncoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
         value_name: The name of the value column.
 
     Attributes:
+        sparse: Whether to use a sparse representation.
+        var_name: The name of the variable column.
+        value_name: The name of the value column.
         value_dtype: The dtype of the value column.
         original_schema: The original schema (column -> dtype).
         categories: The stored categories.
@@ -94,30 +97,37 @@ class TripletEncoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
         return df
 
     def decode(self, data: pd.DataFrame, /) -> pd.DataFrame:
-        if self.sparse:
-            df = data.iloc[:, :-1].stack()
-            df = df[df == 1]
-            df.index = df.index.rename(self.var_name, level=-1)
-            df = df.reset_index(level=-1)
-            df[self.value_name] = data[self.value_name]
-        else:
-            df = data
+        original_index = data.index
 
-        df = df.pivot_table(
+        if self.sparse:
+            data = (
+                data.iloc[:, :-1]
+                .stack()
+                .pipe(lambda frame: frame[frame == 1])
+                .rename_axis(index=[*original_index.names, self.var_name])
+                .reset_index(level=-1)
+                .assign(**{self.value_name: data[self.value_name]})
+            )
+
+        df = data.pivot_table(
             # FIXME: with https://github.com/pandas-dev/pandas/pull/45994
-            # simply use df.index.names instead then.
-            index=df.index,
+            # simply use data.index.names instead then.
+            index=data.index,
             columns=self.var_name,
             values=self.value_name,
             dropna=False,
         )
 
-        if isinstance(data.index, pd.MultiIndex):
-            df.index = pd.MultiIndex.from_tuples(df.index, names=data.index.names)
+        index = (
+            pd.MultiIndex.from_tuples(df.index, names=original_index.names)
+            if isinstance(original_index, pd.MultiIndex)
+            else df.index
+        )
 
-        # re-add missing columns
-        return df.reindex(columns=self.original_schema.index).astype(
-            self.original_schema
+        return (
+            df.set_axis(index, axis="index")
+            .reindex(columns=self.original_schema.index)
+            .astype(self.original_schema)
         )
 
 
@@ -180,34 +190,41 @@ class TripletDecoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
         self.original_schema = data.dtypes.to_dict()
 
     def encode(self, data: pd.DataFrame, /) -> pd.DataFrame:
-        if self.sparse:
-            df = data.iloc[:, :-1].stack()
-            df = df[df == 1]
-            df.index = df.index.rename(self.var_name, level=-1)
-            df = df.reset_index(level=-1)
-            df[self.value_name] = data[self.value_name]
-        else:
-            df = data
+        original_index = data.index
 
-        df = df.pivot_table(
+        if self.sparse:
+            data = (
+                data.iloc[:, :-1]
+                .stack()
+                .pipe(lambda frame: frame[frame == 1])
+                .rename_axis(index=[*original_index.names, self.var_name])
+                .reset_index(level=-1)
+                .assign(**{self.value_name: data[self.value_name]})
+            )
+
+        df = data.pivot_table(
             # TODO: FIX with https://github.com/pandas-dev/pandas/pull/45994
-            # simply use df.index.names instead then.
-            index=df.index,
+            # simply use data.index.names instead then.
+            index=data.index,
             columns=self.var_name,
             values=self.value_name,
             dropna=False,
         )
 
-        if isinstance(data.index, pd.MultiIndex):
-            df.index = pd.MultiIndex.from_tuples(df.index, names=data.index.names)
+        index = (
+            pd.MultiIndex.from_tuples(df.index, names=original_index.names)
+            if isinstance(original_index, pd.MultiIndex)
+            else df.index
+        )
 
-        # re-add missing columns
-        df = df.reindex(columns=self.categories.categories, fill_value=math.nan)
-        df.columns.name = self.var_name
-
-        # Finalize result
-        result = df[self.categories.categories]  # fix column order
-        return result.sort_index()
+        return (
+            df.set_axis(index, axis="index")
+            .reindex(
+                columns=self.categories.categories.rename(self.var_name),
+                fill_value=math.nan,
+            )
+            .sort_index()
+        )
 
     def decode(self, data: pd.DataFrame, /) -> pd.DataFrame:
         df = (
