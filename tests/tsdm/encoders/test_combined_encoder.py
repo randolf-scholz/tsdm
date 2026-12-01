@@ -59,7 +59,7 @@ def encoder() -> FittableEncoder:
         )
         >> StandardScaler(axis=-1)
         >> FrameAsTensorDict(
-            schema={"T": ["time"], "X": ...},
+            groups={"T": ["time"], "X": ...},
             dtypes={"T": torch.float32, "X": torch.float32},
         )
     )
