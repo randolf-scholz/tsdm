@@ -150,10 +150,16 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (
-        "frequencies", "periods", "fundamental_frequency", "bezout_coefficients",
-        "include_constant", "integer_domain",
-        "original_dtype", "original_name",
-    )  # fmt: skip
+        "frequencies",
+        "periods",
+        "include_constant",
+        "integer_domain",
+        # dependent fields
+        "fundamental_frequency",
+        "bezout_coefficients",
+        "original_dtype",
+        "original_name",
+    )
 
     frequencies: tuple[Fraction | int | float, ...]
     periods: tuple[Fraction | int | float, ...]
@@ -398,12 +404,12 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         for k, f in enumerate(self.frequencies, start=1):
             # Compute the fractional phase using exact arithmetic where possible.
             if self.integer_domain:
-                # For f = p/q, compute fx mod 1 = ((px) mod q)/q exactly.
+                # For f = p/q, compute r ≡ p⋅x (mod q) exactly with 0 ≤ r < q.
                 p, q = f.as_integer_ratio()
                 r = _mulmod(x, p, q)
-                r = r - (r > q // 2) * q
-                phase = r / q
-                # phase = ((x % q) * p % q) / q
+                # Shift r into (−q/2, q/2] before dividing by q, so the phase
+                # satisfies θ ≡ f⋅x (mod 1) with θ ∈ (−½, ½].
+                phase = (r - (r > q // 2) * q) / q
             else:
                 # sin(2π x) = sin(2π (x mod 1))
                 phase = (x * float(f)) % 1.0
@@ -432,9 +438,8 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         if self.integer_domain:
             x = self._decode_bezout_integer(phases)
 
-        elif self.fundamental_period is not None:
-            phase = self._decode_bezout(phases)
-            x = phase * float(self.fundamental_period)
+        elif self.fundamental_frequency is not None:
+            x = self._decode_bezout(phases)
 
         else:
             x = self._decode_progressive(phases)
@@ -473,25 +478,29 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         return x
 
     def _decode_bezout(self, phases: Sequence[Series], /) -> Series:
-        r"""Recover the fundamental phase using Bézout's identity."""
+        r"""Recover the canonical real representative using Bézout's identity."""
         if (
-            (coefs := self.bezout_coefficients) is None
+            (period := self.fundamental_period) is None
+            or (coefs := self.bezout_coefficients) is None
             or (harmonics := self.harmonics) is None
             or (weights := self.ls_coefficients) is None
         ):
-            raise AssertionError("Bézout coefficients must be computed.")
+            raise AssertionError("Bézout parameters must be computed.")
 
         # Recover the fundamental phase: u = (∑ᵢ aᵢ θᵢ) mod 1.
         u = sum(float(a) * θ for a, θ in zip(coefs, phases, strict=True))
         u = u % 1.0
 
-        # Refine the fundamental phase by least squares.
+        # With correctly unwrapped residuals, this gives the local least-squares
+        # estimate. For independent phase errors of common variance σ², the
+        # refined variance σ² / ∑ᵢ hᵢ² is at most the initial variance σ² ∑ᵢ aᵢ².
+        # By Cauchy–Schwarz, ∑ᵢ aᵢ² ∑ᵢ hᵢ² ≥ (∑ᵢ aᵢ hᵢ)² = 1.
         correction = 0.0
         for h, β, θ in zip(harmonics, weights, phases, strict=True):
             r = θ - (h * u) % 1.0
             correction = correction + float(β) * (r - r.round())
 
-        return (u + correction) % 1.0
+        return ((u + correction) % 1.0) * float(period)
 
     def _decode_progressive(self, phases: Sequence[Series], /) -> Series:
         r"""Recover the input by progressive phase unwrapping.
