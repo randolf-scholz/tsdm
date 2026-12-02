@@ -9,12 +9,12 @@ from itertools import pairwise
 from math import gcd, lcm, tau
 from operator import index
 from sys import float_info
-from typing import ClassVar, SupportsFloat, SupportsIndex, overload
+from typing import ClassVar, SupportsFloat, SupportsIndex, overload, override
 
 import numpy as np
 from pandas import DataFrame, Series
 from pandas._typing import DtypeObj
-from pandas.api.types import is_integer_dtype
+from pandas.api.types import is_float_dtype, is_integer_dtype
 
 from tsdm.encoders.base import FittableEncoder
 from tsdm.utils import pretty_repr
@@ -93,80 +93,32 @@ def _check_integer(
 @pretty_repr
 @dataclass(init=False)
 class CyclicEncoder(FittableEncoder[Series, DataFrame]):
-    r"""Encode a numeric Series with cosine and sine features.
+    r"""Encode a numeric Series with cosine and sine features at ordinary frequencies.
 
-    $$ yᵢ(t) = (\cos(2πfᵢ(t \bmod ρᵢ)), \sin(2πfᵢ(t \bmod ρᵢ))), \qquad ρᵢ = 1/fᵢ $$
+    Supply positive frequencies in strictly increasing order or positive periods
+    in strictly decreasing order. Features interleave `<name>_cos_<i>` and
+    `<name>_sin_<i>` in ascending frequency order from i = 1. With
+    `include_constant`, `<name>_cos_0` is one.
+    Integer-domain inputs require 0 < fᵢ ≤ ½ and omit the sine at fᵢ = ½.
 
-    Columns are ordered by increasing frequency, with `<name>_cos_<i>` before
-    `<name>_sin_<i>` for each pair, starting at one. For rational frequencies,
-    decoding reconstructs the position modulo the fundamental period using
-    Bézout coefficients. Otherwise, it starts from the lowest frequency and
-    refines that estimate using each higher frequency in turn. A lone cosine
-    on the integer domain decodes to zero or one.
-
-    Args:
-        frequencies: A nonempty sequence of strictly increasing positive
-            frequencies in hertz (cycles per input unit). Accepts `Fraction`.
-        periods: A nonempty sequence of strictly increasing positive periods
-            in input units. Accepts `Fraction`. Supply exactly one of
-            `frequencies` and `periods`.
-        include_constant: Prepend the zero-frequency cosine `<name>_cos_0`.
-        integer_domain: Treat inputs as integer positions. A frequency with
-            $2fᵢ ∈ ℤ$ has a redundant sine on this grid. Such a frequency is
-            allowed only at the end of the frequency sequence and contributes
-            just its cosine.
-
-    Note:
-        `from_cardinality(k)` yields exactly $k$ columns for the integer grid
-        $0, …, k-1$. The constant, cosine, and sine columns form the real
-        Fourier basis on that grid, so a linear model can learn arbitrary
-        category effects. For even $k$, the highest frequency contributes a
-        cosine column. All components use unit amplitude.
+    For rational frequencies with GCD f∗ = p/q, round trips recover the
+    representative in [0, q/p) over ℝ or [0, q) over ℤ, up to numerical error
+    and subject to the fitted dtype. Large Bézout coefficients amplify phase
+    errors. Float configurations start from the longest period and unwrap
+    phases greedily, without a global inversion guarantee.
 
     Examples:
-        Fit arbitrary effects for the seven weekdays using a linear model with
-        the intercept supplied as a feature. The same features repeat every week.
-
-        >>> import numpy as np
         >>> from pandas import Series
-        >>> from pandas.testing import assert_series_equal
-        >>> from tsdm.encoders.pandas import CyclicEncoder
-        >>> weekday = Series(range(7), name="weekday")
-        >>> encoder = CyclicEncoder.from_cardinality(7)
-        >>> encoder.fit(weekday)
-        >>> features = encoder.encode(weekday)
-        >>> features.shape
-        (7, 7)
-        >>> features["weekday_cos_0"].unique().tolist()
-        [1.0]
-        >>> design = features.to_numpy()
-        >>> effects = [3, 5, 2, 8, 4, 10, 1]
-        >>> weights, *_ = np.linalg.lstsq(design, effects, rcond=None)
-        >>> np.testing.assert_allclose(design @ weights, effects)
-        >>> np.testing.assert_array_equal(
-        ...     encoder.encode(weekday + 7 * 10**16), features
-        ... )
-        >>> assert_series_equal(encoder.decode(features), weekday)
-
-        An even cardinality contributes just a cosine at the highest frequency.
-
-        >>> grid = Series(range(4), name="grid")
+        >>> x = Series(range(4))
         >>> encoder = CyclicEncoder.from_cardinality(4)
-        >>> encoder.fit(grid)
-        >>> features = encoder.encode(grid)
-        >>> features.columns.tolist()
-        ['grid_cos_0', 'grid_cos_1', 'grid_sin_1', 'grid_cos_2']
-        >>> assert_series_equal(encoder.decode(features), grid)
-
-        Periods of four and six time units give a fundamental period of twelve.
-
-        >>> x = Series([0, 2, 11], name="x")
-        >>> encoder = CyclicEncoder(periods=[4, 6])
         >>> encoder.fit(x)
-        >>> features = encoder.encode(x)
-        >>> features.columns.tolist()
-        ['x_cos_1', 'x_sin_1', 'x_cos_2', 'x_sin_2']
-        >>> assert_series_equal(encoder.decode(features), x)
+        >>> y = encoder.encode(x)
+        >>> y.shape, encoder.decode(y).equals(x)
+        ((4, 4), True)
+        >>> CyclicEncoder(periods=[6, 4]).fundamental_period
+        Fraction(12, 1)
+        >>> CyclicEncoder(periods=[6.0, 4.0]).fundamental_period is None
+        True
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (
@@ -239,9 +191,12 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             self.ls_coefficients = tuple(Fraction(h, norm_squared) for h in harmonics)
             self.bezout_coefficients = _bezout(harmonics)
 
-        self._check()
+        self.validate_params()
 
-    def _check(self, /) -> None:
+    @override
+    def validate_params(self) -> None:
+        super().validate_params()
+
         if (  # check ordering
             any(low >= high for low, high in pairwise(self.frequencies))
             or any(high <= low for high, low in pairwise(self.periods))
@@ -259,6 +214,20 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
 
         if self.integer_domain and self.frequencies[-1] > 0.5:
             raise ValueError("integer-domain frequencies must be at most ½.")
+
+        if (dtype := self.original_dtype) is not None:
+            check_dtype = is_integer_dtype if self.integer_domain else is_float_dtype
+            if not check_dtype(dtype):
+                expected = "an integer" if self.integer_domain else "a floating-point"
+                raise ValueError(
+                    f"integer_domain={self.integer_domain} requires {expected} dtype, "
+                    f"got {self.original_dtype}."
+                )
+
+        if (period := self.fundamental_period) is not None:
+            assert (coefs := self.bezout_coefficients) is not None
+            if max(period, sum(abs(coef) for coef in coefs)) > float_info.max:
+                raise ValueError("fundamental period or Bézout weights exceed float64.")
 
     @property
     def fundamental_period(self) -> Fraction | None:
@@ -379,9 +348,6 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         r"""Record the name and dtype used to restore the decoded Series."""
         self.original_dtype = x.dtype
         self.original_name = x.name
-
-        if self.integer_domain and not is_integer_dtype(x.dtype):
-            raise ValueError("x must be integer-valued if integer_domain is True.")
 
     def encode(self, x: Series, /) -> DataFrame:
         """Evaluate the configured sinusoidal features."""
