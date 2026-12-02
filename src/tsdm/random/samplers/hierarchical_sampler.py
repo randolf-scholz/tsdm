@@ -66,7 +66,7 @@ class HierarchicalSampler[K, K2](BaseSampler[tuple[K, K2]]):
     rng: Generator = field(default_factory=default_rng)
     r"""Generator used to shuffle the combined schedule."""
 
-    # derived fields
+    # dependent fields
     sizes: Mapping[K, int] = field(init=False)
     r"""Number of available inner keys for each outer key."""
     partition: list[K] = field(init=False)

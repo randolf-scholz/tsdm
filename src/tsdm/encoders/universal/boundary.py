@@ -68,7 +68,7 @@ class BoundaryEncoder(FittableEncoder[Any, Any]):
 
     mode: InitVar[MODES | str | tuple[MODES | str, MODES | str]] = "mask"
 
-    # derived fields
+    # dependent fields
     lower_mode: MODES = field(init=False)
     upper_mode: MODES = field(init=False)
     # fitted fields

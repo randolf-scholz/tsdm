@@ -200,7 +200,7 @@ class DefaultLogger(BaseLogger):
     checkpointable_objects: dict[str, Any] | None = None
     r"""Objects to be checkpointed."""
 
-    # derived from other arguments
+    # dependent fields
     writer: SummaryWriter = field(init=False)
     r"""Supplied TensorBoard writer or a new writer created from `writer_or_path`."""
     run_dir: Path = field(init=False)

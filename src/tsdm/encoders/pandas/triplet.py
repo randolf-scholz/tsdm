@@ -51,7 +51,7 @@ class TripletEncoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
     var_name: str = "variable"
     value_name: str = "value"
 
-    # derived fields
+    # dependent fields
     value_dtype: Any = field(init=False, default=UNDEFINED)
     original_schema: pd.Series = field(init=False, default=UNDEFINED)
     categories: pd.CategoricalDtype = field(init=False, default=UNDEFINED)

@@ -46,7 +46,7 @@ class PositionalEncoder[T: SupportsArrayUfunc](StaticEncoder[T, T]):
 
     num: InitVar[int]
 
-    # derived fields
+    # dependent fields
     scales: Final[NDArray] = field(init=False)
 
     def __post_init__(self, scale: float, num: int) -> None:

@@ -81,7 +81,7 @@ class TimeSeries[TimeT = Any]:
     static_covariates_metadata: DataFrame | None = None
     r"""Metadata describing each static covariate, such as its device or unit."""
 
-    # derived fields
+    # dependent fields
     timeindex: Series = field(init=False)
     r"""The timestamps that index the time series."""
 
@@ -222,7 +222,7 @@ class TimeSeriesCollection[KeyT, TimeT = Any](Mapping[KeyT, TimeSeries[TimeT]]):
     constants_metadata: DataFrame | None = None
     r"""Metadata describing the collection-wide constants."""
 
-    # derived fields
+    # dependent fields
     timeindex: Series = field(init=False)
     r"""The row-aligned timestamps indexed by their collection keys."""
     metaindex: Index = field(init=False)
