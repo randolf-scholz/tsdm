@@ -14,23 +14,30 @@ from typing import ClassVar, SupportsFloat, SupportsIndex, overload, override
 import numpy as np
 from pandas import DataFrame, Series
 from pandas._typing import DtypeObj
-from pandas.api.types import is_float_dtype, is_integer_dtype, is_signed_integer_dtype
+from pandas.api.types import (
+    is_float_dtype,
+    is_integer_dtype,
+    is_unsigned_integer_dtype,
+)
 
 from tsdm.encoders.base import FittableEncoder
 from tsdm.utils import pretty_repr
 
 
 def _mulmod(x: Series, p: int, q: int, /) -> Series:
-    r"""Compute px mod q for signed integer Series.
+    r"""Compute px mod q for signed or unsigned integer Series.
 
     Assumes 0 < q < 2**63.
     Intermediate signed integer wraparound is intentional.
     """
-    x = x.astype("Int64")
     p = p % q
     b = (p << 32) % q
-    lo = x & 0xFFFF_FFFF
-    hi = np.right_shift(x, 32)
+
+    dtype = "UInt64" if is_unsigned_integer_dtype(x.dtype) else "Int64"
+    x = x.astype(dtype)
+
+    lo = (x & 0xFFFF_FFFF).astype("Int64")
+    hi = np.right_shift(x, 32).astype("Int64")
 
     k = np.rint(lo * (p / q) + hi * (b / q)).astype("Int64")
     r = lo * p + hi * b - k * q
@@ -445,17 +452,18 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             or (coefs := self.bezout_coefficients) is None
         ):
             raise AssertionError("Bézout coefficients must be computed.")
-        if not is_signed_integer_dtype(self.original_dtype):
-            raise AssertionError("Signed integer dtype required.")
+        if not is_integer_dtype(self.original_dtype):
+            raise AssertionError("Integer dtype required.")
 
-        x = Series(0, index=phases[0].index, dtype=self.original_dtype)
+        # Centered phase residues and modular differences can be negative.
+        x = Series(0, index=phases[0].index, dtype="Int64")
         p, q = fstar.as_integer_ratio()
         p_inv = pow(p, -1, q)
 
         for f, c, phase in zip(self.frequencies, coefs, phases, strict=True):
             qk = f.as_integer_ratio()[1]
             weight = p_inv * c * (q // qk) % q
-            residue = (qk * phase).round().astype(x.dtype)
+            residue = (qk * phase).round().astype("Int64")
             term = _mulmod(residue, weight, q)
 
             # Overflow-free modular addition.
