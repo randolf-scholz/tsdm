@@ -2,6 +2,9 @@
 
 This file describes project conventions for automated agents contributing to `tsdm`.
 
+Before modifying files, read and follow all applicable directory-specific `AGENTS.md`
+files along the path to those files.
+
 ## Project snapshot
 
 - **Language**: Python
