@@ -3091,10 +3091,10 @@ typing = [
 
 [package.metadata]
 requires-dist = [
-    { name = "httpx2", specifier = ">=2.16.2" },
+    { name = "httpx2", specifier = ">=2.17.0" },
     { name = "matplotlib", specifier = ">=3.11.2" },
     { name = "numpy", specifier = ">=2.5.5" },
-    { name = "pandas", specifier = ">=3.1.1" },
+    { name = "pandas", specifier = ">=3.1.2" },
     { name = "polars", specifier = ">=2.2.0" },
     { name = "pyarrow", specifier = ">=26.0.1" },
     { name = "pyyaml", specifier = ">=6.0.4" },
@@ -3107,7 +3107,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "coverage", specifier = ">=7.18.0" },
-    { name = "hypothesis", extras = ["numpy", "pandas", "pytest"], specifier = ">=6.170.26" },
+    { name = "hypothesis", extras = ["numpy", "pandas", "pytest"], specifier = ">=6.170.27" },
     { name = "ipympl", specifier = ">=0.10.0" },
     { name = "ipywidgets", specifier = ">=8.1.9" },
     { name = "jupyterlab", specifier = ">=4.6.6" },
@@ -3120,7 +3120,7 @@ dev = [
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pygal", specifier = ">=3.1.3" },
     { name = "pygments", specifier = ">=2.21.0" },
-    { name = "pyrefly", specifier = ">=1.5.0" },
+    { name = "pyrefly", specifier = ">=1.5.1" },
     { name = "pyright", specifier = ">=1.1.414" },
     { name = "pytest", specifier = ">=9.2.0" },
     { name = "pytest-benchmark", extras = ["histogram"], specifier = ">=5.3.1" },
@@ -3132,7 +3132,7 @@ dev = [
     { name = "scikit-learn", specifier = ">=1.9.1" },
     { name = "scipy-stubs", specifier = ">=1.18.1.1" },
     { name = "tach", specifier = ">=0.35.3" },
-    { name = "ty", specifier = ">=0.0.114" },
+    { name = "ty", specifier = ">=1.0.0" },
     { name = "types-colorama", specifier = ">=0.4.15.20260508" },
     { name = "types-gevent", specifier = ">=26.9.0.20261128" },
     { name = "types-networkx", specifier = ">=3.6.1.20261126" },
@@ -3142,14 +3142,14 @@ dev = [
     { name = "types-pygments", specifier = ">=2.21.0.20261122" },
     { name = "types-pytz", specifier = ">=2026.6.0.20261122" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261122" },
-    { name = "types-tqdm", specifier = ">=4.70.0.20261122" },
+    { name = "types-tqdm", specifier = ">=4.70.0.20261201" },
     { name = "typing-extensions", specifier = ">=4.16.0" },
-    { name = "zensical", specifier = ">=0.1.4" },
+    { name = "zensical", specifier = ">=0.1.5" },
 ]
 docs = [
     { name = "mkdocstrings", extras = ["python"], specifier = ">=1.0.8" },
     { name = "pygments", specifier = ">=2.21.0" },
-    { name = "zensical", specifier = ">=0.1.4" },
+    { name = "zensical", specifier = ">=0.1.5" },
 ]
 linters = [
     { name = "mdformat", specifier = ">=1.0.0" },
@@ -3167,7 +3167,7 @@ misc = [
 ]
 tests = [
     { name = "coverage", specifier = ">=7.18.0" },
-    { name = "hypothesis", extras = ["numpy", "pandas", "pytest"], specifier = ">=6.170.26" },
+    { name = "hypothesis", extras = ["numpy", "pandas", "pytest"], specifier = ">=6.170.27" },
     { name = "psutil", specifier = ">=7.2.2" },
     { name = "pygal", specifier = ">=3.1.3" },
     { name = "pytest", specifier = ">=9.2.0" },
@@ -3180,10 +3180,10 @@ tests = [
 ]
 typing = [
     { name = "mypy", specifier = ">=2.4.1" },
-    { name = "pyrefly", specifier = ">=1.5.0" },
+    { name = "pyrefly", specifier = ">=1.5.1" },
     { name = "pyright", specifier = ">=1.1.414" },
     { name = "scipy-stubs", specifier = ">=1.18.1.1" },
-    { name = "ty", specifier = ">=0.0.114" },
+    { name = "ty", specifier = ">=1.0.0" },
     { name = "types-colorama", specifier = ">=0.4.15.20260508" },
     { name = "types-gevent", specifier = ">=26.9.0.20261128" },
     { name = "types-networkx", specifier = ">=3.6.1.20261126" },
@@ -3193,7 +3193,7 @@ typing = [
     { name = "types-pygments", specifier = ">=2.21.0.20261122" },
     { name = "types-pytz", specifier = ">=2026.6.0.20261122" },
     { name = "types-pyyaml", specifier = ">=6.0.12.20261122" },
-    { name = "types-tqdm", specifier = ">=4.70.0.20261122" },
+    { name = "types-tqdm", specifier = ">=4.70.0.20261201" },
     { name = "typing-extensions", specifier = ">=4.16.0" },
 ]
 
