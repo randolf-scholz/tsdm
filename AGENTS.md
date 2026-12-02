@@ -6,7 +6,7 @@ This file describes project conventions for automated agents contributing to `ts
 
 - **Language**: Python
 - **Packaging**: `pyproject\.toml` (PEP 621)
-- **Target runtime**: Python `>=3.14`, `<3.15` on Linux
+- **Target runtime**: Python `>=3.15` on Linux
 
 ## Code Style
 
@@ -94,3 +94,16 @@ This file describes project conventions for automated agents contributing to `ts
   approval for them.
 - Only combine commands when their execution genuinely depends on the previous command succeeding.
 - If `apply_patch` is failing, try `git apply` or `patch` as fallbacks.
+
+## Simplicity through invariants
+
+- Prefer stronger invariants over additional conditional logic. Establish and validate them as early as possible, make
+  invalid states unrepresentable where practical, and avoid rechecking established invariants.
+- Document nontrivial invariants in a dedicated `Invariants:` section of the class docstring. Use local comments where
+  reliance on an invariant is nonobvious.
+- Normalize equivalent configurations into a canonical internal representation. Avoid redundant state and keep
+  mathematical semantics independent of storage representations.
+- Prefer general algorithms that naturally handle boundary and degenerate cases over explicit special-case branches.
+- Address problems at their source rather than compensating for their symptoms through workarounds.
+- Reduce complexity by eliminating unnecessary logic, state, and abstractions, rather than redistributing complexity
+  across additional helpers or classes. Evaluate simplifications by their effect on total implementation complexity.
