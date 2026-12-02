@@ -4,6 +4,7 @@ __all__ = ["CSVEncoder"]
 
 from collections.abc import Callable, Mapping
 from dataclasses import KW_ONLY, dataclass
+from os import PathLike
 from pathlib import Path
 from typing import ClassVar
 
@@ -40,7 +41,9 @@ class CSVEncoder(StaticEncoder[pd.DataFrame, Path]):
 
     def encode(self, data: pd.DataFrame, /) -> Path:
         path = Path(
-            self.destination(data) if callable(self.destination) else self.destination
+            self.destination
+            if isinstance(self.destination, str | PathLike)
+            else self.destination(data)
         )
         data.to_csv(path, **self.csv_write_options)
         return path
