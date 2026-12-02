@@ -14,10 +14,27 @@ from typing import ClassVar, SupportsFloat, SupportsIndex, overload, override
 import numpy as np
 from pandas import DataFrame, Series
 from pandas._typing import DtypeObj
-from pandas.api.types import is_float_dtype, is_signed_integer_dtype
+from pandas.api.types import is_float_dtype, is_integer_dtype, is_signed_integer_dtype
 
 from tsdm.encoders.base import FittableEncoder
 from tsdm.utils import pretty_repr
+
+
+def _mulmod(x: Series, p: int, q: int, /) -> Series:
+    r"""Compute px mod q for signed integer Series.
+
+    Assumes 0 < q < 2**63.
+    Intermediate signed integer wraparound is intentional.
+    """
+    x = x.astype("Int64")
+    p = p % q
+    b = (p << 32) % q
+    lo = x & 0xFFFF_FFFF
+    hi = np.right_shift(x, 32)
+
+    k = np.rint(lo * (p / q) + hi * (b / q)).astype("Int64")
+    r = lo * p + hi * b - k * q
+    return r + (r < 0) * q
 
 
 def _normalize_values(
@@ -345,8 +362,8 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
 
         if (dtype := self.original_dtype) is not None:
             if self.integer_domain:
-                dtype_check = is_signed_integer_dtype
-                expected = "signed integer"
+                dtype_check = is_integer_dtype
+                expected = "integer"
             else:
                 dtype_check = is_float_dtype
                 expected = "floating-point"
@@ -376,7 +393,10 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             if self.integer_domain:
                 # For f = p/q, compute fx mod 1 = ((px) mod q)/q exactly.
                 p, q = f.as_integer_ratio()
-                phase = ((x % q) * p % q) / q
+                r = _mulmod(x, p, q)
+                r = r - (r > q // 2) * q
+                phase = r / q
+                # phase = ((x % q) * p % q) / q
             else:
                 # sin(2π x) = sin(2π (x mod 1))
                 phase = (x * float(f)) % 1.0
@@ -395,6 +415,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         name = self.original_name
         N = len(self.periods)
 
+        # recover uₖ = atan2(yₖ, xₖ)/2π
         phases: list[Series] = []
         for k in range(1, N + 1):
             cos = y[f"{name}_cos_{k}"]
@@ -402,13 +423,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             phases.append(np.arctan2(sin, cos) / tau)
 
         if self.integer_domain:
-            assert self.fundamental_frequency is not None
-            p, q = self.fundamental_frequency.as_integer_ratio()
-            phase = self._decode_bezout(phases)
-
-            # For f∗ = p/q, recover x = p⁻¹ round(qu) mod q via modular inversion.
-            residue = (q * phase).round().astype(self.original_dtype) % q
-            x = (pow(p, -1, q) * residue) % q
+            x = self._decode_bezout_integer(phases)
 
         elif self.fundamental_period is not None:
             phase = self._decode_bezout(phases)
@@ -418,6 +433,36 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             x = self._decode_progressive(phases)
 
         return Series(x, index=y.index, name=name, dtype=self.original_dtype)
+
+    def _decode_bezout_integer(self, phases: Sequence[Series], /) -> Series:
+        r"""Recover the canonical integer representative using Bézout's identity.
+
+        Round each phase separately, then reconstruct modulo the fundamental
+        denominator using exact integer arithmetic.
+        """
+        if (  # fmt
+            (fstar := self.fundamental_frequency) is None
+            or (coefs := self.bezout_coefficients) is None
+        ):
+            raise AssertionError("Bézout coefficients must be computed.")
+        if not is_signed_integer_dtype(self.original_dtype):
+            raise AssertionError("Signed integer dtype required.")
+
+        x = Series(0, index=phases[0].index, dtype=self.original_dtype)
+        p, q = fstar.as_integer_ratio()
+        p_inv = pow(p, -1, q)
+
+        for f, c, phase in zip(self.frequencies, coefs, phases, strict=True):
+            qk = f.as_integer_ratio()[1]
+            weight = p_inv * c * (q // qk) % q
+            residue = (qk * phase).round().astype(x.dtype)
+            term = _mulmod(residue, weight, q)
+
+            # Overflow-free modular addition.
+            r = x - (q - term)
+            x = r + (r < 0) * q
+
+        return x
 
     def _decode_bezout(self, phases: Sequence[Series], /) -> Series:
         r"""Recover the fundamental phase using Bézout's identity."""
