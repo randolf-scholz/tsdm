@@ -1,15 +1,15 @@
 r"""Social time encoder."""
 
-__all__ = ["SocialTimeEncoder", "PeriodicSocialTimeEncoder"]
+__all__ = ["CalendarEncoder", "CalendarFeatureEncoder"]
 
-from collections.abc import Mapping
+from collections.abc import Iterator, Mapping
 from dataclasses import dataclass, field
 from typing import ClassVar
 
 import pandas as pd
 from pandas._typing import DtypeObj
 
-from tsdm.encoders.base import UNDEFINED, FittableEncoder
+from tsdm.encoders.base import FittableEncoder
 from tsdm.utils import pretty_repr
 
 from .cyclic import CyclicEncoder
@@ -18,16 +18,16 @@ from .frame_encoder import FrameEncoder
 
 @pretty_repr
 @dataclass(slots=True)
-class SocialTimeEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
+class CalendarEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
     r"""Encode a datetime Series as a DataFrame of calendar components.
 
     Examples:
         >>> from pandas import Series, to_datetime
         >>> from pandas.testing import assert_series_equal
-        >>> from tsdm.encoders.pandas import SocialTimeEncoder
+        >>> from tsdm.encoders.pandas import CalendarEncoder
         >>> s = Series(to_datetime(["2024-01-01 08:15:00", "2024-01-02 17:30:45"]))
-        >>> encoder = SocialTimeEncoder()
-        >>> encoder.fit(s)
+        >>> encoder = CalendarEncoder()
+        >>> # encoder.fit(s)  # can be skipped in this case
         >>> encoded = encoder.encode(s)
         >>> encoded
            year  month  day_of_week  day  hour  minute  second
@@ -38,7 +38,6 @@ class SocialTimeEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (
         "level_codes",
-        "levels",
         "original_name",
         "original_dtype",
     )
@@ -56,13 +55,15 @@ class SocialTimeEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
     level_codes: str = "YMWDhms"
 
     # fitted fields
-    levels: list[str] = field(init=False, default=UNDEFINED)
-    original_name: str | None = field(init=False, default=UNDEFINED)
-    original_dtype: DtypeObj = field(init=False, default=UNDEFINED)
+    original_name: str | None = field(init=False, default=None)
+    original_dtype: DtypeObj | None = field(init=False, default=None)
+
+    @property
+    def levels(self) -> Iterator[str]:
+        return map(self.LEVEL_CODES.__getitem__, self.level_codes)
 
     def fit(self, x: pd.Series, /) -> None:
         r"""Fit the encoder."""
-        self.levels = [self.LEVEL_CODES[k] for k in self.level_codes]
         self.original_name = x.name
         self.original_dtype = x.dtype
 
@@ -80,8 +81,8 @@ class SocialTimeEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
 
 
 @pretty_repr
-@dataclass(slots=True, frozen=True, init=False)
-class PeriodicSocialTimeEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
+@dataclass(slots=True, init=False)
+class CalendarFeatureEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
     r"""Combines `SocialTimeEncoder` with `PeriodicEncoder` using the right frequencies."""
 
     PARAMETERS: ClassVar[tuple[str, ...]] = ("encoder", "levels")
@@ -108,7 +109,7 @@ class PeriodicSocialTimeEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
         levels: str = "YMWDhms",
         frequencies: Mapping[str, int] = DEFAULT_FREQUENCIES,
     ) -> None:
-        encoder = SocialTimeEncoder(levels) >> FrameEncoder(
+        encoder = CalendarEncoder(levels) >> FrameEncoder(
             {level: CyclicEncoder(frequencies=[frequencies[level]]) for level in levels}
         )
         super().__init__()
