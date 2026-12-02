@@ -6,17 +6,19 @@ from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
 from fractions import Fraction
 from itertools import pairwise
-from math import ceil, exp, gcd, isfinite, lcm, log, tau
+from math import gcd, lcm, tau
 from numbers import Rational
+from operator import index
 from sys import float_info
-from typing import ClassVar, SupportsFloat, overload
+from typing import ClassVar, overload
 
 import numpy as np
 from numpy.typing import NDArray
 from pandas import DataFrame, Series
+from pandas._typing import DtypeObj
 from pandas.api.types import is_integer_dtype
 
-from tsdm.encoders.base import UNDEFINED, FittableEncoder
+from tsdm.encoders.base import FittableEncoder
 from tsdm.utils import pretty_repr
 
 
