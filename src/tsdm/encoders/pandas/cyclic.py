@@ -333,10 +333,9 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         if (dtype := self.original_dtype) is not None:
             check_dtype = is_integer_dtype if self.integer_domain else is_float_dtype
             if not check_dtype(dtype):
-                expected = "an integer" if self.integer_domain else "a floating-point"
+                expected = "integer" if self.integer_domain else "floating-point"
                 raise ValueError(
-                    f"integer_domain={self.integer_domain} requires {expected} dtype, "
-                    f"got {self.original_dtype}."
+                    f"Expected {expected} dtype, got {dtype}. ({self.integer_domain=})."
                 )
 
         if (period := self.fundamental_period) is not None:
