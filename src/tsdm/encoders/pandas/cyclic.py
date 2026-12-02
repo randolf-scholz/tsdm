@@ -57,9 +57,9 @@ def _find_bezout_coefficients(harmonics: Sequence[int], /) -> tuple[int, ...]:
         left = pow(divisor // common, -1, modulus)
         if left > modulus // 2:
             left -= modulus
-        right = (common - left * divisor) // harmonic
-        coefficients = [left * coefficient for coefficient in coefficients]
-        coefficients.append(right)
+        coefficients = [left * c for c in coefficients]
+        last = (common - left * divisor) // harmonic
+        coefficients.append(last)
         divisor = common
 
     return tuple(coefficients + [0] * (len(harmonics) - len(coefficients)))
