@@ -77,7 +77,7 @@ def _check_integer(
 
 
 @pretty_repr
-@dataclass(slots=True, init=False)
+@dataclass(init=False)
 class CyclicEncoder(FittableEncoder[Series, DataFrame]):
     r"""Encode a numeric Series with cosine and sine features.
 
@@ -209,8 +209,6 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             case _:
                 raise ValueError("specify exactly one of frequencies and periods.")
 
-        self._check()
-
         exact = [f for f in self.frequencies if isinstance(f, Fraction | int)]
         if len(exact) == len(self.frequencies):
             p = gcd(*(f.numerator for f in exact))
@@ -222,6 +220,8 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             self.fundamental_frequency = fundamental
             self.bezout_coefficients = coefficients
 
+        self._check()
+
     def _check(self, /) -> None:
         if (  # check ordering
             any(low >= high for low, high in pairwise(self.frequencies))
@@ -231,18 +231,29 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
                 "frequencies must be strictly increasing, "
                 "periods must be strictly decreasing."
             )
+
+        if self.integer_domain and not self.frequencies_exact:
+            raise ValueError("integer-domain frequencies must be exact.")
+
+        if self.integer_domain and self.fundamental_frequency is None:
+            raise ValueError("integer-domain frequencies must be exact.")
+
         if self.integer_domain and self.frequencies[-1] > 0.5:
             raise ValueError("integer-domain frequencies must be at most ½.")
-
-    @property
-    def drop_last_sine(self) -> bool:
-        return self.integer_domain and self.frequencies[-1] == 0.5
 
     @property
     def fundamental_period(self) -> Fraction | None:
         r"""The fundamental period over ℝ for an exact configuration."""
         frequency = self.fundamental_frequency
         return None if frequency is None else 1 / frequency
+
+    @property
+    def frequencies_exact(self) -> bool:
+        return all(isinstance(f, Fraction | int) for f in self.frequencies)
+
+    @property
+    def drop_last_sine(self) -> bool:
+        return self.integer_domain and self.frequencies[-1] == 0.5
 
     @classmethod
     def from_cardinality(cls, k: int, /) -> CyclicEncoder:
@@ -348,18 +359,33 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         self.original_dtype = x.dtype
         self.original_name = x.name
 
+        if self.integer_domain and not is_integer_dtype(x.dtype):
+            raise ValueError("x must be integer-valued if integer_domain is True.")
+
     def encode(self, x: Series, /) -> DataFrame:
-        r"""Evaluate each sinusoid and preserve the input index."""
-        columns: dict[str, float | NDArray[np.float64]] = {}
+        """Evaluate the configured sinusoidal features."""
+        name = self.original_name
+        columns: dict[str, Series] = {}
+
         if self.include_constant:
-            columns[f"{self.original_name}_cos_0"] = 1.0
-        for i, period in enumerate(self.periods, start=1):
-            # TODO: Use sinpi / cospi once available in numpy/scipy.
-            angle = tau * _cycle_fraction(x, period)
-            columns[f"{self.original_name}_cos_{i}"] = np.cos(angle)
-            columns[f"{self.original_name}_sin_{i}"] = np.sin(angle)
-        if self.drop_last:
-            columns.pop(f"{self.original_name}_sin_{len(self.periods)}")
+            columns[f"{name}_cos_0"] = 1.0
+        for k, f in enumerate(self.frequencies, start=1):
+            # Compute the fractional phase using exact arithmetic where possible.
+            if self.integer_domain:
+                # For f = p/q, compute fx mod 1 = ((px) mod q)/q exactly.
+                p, q = f.as_integer_ratio()
+                phase = ((x % q) * p % q) / q
+            else:
+                # sin(2π x) = sin(2π (x mod 1))
+                phase = (x * float(f)) % 1.0
+
+            # TODO: use sinpi and cospi once available.
+            angle = tau * phase
+            columns[f"{name}_cos_{k}"] = np.cos(angle)
+            columns[f"{name}_sin_{k}"] = np.sin(angle)
+        if self.drop_last_sine:
+            del columns[f"{name}_sin_{k}"]
+
         return DataFrame(columns, index=x.index)
 
     def decode(self, y: DataFrame, /) -> Series:
