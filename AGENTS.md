@@ -36,6 +36,7 @@ This file describes project conventions for automated agents contributing to `ts
   - Avoid returning `Union` type, except for `Optional[T]` and `@overload` implementations.
   - Abstract base classes should return general types (e.g., `Sequence[T]`), while concrete implementations should
     return specific types (e.g., `list[T]`).
+- avoid returning `typing.Self` from classmethod constructors; prefer returning the concrete type.
 
 ## Function signatures
 
