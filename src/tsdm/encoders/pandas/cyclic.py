@@ -3,14 +3,13 @@ r"""Periodic encoding for numeric Series."""
 __all__ = ["CyclicEncoder"]
 
 from collections.abc import Iterable, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from fractions import Fraction
 from itertools import pairwise
 from math import gcd, lcm, tau
-from numbers import Rational
 from operator import index
 from sys import float_info
-from typing import ClassVar, overload
+from typing import ClassVar, SupportsFloat, SupportsIndex, overload
 
 import numpy as np
 from numpy.typing import NDArray
@@ -22,20 +21,27 @@ from tsdm.encoders.base import FittableEncoder
 from tsdm.utils import pretty_repr
 
 
-def _cycle_fraction(x: Series, period: float | Fraction, /) -> NDArray[np.float64]:
-    if not isinstance(period, Fraction) or not is_integer_dtype(x.dtype):
-        length = float(period)
-        return (x.to_numpy(dtype=np.float64, na_value=np.nan) % length) / length
-
-    # For ρ = p/q, (t mod ρ)/ρ = (tq mod p)/p. Reduce before multiplying.
-    p = period.numerator
-    q = period.denominator % p
-    if max(p, (p - 1) * q) > np.iinfo(np.int64).max:
-        x = x.astype(object)
-    else:
-        x = x.astype("UInt64" if x.dtype.kind == "u" else "Int64")
-    turns = (((x % p) * q) % p) / p
-    return turns.to_numpy(dtype=np.float64, na_value=np.nan)
+def _normalize_values(
+    values: Iterable[SupportsIndex | SupportsFloat], /
+) -> tuple[Fraction | int | float, ...]:
+    r"""Materialize finite, positive values as fractions, integers, or floats."""
+    normalized: list[Fraction | int | float] = []
+    for value in values:
+        match value:
+            case Fraction():
+                number = value.numerator if value.denominator == 1 else value
+            case SupportsIndex():
+                number = index(value)
+            case _:
+                number = float(value)
+        if not 0 < number <= float_info.max:
+            raise ValueError(
+                "frequencies and periods must be finite and positive in float64."
+            )
+        normalized.append(number)
+    if not normalized:
+        raise ValueError("specify nonempty frequencies or periods.")
+    return tuple(normalized)
 
 
 def _find_bezout_coefficients(harmonics: Sequence[int], /) -> tuple[int, ...]:
@@ -155,88 +161,78 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         "original_dtype", "original_name",
     )  # fmt: skip
 
-    frequencies: tuple[Fraction | float, ...]
-    periods: tuple[Fraction | float, ...]
-    fundamental_frequency: Fraction | None = None
-    bezout_coefficients: tuple[int, ...] | None = None
+    frequencies: tuple[Fraction | int | float, ...]
+    periods: tuple[Fraction | int | float, ...]
     include_constant: bool
     integer_domain: bool
-    drop_last_sine: bool
-    original_dtype: DtypeObj | None = None
-    original_name: str | None = None
+
+    # dependent fields
+    fundamental_frequency: Fraction | None = field(init=False, default=None)
+    bezout_coefficients: tuple[int, ...] | None = field(init=False, default=None)
+
+    # fitted fields
+    original_dtype: DtypeObj | None = field(init=False, default=None)
+    original_name: str | None = field(init=False, default=None)
 
     @overload
     def __init__(
-        self, *, frequencies: Iterable[Fraction | float],
+        self, *, frequencies: Iterable[SupportsIndex | SupportsFloat],
         include_constant: bool = False, integer_domain: bool = False,
     ) -> None: ...  # fmt: skip
     @overload
     def __init__(
-        self, *, periods: Iterable[Fraction | float],
+        self, *, periods: Iterable[SupportsIndex | SupportsFloat],
         include_constant: bool = False, integer_domain: bool = False,
     ) -> None: ...  # fmt: skip
     def __init__(
         self,
         *,
-        frequencies: Iterable[Fraction | float] | None = None,
-        periods: Iterable[Fraction | float] | None = None,
+        frequencies: Iterable[SupportsIndex | SupportsFloat] | None = None,
+        periods: Iterable[SupportsIndex | SupportsFloat] | None = None,
         include_constant: bool = False,
         integer_domain: bool = False,
     ) -> None:
-        if (frequencies is None) == (periods is None):
-            raise ValueError("specify exactly one of frequencies and periods.")
-        values = periods if periods is not None else frequencies
-        assert values is not None
-        name = "periods" if periods is not None else "frequencies"
-        ordered = tuple(
-            Fraction(int(value.numerator), int(value.denominator))
-            if isinstance(value, Rational)
-            else float(value)
-            for value in values
-        )
-        if not ordered:
-            raise ValueError(f"{name} must be nonempty.")
-        if any(not 0 < value <= float_info.max for value in ordered):
-            raise ValueError(f"{name} must be finite and positive.")
-        if any(low >= high for low, high in pairwise(ordered)):
-            raise ValueError(f"{name} must be strictly increasing.")
-        reciprocals = tuple(1 / value for value in ordered)
-        if any(not 0 < value <= float_info.max for value in reciprocals):
-            raise ValueError("frequencies and periods must have finite reciprocals.")
-
-        if periods is None:
-            self.frequencies = ordered
-            descending_periods = reciprocals
-        else:
-            self.frequencies = reciprocals[::-1]
-            descending_periods = ordered[::-1]
-        self.periods = tuple(
-            Fraction(p) if isinstance(p, float) and p.is_integer() else p
-            for p in descending_periods
-        )
-        self.fundamental_frequency = None
-        self.fundamental_period = None
-        self.bezout_coefficients = None
-        rational_frequencies = [f for f in self.frequencies if isinstance(f, Fraction)]
-        if len(rational_frequencies) == len(self.frequencies):
-            numerator = gcd(*(f.numerator for f in rational_frequencies))
-            denominator = lcm(*(f.denominator for f in rational_frequencies))
-            fundamental = Fraction(numerator, denominator)
-            self.fundamental_frequency = fundamental
-            self.fundamental_period = 1 / fundamental
-            harmonics = [f // fundamental for f in rational_frequencies]
-            self.bezout_coefficients = _find_bezout_coefficients(harmonics)
-
-        self.include_constant = include_constant
         self.integer_domain = integer_domain
-        redundant_sines = (
-            [f % 1 in (0, 0.5) for f in self.frequencies] if integer_domain else []
-        )
-        if any(redundant_sines[:-1]):
+        self.include_constant = include_constant
+
+        match frequencies, periods:
+            case None, None:
+                raise ValueError("specify exactly one of frequencies and periods.")
+            case values, None:
+                _1 = Fraction(1)
+                self.frequencies = _normalize_values(values)
+                self.periods = _normalize_values(_1 / f for f in self.frequencies)
+            case None, values:
+                _1 = Fraction(1)
+                self.periods = _normalize_values(values)
+                self.frequencies = _normalize_values(_1 / t for t in self.periods)
+            case _:
+                raise ValueError("specify exactly one of frequencies and periods.")
+
+        self._check()
+
+        exact = [f for f in self.frequencies if isinstance(f, Fraction | int)]
+        if len(exact) == len(self.frequencies):
+            p = gcd(*(f.numerator for f in exact))
+            q = lcm(*(f.denominator for f in exact))
+            fundamental = Fraction(p, q)
+            coefficients = _find_bezout_coefficients([f // fundamental for f in exact])
+            if max(1 / fundamental, sum(abs(c) for c in coefficients)) > float_info.max:
+                raise ValueError("fundamental period or Bézout weights exceed float64.")
+            self.fundamental_frequency = fundamental
+            self.bezout_coefficients = coefficients
+
+    def _check(self, /) -> None:
+        if (  # check ordering
+            any(low >= high for low, high in pairwise(self.frequencies))
+            or any(high <= low for high, low in pairwise(self.periods))
+        ):
             raise ValueError(
-                "only the last frequency may satisfy 2f ∈ ℤ on an integer domain."
+                "frequencies must be strictly increasing, "
+                "periods must be strictly decreasing."
             )
-        self.drop_last = bool(redundant_sines and redundant_sines[-1])
+        if self.integer_domain and self.frequencies[-1] > 0.5:
+            raise ValueError("integer-domain frequencies must be at most ½.")
 
     @property
     def drop_last_sine(self) -> bool:
@@ -348,10 +344,9 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         return CyclicEncoder(frequencies=sorted(frequencies), integer_domain=False)
 
     def fit(self, x: Series, /) -> None:
-        r"""Fit the encoder."""
+        r"""Record the name and dtype used to restore the decoded Series."""
         self.original_dtype = x.dtype
         self.original_name = x.name
-        self.rounding = is_integer_dtype(self.original_dtype)
 
     def encode(self, x: Series, /) -> DataFrame:
         r"""Evaluate each sinusoid and preserve the input index."""
