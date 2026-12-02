@@ -436,6 +436,13 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         # Roundoff can place a position at the start of the cycle near its end.
         upper_edge = period * (1.0 - 16 * float_info.epsilon)
         return np.where(wrapped >= upper_edge, 0.0, wrapped)
+    def _decode_progressive(self, phases: Sequence[Series], /) -> Series:
+        r"""Recover the input by progressive phase unwrapping.
+
+        Initialize the position from the lowest frequency f₁, selecting
+        the representative in [0, 1/f₁). Progressively incorporate higher
+        frequencies to resolve phase ambiguities and refine the estimate
+        via incremental least squares.
 
     def _decode_progressive(
         self, phases: NDArray[np.float64], /
@@ -447,8 +454,34 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             period = float(current)
             residual = phases[:, i] - (position % period) / period
             residual -= np.rint(residual)
+        Invariants:
+            - Frequencies are positive and strictly increasing.
+            - Phases are expressed in cycles rather than radians.
+            - After step k, weight = ∑ᵢ₌₁ᵏ (fᵢ/fₖ)².
+
+        Notes:
+            Reconstruction is greedy and does not guarantee global inversion.
+            Refinement may move the estimate outside the initial interval.
+        """
+        # Initialize at the center of the fundamental frequency's cycle.
+        x = 0.5 / float(self.frequencies[0])
+        w = 0.0
+        f_prior = 0.0
+
+        for f, θ in zip(map(float, self.frequencies), phases, strict=True):
+            # Compute the shortest signed phase residual in [-½, ½].
+            r = θ - (f * x) % 1.0
+            r = r - r.round()
+
+            # Accumulate squared frequencies, normalized by fₖ².
+            w = 1.0 + w * float(f_prior / f) ** 2
 
             # Express the accumulated squared-frequency weight in units of fᵢ².
             weight = 1.0 + weight * (period / float(previous)) ** 2
             position += (residual / weight) * period
         return position
+            # Refine the position by incremental least squares.
+            x = x + r / (w * f)
+            f_prior = f
+
+        return x
