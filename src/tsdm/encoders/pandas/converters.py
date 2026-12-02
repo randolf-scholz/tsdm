@@ -8,7 +8,7 @@ __all__ = [
 ]
 
 from collections.abc import Iterable, Mapping
-from dataclasses import InitVar, dataclass, field
+from dataclasses import KW_ONLY, InitVar, dataclass, field
 from types import EllipsisType
 from typing import Any, ClassVar
 
@@ -76,8 +76,7 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
           for each group, but it also encodes the index.
         - Missing columns are allowed (submodular), and will be filled with `NAN`-values if the datatype allows it.
 
-    Example:
-        ```pycon
+    Examples:
         >>> from pandas import DataFrame
         >>> from tsdm.encoders.pandas import FrameAsTensorDict
         >>> df = DataFrame(
@@ -101,7 +100,17 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
         >>> decoded = encoder.decode(encoded)
         >>> pd.testing.assert_frame_equal(df, decoded)
 
-        ```
+    Attributes:
+        original_index: The original index columns
+        original_schema: The original schema (columns -> dtype)
+        target_groups: The target groups (group_name -> columns)
+        target_devices: The target device (group_name -> device)
+        target_dtypes: The target dtypes (group_name -> dtype)
+
+    Args:
+        groups: The schema for grouping the columns (group_name -> columns).
+        dtypes: The dtype for each group (group_name -> dtype).
+        devices: The device for each group (group_name -> device).
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (
@@ -115,6 +124,9 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
     # Attributes (type hints represent post-fit attributes)
     groups: InitVar[Mapping[str, EllipsisType | list[str] | str]]
     r"""The schema for grouping the columns (group_name -> columns)."""
+
+    _: KW_ONLY
+
     dtypes: InitVar[
         Mapping[str | EllipsisType, None | torch.dtype] | (torch.dtype | None)
     ] = None
@@ -127,17 +139,12 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
 
     # Fitted attributes
     original_index: list[str] = field(init=False, default=UNDEFINED)
-    r"""The original index columns."""
     original_schema: dict[str, Any] = field(init=False, default=UNDEFINED)
-    r"""The original schema (columns -> dtype)."""
     target_groups: dict[str, list[str]] = field(init=False, default=UNDEFINED)
-    r"""The target groups (group_name -> columns)."""
     target_devices: dict[str, torch.device | str | None] = field(
         init=False, default=UNDEFINED
     )
-    r"""The target device (group_name -> device)."""
     target_dtypes: dict[str, torch.dtype | None] = field(init=False, default=UNDEFINED)
-    r"""The target dtypes (group_name -> dtype)."""
 
     @property
     def requires_fit(self) -> bool:
