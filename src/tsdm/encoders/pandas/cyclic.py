@@ -9,7 +9,7 @@ from itertools import pairwise
 from math import gcd, lcm, tau
 from operator import index
 from sys import float_info
-from typing import ClassVar, SupportsFloat, SupportsIndex, overload, override
+from typing import ClassVar, SupportsFloat, SupportsIndex, cast, overload, override
 
 import numpy as np
 from pandas import DataFrame, Series
@@ -449,8 +449,13 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
     def _decode_bezout_integer(self, phases: Sequence[Series], /) -> Series:
         r"""Recover the canonical integer representative using Bézout's identity.
 
-        Round each phase separately, then reconstruct modulo the fundamental
-        denominator using exact integer arithmetic.
+        Write $fₖ = pₖ/qₖ$ and $f∗ = p/q$. For the measured phase $θₖ$,
+        $rₖ = \operatorname{round}(qₖ θₖ)$ satisfies $rₖ ≡ pₖ x \pmod{qₖ}$
+        when the absolute phase error is less than $1/(2qₖ)$ cycles.
+        Since $qₖ ∣ q$ and $∑ₖ aₖ fₖ = p/q$, use the inverse $p⁻¹$ modulo $q$
+        to recover $x$.
+
+        $$ x ≡ p⁻¹ ∑ₖ aₖ (q/qₖ) rₖ \pmod{q} $$
         """
         if (  # fmt
             (fstar := self.fundamental_frequency) is None
@@ -464,14 +469,16 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         x = Series(0, index=phases[0].index, dtype="Int64")
         p, q = fstar.as_integer_ratio()
         p_inv = pow(p, -1, q)
+        frequencies = cast("tuple[Fraction | int, ...]", self.frequencies)
 
-        for f, c, phase in zip(self.frequencies, coefs, phases, strict=True):
-            qk = f.as_integer_ratio()[1]
+        for f, c, phase in zip(frequencies, coefs, phases, strict=True):
+            qk = f.denominator
             weight = p_inv * c * (q // qk) % q
-            residue = (qk * phase).round().astype("Int64")
-            term = _mulmod(residue, weight, q)
+            r = (qk * phase).round().astype("Int64")
+            term = _mulmod(r, weight, q)
 
-            # Overflow-free modular addition.
+            # Compute (x + term) mod q via r = x − (q − term) ∈ [−q, q),
+            # which fits in int64 even when x + term would overflow.
             r = x - (q - term)
             x = r + (r < 0) * q
 
@@ -487,12 +494,13 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         ):
             raise AssertionError("Bézout parameters must be computed.")
 
-        # Recover the fundamental phase: u = (∑ᵢ aᵢ θᵢ) mod 1.
-        u = sum(float(a) * θ for a, θ in zip(coefs, phases, strict=True))
-        u = u % 1.0
+        # Recover the fundamental phase u ≡ ∑ᵢ aᵢ θᵢ (mod 1), using ∑ᵢ aᵢ hᵢ = 1.
+        u = sum(a * θ for a, θ in zip(coefs, phases, strict=True)) % 1.0
 
-        # With correctly unwrapped residuals, this gives the local least-squares
-        # estimate. For independent phase errors of common variance σ², the
+        # Add Δu = ∑ᵢ βᵢ δᵢ with βᵢ = hᵢ/∑ⱼ hⱼ² and δᵢ the shortest
+        # signed residual of θᵢ − hᵢu in [−½, ½]. With correctly unwrapped
+        # residuals, u + Δu gives the local least-squares estimate.
+        # For independent phase errors of common variance σ², the
         # refined variance σ² / ∑ᵢ hᵢ² is at most the initial variance σ² ∑ᵢ aᵢ².
         # By Cauchy–Schwarz, ∑ᵢ aᵢ² ∑ᵢ hᵢ² ≥ (∑ᵢ aᵢ hᵢ)² = 1.
         correction = 0.0
@@ -500,6 +508,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             r = θ - (h * u) % 1.0
             correction = correction + float(β) * (r - r.round())
 
+        # Convert the corrected phase to x ∈ [0, T), where T = 1/f∗.
         return ((u + correction) % 1.0) * float(period)
 
     def _decode_progressive(self, phases: Sequence[Series], /) -> Series:
@@ -513,26 +522,26 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         Invariants:
             - Frequencies are positive and strictly increasing.
             - Phases are expressed in cycles rather than radians.
-            - After step k, weight = ∑ᵢ₌₁ᵏ (fᵢ/fₖ)².
+            - After step $k$, the weight is $wₖ = ∑ᵢ₌₁ᵏ (fᵢ/fₖ)²$.
 
         Notes:
             Reconstruction is greedy and does not guarantee global inversion.
             Refinement may move the estimate outside the initial interval.
         """
-        # Initialize at the center of the fundamental frequency's cycle.
+        # Start at x₀ = 1/(2f₁), the center of the longest period.
         x = 0.5 / float(self.frequencies[0])
         w = 0.0
         f_prior = 0.0
 
         for f, θ in zip(map(float, self.frequencies), phases, strict=True):
-            # Compute the shortest signed phase residual in [-½, ½].
+            # Wrap θₖ − fₖ xₖ₋₁ into [−½, ½] to get the phase residual rₖ.
             r = θ - (f * x) % 1.0
             r = r - r.round()
 
-            # Accumulate squared frequencies, normalized by fₖ².
+            # Rescale the prior weight so wₖ = 1 + wₖ₋₁ (fₖ₋₁/fₖ)².
             w = 1.0 + w * float(f_prior / f) ** 2
 
-            # Refine the position by incremental least squares.
+            # Update xₖ = xₖ₋₁ + rₖ/(wₖ fₖ) by incremental least squares.
             x = x + r / (w * f)
             f_prior = f
 
