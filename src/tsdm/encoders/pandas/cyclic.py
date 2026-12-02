@@ -426,10 +426,10 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             phase = self._decode_bezout(phases)
 
             # For f∗ = p/q, recover x = p⁻¹ round(qu) mod q via modular inversion.
-            residue = (q * phase).round().astype(int) % q
+            residue = (q * phase).round().astype(self.original_dtype) % q
             x = (pow(p, -1, q) * residue) % q
 
-        elif self.fundamental_frequency is not None:
+        elif self.fundamental_period is not None:
             phase = self._decode_bezout(phases)
             x = phase * float(self.fundamental_period)
 
@@ -451,8 +451,8 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         # Refine the fundamental phase by least squares.
         correction = 0.0
         for h, β, θ in zip(harmonics, weights, phases, strict=True):
-            r = θ - (float(h) * u) % 1.0
-            correction = correction + β * (r - r.round())
+            r = θ - (h * u) % 1.0
+            correction = correction + float(β) * (r - r.round())
 
         return (u + correction) % 1.0
 
