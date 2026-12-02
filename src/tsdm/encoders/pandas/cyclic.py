@@ -12,7 +12,6 @@ from sys import float_info
 from typing import ClassVar, SupportsFloat, SupportsIndex, overload
 
 import numpy as np
-from numpy.typing import NDArray
 from pandas import DataFrame, Series
 from pandas._typing import DtypeObj
 from pandas.api.types import is_integer_dtype
@@ -270,11 +269,13 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         | ℤ₈     | 0, 1/8, 2/8, 3/8, 4/8 | 1/8, 2/8, 3/8    |
         """
         _check_integer(k, lower=2)
-        return CyclicEncoder(
+        encoder = CyclicEncoder(
             frequencies=(Fraction(i, k) for i in range(1, k // 2 + 1)),
             include_constant=True,
             integer_domain=True,
         )
+        encoder.original_dtype = int
+        return encoder
 
     @classmethod
     @overload
