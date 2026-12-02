@@ -344,14 +344,14 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
                 )
 
         if (dtype := self.original_dtype) is not None:
-            check_dtype = (
-                is_signed_integer_dtype if self.integer_domain else is_float_dtype
-            )
-            if not check_dtype(dtype):
-                expected = "signed integer" if self.integer_domain else "floating-point"
-                raise ValueError(
-                    f"Expected {expected} dtype, got {dtype}. ({self.integer_domain=})."
-                )
+            if self.integer_domain:
+                dtype_check = is_signed_integer_dtype
+                expected = "signed integer"
+            else:
+                dtype_check = is_float_dtype
+                expected = "floating-point"
+            if not dtype_check(dtype):
+                raise ValueError(f"Expected {expected} dtype, got {dtype}.")
 
         if (period := self.fundamental_period) is not None:
             if (coefs := self.bezout_coefficients) is None:
