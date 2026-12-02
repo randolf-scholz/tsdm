@@ -389,42 +389,33 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         return DataFrame(columns, index=x.index)
 
     def decode(self, y: DataFrame, /) -> Series:
-        r"""Recover the position using the phases of all frequency components."""
+        """Recover the input from the encoded sinusoidal features."""
         name = self.original_name
-        size = len(self.frequencies)
-        phases = (
-            np.stack(
-                [
-                    np.arctan2(
-                        0.0
-                        if self.drop_last and i == size
-                        else y[f"{name}_sin_{i}"].to_numpy(
-                            dtype=np.float64, na_value=np.nan
-                        ),
-                        y[f"{name}_cos_{i}"].to_numpy(
-                            dtype=np.float64, na_value=np.nan
-                        ),
-                    )
-                    for i in range(1, size + 1)
-                ],
-                axis=-1,
-            )
-            / tau
-        )
+        N = len(self.periods)
 
-        period = self.fundamental_period
-        if self.drop_last and size == 1:
-            # The cosine on the integer grid distinguishes even and odd positions.
-            position = 2 * phases[:, 0]
+        phases: list[Series] = []
+        for k in range(1, N + 1):
+            cos = y[f"{name}_cos_{k}"]
+            sin = y[f"{name}_sin_{k}"] if (k < N or not self.drop_last_sine) else 0.0
+            phases.append(np.arctan2(sin, cos) / tau)
+
+        if self.integer_domain:
+            assert self.fundamental_frequency is not None
+            p, q = self.fundamental_frequency.as_integer_ratio()
+            phase = self._decode_bezout(phases)
+
+            # For f∗ = p/q, recover x = p⁻¹ round(qu) mod q via modular inversion.
+            residue = (q * phase).round().astype(int) % q
+            x = (pow(p, -1, q) * residue) % q
+
+        elif self.fundamental_frequency is not None:
+            phase = self._decode_bezout(phases)
+            x = phase * float(self.fundamental_period)
+
         else:
-            if period is None:
-                position = self._decode_progressive(phases)
-            else:
-                position = self._decode_bezout(phases)
-            if self.rounding:
-                rounding_period = self.periods[0] if period is None else period
-                position = np.rint(position) % float(ceil(rounding_period))
-        return Series(position, index=y.index, dtype=self.original_dtype, name=name)
+            x = self._decode_progressive(phases)
+
+        return Series(x, index=y.index, name=name, dtype=self.original_dtype)
 
     def _decode_bezout(self, phases: NDArray[np.float64], /) -> NDArray[np.float64]:
         r"""Reconstruct the fundamental phase and refine it by least squares."""
