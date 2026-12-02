@@ -43,25 +43,40 @@ def _normalize_values(
     return tuple(normalized)
 
 
-def _find_bezout_coefficients(harmonics: Sequence[int], /) -> tuple[int, ...]:
-    r"""Express the GCD of the harmonics as an integer linear combination."""
-    divisor = harmonics[0]
-    coefficients = [1]
-    for harmonic in harmonics[1:]:
-        if divisor == 1:
-            break
-        common = gcd(divisor, harmonic)
-        modulus = harmonic // common
-        # Find a small multiplier for the current GCD modulo the new harmonic.
-        left = pow(divisor // common, -1, modulus)
-        if left > modulus // 2:
-            left -= modulus
-        coefficients = [left * c for c in coefficients]
-        last = (common - left * divisor) // harmonic
-        coefficients.append(last)
-        divisor = common
+def _bezout(harmonics: Sequence[int], /) -> tuple[int, ...]:
+    r"""Express the GCD of integers as an integer linear combination.
 
-    return tuple(coefficients + [0] * (len(harmonics) - len(coefficients)))
+    Given integers h₁, …, hₙ, compute integers a₁, …, aₙ such that
+
+    $$ ∑ᵢ aᵢ hᵢ = gcd(h₁, …, hₙ) $$
+    """
+    g = 0  # GCD of the processed harmonics.
+    coefs: list[int] = []  # Bézout coefficients representing g.
+
+    for h in harmonics:
+        # Updated GCD, including the current harmonic h.
+        g_prior = g
+        g = gcd(g_prior, h)
+
+        # The existing linear combination already represents the new GCD.
+        if g == g_prior:
+            coefs.append(0)
+            continue
+
+        # Find integers u, v satisfying u⋅g + v⋅h = d.
+        m = abs(h) // g  # Modulus of the reduced Bézout equation.
+        u = pow(g_prior // g, -1, m)  # Modular inverse of g/d modulo m.
+
+        # Choose the centered modular representative to limit coefficient growth.
+        if 2 * u > m:
+            u -= m
+
+        v = (g - u * g_prior) // h  # Complementary Bézout coefficient.
+
+        # Substitute the existing linear combination for g.
+        coefs = [*(u * a for a in coefs), v]
+
+    return tuple(coefs)
 
 
 def _check_integer(
@@ -167,7 +182,9 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
 
     # dependent fields
     fundamental_frequency: Fraction | None = field(init=False, default=None)
+    harmonics: tuple[int, ...] | None = field(init=False, default=None)
     bezout_coefficients: tuple[int, ...] | None = field(init=False, default=None)
+    ls_coefficients: tuple[Fraction, ...] | None = field(init=False, default=None)
 
     # fitted fields
     original_dtype: DtypeObj | None = field(init=False, default=None)
@@ -212,12 +229,15 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         if len(exact) == len(self.frequencies):
             p = gcd(*(f.numerator for f in exact))
             q = lcm(*(f.denominator for f in exact))
+
             fundamental = Fraction(p, q)
-            coefficients = _find_bezout_coefficients([f // fundamental for f in exact])
-            if max(1 / fundamental, sum(abs(c) for c in coefficients)) > float_info.max:
-                raise ValueError("fundamental period or Bézout weights exceed float64.")
+            harmonics = tuple(f // fundamental for f in exact)
+            norm_squared = sum(h**2 for h in harmonics)
+
             self.fundamental_frequency = fundamental
-            self.bezout_coefficients = coefficients
+            self.harmonics = harmonics
+            self.ls_coefficients = tuple(Fraction(h, norm_squared) for h in harmonics)
+            self.bezout_coefficients = _bezout(harmonics)
 
         self._check()
 
@@ -418,25 +438,24 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
 
         return Series(x, index=y.index, name=name, dtype=self.original_dtype)
 
-    def _decode_bezout(self, phases: NDArray[np.float64], /) -> NDArray[np.float64]:
-        r"""Reconstruct the fundamental phase and refine it by least squares."""
-        assert self.fundamental_period is not None
-        assert self.bezout_coefficients is not None
-        period = float(self.fundamental_period)
-        periods = np.asarray(self.periods, dtype=np.float64)
-        coefficients = np.asarray(self.bezout_coefficients, dtype=np.float64)
-        position = np.remainder(phases @ coefficients, 1.0) * period
+    def _decode_bezout(self, phases: Sequence[Series], /) -> Series:
+        r"""Recover the fundamental phase using Bézout's identity."""
+        assert (coefs := self.bezout_coefficients) is not None
+        assert (harmonics := self.harmonics) is not None
+        assert (weights := self.ls_coefficients) is not None
 
-        # Scale the least-squares weights by the highest frequency before squaring.
-        frequencies = np.asarray(self.frequencies, dtype=np.float64)
-        scaled = frequencies / frequencies[-1]
-        residual = phases - (position[:, None] % periods) / periods
-        residual -= np.rint(residual)
-        position += ((residual @ scaled) / (scaled @ scaled)) * periods[-1]
-        wrapped = position % period
-        # Roundoff can place a position at the start of the cycle near its end.
-        upper_edge = period * (1.0 - 16 * float_info.epsilon)
-        return np.where(wrapped >= upper_edge, 0.0, wrapped)
+        # Recover the fundamental phase: u = (∑ᵢ aᵢ θᵢ) mod 1.
+        u = sum(float(a) * θ for a, θ in zip(coefs, phases, strict=True))
+        u = u % 1.0
+
+        # Refine the fundamental phase by least squares.
+        correction = 0.0
+        for h, β, θ in zip(harmonics, weights, phases, strict=True):
+            r = θ - (float(h) * u) % 1.0
+            correction = correction + β * (r - r.round())
+
+        return (u + correction) % 1.0
+
     def _decode_progressive(self, phases: Sequence[Series], /) -> Series:
         r"""Recover the input by progressive phase unwrapping.
 
