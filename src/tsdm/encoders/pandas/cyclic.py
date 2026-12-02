@@ -14,7 +14,7 @@ from typing import ClassVar, SupportsFloat, SupportsIndex, overload, override
 import numpy as np
 from pandas import DataFrame, Series
 from pandas._typing import DtypeObj
-from pandas.api.types import is_float_dtype, is_integer_dtype
+from pandas.api.types import is_float_dtype, is_signed_integer_dtype
 
 from tsdm.encoders.base import FittableEncoder
 from tsdm.utils import pretty_repr
@@ -106,6 +106,10 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
     and subject to the fitted dtype. Large Bézout coefficients amplify phase
     errors. Float configurations start from the longest period and unwrap
     phases greedily, without a global inversion guarantee.
+
+    Invariants:
+        - On the integer domain, the reduced numerators and denominators of
+          the configured and fundamental frequencies fit in signed `int64`.
 
     Examples:
         >>> from pandas import Series
@@ -321,19 +325,30 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
                 "periods must be strictly decreasing."
             )
 
-        if self.integer_domain and not self.frequencies_exact:
-            raise ValueError("integer-domain frequencies must be exact.")
+        if self.integer_domain:
+            if not self.frequencies_exact:
+                raise ValueError("integer-domain frequencies must be exact.")
+            if self.frequencies[-1] > 0.5:
+                raise ValueError("integer-domain frequencies must be at most ½.")
+            if (fstar := self.fundamental_frequency) is None:
+                raise AssertionError("Fundamental frequency must be computed.")
 
-        if self.integer_domain and self.fundamental_frequency is None:
-            raise ValueError("integer-domain frequencies must be exact.")
-
-        if self.integer_domain and self.frequencies[-1] > 0.5:
-            raise ValueError("integer-domain frequencies must be at most ½.")
+            int64_max = np.iinfo(np.int64).max
+            if any(
+                max(f.as_integer_ratio()) > int64_max
+                for f in (*self.frequencies, fstar)
+            ):
+                raise ValueError(
+                    "integer-domain frequency numerators and denominators must fit "
+                    "in int64, including those of the fundamental frequency."
+                )
 
         if (dtype := self.original_dtype) is not None:
-            check_dtype = is_integer_dtype if self.integer_domain else is_float_dtype
+            check_dtype = (
+                is_signed_integer_dtype if self.integer_domain else is_float_dtype
+            )
             if not check_dtype(dtype):
-                expected = "integer" if self.integer_domain else "floating-point"
+                expected = "signed integer" if self.integer_domain else "floating-point"
                 raise ValueError(
                     f"Expected {expected} dtype, got {dtype}. ({self.integer_domain=})."
                 )
