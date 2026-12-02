@@ -27,10 +27,10 @@ classifiers = [
 
 requires-python = ">=3.15,<3.16"
 dependencies = [
-    "httpx2>=2.16.2",
+    "httpx2>=2.17.0",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
-    "pandas>=3.1.1",
+    "pandas>=3.1.2",
     "polars>=2.2.0",
     "pyarrow>=26.0.1",
     "pyyaml>=6.0.4",
@@ -59,18 +59,18 @@ misc = [
 docs = [
     "mkdocstrings[python]>=1.0.8",
     "pygments>=2.21.0",
-    "zensical>=0.1.4",
+    "zensical>=0.1.5",
 ]
 linters = [
     "mdformat>=1.0.0",
     "packaging>=26.4",  # for some git hooks
-    "prek>=0.5.12",
+    "prek>=0.6.0",
     "ruff>=0.17.6",
     "tach>=0.35.3",
 ]
 tests = [
     "coverage>=7.18.0",
-    "hypothesis[numpy,pandas,pytest]>=6.170.26",
+    "hypothesis[numpy,pandas,pytest]>=6.170.27",
     "psutil>=7.2.2",
     "pygal>=3.1.3",
     "pytest-benchmark[histogram]>=5.3.1",
@@ -83,10 +83,10 @@ tests = [
 ]
 typing = [
     "mypy>=2.4.1",
-    "pyrefly>=1.5.0",
+    "pyrefly>=1.5.1",
     "pyright>=1.1.414",
     "scipy-stubs>=1.18.1.1",
-    "ty>=0.0.114",
+    "ty>=1.0.0",
     "types-colorama>=0.4.15.20260508",
     "types-gevent>=26.9.0.20261128",
     "types-networkx>=3.6.1.20261126",
@@ -96,7 +96,7 @@ typing = [
     "types-pygments>=2.21.0.20261122",
     "types-pytz>=2026.6.0.20261122",
     "types-pyyaml>=6.0.12.20261122",
-    "types-tqdm>=4.70.0.20261122",
+    "types-tqdm>=4.70.0.20261201",
     "typing-extensions>=4.16.0",
 ]
 
@@ -292,9 +292,9 @@ required-environments = [
 
 
 [tool.ty]
-
-
 # XREF: https://docs.astral.sh/ty/configuration/
+
+
 [tool.ty.environment]
 python-version = "3.15"
 
@@ -552,7 +552,7 @@ reportWildcardImportFromLibrary = "error"  # default: "warning"
 # XREF: https://docs.pytest.org/en/stable/reference/customize.html
 minversion = "9.0.2"
 pythonpath = ["src"]
-testpaths = ["src/", "tests/"]
+testpaths = ["src", "tests"]
 strict_xfail = true
 markers = [
     "slow: marks tests as slow (deselect with '-m \"not slow\"')",

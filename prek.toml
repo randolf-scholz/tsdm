@@ -3,10 +3,11 @@
 #:schema https://www.schemastore.org/prek.json
 
 exclude = '\.idea/|\.vscode/'
-minimum_prek_version = "0.5.10"
+minimum_prek_version = "0.6.0"
 fail_fast = false
 update.cooldown_days = 7
 default_language_version = { python = "3.15", node = "26.13.0" }
+
 
 [[repos]]
 repo = "builtin"
@@ -27,7 +28,7 @@ hooks = [
     { id = "check-vcs-permalinks" },
     { id = "check-yaml" },
     { id = "check-xml" },
-    { id = "deny-filename-pattern", types = ['jupyter'], args = ['.*'] },
+    { id = "deny-filename-pattern", types = ["jupyter"], args = [".*"] },
     # { id = "deny-pattern" },
     # { id = "replace-pattern" },
     # { id = "require-filename-pattern" },
@@ -45,9 +46,10 @@ hooks = [
     { id = "check-shebang-scripts-are-executable" },
 ]
 
+
 [[repos]]
 repo = "https://github.com/astral-sh/ruff-pre-commit"
-rev = "v0.17.5"
+rev = "v0.17.6"
 hooks = [
     {
         id = "ruff-check",
@@ -74,19 +76,26 @@ hooks = [
 ]
 
 
-
 [[repos]]
 repo = "https://github.com/randolf-scholz/assorted-hooks.git"
-rev = "v0.7.24"
+rev = "v0.8.0"
 hooks = [
+    { id = "check-archived-hooks" },
+    { id = "update-requirements" },
+    { id = "check-requirements-maintained" },
+    { id = "check-requirements-used", args = ["--exclude", "tensorboard"] },
+    { id = "check-requirements-valid" },
+    { id = "check-resolved-github-issues", files = "^src/|^tests/" },
+    # python hooks
     { id = "check-separator-length-88" },
     { id = "numpy-rename-axes-axis" },
-    { id = "pyarrow-timestamp-seconds", exclude = "/backend/" },
     { id = "python-consider-using-raw-string" },
     { id = "python-system-exit" },
+    { id = "python-double-comment", exclude = "experimental/" },
     { id = "python-match-case-builtins" },
     { id = "check-direct-imports" },
     { id = "check-dunder-all", files = "^src/" },
+    { id = "use-relative-imports", files = "^src/|^tests/" },
     {
         id = "check-signatures",
         files = "^src/",
@@ -101,18 +110,9 @@ hooks = [
             "--",
         ],
     },
-    { id = "use-relative-imports", files = "^src/|^tests/" },
-    {
-        id = "check-clean-interface",
-        files = "^src/",
-    },
-    { id = "update-requirements" },
-    { id = "check-requirements-valid" },
-    { id = "check-requirements-maintained" },
-    { id = "check-requirements-used", args = ["--exclude", "tensorboard"] },
-    { id = "check-archived-hooks" },
-    { id = "check-resolved-github-issues", files = "^src/|^tests/" }
+    { id = "check-clean-interface", files = "^src/" },
 ]
+
 
 [[repos]]
 repo = "local"
@@ -135,7 +135,7 @@ hooks = [
             [^\n]+$          # Require content after the colon.
         ''',
         types = ["python"],
-        files = "^src/|^tests/",
+        files = '^src/|^tests/',
     },
     {
         id = "multiline-assert",
@@ -153,15 +153,17 @@ hooks = [
     },
 ]
 
+
 [[repos]]
 repo = "https://github.com/igorshubovych/markdownlint-cli"
-rev = "v0.50.0"
+rev = "v0.50.1"
 hooks = [
     {
         id = "markdownlint",
         args = ["--disable", "MD013", "MD033", "MD010", "--"],
     },
 ]
+
 
 [[repos]]
 repo = "https://github.com/koalaman/shellcheck-precommit"
@@ -172,6 +174,7 @@ hooks = [
         args = ["-x", "--shell=bash", "--color=always", "--format=gcc", "--"],
     },
 ]
+
 
 [[repos]]
 repo = "https://github.com/randolf-scholz/assorted-hooks.git"
@@ -185,6 +188,7 @@ hooks = [
     }
 ]
 
+
 [[repos]]
 repo = "local"
 hooks = [
@@ -194,8 +198,8 @@ hooks = [
         language = "system",
         require_serial = true,
         types_or = ["python", "pyi"],
-        files = "^src/|^tests/",
         entry = "pyrefly",
+        files = "^src/|^tests/",
         args = ["check", "--output-format=min-text", "--"],
     },
     {
