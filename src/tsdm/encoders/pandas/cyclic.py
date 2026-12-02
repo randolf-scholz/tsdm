@@ -464,16 +464,6 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         frequencies to resolve phase ambiguities and refine the estimate
         via incremental least squares.
 
-    def _decode_progressive(
-        self, phases: NDArray[np.float64], /
-    ) -> NDArray[np.float64]:
-        r"""Refine the lowest-frequency estimate by progressively unwrapping phases."""
-        position = (phases[:, 0] % 1.0) * float(self.periods[0])
-        weight = 1.0
-        for i, (previous, current) in enumerate(pairwise(self.periods), start=1):
-            period = float(current)
-            residual = phases[:, i] - (position % period) / period
-            residual -= np.rint(residual)
         Invariants:
             - Frequencies are positive and strictly increasing.
             - Phases are expressed in cycles rather than radians.
@@ -496,10 +486,6 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             # Accumulate squared frequencies, normalized by fₖ².
             w = 1.0 + w * float(f_prior / f) ** 2
 
-            # Express the accumulated squared-frequency weight in units of fᵢ².
-            weight = 1.0 + weight * (period / float(previous)) ** 2
-            position += (residual / weight) * period
-        return position
             # Refine the position by incremental least squares.
             x = x + r / (w * f)
             f_prior = f
