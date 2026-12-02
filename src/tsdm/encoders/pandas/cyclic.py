@@ -2,8 +2,8 @@ r"""Periodic encoding for numeric Series."""
 
 __all__ = ["CyclicEncoder"]
 
-from collections.abc import Sequence
-from dataclasses import KW_ONLY, dataclass, field
+from collections.abc import Iterable, Sequence
+from dataclasses import dataclass
 from fractions import Fraction
 from itertools import pairwise
 from math import ceil, exp, gcd, isfinite, lcm, log, tau
@@ -153,8 +153,8 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         "original_dtype", "original_name",
     )  # fmt: skip
 
-    frequencies: tuple[float | Fraction, ...]
-    periods: tuple[float | Fraction, ...]
+    frequencies: tuple[Fraction | float, ...]
+    periods: tuple[Fraction | float, ...]
     fundamental_frequency: Fraction | None = None
     bezout_coefficients: tuple[int, ...] | None = None
     include_constant: bool
@@ -163,16 +163,21 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
     original_dtype: DtypeObj | None = None
     original_name: str | None = None
 
-    # fitted fields
-    original_dtype: object = field(init=False)
-    original_name: str | None = field(init=False)
-    rounding: bool = field(init=False)
-
+    @overload
+    def __init__(
+        self, *, frequencies: Iterable[Fraction | float],
+        include_constant: bool = False, integer_domain: bool = False,
+    ) -> None: ...  # fmt: skip
+    @overload
+    def __init__(
+        self, *, periods: Iterable[Fraction | float],
+        include_constant: bool = False, integer_domain: bool = False,
+    ) -> None: ...  # fmt: skip
     def __init__(
         self,
         *,
-        frequencies: Sequence[SupportsFloat] | None = None,
-        periods: Sequence[SupportsFloat] | None = None,
+        frequencies: Iterable[Fraction | float] | None = None,
+        periods: Iterable[Fraction | float] | None = None,
         include_constant: bool = False,
         integer_domain: bool = False,
     ) -> None:
