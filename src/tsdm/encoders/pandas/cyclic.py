@@ -57,16 +57,15 @@ def _find_bezout_coefficients(harmonics: Sequence[int], /) -> tuple[int, ...]:
     return tuple(coefficients + [0] * (len(harmonics) - len(coefficients)))
 
 
-def _assert_frequency(arg: float) -> None:
-    if not isfinite(arg) or arg <= 0:
-        raise ValueError("frequency must be finite and positive.")
-
-
-def _assert_num(num: int, /) -> None:
+def _check_integer(
+    num: int, /, *, lower: int | None = None, upper: int | None = None
+) -> None:
     if isinstance(num, bool) or not isinstance(num, int):
-        raise TypeError("num must be an integer.")
-    if num < 1:
-        raise ValueError("num must be positive.")
+        raise TypeError("value must be an integer.")
+    if lower is not None and num < lower:
+        raise ValueError(f"value must be at least {lower}.")
+    if upper is not None and num > upper:
+        raise ValueError(f"value must be at most {upper}.")
 
 
 @pretty_repr
@@ -256,7 +255,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
 
     @classmethod
     def from_cardinality(cls, k: int, /) -> CyclicEncoder:
-        r"""Construct the unnormalized real Fourier basis of $ℤₖ$ for $k ≥ 2$.
+        r"""Construct the real Fourier basis of $ℤₖ$ with exactly $k ≥ 2$ columns.
 
         | Domain | Cosine frequencies    | Sine frequencies |
         |--------|-----------------------|------------------|
@@ -268,11 +267,9 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         | ℤ₇     | 0, 1/7, 2/7, 3/7      | 1/7, 2/7, 3/7    |
         | ℤ₈     | 0, 1/8, 2/8, 3/8, 4/8 | 1/8, 2/8, 3/8    |
         """
-        _assert_num(k)
-        if k == 1:
-            raise ValueError("k must be at least 2.")
+        _check_integer(k, lower=2)
         return CyclicEncoder(
-            frequencies=[Fraction(i, k) for i in range(1, k // 2 + 1)],
+            frequencies=(Fraction(i, k) for i in range(1, k // 2 + 1)),
             include_constant=True,
             integer_domain=True,
         )
@@ -280,25 +277,19 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
     @classmethod
     @overload
     def from_linear_spacing(
-        cls, start: float, *, num: int, stop: float
+        cls, start: Fraction | float, *, num: int, stop: Fraction | float
     ) -> CyclicEncoder: ...
     @classmethod
     @overload
     def from_linear_spacing(
-        cls, start: float, *, num: int, step: float | None = None
+        cls, start: Fraction | float, *, num: int, step: Fraction | float | None = None
     ) -> CyclicEncoder: ...
     @classmethod
     def from_linear_spacing(
-        cls,
-        start: float,
-        *,
-        num: int,
-        stop: float | None = None,
-        step: float | None = None,
-    ) -> CyclicEncoder:
-        r"""Construct pairs at linearly spaced frequencies in hertz.
-
-        $$ fᵢ = f₀ + iΔf = f₀(1 + iγ), \qquad i = 0, …, n-1 $$
+        cls, start: Fraction | float, *, num: int,
+        stop: Fraction | float | None = None, step: Fraction | float | None = None,
+    ) -> CyclicEncoder:  # fmt: skip
+        r"""Construct linearly spaced frequencies $fᵢ = f₀ + iΔf = f₀(1 + iγ)$.
 
         Args:
             start: The starting frequency $f₀$.
@@ -308,49 +299,36 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             step: The step size between frequencies. Then, $fₙ₋₁ = f₀ + (n-1)∆f$.
                 Defaults to `start` if neither stop nor step is provided.
                 This is equivalent to harmonic frequencies.
-
-        With `num=1`, the sole frequency is `start` and must be positive.
-        A leading zero adds a constant column alongside the positive frequencies.
         """
-        _assert_num(num)
-        match stop, step:
-            case None, delta:
-                delta = start if delta is None else delta
-                stop = start + (num - 1) * delta
-            case _, None:
-                delta = (stop - start) / (num - 1) if num > 1 else 0.0
-            case _:
-                raise ValueError("stop and step are mutually exclusive.")
-
-        # Include the exact endpoint before sorting.
-        frequencies = [start, *(start + i * delta for i in range(1, num - 1)), stop]
-        frequencies = sorted(frequencies[:num])
-        if frequencies[0] == 0:
-            return cls(frequencies[1:], include_constant=True)
-        return CyclicEncoder(frequencies=frequencies)
+        _check_integer(num, lower=1)
+        if stop is not None and step is not None:
+            raise ValueError("stop and step are mutually exclusive.")
+        if num == 1:  # avoid division by zero error
+            frequencies = [start]
+        elif stop is None:
+            delta = start if step is None else step
+            frequencies = [start + i * delta for i in range(num)]
+        else:
+            delta = (stop - start) / (num - 1)
+            frequencies = [start + i * delta for i in range(num)]
+        return CyclicEncoder(frequencies=sorted(frequencies), integer_domain=False)
 
     @classmethod
     @overload
     def from_geometric_spacing(
-        cls, start: float, *, num: int, stop: float
+        cls, start: Fraction | float, *, num: int, stop: Fraction | float
     ) -> CyclicEncoder: ...
     @classmethod
     @overload
     def from_geometric_spacing(
-        cls, start: float, *, num: int, ratio: float = 2.0
+        cls, start: Fraction | float, *, num: int, ratio: Fraction | float = 2
     ) -> CyclicEncoder: ...
     @classmethod
     def from_geometric_spacing(
-        cls,
-        start: float,
-        *,
-        num: int,
-        stop: float | None = None,
-        ratio: float | None = None,
-    ) -> CyclicEncoder:
-        r"""Construct pairs at geometrically spaced frequencies in hertz.
-
-        $$ fᵢ = f₀γⁱ, \qquad i = 0, …, n-1 $$
+        cls, start: Fraction | float, *, num: int,
+        stop: Fraction | float | None = None, ratio: Fraction | float | None = None,
+    ) -> CyclicEncoder:  # fmt: skip
+        r"""Construct geometrically spaced frequencies $fᵢ = f₀γⁱ$.
 
         Args:
             start: The starting frequency $f₀$.
@@ -360,34 +338,19 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             ratio: The ratio $γ$ between frequencies. Then $fₙ₋₁ = f₀γ^{n-1}$.
                 Defaults to $2$ if neither stop nor ratio is provided.
                 This is equivalent to octave spacing.
-
-        With `num=1`, the sole frequency is `start`.
         """
-        _assert_num(num)
-        frequencies = [start]
-        match stop, ratio:
-            case None, gamma:
-                gamma = 2.0 if gamma is None else gamma
-                if num > 1 and (not isfinite(gamma) or gamma <= 0):
-                    raise ValueError("ratio must be finite and positive.")
-                for _ in range(num - 1):
-                    frequencies.append(frequencies[-1] * gamma)
-            case _, None:
-                if num > 1:
-                    _assert_frequency(start)
-                    _assert_frequency(stop)
-                    log_start = log(start)
-                    delta = (log(stop) - log_start) / (num - 1)
-                    low, high = sorted((start, stop))
-                    frequencies.extend(
-                        min(high, max(low, exp(log_start + i * delta)))
-                        for i in range(1, num - 1)
-                    )
-                    frequencies.append(stop)
-            case _:
-                raise ValueError("stop and ratio are mutually exclusive.")
-
-        return CyclicEncoder(frequencies=sorted(frequencies))
+        _check_integer(num, lower=1)
+        if stop is not None and ratio is not None:
+            raise ValueError("stop and ratio are mutually exclusive.")
+        if num == 1:  # avoid division by zero error
+            frequencies = [start]
+        elif stop is None:
+            gamma = ratio if ratio is not None else 2
+            frequencies = [start * gamma**i for i in range(num)]
+        else:
+            gamma = (stop / start) ** (1 / (num - 1))
+            frequencies = [start * gamma**i for i in range(num)]
+        return CyclicEncoder(frequencies=sorted(frequencies), integer_domain=False)
 
     def fit(self, x: Series, /) -> None:
         r"""Fit the encoder."""
