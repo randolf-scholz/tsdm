@@ -142,93 +142,6 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
     original_dtype: DtypeObj | None = field(init=False, default=None)
     original_name: str | None = field(init=False, default=None)
 
-    @overload
-    def __init__(
-        self, *, frequencies: Iterable[SupportsIndex | SupportsFloat],
-        include_constant: bool = False, integer_domain: bool = False,
-    ) -> None: ...  # fmt: skip
-    @overload
-    def __init__(
-        self, *, periods: Iterable[SupportsIndex | SupportsFloat],
-        include_constant: bool = False, integer_domain: bool = False,
-    ) -> None: ...  # fmt: skip
-    def __init__(
-        self,
-        *,
-        frequencies: Iterable[SupportsIndex | SupportsFloat] | None = None,
-        periods: Iterable[SupportsIndex | SupportsFloat] | None = None,
-        include_constant: bool = False,
-        integer_domain: bool = False,
-    ) -> None:
-        self.integer_domain = integer_domain
-        self.include_constant = include_constant
-
-        match frequencies, periods:
-            case None, None:
-                raise ValueError("specify exactly one of frequencies and periods.")
-            case values, None:
-                _1 = Fraction(1)
-                self.frequencies = _normalize_values(values)
-                self.periods = _normalize_values(_1 / f for f in self.frequencies)
-            case None, values:
-                _1 = Fraction(1)
-                self.periods = _normalize_values(values)
-                self.frequencies = _normalize_values(_1 / t for t in self.periods)
-            case _:
-                raise ValueError("specify exactly one of frequencies and periods.")
-
-        exact = [f for f in self.frequencies if isinstance(f, Fraction | int)]
-        if len(exact) == len(self.frequencies):
-            p = gcd(*(f.numerator for f in exact))
-            q = lcm(*(f.denominator for f in exact))
-
-            fundamental = Fraction(p, q)
-            harmonics = tuple(f // fundamental for f in exact)
-            norm_squared = sum(h**2 for h in harmonics)
-
-            self.fundamental_frequency = fundamental
-            self.harmonics = harmonics
-            self.ls_coefficients = tuple(Fraction(h, norm_squared) for h in harmonics)
-            self.bezout_coefficients = _bezout(harmonics)
-
-        self.validate_params()
-
-    @override
-    def validate_params(self) -> None:
-        super().validate_params()
-
-        if (  # check ordering
-            any(low >= high for low, high in pairwise(self.frequencies))
-            or any(high <= low for high, low in pairwise(self.periods))
-        ):
-            raise ValueError(
-                "frequencies must be strictly increasing, "
-                "periods must be strictly decreasing."
-            )
-
-        if self.integer_domain and not self.frequencies_exact:
-            raise ValueError("integer-domain frequencies must be exact.")
-
-        if self.integer_domain and self.fundamental_frequency is None:
-            raise ValueError("integer-domain frequencies must be exact.")
-
-        if self.integer_domain and self.frequencies[-1] > 0.5:
-            raise ValueError("integer-domain frequencies must be at most ½.")
-
-        if (dtype := self.original_dtype) is not None:
-            check_dtype = is_integer_dtype if self.integer_domain else is_float_dtype
-            if not check_dtype(dtype):
-                expected = "an integer" if self.integer_domain else "a floating-point"
-                raise ValueError(
-                    f"integer_domain={self.integer_domain} requires {expected} dtype, "
-                    f"got {self.original_dtype}."
-                )
-
-        if (period := self.fundamental_period) is not None:
-            assert (coefs := self.bezout_coefficients) is not None
-            if max(period, sum(abs(coef) for coef in coefs)) > float_info.max:
-                raise ValueError("fundamental period or Bézout weights exceed float64.")
-
     @property
     def fundamental_period(self) -> Fraction | None:
         r"""The fundamental period over ℝ for an exact configuration."""
@@ -344,13 +257,101 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             frequencies = [start * gamma**i for i in range(num)]
         return CyclicEncoder(frequencies=sorted(frequencies), integer_domain=False)
 
+    @overload
+    def __init__(
+        self, *, frequencies: Iterable[SupportsIndex | SupportsFloat],
+        include_constant: bool = False, integer_domain: bool = False,
+    ) -> None: ...  # fmt: skip
+    @overload
+    def __init__(
+        self, *, periods: Iterable[SupportsIndex | SupportsFloat],
+        include_constant: bool = False, integer_domain: bool = False,
+    ) -> None: ...  # fmt: skip
+    def __init__(
+        self,
+        *,
+        frequencies: Iterable[SupportsIndex | SupportsFloat] | None = None,
+        periods: Iterable[SupportsIndex | SupportsFloat] | None = None,
+        include_constant: bool = False,
+        integer_domain: bool = False,
+    ) -> None:
+        self.integer_domain = integer_domain
+        self.include_constant = include_constant
+
+        match frequencies, periods:
+            case None, None:
+                raise ValueError("specify exactly one of frequencies and periods.")
+            case values, None:
+                _1 = Fraction(1)
+                self.frequencies = _normalize_values(values)
+                self.periods = _normalize_values(_1 / f for f in self.frequencies)
+            case None, values:
+                _1 = Fraction(1)
+                self.periods = _normalize_values(values)
+                self.frequencies = _normalize_values(_1 / t for t in self.periods)
+            case _:
+                raise ValueError("specify exactly one of frequencies and periods.")
+
+        exact = [f for f in self.frequencies if isinstance(f, Fraction | int)]
+        if len(exact) == len(self.frequencies):
+            p = gcd(*(f.numerator for f in exact))
+            q = lcm(*(f.denominator for f in exact))
+
+            fundamental = Fraction(p, q)
+            harmonics = tuple(f // fundamental for f in exact)
+            norm_squared = sum(h**2 for h in harmonics)
+
+            self.fundamental_frequency = fundamental
+            self.harmonics = harmonics
+            self.ls_coefficients = tuple(Fraction(h, norm_squared) for h in harmonics)
+            self.bezout_coefficients = _bezout(harmonics)
+
+        self.validate_params()
+
+    @override
+    def validate_params(self) -> None:
+        super().validate_params()
+
+        if (  # check ordering
+            any(low >= high for low, high in pairwise(self.frequencies))
+            or any(high <= low for high, low in pairwise(self.periods))
+        ):
+            raise ValueError(
+                "frequencies must be strictly increasing, "
+                "periods must be strictly decreasing."
+            )
+
+        if self.integer_domain and not self.frequencies_exact:
+            raise ValueError("integer-domain frequencies must be exact.")
+
+        if self.integer_domain and self.fundamental_frequency is None:
+            raise ValueError("integer-domain frequencies must be exact.")
+
+        if self.integer_domain and self.frequencies[-1] > 0.5:
+            raise ValueError("integer-domain frequencies must be at most ½.")
+
+        if (dtype := self.original_dtype) is not None:
+            check_dtype = is_integer_dtype if self.integer_domain else is_float_dtype
+            if not check_dtype(dtype):
+                expected = "an integer" if self.integer_domain else "a floating-point"
+                raise ValueError(
+                    f"integer_domain={self.integer_domain} requires {expected} dtype, "
+                    f"got {self.original_dtype}."
+                )
+
+        if (period := self.fundamental_period) is not None:
+            if (coefs := self.bezout_coefficients) is None:
+                raise AssertionError("Bézout coefficients must be computed.")
+            if max(period, sum(abs(coef) for coef in coefs)) > float_info.max:
+                raise ValueError("fundamental period or Bézout weights exceed float64.")
+
     def fit(self, x: Series, /) -> None:
         r"""Record the name and dtype used to restore the decoded Series."""
         self.original_dtype = x.dtype
         self.original_name = x.name
 
     def encode(self, x: Series, /) -> DataFrame:
-        """Evaluate the configured sinusoidal features."""
+        r"""Evaluate the configured sinusoidal features."""
         name = self.original_name
         columns: dict[str, Series] = {}
 
@@ -376,7 +377,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         return DataFrame(columns, index=x.index)
 
     def decode(self, y: DataFrame, /) -> Series:
-        """Recover the input from the encoded sinusoidal features."""
+        r"""Recover the input from the encoded sinusoidal features."""
         name = self.original_name
         N = len(self.periods)
 
@@ -406,9 +407,12 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
 
     def _decode_bezout(self, phases: Sequence[Series], /) -> Series:
         r"""Recover the fundamental phase using Bézout's identity."""
-        assert (coefs := self.bezout_coefficients) is not None
-        assert (harmonics := self.harmonics) is not None
-        assert (weights := self.ls_coefficients) is not None
+        if (
+            (coefs := self.bezout_coefficients) is None
+            or (harmonics := self.harmonics) is None
+            or (weights := self.ls_coefficients) is None
+        ):
+            raise AssertionError("Bézout coefficients must be computed.")
 
         # Recover the fundamental phase: u = (∑ᵢ aᵢ θᵢ) mod 1.
         u = sum(float(a) * θ for a, θ in zip(coefs, phases, strict=True))
