@@ -148,38 +148,20 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
     """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = (
-        "frequencies",
-        "periods",
-        "fundamental_frequency",
-        "fundamental_period",
-        "bezout_coefficients",
-        "include_constant",
-        "integer_domain",
-        "drop_last",
-        "original_dtype",
-        "original_name",
-        "rounding",
-    )
-
-    _: KW_ONLY
+        "frequencies", "periods", "fundamental_frequency", "bezout_coefficients",
+        "include_constant", "integer_domain",
+        "original_dtype", "original_name",
+    )  # fmt: skip
 
     frequencies: tuple[float | Fraction, ...]
-    r"""Positive frequencies in ascending order."""
     periods: tuple[float | Fraction, ...]
-    r"""Periods corresponding to the frequencies, in descending order."""
-
+    fundamental_frequency: Fraction | None = None
+    bezout_coefficients: tuple[int, ...] | None = None
     include_constant: bool
     integer_domain: bool
-    drop_last: bool = field(init=False)
-    r"""Whether the highest frequency contributes only a cosine."""
-
-    # derived fields
-    fundamental_frequency: Fraction | None = field(init=False)
-    r"""GCD of the frequencies, or `None` if any frequency is a float."""
-    fundamental_period: Fraction | None = field(init=False)
-    r"""Reciprocal of the fundamental frequency, when defined."""
-    bezout_coefficients: tuple[int, ...] | None = field(init=False)
-    r"""Integer weights whose combination of the frequencies gives their GCD."""
+    drop_last_sine: bool
+    original_dtype: DtypeObj | None = None
+    original_name: str | None = None
 
     # fitted fields
     original_dtype: object = field(init=False)
@@ -249,9 +231,15 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             )
         self.drop_last = bool(redundant_sines and redundant_sines[-1])
 
-        self.original_dtype = UNDEFINED
-        self.original_name = UNDEFINED
-        self.rounding = UNDEFINED
+    @property
+    def drop_last_sine(self) -> bool:
+        return self.integer_domain and self.frequencies[-1] == 0.5
+
+    @property
+    def fundamental_period(self) -> Fraction | None:
+        r"""The fundamental period over ℝ for an exact configuration."""
+        frequency = self.fundamental_frequency
+        return None if frequency is None else 1 / frequency
 
     @classmethod
     def from_cardinality(cls, k: int, /) -> CyclicEncoder:
