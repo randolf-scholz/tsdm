@@ -97,22 +97,20 @@ class Helix(BaseIVP_Generator):
 
     def system(self, t: ArrayLike, state: ArrayLike) -> NDArray:
         r"""System function."""
-        T = np.asarray(t)
-        S = np.asarray(state)
+        t = np.asarray(t)
+        state = np.asarray(state)
 
         # 1. transform to a basis
-        S = np.einsum("...i,ij->...j", S, self.Q)
+        S = np.einsum("...i, ij -> ...j", state, self.Q)
         # 2. extract variables
-        x = S[..., 0]
-        y = S[..., 1]
-        z = S[..., 2]
+        x, y, z = S.moveaxis(-1, 0)
         # get the current angle (-> new phase)
         theta = np.arctan2(y, x)
 
         # 3. compute future state
-        x = self.radius * np.cos(self.angular_velocity * T + theta)
-        y = self.radius * np.sin(self.angular_velocity * T + theta)
-        z = self.pitch * T + z
+        x = self.radius * np.cos(self.angular_velocity * t + theta)
+        y = self.radius * np.sin(self.angular_velocity * t + theta)
+        z = self.pitch * t + z
 
         result = np.stack([x, y, z], axis=-1)
         # 4. Transform back to the standard basis
