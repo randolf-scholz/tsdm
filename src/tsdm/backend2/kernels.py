@@ -37,7 +37,7 @@ lazy from . import (
 )
 
 type StandardArray = np.ndarray[Any, Any] | torch.Tensor
-type TabularArray = pd.Series[Any] | pl.Series | pa.Array
+type TabularArray = pd.Series | pl.Series | pa.Array
 type Array = StandardArray | TabularArray
 
 

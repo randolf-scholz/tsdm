@@ -49,6 +49,20 @@ class TestPandasBackend:
         actual = xp.full_like(series, 1.5, dtype=pd.Float32Dtype())
         pd.testing.assert_series_equal(actual, expected)
 
+    def test_clip_matches_bounds_by_position(self) -> None:
+        r"""Match by position and preserve the index and name of the result."""
+        series = pd.Series([1, 9], index=["a", "b"], name="values", dtype="Int16")
+        lower = pd.Series([3, 5], index=["b", "a"], dtype="Int16")
+        expected = pd.Series(
+            [3, 9], index=series.index, name=series.name, dtype="Int16"
+        )
+        xp = array_namespace(series)
+
+        pd.testing.assert_series_equal(xp.clip(series, min=lower), expected)
+        pd.testing.assert_series_equal(
+            xp.clip(series.iloc[:1], min=lower), lower.rename(series.name)
+        )
+
     INCOMPATIBLE_FILLS = {
         "numpy-integer-nan": ("int8", nan),
         "numpy-boolean-null": ("bool", None),

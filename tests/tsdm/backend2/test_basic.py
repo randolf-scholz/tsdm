@@ -98,6 +98,22 @@ class TestKernelAvailability:
         assert dtype == xp.int16
         assert list(map(int, result)) == [7] * len(array)
 
+    @pytest.mark.parametrize("case", ARRAYS)
+    def test_clip_bounds(self, case: str) -> None:
+        r"""Clip with scalar bounds and broadcast length-one arrays in either role."""
+        array = self.ARRAYS[case][:3]
+        xp = array_namespace(array)
+
+        assert xp.equals(xp.clip(array), array)
+        result = xp.clip(array, 1, max=3)
+        assert list(map(float, result)) == [1, 2, 3]
+        upper = xp.full_like(array[:1], 3)
+        assert xp.equals(xp.clip(array, 1, upper), result)
+        assert xp.equals(xp.clip(array[:1], min=array), array)
+        result = xp.clip(array[:1], 1, max=array[1:])
+        assert xp.equals(result, xp.full_like(array[1:], 1))
+        assert xp.equals(xp.clip(array[:0], max=upper), array[:0])
+
 
 def _numpy_nullable_float(data: pa.Array, /) -> pd.Series:
     r"""Preserve the Arrow null mask and any unmasked NaNs."""
@@ -169,6 +185,21 @@ class TestNullableFloatTypes:
         assert dtype == xp.float32
         assert list(map(bool, xp.is_null(result))) == [False, True, False]
         assert list(map(bool, xp.is_nan(result))) == [False, False, True]
+
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT)
+    def test_clip_propagates_missing_operands(self, case: str) -> None:
+        r"""Propagate NaNs and nulls from both the input and the bounds."""
+        array = self.NULLABLE_FLOAT[case]
+        xp = array_namespace(array)
+        bounds = xp.full_like(array, float("nan"))
+
+        for result in (xp.clip(array, min=bounds), xp.clip(array, max=float("nan"))):
+            assert list(map(bool, xp.is_nan(result))) == [True, False, True]
+            assert list(map(bool, xp.is_null(result))) == [False, True, False]
+
+        result = xp.clip(bounds, min=array, max=1)
+        assert list(map(bool, xp.is_nan(result))) == [True, False, True]
+        assert list(map(bool, xp.is_null(result))) == [False, True, False]
 
     _NAN_DATA = pa.array([0.0, float("nan")], type=pa.float64())
     NAN_DATA = {

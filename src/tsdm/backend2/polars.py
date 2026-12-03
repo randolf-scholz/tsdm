@@ -4,6 +4,7 @@ r"""Common numerical operations on Polars series."""
 __all__ = [
     "DataType",
     "astype",
+    "clip",
     "equals",
     "full_like",
     "is_null",
@@ -18,6 +19,7 @@ __all__ = [
 
 from collections.abc import Callable
 from enum import Enum
+from operator import gt, lt
 from typing import Literal, overload
 
 import polars as pl
@@ -126,6 +128,37 @@ def zeros_like(x: Series, /, *, dtype: PolarsDtype | None = None) -> Series:
 def ones_like(x: Series, /, *, dtype: PolarsDtype | None = None) -> Series:
     r"""Create a series of ones with the original length and name."""
     return full_like(x, 1, dtype=dtype)
+
+
+def clip(
+    x: Series,
+    /,
+    min: Series | float | None = None,  # noqa: A002
+    max: Series | float | None = None,  # noqa: A002
+) -> Series:
+    r"""Clamp a series to broadcastable bounds while preserving its name."""
+    if min is None and max is None:
+        return x
+
+    values = pl.lit(x)
+    for bound, compare in ((min, lt), (max, gt)):
+        if bound is None:
+            continue
+        limit = pl.lit(bound, dtype=x.dtype)
+        update = compare(values, limit)
+        if x.dtype.is_float():
+            # Polars orders NaN above finite values, so an upper bound can
+            # replace an input NaN. Ignore that comparison for NaN inputs
+            # and select NaN bounds explicitly. Nulls take precedence below.
+            update = (~values.is_nan() & update) | limit.is_nan()
+        values = (
+            pl.when(values.is_null() | limit.is_null())
+            .then(None)
+            .when(update)
+            .then(limit)
+            .otherwise(values)
+        )
+    return pl.select(values.alias(x.name)).to_series()
 
 
 def where(condition: Series, x: object, y: object, /) -> Series:

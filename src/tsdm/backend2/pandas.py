@@ -5,6 +5,7 @@ __all__ = [
     "DataType",
     "NumpyDataType",
     "astype",
+    "clip",
     "equals",
     "full_like",
     "is_null",
@@ -168,6 +169,45 @@ def zeros_like(x: Series, /, *, dtype: Dtype | None = None) -> Series:
 def ones_like(x: Series, /, *, dtype: Dtype | None = None) -> Series:
     r"""Create a series of ones with the original index and name."""
     return full_like(x, 1, dtype=dtype)
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
+def clip(
+    x: Series,
+    /,
+    min: Series | PandasScalar | None = None,  # noqa: A002
+    max: Series | PandasScalar | None = None,  # noqa: A002
+) -> Series:
+    r"""Clamp a series to broadcastable bounds by position.
+
+    Preserve the input name and use the index of the first series with the
+    broadcast length, considering `x` first, then `min`, then `max`.
+    """
+    if min is None and max is None:
+        return x
+
+    arrays = [a for a in (x, min, max) if isinstance(a, Series)]
+    (size,) = np.broadcast_shapes(*(a.shape for a in arrays))
+    index = next(a.index for a in arrays if len(a) == size)
+
+    values = x
+    if len(x) != size:
+        values = Series(x.array.repeat(size), index=index, name=x.name, copy=False)
+
+    for bound, compare in ((min, Series.lt), (max, Series.gt)):
+        if bound is None:
+            continue
+        if isinstance(bound, Series):
+            data = bound.array if len(bound) == size else bound.array.repeat(size)
+            limit = Series(data, index=index, copy=False)
+        else:
+            limit = Series(bound, index=index, dtype=x.dtype)
+
+        update = compare(values, limit)
+        # Select null and NaN bounds, while preserving nulls already in values.
+        update = update.fillna(value=True) | (limit != limit).fillna(value=False)
+        values = values.mask(update & ~values.isna(), limit)
+    return values
 
 
 def where(

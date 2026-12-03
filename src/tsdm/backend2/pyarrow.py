@@ -4,6 +4,7 @@ r"""Common numerical operations on PyArrow arrays."""
 __all__ = [
     "DataType",
     "astype",
+    "clip",
     "equals",
     "full_like",
     "is_null",
@@ -18,7 +19,7 @@ __all__ = [
 
 from collections.abc import Callable
 from enum import Enum
-from typing import Literal, overload
+from typing import Literal, cast, overload
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -130,6 +131,47 @@ def zeros_like(x: Array, /, *, dtype: pa.DataType | str | None = None) -> Array:
 def ones_like(x: Array, /, *, dtype: pa.DataType | str | None = None) -> Array:
     r"""Create an array of ones with the original length."""
     return full_like(x, 1, dtype=dtype)
+
+
+def clip(
+    x: Array,
+    /,
+    min: Array | pa.Scalar | float | None = None,  # noqa: A002
+    max: Array | pa.Scalar | float | None = None,  # noqa: A002
+) -> Array:
+    r"""Clamp an array to broadcastable bounds."""
+    # convert to scalar for broadcasting if necessary
+    values: Array | pa.Scalar = (
+        x[0]
+        if len(x) == 1
+        and (
+            (isinstance(min, Array) and len(min) != 1)
+            or (isinstance(max, Array) and len(max) != 1)
+        )
+        else x
+    )
+    is_floating = pa.types.is_floating(x.type)
+
+    for bound, compare in ((min, pc.less), (max, pc.greater)):
+        if bound is None:
+            continue
+        match bound:
+            case Array() if len(bound) == 1:
+                limit = bound[0]
+            case Array():
+                limit = bound
+            case pa.Scalar():
+                limit = bound.cast(x.type)
+            case _:
+                limit = pa.scalar(bound, type=x.type)
+
+        update = compare(values, limit)
+        if is_floating:
+            update = pc.or_(update, pc.is_nan(limit))
+        values = pc.if_else(update, limit, values)
+
+    # A non-singleton array bound broadcasts a scalar input back to an array.
+    return cast("Array", values)
 
 
 def equals(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:

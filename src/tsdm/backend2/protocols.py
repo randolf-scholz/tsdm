@@ -139,6 +139,25 @@ class ArrayNamespace[A, R = Any, DataType = Any](Protocol):
         r"""Return whether the array is NaN (but not null)."""
 
     # selection
+    def clip(
+        self,
+        x: A,
+        /,
+        min: A | float | None = None,  # noqa: A002
+        max: A | float | None = None,  # noqa: A002
+    ) -> A:
+        r"""Clamp real-valued elements to optional lower and upper bounds.
+
+        A bound can be a compatible scalar or a broadcastable array of the
+        input dtype. A `None` bound leaves that side unbounded. The result
+        retains the input dtype and propagates NaNs in any operand. Tabular
+        arrays also propagate nulls, giving them precedence over NaNs.
+        Supported dtypes follow the backend's native comparisons.
+
+        References:
+            - [Array API `clip`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.clip.html)
+        """
+
     def where(self, condition: A, x: A | Any, y: A | Any, /) -> A:
         r"""Select `x` for true, `y` for false, and null for a null condition."""
 

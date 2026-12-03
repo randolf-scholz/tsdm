@@ -22,6 +22,10 @@ representation. Branches may be native arrays or scalars supported by
 the backend. In pandas, a missing condition label after index alignment
 also produces a missing result.
 
+`clip(x, min, max)` clamps values to optional scalar or array bounds.
+Array bounds broadcast by position. The result preserves the input dtype
+and propagates NaNs and, on tabular arrays, nulls.
+
 The `is_null` kernel identifies
 stored nulls and returns all false for ordinary NumPy arrays and PyTorch
 tensors. For pandas, null detection follows the dtype's representation.
@@ -50,9 +54,6 @@ Example:
 
 For NumPy and PyTorch, `array_namespace_full(x)` also exposes the Array API
 operations supplied by `array-api-compat`.
-
-Todo:
-    Extend the common interface with `clip`, `true_like`, and `false_like`.
 """
 
 __all__ = ["array_namespace", "array_namespace_full"]
