@@ -1,3 +1,6 @@
+import subprocess
+import sys
+
 import numpy as np
 import pandas as pd
 import polars as pl
@@ -44,3 +47,19 @@ def test_normalize(case: str) -> None:
     expected = EXPECTED[case]
     result = normalize(array)
     # TODO: compare array to expected
+
+
+TEST_LAZY_IMPORT = """
+import sys
+import tsdm.backend2
+
+assert "torch" not in sys.modules
+assert "numpy" not in sys.modules
+assert "pandas" not in sys.modules
+assert "polars" not in sys.modules
+"""
+
+
+def test_lazy_imports() -> None:
+    r"""Ensure actual backends are not imported."""
+    subprocess.run([sys.executable, "-c", TEST_LAZY_IMPORT], check=True)
