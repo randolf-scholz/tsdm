@@ -9,7 +9,7 @@ from itertools import pairwise
 from math import gcd, lcm, tau
 from operator import index
 from sys import float_info
-from typing import ClassVar, SupportsFloat, SupportsIndex, cast, overload, override
+from typing import ClassVar, SupportsFloat, SupportsIndex, overload, override
 
 import numpy as np
 from pandas import DataFrame, Series
@@ -158,7 +158,9 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         "integer_domain",
         # dependent fields
         "fundamental_frequency",
+        "harmonics",
         "bezout_coefficients",
+        "ls_coefficients",
         "original_dtype",
         "original_name",
     )
@@ -185,11 +187,15 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         return None if frequency is None else 1 / frequency
 
     @property
-    def frequencies_exact(self) -> bool:
-        return all(isinstance(f, Fraction | int) for f in self.frequencies)
+    def rational_frequencies(self) -> tuple[Fraction | int, ...] | None:
+        r"""Return the frequencies if all are ints or Fractions, otherwise None."""
+        if all(isinstance(f, Fraction | int) for f in self.frequencies):
+            return self.frequencies  # type: ignore
+        return None
 
     @property
     def drop_last_sine(self) -> bool:
+        r"""Return True if the last sine should be dropped."""
         return self.integer_domain and self.frequencies[-1] == 0.5
 
     @classmethod
@@ -328,8 +334,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             case _:
                 raise ValueError("specify exactly one of frequencies and periods.")
 
-        exact = [f for f in self.frequencies if isinstance(f, Fraction | int)]
-        if len(exact) == len(self.frequencies):
+        if exact := self.rational_frequencies:
             p = gcd(*(f.numerator for f in exact))
             q = lcm(*(f.denominator for f in exact))
 
@@ -358,7 +363,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             )
 
         if self.integer_domain:
-            if not self.frequencies_exact:
+            if not self.rational_frequencies:
                 raise ValueError("integer-domain frequencies must be exact.")
             if self.frequencies[-1] > 0.5:
                 raise ValueError("integer-domain frequencies must be at most ½.")
@@ -463,6 +468,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         if (  # fmt
             (fstar := self.fundamental_frequency) is None
             or (coefs := self.bezout_coefficients) is None
+            or (freqs := self.rational_frequencies) is None
         ):
             raise AssertionError("Bézout coefficients must be computed.")
         if not is_integer_dtype(self.original_dtype):
@@ -472,9 +478,8 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         x̂ = Series(0, index=phases[0].index, dtype="Int64")
         p, q = fstar.as_integer_ratio()
         p_inv = pow(p, -1, q)
-        frequencies = cast("tuple[Fraction | int, ...]", self.frequencies)
 
-        for fₖ, cₖ, uₖ in zip(frequencies, coefs, phases, strict=True):
+        for fₖ, cₖ, uₖ in zip(freqs, coefs, phases, strict=True):
             qₖ = fₖ.denominator
             # Compute wₖ by combining cₖ p⁻¹ with the factor q/qₖ.
             wₖ = cₖ * p_inv * (q // qₖ) % q
