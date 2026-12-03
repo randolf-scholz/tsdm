@@ -2376,8 +2376,7 @@ class Fold[Xs: tuple, Y](Meet[Xs, Y]):  # (tuple[X, ...], Y]):
         *,
         reduction: Reduction[tuple, V] = random.choice,
     ) -> None:
-        Meet.__init__(
-            self,
+        super().__init__(  # pyrefly: ignore[no-matching-overload]
             *(deepcopy(encoder) for _ in range(num)),
             reduction=reduction,
         )
