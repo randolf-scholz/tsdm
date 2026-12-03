@@ -1,6 +1,6 @@
 r"""PyTorch Array API namespace with TSDM extensions."""
 
-__all__ = ["equals", "is_null", "nanmax", "nanmean", "nanmin", "nanstd"]
+__all__ = ["equals", "nanmax", "nanmean", "nanmin", "nanstd"]
 
 
 from collections import Counter
@@ -14,7 +14,7 @@ import array_api_compat.torch as xp
 import torch
 from torch import Tensor, get_default_dtype
 
-from .universal import equals, is_null
+from .universal import equals
 
 __all__ += xp.__all__
 
@@ -31,6 +31,13 @@ def _valid_values(x: Tensor, /) -> Tensor:
     if x.is_floating_point() or x.is_complex():
         return x[~x.isnan()]
     return x.to(dtype=get_default_dtype())
+
+
+is_nan = torch.isnan
+
+
+def is_null(x: Tensor, /) -> Tensor:
+    return torch.zeros_like(x, dtype=torch.bool)
 
 
 def nanmax(x: Tensor, /) -> Tensor:

@@ -84,6 +84,11 @@ def is_null(x: pa.Array, /) -> pa.BooleanArray:
     return x.is_null()
 
 
+def is_nan(x: pa.Array, /) -> pa.BooleanArray:
+    r"""Detect NaNs using the Arrow validity bitmap."""
+    return pc.is_nan(x)
+
+
 def abs(x: pa.Array, /) -> pa.Array:  # ruff: ignore[A001]
     r"""Return the elementwise absolute value, preserving nulls."""
     return pc.abs(x)
@@ -110,19 +115,23 @@ def equals(x: pa.Array, y: pa.Array, /, *, equal_nan: bool = False) -> bool:
 
 def nanmax(x: pa.Array, /) -> pa.Scalar:
     r"""Return the Arrow maximum, ignoring NaNs and nulls."""
+    x = pc.if_else(x.is_nan(), None, x)
     return pc.max(x, skip_nulls=True)
 
 
 def nanmin(x: pa.Array, /) -> pa.Scalar:
     r"""Return the Arrow minimum, ignoring NaNs and nulls."""
+    x = pc.if_else(x.is_nan(), None, x)
     return pc.min(x, skip_nulls=True)
 
 
 def nanmean(x: pa.Array, /) -> pa.Scalar:
     r"""Return the Arrow mean, ignoring NaNs and nulls."""
+    x = pc.if_else(x.is_nan(), None, x)
     return pc.mean(x, skip_nulls=True)
 
 
 def nanstd(x: pa.Array, /, *, correction: int = 0) -> pa.Scalar:
     r"""Return the Arrow standard deviation, ignoring NaNs and nulls."""
+    x = pc.if_else(x.is_nan(), None, x)
     return pc.stddev(x, skip_nulls=True, ddof=correction)

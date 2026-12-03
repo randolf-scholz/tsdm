@@ -59,6 +59,7 @@ def __dir__() -> list[str]:
 
 abs = pl.Series.abs  # ruff: ignore[A001]
 is_null = pl.Series.is_null
+is_nan = pl.Series.is_nan
 nanmax = pl.Series.max
 nanmin = pl.Series.min
 

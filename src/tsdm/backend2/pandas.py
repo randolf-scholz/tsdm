@@ -19,6 +19,7 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
+from pandas.api.types import is_complex_dtype, is_float_dtype, is_object_dtype
 from pandas.api.typing import NAType
 from pandas.api.typing.aliases import Dtype, Scalar
 
@@ -91,28 +92,18 @@ def ones_like(x: pd.Series[Any], /, *, dtype: Dtype | None = None) -> pd.Series:
     return full_like(x, 1, dtype=dtype)
 
 
-def _is_nan_scalar(x: object, /) -> bool:
-    return isinstance(x, (float, complex, np.inexact)) and bool(np.isnan(x))
-
-
-def _is_nan(x: pd.Series[Any], /) -> pd.Series:
-    if pd.api.types.is_object_dtype(x.dtype):
-        return x.map(_is_nan_scalar).astype(DataType.bool.value)
-    if pd.api.types.is_float_dtype(x.dtype) or pd.api.types.is_complex_dtype(x.dtype):
-        mask = np.isnan(x.to_numpy(na_value=np.nan))
-        return pd.Series(mask, index=x.index, name=x.name)
-    return zeros_like(x, dtype=DataType.bool.value)
+def is_nan(x: pd.Series[Any], /) -> pd.Series:
+    r"""Detect NaNs, excluding nulls."""
+    if is_float_dtype(x.dtype) or is_complex_dtype(x.dtype):
+        return (x != x).fillna(False)
+    if is_object_dtype(x.dtype):
+        raise NotImplementedError
+    return zeros_like(x, dtype=DataType.bool)
 
 
 def is_null(x: pd.Series[Any], /) -> pd.Series:
     r"""Detect stored missing values, excluding floating-point NaNs."""
-    dtype = x.dtype
-    if isinstance(dtype, np.dtype) and dtype.kind in "fc":
-        return zeros_like(x, dtype=DataType.bool.value)
-    missing = x.isna()
-    if pd.api.types.is_object_dtype(dtype):
-        return missing & ~_is_nan(x)
-    return missing
+    return x.isna() & ~is_nan(x)
 
 
 def equals(x: pd.Series[Any], y: pd.Series[Any], /, *, equal_nan: bool = False) -> bool:
@@ -126,7 +117,7 @@ def equals(x: pd.Series[Any], y: pd.Series[Any], /, *, equal_nan: bool = False) 
     x_null, y_null = is_null(x), is_null(y)
     equal = x.eq(y)
     if equal_nan:
-        equal = equal | (_is_nan(x) & _is_nan(y))
+        equal = equal | (is_nan(x) & is_nan(y))
     equal = equal.where(~(x_null | y_null), x_null & y_null)
     return bool(equal.fillna(value=False).all())
 

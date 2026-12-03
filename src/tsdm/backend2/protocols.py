@@ -98,11 +98,18 @@ class ArrayNamespace[A, R = Any, DataType = Any](Protocol):
     @property
     def abs(self) -> SelfMap[A]: ...
     @property
-    def is_null(self) -> SelfMap[A]: ...
+    def is_null(self) -> SelfMap[A]:
+        """Return whether the array is null (but not NaN)."""
 
+    @property
+    def is_nan(self) -> SelfMap[A]:
+        """Return whether the array is NaN (but not null)."""
+
+    # comparison
     @property
     def equals(self) -> ArrayEqualityProto[A]: ...
 
+    # reductions
     @property
     def nanmax(self) -> ReductionProto[A, R]: ...
     @property

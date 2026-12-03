@@ -13,7 +13,7 @@ import array_api_compat.numpy as xp
 import numpy as np
 from numpy.typing import NDArray
 
-from .universal import equals, is_null
+from .universal import equals
 
 __all__ += xp.__all__
 
@@ -24,6 +24,13 @@ def __getattr__(name: str, /) -> Any:
 
 def __dir__() -> list[str]:
     return __all__
+
+
+is_nan = np.isnan
+
+
+def is_null(x: NDArray, /) -> NDArray[np.bool_]:
+    return np.zeros_like(x, dtype=np.bool_)
 
 
 def nanmax[S: np.number | np.bool_](x: NDArray[S], /) -> NDArray[S]:
