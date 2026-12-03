@@ -16,6 +16,7 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "remove_outliers",
     "split",
     "where",
     "zeros_like",
@@ -25,10 +26,12 @@ from collections.abc import Callable, Sequence
 from enum import Enum
 from itertools import chain, pairwise
 from operator import gt, lt
-from typing import Literal, overload
+from typing import Any, Literal, overload
 
 import polars as pl
 from polars import Series
+
+from .universal import _validate_outlier_bounds
 
 __all__ += [
     "abs",
@@ -195,6 +198,42 @@ def where(condition: Series, x: object, y: object, /) -> Series:
     predicate = pl.lit(condition)
     result = pl.when(predicate).then(pl.lit(x)).when(~predicate).then(pl.lit(y))
     return pl.select(result.alias(name)).to_series()
+
+
+def remove_outliers(
+    x: Series,
+    /,
+    *,
+    drop: bool = True,
+    lower_bound: Any | None,
+    upper_bound: Any | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
+) -> Series:
+    r"""Filter or replace outliers while retaining the series name."""
+    if not isinstance(x, Series):
+        raise TypeError(f"Expected a Polars Series, got {type(x)}.")
+    if lower_bound is None and upper_bound is None:
+        return x
+    _validate_outlier_bounds(
+        lower_bound=lower_bound,
+        upper_bound=upper_bound,
+        lower_inclusive=lower_inclusive,
+        upper_inclusive=upper_inclusive,
+    )
+
+    outliers = zeros_like(x, dtype=pl.Boolean)
+    for bound, compare in (
+        (lower_bound, Series.lt if lower_inclusive else Series.le),
+        (upper_bound, Series.gt if upper_inclusive else Series.ge),
+    ):
+        if bound is not None:
+            outliers = outliers | compare(x, bound)
+    if x.dtype.is_float():
+        # Polars orders NaN above finite bounds.
+        outliers = outliers & ~x.is_nan()
+    outliers = outliers.fill_null(value=False)
+    return x.filter(~outliers) if drop else x.set(outliers, None)
 
 
 def equals(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:

@@ -41,6 +41,10 @@ For example, NumPy-backed float series store missing values as NaNs.
 `drop_null` removes stored nulls. `drop_nan` removes floating-point and
 complex NaNs and temporal NaTs on backends that represent them separately.
 
+`remove_outliers` filters values outside scalar bounds from pandas and Polars
+series and PyArrow arrays. With `drop=False`, it replaces those values with
+missing values.
+
 `equals` compares whole arrays and returns a Python bool. Matching nulls
 compare equal. Set `equal_nan=True` to also match NaNs in numerical arrays.
 Series and Arrow arrays apply their native metadata rules. See the

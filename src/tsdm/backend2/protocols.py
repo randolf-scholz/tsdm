@@ -1,18 +1,20 @@
 r"""Protocols for common computational APIs supported by all backends."""
 
 __all__ = [
+    # Callbacks
     "SelfMap",
     "ArrayEqualityProto",
     "FullLikeProto",
     "LikeCreationProto",
     "ReductionProto",
+    # Protocols
     "ArrayNamespace",
     "TabularArrayNamespace",
     "FullArrayNamespace",
+    "DataTypes",
 ]
 
 
-from builtins import bool as _bool
 from collections.abc import Sequence
 from typing import Any, Protocol
 
@@ -74,8 +76,8 @@ class ReductionProto[A, R = Any](Protocol):
     def __call__(self, x: A, /) -> R: ...
 
 
-class ArrayNamespace[A, R = Any, DataType = Any](Protocol):
-    r"""Common computational API supported by all backends."""
+class DataTypes[DataType](Protocol):
+    r"""Protocol for data types."""
 
     @property
     def bool(self) -> DataType: ...
@@ -100,6 +102,10 @@ class ArrayNamespace[A, R = Any, DataType = Any](Protocol):
     @property
     def float64(self) -> DataType: ...
 
+
+class ArrayNamespace[A, R = Any, DataType = Any](DataTypes[DataType], Protocol):
+    r"""Common computational API supported by all backends."""
+
     # creation
     @property
     def full_like(self) -> FullLikeProto[A, DataType]: ...
@@ -109,7 +115,7 @@ class ArrayNamespace[A, R = Any, DataType = Any](Protocol):
     def zeros_like(self) -> LikeCreationProto[A, DataType]: ...
 
     def astype(
-        self, x: A, dtype: DataType, /, *, copy: _bool = True, device: Any = None
+        self, x: A, dtype: DataType, /, *, copy: bool = True, device: Any = None
     ) -> A:
         r"""Cast an array to the requested dtype while retaining its shape.
 
@@ -228,6 +234,29 @@ class TabularArrayNamespace[A, R = Any, DataType = Any](
     ArrayNamespace[A, R, DataType], Protocol
 ):
     r"""Computational API for pandas and Polars series and PyArrow arrays."""
+
+    def remove_outliers(
+        self,
+        x: A,
+        /,
+        *,
+        drop: bool = True,
+        lower_bound: Any | float | None,
+        upper_bound: Any | float | None,
+        lower_inclusive: bool | None,
+        upper_inclusive: bool | None,
+    ) -> A:
+        r"""Remove values outside scalar bounds on a one-dimensional orderable array.
+
+        A `None` bound leaves that side unbounded. An inclusive bound admits
+        values equal to it. With `drop=False`, replace outliers with missing
+        values. Existing nulls and NaNs are retained. The bounds must be
+        comparable with the input values under the backend's ordering rules.
+
+        Raises:
+            ValueError: If the lower bound exceeds the upper bound or a
+                supplied bound lacks a boolean inclusivity flag.
+        """
 
     @property
     def duration_ms(self) -> DataType: ...

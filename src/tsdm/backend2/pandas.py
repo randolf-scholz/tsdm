@@ -17,6 +17,7 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "remove_outliers",
     "split",
     "where",
     "zeros_like",
@@ -26,14 +27,16 @@ __all__ = [
 from collections.abc import Callable, Sequence
 from enum import Enum
 from itertools import chain, pairwise
-from typing import Literal, overload
+from typing import Any, Literal, overload
 
 import numpy as np
 import pandas as pd
 from pandas import Series
 from pandas.api.types import is_object_dtype, pandas_dtype
 from pandas.api.typing import NAType
-from pandas.api.typing.aliases import Dtype, DtypeObj, Scalar
+from pandas.api.typing.aliases import Dtype, DtypeObj, Scalar as PandasScalarType
+
+from .universal import _validate_outlier_bounds
 
 __all__ += [
     "abs",
@@ -47,7 +50,7 @@ __all__ += [
     "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc"
 ]  # fmt: skip
 
-type PandasScalar = Scalar | NAType
+type PandasScalar = PandasScalarType | NAType
 
 
 def __dir__() -> list[str]:
@@ -281,6 +284,48 @@ def drop_null(x: Series, /) -> Series:
 def drop_nan(x: Series, /) -> Series:
     r"""Remove NaNs and NaTs, retaining stored nulls."""
     return x[~is_nan(x)]
+
+
+def remove_outliers(
+    x: Series,
+    /,
+    *,
+    drop: bool = True,
+    lower_bound: Any | None,
+    upper_bound: Any | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
+) -> Series:
+    r"""Filter or mask outliers while retaining the series index and name."""
+    if not isinstance(x, Series):
+        raise TypeError(f"Expected a pandas Series, got {type(x)}.")
+    if is_object_dtype(x.dtype):
+        raise NotImplementedError("remove_outliers requires a non-object dtype.")
+    if lower_bound is None and upper_bound is None:
+        return x
+
+    _validate_outlier_bounds(
+        lower_bound=lower_bound,
+        upper_bound=upper_bound,
+        lower_inclusive=lower_inclusive,
+        upper_inclusive=upper_inclusive,
+    )
+
+    outliers = zeros_like(x, dtype=DataType.bool.value)
+    for bound, compare in (
+        (lower_bound, Series.lt if lower_inclusive else Series.le),
+        (upper_bound, Series.gt if upper_inclusive else Series.ge),
+    ):
+        if bound is not None:
+            outliers = outliers | compare(x, bound)
+    outliers = outliers.fillna(value=False)
+
+    if drop:
+        return x[~outliers]
+    if isinstance(x.dtype, np.dtype) and x.dtype.kind in "iu" and outliers.any():
+        # Nullable integers can store the replacement without rounding other values.
+        x = x.convert_dtypes()
+    return x.mask(outliers)
 
 
 def equals(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:

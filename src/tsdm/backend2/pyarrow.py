@@ -16,6 +16,7 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "remove_outliers",
     "split",
     "where",
     "zeros_like",
@@ -24,11 +25,13 @@ __all__ = [
 from collections.abc import Callable, Sequence
 from enum import Enum
 from itertools import chain, pairwise
-from typing import Literal, cast, overload
+from typing import Any, Literal, cast, overload
 
 import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import Array
+
+from .universal import _validate_outlier_bounds
 
 __all__ += [
     "abs",
@@ -205,6 +208,43 @@ def clip(
 
     # A non-singleton array bound broadcasts a scalar input back to an array.
     return cast("Array", values)
+
+
+def remove_outliers(
+    x: Array,
+    /,
+    *,
+    drop: bool = True,
+    lower_bound: Any | None,
+    upper_bound: Any | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
+) -> Array:
+    r"""Filter outliers from an array or replace them with nulls."""
+    if not isinstance(x, Array):
+        raise TypeError(f"Expected a PyArrow Array, got {type(x)}.")
+    if lower_bound is None and upper_bound is None:
+        return x
+
+    _validate_outlier_bounds(
+        lower_bound=lower_bound,
+        upper_bound=upper_bound,
+        lower_inclusive=lower_inclusive,
+        upper_inclusive=upper_inclusive,
+        greater=pc.greater,
+    )
+    outliers = zeros_like(x, dtype=pa.bool_())
+    for bound, compare in (
+        (lower_bound, pc.less if lower_inclusive else pc.less_equal),
+        (upper_bound, pc.greater if upper_inclusive else pc.greater_equal),
+    ):
+        if bound is not None:
+            outliers = pc.or_(outliers, compare(x, bound))
+    outliers = pc.fill_null(outliers, fill_value=False)
+    if drop:
+        return x.filter(pc.invert(outliers))
+    keep = where(outliers, None, pa.scalar(value=True))
+    return x.filter(keep, null_selection_behavior="emit_null")
 
 
 def equals(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:

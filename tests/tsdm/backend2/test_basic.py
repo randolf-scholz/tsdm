@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from datetime import UTC, datetime, timedelta
 from functools import partial
 from itertools import accumulate
 from typing import assert_type
@@ -163,6 +164,76 @@ class TestNullableFloatTypes:
         "polars": pl.Series(_DATA),
         "pyarrow": pa.array(_DATA),
     }
+
+    @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
+    def test_remove_outliers(self, case: str) -> None:
+        r"""Apply inclusive and exclusive bounds while preserving nulls and NaNs."""
+        array = self.REDUCTION_ARRAYS[case]
+        xp = array_namespace(array)
+        expected = xp.concat([array[:1], array[3:4], array[5:]])
+        expected_masked = xp.concat(
+            [
+                array[:1],
+                xp.full_like(array[1:3], None),
+                array[3:4],
+                xp.full_like(array[4:5], None),
+                array[5:],
+            ]
+        )
+
+        result = xp.remove_outliers(
+            array,
+            lower_bound=0,
+            upper_bound=2,
+            lower_inclusive=True,
+            upper_inclusive=False,
+        )
+        masked = xp.remove_outliers(
+            array,
+            drop=False,
+            lower_bound=0,
+            upper_bound=2,
+            lower_inclusive=True,
+            upper_inclusive=False,
+        )
+        assert xp.equals(result, expected, equal_nan=True)
+        assert xp.equals(masked, expected_masked, equal_nan=True)
+
+    @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
+    def test_remove_outliers_with_one_bound(self, case: str) -> None:
+        array = self.REDUCTION_ARRAYS[case]
+        xp = array_namespace(array)
+        expected = xp.concat([array[1:4], array[5:]])
+        result = xp.remove_outliers(
+            array,
+            lower_bound=0,
+            upper_bound=None,
+            lower_inclusive=False,
+            upper_inclusive=None,
+        )
+        assert xp.equals(result, expected, equal_nan=True)
+
+    @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
+    def test_remove_outliers_validates_bounds(self, case: str) -> None:
+        array = self.REDUCTION_ARRAYS[case]
+        xp = array_namespace(array)
+
+        with pytest.raises(ValueError, match="greater than upper bound"):
+            xp.remove_outliers(
+                array,
+                lower_bound=2,
+                upper_bound=0,
+                lower_inclusive=True,
+                upper_inclusive=True,
+            )
+        with pytest.raises(ValueError, match="upper_inclusive"):
+            xp.remove_outliers(
+                array,
+                lower_bound=None,
+                upper_bound=0,
+                lower_inclusive=None,
+                upper_inclusive=None,
+            )
 
     @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
     def test_nan_reductions(self, case: str) -> None:
@@ -503,3 +574,43 @@ class TestTemporalTypes:
 
         assert xp.equals(xp.drop_nan(expected), expected)
         assert xp.equals(xp.drop_null(expected), expected[:2])
+
+
+class TestOrderedOutlierBounds:
+    FACTORIES = {
+        "pandas": lambda data: pd.Series(data, dtype=pd.ArrowDtype(data.type)),
+        "polars": pl.Series,
+        "pyarrow": pa.array,
+    }
+    ORDERED_VALUES = {
+        "timestamps": (
+            pa.timestamp("ms", tz="UTC"),
+            [datetime(2025, 1, day, tzinfo=UTC) for day in (1, 2, 3)],
+        ),
+        "durations": (pa.duration("ns"), [timedelta(seconds=n) for n in (1, 2, 3)]),
+        "strings": (pa.string(), ["a", "m", "z"]),
+    }
+
+    @pytest.mark.parametrize("backend", FACTORIES)
+    @pytest.mark.parametrize("case", ORDERED_VALUES)
+    def test_remove_outliers_orders_scalar_bounds(
+        self, backend: str, case: str
+    ) -> None:
+        dtype, values = self.ORDERED_VALUES[case]
+        factory = self.FACTORIES[backend]
+        data = pa.array([*values, None], type=dtype)
+        array = factory(data)
+        xp = array_namespace(array)
+        lower_bound = data[1] if backend == "pyarrow" else values[1]
+        upper_bound = data[2] if backend == "pyarrow" else values[2]
+        remove = partial(
+            xp.remove_outliers,
+            lower_bound=lower_bound,
+            upper_bound=upper_bound,
+            lower_inclusive=True,
+            upper_inclusive=False,
+        )
+
+        assert xp.equals(remove(array), xp.concat([array[1:2], array[3:]]))
+        expected = factory(pa.array([None, values[1], None, None], type=dtype))
+        assert xp.equals(remove(array, drop=False), expected)

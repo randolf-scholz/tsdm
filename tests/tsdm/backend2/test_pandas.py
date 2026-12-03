@@ -84,6 +84,25 @@ class TestPandasBackend:
         pd.testing.assert_series_equal(xp.drop_null(series), series)
         pd.testing.assert_series_equal(xp.drop_nan(series), series.iloc[1:])
 
+    def test_remove_outliers_preserves_large_integers_when_masking(self) -> None:
+        series = pd.Series(
+            [2**64 - 1, 0], index=["keep", "outlier"], name="values", dtype="uint64"
+        )
+        expected = pd.Series(
+            [2**64 - 1, pd.NA], index=series.index, name=series.name, dtype="UInt64"
+        )
+        xp = array_namespace(series)
+
+        result = xp.remove_outliers(
+            series,
+            drop=False,
+            lower_bound=1,
+            upper_bound=None,
+            lower_inclusive=True,
+            upper_inclusive=None,
+        )
+        pd.testing.assert_series_equal(result, expected)
+
     INCOMPATIBLE_FILLS = {
         "numpy-integer-nan": ("int8", nan),
         "numpy-boolean-null": ("bool", None),
