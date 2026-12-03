@@ -3,6 +3,7 @@ r"""Common numerical operations on PyArrow arrays."""
 
 __all__ = [
     "DataType",
+    "astype",
     "equals",
     "full_like",
     "is_null",
@@ -82,6 +83,27 @@ class DataType(Enum):
     timestamp_ms_utc = pa.timestamp("ms", tz="UTC")
     timestamp_us_utc = pa.timestamp("us", tz="UTC")
     timestamp_ns_utc = pa.timestamp("ns", tz="UTC")
+
+
+def astype(
+    x: Array,
+    dtype: pa.DataType | str,
+    /,
+    *,
+    copy: bool = True,
+    device: str | None = None,
+) -> Array:
+    r"""Cast a CPU array to the requested Arrow type."""
+    if not copy or device is not None:
+        raise NotImplementedError("PyArrow astype requires copy=True and device=None.")
+    if not x.is_cpu:
+        raise ValueError("PyArrow casting requires a CPU array.")
+
+    if isinstance(dtype, str):
+        dtype = pa.type_for_alias(dtype)
+    if x.type == dtype:
+        return x.copy_to(pa.default_cpu_memory_manager())
+    return x.cast(dtype)
 
 
 def full_like(

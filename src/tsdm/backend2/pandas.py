@@ -4,6 +4,7 @@ r"""Common numerical operations on pandas series."""
 __all__ = [
     "DataType",
     "NumpyDataType",
+    "astype",
     "equals",
     "full_like",
     "is_null",
@@ -115,6 +116,17 @@ class NumpyDataType(Enum):
     timestamp_ms_utc = pandas_dtype("datetime64[ms, UTC]")
     timestamp_us_utc = pandas_dtype("datetime64[us, UTC]")
     timestamp_ns_utc = pandas_dtype("datetime64[ns, UTC]")
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
+def astype(
+    x: Series, dtype: Dtype, /, *, copy: bool = True, device: str | None = None
+) -> Series:
+    r"""Cast a series while preserving its index and name."""
+    if not copy or device is not None:
+        raise NotImplementedError("pandas astype requires copy=True and device=None.")
+
+    return x.astype(dtype)
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]

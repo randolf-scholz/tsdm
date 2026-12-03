@@ -6,8 +6,9 @@ lazily and keeps values in their native representation.
 
 The common interface includes `full_like`, `zeros_like`, and `ones_like`.
 They accept dtype attributes such as `xp.int16` and `xp.bool` and preserve
-the input dtype by default. The pandas, Polars, and PyArrow namespaces
-expose nullable numeric and temporal dtypes through `DataType`. The pandas
+the input dtype by default. Use `astype(x, dtype)` to cast an existing array.
+The pandas, Polars, and PyArrow namespaces expose nullable numeric and
+temporal dtypes through `DataType`. The pandas
 dtype attributes prefer Arrow and use nullable pandas equivalents when
 available as a fallback. Durations and timestamps support milliseconds
 (`_ms`), microseconds (`_us`), and nanoseconds (`_ns`). Timestamps ending
@@ -51,8 +52,7 @@ For NumPy and PyTorch, `array_namespace_full(x)` also exposes the Array API
 operations supplied by `array-api-compat`.
 
 Todo:
-    Extend the common interface with `clip`, `cast`, `true_like`, and
-    `false_like`.
+    Extend the common interface with `clip`, `true_like`, and `false_like`.
 """
 
 __all__ = ["array_namespace", "array_namespace_full"]

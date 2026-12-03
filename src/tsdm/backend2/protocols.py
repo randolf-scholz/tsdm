@@ -12,6 +12,7 @@ __all__ = [
 ]
 
 
+from builtins import bool as _bool
 from typing import Any, Protocol
 
 
@@ -106,16 +107,36 @@ class ArrayNamespace[A, R = Any, DataType = Any](Protocol):
     @property
     def zeros_like(self) -> LikeCreationProto[A, DataType]: ...
 
+    def astype(
+        self, x: A, dtype: DataType, /, *, copy: _bool = True, device: Any = None
+    ) -> A:
+        r"""Cast an array to the requested dtype while retaining its shape.
+
+        Args:
+            x: Input array.
+            dtype: Target dtype. Supported conversions follow the backend's rules.
+            copy: Return a new array by default. NumPy and PyTorch can reuse
+                `x` with `copy=False` when the dtype and device already match.
+            device: Output device, inferred from `x` by default.
+
+        Raises:
+            NotImplementedError: If pandas, Polars, or PyArrow receives
+                `copy=False` or a device other than `None`.
+
+        References:
+            - [Array API `astype`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.astype.html)
+        """
+
     # unary
     @property
     def abs(self) -> SelfMap[A]: ...
     @property
     def is_null(self) -> SelfMap[A]:
-        """Return whether the array is null (but not NaN)."""
+        r"""Return whether the array is null (but not NaN)."""
 
     @property
     def is_nan(self) -> SelfMap[A]:
-        """Return whether the array is NaN (but not null)."""
+        r"""Return whether the array is NaN (but not null)."""
 
     # selection
     def where(self, condition: A, x: A | Any, y: A | Any, /) -> A:

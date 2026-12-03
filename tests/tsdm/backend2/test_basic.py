@@ -148,6 +148,28 @@ class TestNullableFloatTypes:
         assert list(map(bool, xp.is_null(array))) == [False, True, False]
         assert list(map(bool, xp.is_nan(array))) == [False, False, True]
 
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT)
+    def test_nullable_astype(self, case: str) -> None:
+        r"""Require a copy and preserve nulls and NaNs when casting nullable floats."""
+        array = self.NULLABLE_FLOAT[case]
+        xp = array_namespace(array)
+        original_dtype = array.type if isinstance(array, pa.Array) else array.dtype
+        for dtype in (original_dtype, xp.float32):
+            with pytest.raises(NotImplementedError):
+                xp.astype(array, dtype, copy=False)
+        with pytest.raises(NotImplementedError):
+            xp.astype(array, xp.float32, device="cpu")
+
+        copied = xp.astype(array, original_dtype)
+        assert copied is not array
+        assert xp.equals(copied, array, equal_nan=True)
+
+        result = xp.astype(array, xp.float32, device=None)
+        dtype = result.type if isinstance(result, pa.Array) else result.dtype
+        assert dtype == xp.float32
+        assert list(map(bool, xp.is_null(result))) == [False, True, False]
+        assert list(map(bool, xp.is_nan(result))) == [False, False, True]
+
     _NAN_DATA = pa.array([0.0, float("nan")], type=pa.float64())
     NAN_DATA = {
         "pandas": pd.Series(_NAN_DATA, dtype="float64"),

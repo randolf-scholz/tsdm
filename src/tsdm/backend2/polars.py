@@ -3,6 +3,7 @@ r"""Common numerical operations on Polars series."""
 
 __all__ = [
     "DataType",
+    "astype",
     "equals",
     "full_like",
     "is_null",
@@ -86,6 +87,16 @@ class DataType(Enum):
     timestamp_ms_utc = pl.Datetime("ms", time_zone="UTC")
     timestamp_us_utc = pl.Datetime("us", time_zone="UTC")
     timestamp_ns_utc = pl.Datetime("ns", time_zone="UTC")
+
+
+def astype(
+    x: Series, dtype: PolarsDtype, /, *, copy: bool = True, device: str | None = None
+) -> Series:
+    r"""Cast a series while preserving its name."""
+    if not copy or device is not None:
+        raise NotImplementedError("Polars astype requires copy=True and device=None.")
+
+    return x.cast(dtype)
 
 
 def nanmean(x: Series, /) -> float | None:
