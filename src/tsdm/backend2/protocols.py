@@ -2,7 +2,6 @@ r"""Protocols for common computational APIs supported by all backends."""
 
 __all__ = [
     # Callbacks
-    "SelfMap",
     "ArrayEqualityProto",
     "FullLikeProto",
     "LikeCreationProto",
@@ -17,12 +16,6 @@ __all__ = [
 
 from collections.abc import Sequence
 from typing import Any, Protocol
-
-
-class SelfMap[A](Protocol):
-    r"""A unary callable whose input and output share the same type."""
-
-    def __call__(self, x: A, /) -> A: ...
 
 
 class ArrayEqualityProto[A](Protocol):
@@ -61,12 +54,7 @@ class LikeCreationProto[A, DataType = Any, Device = Any](Protocol):
     r"""Create an array like the input with an optional dtype override."""
 
     def __call__(
-        self,
-        x: A,
-        /,
-        *,
-        dtype: DataType | None = None,
-        device: Device | None = None,
+        self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
     ) -> A: ...
 
 
@@ -103,20 +91,34 @@ class DataTypes[DataType](Protocol):
     def float64(self) -> DataType: ...
 
 
-class ArrayNamespace[A, R = Any, DataType = Any](DataTypes[DataType], Protocol):
+class ArrayNamespace[
+    A,
+    R = Any,
+    DataType = Any,
+    Device = Any,
+](DataTypes[DataType], Protocol):
     r"""Common computational API supported by all backends."""
 
     # creation
-    @property
-    def full_like(self) -> FullLikeProto[A, DataType]: ...
-    @property
-    def ones_like(self) -> LikeCreationProto[A, DataType]: ...
-    @property
-    def zeros_like(self) -> LikeCreationProto[A, DataType]: ...
+    def full_like(
+        self, x: A, fill_value: Any, /,
+        *,
+        dtype: DataType | None = None,
+        device: Device | None = None,
+    ) -> A: ...  # fmt: skip
+    def ones_like(
+        self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
+    ) -> A: ...
+    def zeros_like(
+        self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
+    ) -> A: ...
 
     def astype(
-        self, x: A, dtype: DataType, /, *, copy: bool = True, device: Any = None
-    ) -> A:
+        self, x: A, dtype: DataType, /,
+        *,
+        copy: bool = True,
+        device: Device | None = None,
+    ) -> A:  # fmt: skip
         r"""Cast an array to the requested dtype while retaining its shape.
 
         Args:
@@ -166,14 +168,13 @@ class ArrayNamespace[A, R = Any, DataType = Any](DataTypes[DataType], Protocol):
         """
 
     # unary
-    @property
-    def abs(self) -> SelfMap[A]: ...
-    @property
-    def is_null(self) -> SelfMap[A]:
+    def abs(self, x: A, /) -> A:
+        r"""Return the absolute value of each element in the array."""
+
+    def is_null(self, x: A, /) -> A:
         r"""Return whether the array is null (but not NaN)."""
 
-    @property
-    def is_nan(self) -> SelfMap[A]:
+    def is_nan(self, x: A, /) -> A:
         r"""Return whether the array is NaN (but not null)."""
 
     # selection
@@ -213,36 +214,14 @@ class ArrayNamespace[A, R = Any, DataType = Any](DataTypes[DataType], Protocol):
             - [Array API `clip`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.clip.html)
         """
 
-    def where(self, condition: A, x: A | Any, y: A | Any, /) -> A:
-        r"""Select `x` for true, `y` for false, and null for a null condition."""
-
-    # comparison
-    @property
-    def equals(self) -> ArrayEqualityProto[A]: ...
-
-    # reductions
-    @property
-    def nanmax(self) -> ReductionProto[A, R]: ...
-    @property
-    def nanmean(self) -> ReductionProto[A, R]: ...
-    @property
-    def nanmin(self) -> ReductionProto[A, R]: ...
-    def nanstd(self, x: A, /, *, correction: int = 0) -> R: ...
-
-
-class TabularArrayNamespace[A, R = Any, DataType = Any](
-    ArrayNamespace[A, R, DataType], Protocol
-):
-    r"""Computational API for pandas and Polars series and PyArrow arrays."""
-
     def remove_outliers(
         self,
         x: A,
         /,
         *,
         drop: bool = True,
-        lower_bound: Any | float | None,
-        upper_bound: Any | float | None,
+        lower_bound: Any | None,
+        upper_bound: Any | None,
         lower_inclusive: bool | None,
         upper_inclusive: bool | None,
     ) -> A:
@@ -252,11 +231,48 @@ class TabularArrayNamespace[A, R = Any, DataType = Any](
         values equal to it. With `drop=False`, replace outliers with missing
         values. Existing nulls and NaNs are retained. The bounds must be
         comparable with the input values under the backend's ordering rules.
+        Masking uses the backend's native missing-value representation and
+        can promote the input dtype.
 
         Raises:
             ValueError: If the lower bound exceeds the upper bound or a
-                supplied bound lacks a boolean inclusivity flag.
+                supplied bound lacks a boolean inclusivity flag. NumPy and
+                PyTorch also raise if the input is not one-dimensional.
         """
+
+    def where(self, condition: A, x: A | Any, y: A | Any, /) -> A:
+        r"""Select `x` for true, `y` for false, and null for a null condition."""
+
+    # comparison
+    def equals(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool:
+        r"""Compare whole arrays with matching nulls and optional matching NaNs.
+
+        With compatible shapes and metadata, the arrays compare equal when every
+        pair of corresponding values agrees.
+
+        | Values at one position                     | Result            |
+        |--------------------------------------------|-------------------|
+        | `null`, `null`                             | `True`            |
+        | `null`, any present value, including `NaN` | `False`           |
+        | `NaN`, `NaN`                               | `equal_nan`       |
+        | `NaN`, any other present value             | `False`           |
+        | Two other present values                   | Ordinary equality |
+        """
+
+    # reductions
+    def nanmax(self, x: A, /) -> R: ...
+    def nanmean(self, x: A, /) -> R: ...
+    def nanmin(self, x: A, /) -> R: ...
+    def nanstd(self, x: A, /, *, correction: int = 0) -> R: ...
+
+
+class TabularArrayNamespace[
+    A,
+    R = Any,
+    DataType = Any,
+    Device = Any,
+](ArrayNamespace[A, R, DataType, Device], Protocol):
+    r"""Computational API for pandas and Polars series and PyArrow arrays."""
 
     @property
     def duration_ms(self) -> DataType: ...
