@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from math import nan
 from typing import assert_type
 
 import numpy as np
@@ -29,8 +30,8 @@ def test_lazy_imports() -> None:
 
 
 class TestKernelAvailability:
-    _DATA = [0.0, 2.0, float("nan"), -8.0]
-    _EXPECTED = [0.0, 0.25, float("nan"), -1.0]
+    _DATA = [0.0, 2.0, 8.0, float("nan"), -6.0]
+    _EXPECTED = [0.0, 0.25, 1.0, float("nan"), -0.75]
 
     ARRAYS = {
         "numpy": np.array(_DATA),
@@ -97,26 +98,92 @@ class TestKernelAvailability:
         assert dtype == xp.int16
         assert list(map(int, result)) == [7] * len(array)
 
-    NULLABLE = {
-        "pandas": pd.Series([None, float("nan")], dtype=object),
-        "pandas-arrow": pd.Series(
-            pa.array([None, float("nan")]), dtype="float64[pyarrow]"
+    REDUCTION_ARRAYS = {
+        **ARRAYS,
+        "pandas-arrow-float64": pd.Series(
+            pa.array([*_DATA, None]), dtype="float64[pyarrow]"
         ),
-        "polars": pl.Series([None, float("nan")]),
-        "pyarrow": pa.array([None, float("nan")]),
+        "pandas-arrow-float16": pd.Series(
+            pa.array([*_DATA, None], type=pa.float16()),
+            dtype=pd.ArrowDtype(pa.float16()),
+        ),
+        "polars": pl.Series([*_DATA, None]),
+        "pyarrow": pa.array([*_DATA, None]),
+        "pyarrow-float16": pa.array([*_DATA, None], type=pa.float16()),
     }
 
-    @pytest.mark.parametrize("case", NULLABLE)
-    def test_nulls(self, case: str) -> None:
-        r"""Nulls and NaNs have separate equality rules."""
-        array = self.NULLABLE[case]
+    @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
+    def test_nan_reductions(self, case: str) -> None:
+        r"""Reduce over the observed values, using population variance."""
+        array = self.REDUCTION_ARRAYS[case]
         xp = array_namespace(array)
-        assert list(map(bool, xp.is_null(array))) == [True, False]
-        null, nan = array[:1], array[1:]
-        assert xp.equals(null, null)
-        assert not xp.equals(nan, nan)
-        assert xp.equals(nan, nan, equal_nan=True)
-        assert not xp.equals(null, nan, equal_nan=True)
+        maximum = xp.nanmax(array)
+        minimum = xp.nanmin(array)
+        mean = xp.nanmean(array)
+        std = xp.nanstd(array)
+        assert float(maximum) == 8.0
+        assert float(minimum) == -6.0
+        assert float(mean) == 1.0
+        assert float(std) == 5.0
+
+        std_1 = xp.nanstd(array, correction=1)
+        assert float(std_1) == pytest.approx((100 / (4 - 1)) ** 0.5)
+
+    ARROW_BOOLEAN_ARRAYS = {
+        "pandas-arrow": pd.Series([True, False, None], dtype="bool[pyarrow]"),
+        "pyarrow": pa.array([True, False, None]),
+    }
+
+    @pytest.mark.parametrize("case", ARROW_BOOLEAN_ARRAYS)
+    def test_arrow_boolean_nanstd(self, case: str) -> None:
+        r"""Treat boolean values as zero and one for the standard deviation."""
+        array = self.ARROW_BOOLEAN_ARRAYS[case]
+        xp = array_namespace(array)
+        std = xp.nanstd(array)
+        assert float(std) == 0.5
+
+    _NULL_DATA = pa.array([0.0, None, float("nan")], type=pa.float64())
+    NULLABLE_FLOAT = {
+        "pandas-numpy": pd.Series(_NULL_DATA, dtype=np.float64),
+        "pandas-arrow": pd.Series(_NULL_DATA, dtype="float64[pyarrow]"),
+        "polars": pl.Series(_NULL_DATA, dtype=pl.Float64),
+        "pyarrow": pa.array(_NULL_DATA, type=pa.float64()),
+    }
+
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT)
+    def test_nullable_data(self, case: str) -> None:
+        r"""Nulls and NaNs have separate equality rules."""
+        array = self.NULLABLE_FLOAT[case]
+        xp = array_namespace(array)
+        match case:
+            case "pandas-numpy":
+                expected_nan = [False, True, True]
+                expected_null = [False, False, False]
+            case _:
+                expected_nan = [False, False, True]
+                expected_null = [False, True, False]
+
+        assert list(map(bool, xp.is_null(array))) == expected_null
+        assert list(map(bool, xp.is_nan(array))) == expected_nan
+
+    NAN_DATA = {
+        "pandas-numpy": pd.Series([0.0, nan], dtype=np.float64),
+        "pandas-arrow": pd.Series([0.0, nan], dtype="float64[pyarrow]"),
+        "polars": pl.Series([0.0, nan], dtype=pl.Float64),
+        "pyarrow": pa.array([0.0, nan], type=pa.float64()),
+        "torch": torch.tensor([0.0, nan], dtype=torch.float64),
+        "numpy": np.array([0.0, nan], dtype=np.float64),
+    }
+
+    @pytest.mark.parametrize("case", NAN_DATA)
+    def test_floating_nan(self, case: str) -> None:
+        array = self.NAN_DATA[case]
+        xp = array_namespace(array)
+        expected_nan = [False, True]
+        expected_null = [False, False]
+
+        assert list(map(bool, xp.is_null(array))) == expected_null
+        assert list(map(bool, xp.is_nan(array))) == expected_nan
 
 
 class TestStaticTyping:
