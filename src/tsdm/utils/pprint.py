@@ -1078,6 +1078,8 @@ class Identifier(StrEnum):
                     and (not isinstance(arg, HasShape) or len(arg.shape) == 2)  # A⟹B
                 ):
                     return entry
+                case _:
+                    continue
         return None
 
 
@@ -1089,7 +1091,7 @@ def _pretty_sequence[Cls: type[Sequence]](
     if not issubclass(cls, Sequence):
         raise TypeError(f"Expected Sequence type, got {cls}.")
 
-    cls.__repr__ = partial(_repr_sequence, **kwds)  # ty: ignore[invalid-assignment]
+    cls.__repr__ = partial(_repr_sequence, **kwds)  # type: ignore
     return cls
 
 
@@ -1101,7 +1103,7 @@ def _pretty_mapping[Cls: type[Mapping]](
     if not issubclass(cls, Mapping):
         raise TypeError(f"Expected Mapping type, got {cls}.")
 
-    cls.__repr__ = partial(_repr_mapping, **kwds)  # ty: ignore[invalid-assignment]
+    cls.__repr__ = partial(_repr_mapping, **kwds)  # type: ignore
     return cls
 
 
@@ -1113,7 +1115,7 @@ def _pretty_set[Cls: type[AbstractSet]](
     if not issubclass(cls, AbstractSet):
         raise TypeError(f"Expected Set type, got {cls}.")
 
-    cls.__repr__ = partial(_repr_set, **kwds)  # ty: ignore[invalid-assignment]
+    cls.__repr__ = partial(_repr_set, **kwds)  # type: ignore
     return cls
 
 
@@ -1125,7 +1127,7 @@ def _pretty_dataclass[Cls: DataclassType](
     if not (isinstance(cls, type) and is_dataclass(cls)):
         raise TypeError(f"Expected Sequence type, got {cls}.")
 
-    cls.__repr__ = partial(_repr_dataclass, **kwds)
+    cls.__repr__ = partial(_repr_dataclass, **kwds)  # type: ignore
     return cls
 
 
@@ -1137,7 +1139,7 @@ def _pretty_namedtuple[Cls: type[NamedTupleType]](
     if not (isinstance(cls, type) and is_namedtuple(cls)):
         raise TypeError(f"Expected NamedTuple type, got {cls}.")
 
-    cls.__repr__ = partial(_repr_namedtuple, **kwds)  # ty: ignore[invalid-assignment]
+    cls.__repr__ = partial(_repr_namedtuple, **kwds)  # type: ignore
     return cls
 
 
@@ -1159,5 +1161,5 @@ def pretty_repr[Cls: type](cls: Cls, /, **kwds: Unpack[ReprOptions]) -> Cls:
     ):
         raise TypeError(f"Unsupported type {cls}.")
 
-    cls.__repr__ = partial(repr_object, **kwds)  # ty: ignore[invalid-assignment]
+    cls.__repr__ = partial(repr_object, **kwds)  # type: ignore
     return cls
