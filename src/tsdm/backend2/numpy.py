@@ -1,6 +1,6 @@
 r"""NumPy Array API namespace with TSDM extensions."""
 
-__all__ = ["equals", "is_null", "nanmax"]
+__all__ = ["equals", "is_null", "nanmax", "nanmean", "nanmin", "nanstd"]
 
 from collections import Counter
 from typing import TYPE_CHECKING, Any
@@ -29,6 +29,23 @@ def __dir__() -> list[str]:
 def nanmax[S: np.number | np.bool_](x: NDArray[S], /) -> NDArray[S]:
     r"""Return a zero-dimensional maximum, ignoring NaNs."""
     return np.asarray(np.nanmax(x), dtype=x.dtype)
+
+
+def nanmin[S: np.number | np.bool_](x: NDArray[S], /) -> NDArray[S]:
+    r"""Return a zero-dimensional minimum, ignoring NaNs."""
+    return np.asarray(np.nanmin(x), dtype=x.dtype)
+
+
+def nanmean(x: NDArray[np.number | np.bool_], /) -> NDArray[np.number]:
+    r"""Return a zero-dimensional mean, ignoring NaNs."""
+    return np.asarray(np.nanmean(x))
+
+
+def nanstd(
+    x: NDArray[np.number | np.bool_], /, *, correction: int = 0
+) -> NDArray[np.floating]:
+    r"""Return the zero-dimensional standard deviation, ignoring NaNs."""
+    return np.asarray(np.nanstd(x, ddof=correction))
 
 
 def _check_for_duplicate() -> None:

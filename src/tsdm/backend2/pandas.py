@@ -7,12 +7,15 @@ __all__ = [
     "full_like",
     "is_null",
     "nanmax",
+    "nanmean",
+    "nanmin",
+    "nanstd",
     "ones_like",
     "zeros_like",
 ]
 
 from enum import Enum
-from typing import TYPE_CHECKING, Any, cast
+from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
@@ -23,7 +26,7 @@ type PandasScalar = Scalar | NAType
 
 
 class DataType(Enum):
-    r"""Array API dtypes available in pandas series."""
+    r"""NumPy-backed numeric dtypes available in pandas series."""
 
     bool = np.dtype("bool")
     int8 = np.dtype("int8")
@@ -34,10 +37,19 @@ class DataType(Enum):
     uint16 = np.dtype("uint16")
     uint32 = np.dtype("uint32")
     uint64 = np.dtype("uint64")
+    float16 = np.dtype("float16")
     float32 = np.dtype("float32")
     float64 = np.dtype("float64")
+    if hasattr(np, "float96"):
+        float96 = np.dtype(np.float96)
+    if hasattr(np, "float128"):
+        float128 = np.dtype(np.float128)
     complex64 = np.dtype("complex64")
     complex128 = np.dtype("complex128")
+    if hasattr(np, "complex192"):
+        complex192 = np.dtype(np.complex192)
+    if hasattr(np, "complex256"):
+        complex256 = np.dtype(np.complex256)
 
 
 if not TYPE_CHECKING:
@@ -120,5 +132,20 @@ def equals(x: pd.Series[Any], y: pd.Series[Any], /, *, equal_nan: bool = False) 
 
 
 def nanmax(x: pd.Series[Any], /) -> PandasScalar:
-    r"""Return the native pandas maximum, skipping missing values."""
-    return cast("PandasScalar", x.max(skipna=True))
+    r"""Return the pandas maximum, ignoring NaNs and nulls."""
+    return x.max(skipna=True)
+
+
+def nanmin(x: pd.Series[Any], /) -> PandasScalar:
+    r"""Return the pandas minimum, ignoring NaNs and nulls."""
+    return x.min(skipna=True)
+
+
+def nanmean(x: pd.Series[Any], /) -> PandasScalar:
+    r"""Return the pandas mean, ignoring NaNs and nulls."""
+    return x.mean(skipna=True)
+
+
+def nanstd(x: pd.Series[Any], /, *, correction: int = 0) -> PandasScalar:
+    r"""Return the pandas standard deviation, ignoring NaNs and nulls."""
+    return x.std(skipna=True, ddof=correction)

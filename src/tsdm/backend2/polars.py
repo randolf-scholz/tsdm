@@ -7,6 +7,9 @@ __all__ = [
     "full_like",
     "is_null",
     "nanmax",
+    "nanmean",
+    "nanmin",
+    "nanstd",
     "ones_like",
     "zeros_like",
 ]
@@ -20,19 +23,23 @@ type PolarsDtype = pl.DataType | type[pl.DataType]
 
 
 class DataType(Enum):
-    r"""Array API dtypes available in Polars series."""
+    r"""Numeric dtypes available in Polars series."""
 
     bool = pl.Boolean
     int8 = pl.Int8
     int16 = pl.Int16
     int32 = pl.Int32
     int64 = pl.Int64
+    int128 = pl.Int128
     uint8 = pl.UInt8
     uint16 = pl.UInt16
     uint32 = pl.UInt32
     uint64 = pl.UInt64
+    uint128 = pl.UInt128
+    float16 = pl.Float16
     float32 = pl.Float32
     float64 = pl.Float64
+    decimal = pl.Decimal()
 
 
 if not TYPE_CHECKING:
@@ -53,6 +60,17 @@ def __dir__() -> list[str]:
 abs = pl.Series.abs  # ruff: ignore[A001]
 is_null = pl.Series.is_null
 nanmax = pl.Series.max
+nanmin = pl.Series.min
+
+
+def nanmean(x: pl.Series, /) -> float | None:
+    r"""Return the Polars mean, ignoring NaNs and nulls."""
+    return x.drop_nans().mean()
+
+
+def nanstd(x: pl.Series, /, *, correction: int = 0) -> float | None:
+    r"""Return the Polars standard deviation, ignoring NaNs and nulls."""
+    return x.drop_nans().std(ddof=correction)
 
 
 def full_like(

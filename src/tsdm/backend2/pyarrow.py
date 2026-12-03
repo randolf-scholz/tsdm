@@ -7,6 +7,9 @@ __all__ = [
     "full_like",
     "is_null",
     "nanmax",
+    "nanmean",
+    "nanmin",
+    "nanstd",
     "ones_like",
     "zeros_like",
 ]
@@ -19,7 +22,7 @@ import pyarrow.compute as pc
 
 
 class DataType(Enum):
-    r"""Array API dtypes available in PyArrow arrays."""
+    r"""Numeric dtypes available in PyArrow arrays."""
 
     bool = pa.bool_()
     int8 = pa.int8()
@@ -30,6 +33,7 @@ class DataType(Enum):
     uint16 = pa.uint16()
     uint32 = pa.uint32()
     uint64 = pa.uint64()
+    float16 = pa.float16()
     float32 = pa.float32()
     float64 = pa.float64()
 
@@ -105,5 +109,20 @@ def equals(x: pa.Array, y: pa.Array, /, *, equal_nan: bool = False) -> bool:
 
 
 def nanmax(x: pa.Array, /) -> pa.Scalar:
-    r"""Return the Arrow maximum, skipping NaNs and nulls."""
-    return pc.max(x)
+    r"""Return the Arrow maximum, ignoring NaNs and nulls."""
+    return pc.max(x, skip_nulls=True)
+
+
+def nanmin(x: pa.Array, /) -> pa.Scalar:
+    r"""Return the Arrow minimum, ignoring NaNs and nulls."""
+    return pc.min(x, skip_nulls=True)
+
+
+def nanmean(x: pa.Array, /) -> pa.Scalar:
+    r"""Return the Arrow mean, ignoring NaNs and nulls."""
+    return pc.mean(x, skip_nulls=True)
+
+
+def nanstd(x: pa.Array, /, *, correction: int = 0) -> pa.Scalar:
+    r"""Return the Arrow standard deviation, ignoring NaNs and nulls."""
+    return pc.stddev(x, skip_nulls=True, ddof=correction)

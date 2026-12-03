@@ -2,6 +2,7 @@ r"""Shared kernels for Array API backends."""
 
 __all__ = ["equals", "is_null"]
 
+
 from array_api_compat import array_namespace, is_numpy_array, is_torch_array
 
 from .kernels import StandardArray
