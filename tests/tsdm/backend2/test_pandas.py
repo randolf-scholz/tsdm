@@ -1,53 +1,71 @@
+from math import nan
+
 import pandas as pd
-import polars as pl
 import pyarrow as pa
 import pytest
 
 from tsdm.backend2 import array_namespace
 
 
-class TestTemporalTypes:
-    TEMPORAL_DTYPES = {
-        "duration_ms": pa.duration("ms"),
-        "duration_us": pa.duration("us"),
-        "duration_ns": pa.duration("ns"),
-        "timestamp_ms": pa.timestamp("ms"),
-        "timestamp_us": pa.timestamp("us"),
-        "timestamp_ns": pa.timestamp("ns"),
-        "timestamp_ms_utc": pa.timestamp("ms", tz="UTC"),
-        "timestamp_us_utc": pa.timestamp("us", tz="UTC"),
-        "timestamp_ns_utc": pa.timestamp("ns", tz="UTC"),
+class TestPandasBackend:
+    PANDAS_DTYPES = {
+        "bool": pd.ArrowDtype(pa.bool_()),
+        "int16": pd.ArrowDtype(pa.int16()),
+        "uint64": pd.ArrowDtype(pa.uint64()),
+        "float32": pd.ArrowDtype(pa.float32()),
+        "float64": pd.ArrowDtype(pa.float64()),
     }
 
-    @pytest.mark.parametrize("backend", ["pandas", "polars", "pyarrow"])
-    @pytest.mark.parametrize("name", TEMPORAL_DTYPES)
-    def test_temporal_dtype(self, backend: str, name: str) -> None:
-        r"""Preserve the unit, timezone, and validity of temporal data."""
-        arrow_dtype = self.TEMPORAL_DTYPES[name]
-        data = pa.array([1, 0, None], type=arrow_dtype)
-        mask = pa.array([True, False, None], type=pa.bool_())
-        match backend:
-            case "pandas":
-                condition = pd.Series(mask, dtype="boolean")
-                expected = pd.Series(data, dtype=pd.ArrowDtype(arrow_dtype))
-            case "polars":
-                condition = pl.Series(mask)
-                expected = pl.Series(data)
-            case "pyarrow":
-                condition = mask
-                expected = data
-            case _:
-                raise ValueError(f"Unknown backend {backend!r}")
-
-        xp = array_namespace(condition)
-        dtype = getattr(xp, name)
-        expected_dtype = (
-            expected.type if isinstance(expected, pa.Array) else expected.dtype
-        )
-        assert dtype == expected_dtype
-
-        ones = xp.ones_like(condition, dtype=dtype)
-        zeros = xp.zeros_like(condition, dtype=dtype)
-        assert xp.equals(xp.where(condition, ones, zeros), expected)
-        nulls = xp.full_like(expected, None, dtype=dtype)
+    @pytest.mark.parametrize("name", PANDAS_DTYPES)
+    def test_pandas_default_dtype(self, name: str) -> None:
+        r"""Use the default storage for each kind of pandas numeric dtype."""
+        series = pd.Series([1, 2, 3])
+        xp = array_namespace(series)
+        actual = xp.zeros_like(series, dtype=getattr(xp, name))
+        assert actual.dtype == self.PANDAS_DTYPES[name]
+        nulls = xp.full_like(actual, None)
+        assert nulls.dtype == actual.dtype
         assert list(map(bool, xp.is_null(nulls))) == [True, True, True]
+
+    @pytest.mark.parametrize("dtype", ["float64[pyarrow]", "Float64"])
+    def test_pandas_full_like_nan(self, dtype: str) -> None:
+        r"""Preserve an explicit NaN fill in nullable floating-point series."""
+        series = pd.Series([1.0, 2.0], dtype=dtype)
+        xp = array_namespace(series)
+        result = xp.full_like(series, nan)
+        assert result.dtype == series.dtype
+        assert xp.is_nan(result).to_list() == [True, True]
+        assert xp.is_null(result).to_list() == [False, False]
+
+    def test_pandas_full_like_dtype_override(self) -> None:
+        r"""Use the input dtype by default and honor an explicit dtype."""
+        series = pd.Series([1, 2], index=["a", "b"], name="values", dtype="int8")
+        xp = array_namespace(series)
+
+        assert xp.full_like(series, 2).dtype == series.dtype
+        expected = pd.Series(
+            [1.5, 1.5], index=series.index, name=series.name, dtype="Float32"
+        )
+        actual = xp.full_like(series, 1.5, dtype=pd.Float32Dtype())
+        pd.testing.assert_series_equal(actual, expected)
+
+    INCOMPATIBLE_FILLS = {
+        "numpy-integer-nan": ("int8", nan),
+        "numpy-boolean-null": ("bool", None),
+        "nullable-integer-fraction": ("Int8", 1.5),
+        "arrow-integer-fraction": ("int8[pyarrow]", 1.5),
+        "arrow-boolean-out-of-range": ("bool[pyarrow]", 2),
+    }
+
+    @pytest.mark.parametrize("case", INCOMPATIBLE_FILLS)
+    @pytest.mark.parametrize("size", [0, 2])
+    def test_pandas_full_like_rejects_incompatible_fill(
+        self, case: str, size: int
+    ) -> None:
+        r"""Reject an incompatible scalar even when the result would be empty."""
+        dtype, value = self.INCOMPATIBLE_FILLS[case]
+        series = pd.Series([1] * size, dtype=dtype)
+        xp = array_namespace(series)
+
+        with pytest.raises((TypeError, ValueError), match=r"Cannot fill|NaN"):
+            xp.full_like(series, value)
