@@ -16,27 +16,27 @@ def exhaust_iterable(obj: Iterable, /) -> None:
         pass
 
 
-@pytest.mark.flaky(reruns=2)
 def test_hierarchical_sampler() -> None:
     data = {
         "foo": [1, 2, 3, 4],
         "bar": [5, 6],
     }
-
-    key_pairs = {(outer, inner) for outer in data for inner in data[outer]}
-
     subsamplers = {
         key: RandomSampler(value, shuffle=True) for key, value in data.items()
     }
-
     sampler = HierarchicalSampler(data, subsamplers=subsamplers, shuffle=True)
+    expected = [(outer, inner) for outer in data for inner in data[outer]]
 
-    for key in sampler:
-        print(key)
+    assert len(sampler) == len(expected)
 
-    assert len(sampler) == len(key_pairs)
-    assert set(sampler) == key_pairs
-    assert list(sampler) != list(key_pairs)  # can fail with low probability
+    permutations = set()
+
+    for _ in range(10):
+        sample = list(sampler)
+        assert sorted(sample) == sorted(expected)
+        permutations.add(tuple(sample))
+
+    assert len(permutations) > 1
 
 
 def test_hierarchical_sampler_dict() -> None:

@@ -1,15 +1,15 @@
 r"""Test the RandomSampler."""
 
-from typing import TYPE_CHECKING, assert_type
+from collections import Counter
+from collections.abc import Iterable
+from typing import assert_type
 
 import numpy as np
 import pandas as pd
 import pytest
 
 from tsdm.random.samplers import RandomSampler
-
-if TYPE_CHECKING:
-    from tsdm.types import IndexableDataset, MapDataset
+from tsdm.types import IndexableDataset, MapDataset
 
 PYTHON_STRINGS = ["foo", "bar", "baz", "qux", "quux", "quuz", "corge", "grault"]
 MAPPED_STRINGS = {2 * k + 1: s for k, s in enumerate(PYTHON_STRINGS)}  # generic index
@@ -25,18 +25,34 @@ STRING_DATA = {
 }  # fmt: skip
 
 
-@pytest.mark.flaky(reruns=2)  # 1 in 10⁹ chance of failure
+def assert_shuffled(
+    sampler: Iterable[object],
+    expected: Iterable[object],
+    /,
+    *,
+    num_samples: int = 4,
+) -> None:
+    r"""Check that the sampler produces varying permutations.
+
+    Note: This can fail with a one in n!ᵏ⁻¹ chance,
+        where k is the number of samples
+        where n is the number of elements in the sampler.
+    """
+    counts = Counter(expected)
+    samples = [tuple(sampler) for _ in range(num_samples)]
+
+    assert all(Counter(sample) == counts for sample in samples)
+    assert len(set(samples)) > 1
+
+
 @pytest.mark.parametrize("name", STRING_DATA)
 def test_string_data(name: str) -> None:
     data = STRING_DATA[name]
     sampler = RandomSampler(data, shuffle=True)
-
     assert len(sampler) == len(PYTHON_STRINGS)
-    assert set(sampler) == set(PYTHON_STRINGS)
-    assert list(sampler) != list(PYTHON_STRINGS)
+    assert_shuffled(sampler, PYTHON_STRINGS)
 
 
-@pytest.mark.flaky(reruns=2)  # 1 in 10¹² chance of failure
 def test_random_sampler_dict() -> None:
     r"""Test RandomSampler."""
     data: dict[int, object] = {
@@ -54,32 +70,17 @@ def test_random_sampler_dict() -> None:
 
     sampler = RandomSampler(data, shuffle=True)
     assert_type(sampler, RandomSampler[object])
-
-    # check length
     assert len(sampler) == len(data) == 10
-
-    # check that the elements are the same
-    assert set(sampler) == set(data.values())
-
-    # check that the order is random (might fail with probability 1/n!)
-    assert list(sampler) != list(data.values())
+    assert_shuffled(sampler, data.values())
 
 
-@pytest.mark.flaky(reruns=2)  # 1 in 10¹² chance of failure
 def test_random_sampler_list() -> None:
     r"""Test RandomSampler."""
     indices = [10, 11, 12, 13, 14, 15, 16, 17, 18, 19]
     sampler = RandomSampler(indices, shuffle=True)
     assert_type(sampler, RandomSampler[int])
-
-    # check length
     assert len(sampler) == len(indices) == 10
-
-    # check that the elements are the same
-    assert set(sampler) == set(indices)
-
-    # check that the order is random (might fail with probability 1/n!)
-    assert list(sampler) != list(indices)
+    assert_shuffled(sampler, indices)
 
 
 def test_map_data_a() -> None:

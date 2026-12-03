@@ -480,50 +480,31 @@ class TestND:
         torch.testing.assert_close(result, expected)
 
 
-@pytest.mark.slow
-@pytest.mark.flaky(reruns=3)
 @pytest.mark.parametrize("channel_shape", [(64,), (5, 16)], ids=lambda cs: f"{cs=}")
 @pytest.mark.parametrize("num_steps", [1, 32])
 @pytest.mark.parametrize(
     "batch_shape", [(), (1,), (128,), (8, 16)], ids=lambda bs: f"{bs=}"
 )
-@pytest.mark.parametrize(("atol", "rtol"), [(0.01, 0.01)])
 def test_time_loss_normalization(
     batch_shape: tuple[int, ...],
     num_steps: int,
     channel_shape: tuple[int, ...],
-    atol: float,
-    rtol: float,
 ) -> None:
-    r"""Test whether the time-series losses are normalized.
-
-    Note:
-        The expectation is that, if $x̂,x∼N(0,1)$, then $r=x̂-x ∼ N(0,2)$.
-        Thus, $‖r‖²  = ‖√2⋅p‖² = 2‖p‖² = 2⋅χ²(K) = χ²(2K)$.
-
-        The chi-squared distribution strongly concentrates around its mean,
-        so we should expect to see a value close to $2K$.
-    """
+    r"""Test whether the time-series losses are normalized."""
     shape = (*batch_shape, num_steps, *channel_shape)
-    targets = torch.randn(*shape)
-    predictions = torch.randn(*shape)
+    targets = torch.ones(shape)
+    predictions = torch.full(shape, 3.0)
 
     K = len(channel_shape)
     time_axis = -K - 1
     channel_axes = tuple(range(-K, 0))
-    print(shape, time_axis, channel_axes)
+
     loss_func = MSE_Loss(
         time_dim=time_axis,
         channel_dim=channel_axes,
     )
 
     result = loss_func(predictions=predictions, targets=targets)
+    expected = 4.0 * prod(channel_shape)
 
-    # skip for edge case test
-    if prod(batch_shape) <= 1 or num_steps <= 1:
-        return
-
-    expected = 2 * prod(channel_shape)
-    tolerance = rtol * abs(expected) + atol
-    error = abs(result - expected)
-    assert error < tolerance, f"tolerance exceeded! {shape=}, {result=}, {expected=}"
+    torch.testing.assert_close(result, torch.full_like(result, expected))

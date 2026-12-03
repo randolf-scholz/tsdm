@@ -28,7 +28,7 @@ classifiers = [
 requires-python = ">=3.15,<3.16"
 dependencies = [
     "array-api-compat>=1.16.0",
-    "httpx2>=2.17.0",
+    "httpx2>=2.17.1",
     "matplotlib>=3.11.2",
     "numpy>=2.5.5",
     "pandas>=3.1.2",
@@ -36,7 +36,7 @@ dependencies = [
     "pyarrow>=26.0.1",
     "pyyaml>=6.0.4",
     "scipy>=1.18.1",
-    "tensorboard>=2.21.0",
+    "tensorboard>=2.22.0",
     "torch>=2.15.0",
     "tqdm>=4.70.1",
 ]
@@ -54,7 +54,7 @@ misc = [
     "ipympl>=0.10.0",
     "ipywidgets>=8.1.9",
     "jupyterlab-execute-time>=3.3.0",
-    "jupyterlab>=4.6.6",
+    "jupyterlab>=4.6.7",
     "psutil>=7.2.2",
 ]
 docs = [
@@ -64,7 +64,7 @@ docs = [
 ]
 linters = [
     "mdformat>=1.0.0",
-    "packaging>=26.4",  # for some git hooks
+    "packaging>=26.4", # for some git hooks
     "prek>=0.6.0",
     "ruff>=0.17.6",
     "tach>=0.35.3",
@@ -76,18 +76,16 @@ tests = [
     "pygal>=3.1.3",
     "pytest-benchmark[histogram]>=5.3.1",
     "pytest-cov>=7.1.0",
-    "pytest-repeat>=0.9.4",
-    "pytest-rerunfailures>=16.7",
     "pytest-xdist>=3.8.0",
     "pytest>=9.2.0",
     "scikit-learn>=1.9.1",
 ]
 typing = [
     "mypy>=2.4.1",
-    "pyrefly>=1.5.1",
+    "pyrefly>=1.5.2",
     "pyright>=1.1.414",
     "scipy-stubs>=1.18.1.1",
-    "ty>=1.0.0",
+    "ty>=1.1.0",
     "types-colorama>=0.4.15.20260508",
     "types-gevent>=26.9.0.20261128",
     "types-networkx>=3.6.1.20261126",
@@ -95,7 +93,7 @@ typing = [
     "types-protobuf>=7.35.1.20261122",
     "types-psutil>=7.2.2.20261122",
     "types-pygments>=2.21.0.20261122",
-    "types-pytz>=2026.6.0.20261122",
+    "types-pytz>=2026.6.0.20261202",
     "types-pyyaml>=6.0.12.20261122",
     "types-tqdm>=4.70.0.20261201",
     "typing-extensions>=4.16.0",
@@ -146,97 +144,97 @@ docstring-code-line-length = "dynamic"
 select = ["ALL"]
 ignore = [
     # fully ignored:
-    "ANN",  # missing-annotations
-    "C90",  # too-complex
-    "COM",  # comma
-    "CPY",  # missing-copyright
-    "DTZ",  # timezone-naive-datetime
-    "EM",  # error-messages
-    "ERA",  # commented-out-code
-    "FIX",  # fixme
-    "T20",  # flake8-print
-    "TD",  # todo
+    "ANN", # missing-annotations
+    "C90", # too-complex
+    "COM", # comma
+    "CPY", # missing-copyright
+    "DTZ", # timezone-naive-datetime
+    "EM", # error-messages
+    "ERA", # commented-out-code
+    "FIX", # fixme
+    "T20", # flake8-print
+    "TD", # todo
     # blind-except
     "BLE001",
     # pydocstyle
-    "D102",  # Missing docstring in public method
-    "D103",  # Missing docstring in public function
-    "D105",  # Missing docstring in magic method
-    "D107",  # Missing docstring in __init__
+    "D102", # Missing docstring in public method
+    "D103", # Missing docstring in public function
+    "D105", # Missing docstring in magic method
+    "D107", # Missing docstring in __init__
     # pydoclint
-    "DOC201",  # docstring-missing-returns
-    "DOC402",  # docstring-missing-yields
-    "DOC501",  # docstring-missing-exception
+    "DOC201", # docstring-missing-returns
+    "DOC402", # docstring-missing-yields
+    "DOC501", # docstring-missing-exception
     # pycodestyle
-    "E201",  # Whitespace after '('
-    "E202",  # Whitespace before ')'
-    "E203",  # Whitespace before ':'
-    "E221",  # Multiple spaces before operator
-    "E222",  # Multiple spaces after operator
-    "E731",  # Do not assign a lambda expression, use a def
-    "E741",  # Ambiguous variable name (like l, O, or I)
-    "E701",  # Multiple statements on one line (colon)
-    "E241",  # Multiple spaces after comma
-    "E271",  # Multiple spaces after keyword
-    "E272",  # Multiple spaces before keyword
+    "E201", # Whitespace after '('
+    "E202", # Whitespace before ')'
+    "E203", # Whitespace before ':'
+    "E221", # Multiple spaces before operator
+    "E222", # Multiple spaces after operator
+    "E731", # Do not assign a lambda expression, use a def
+    "E741", # Ambiguous variable name (like l, O, or I)
+    "E701", # Multiple statements on one line (colon)
+    "E241", # Multiple spaces after comma
+    "E271", # Multiple spaces after keyword
+    "E272", # Multiple spaces before keyword
     # naming
-    "N801",  # class names should use CapWords convention
-    "N803",  # argument name should be lowercase
-    "N806",  # variable in function should be lowercase
-    "N812",  # lowercase imported as non-lowercase
-    "N817",  # camelcase imported as acronym
+    "N801", # class names should use CapWords convention
+    "N803", # argument name should be lowercase
+    "N806", # variable in function should be lowercase
+    "N812", # lowercase imported as non-lowercase
+    "N817", # camelcase imported as acronym
     # pandas
-    "PD002",  # pandas-use-of-inplace-argument
-    "PD010",  # pandas-use-of-dot-pivot-or-unstack
-    "PD011",  # pandas-use-of-dot-values
-    "PD013",  # pandas-use-of-dot-stack
-    "PD101",  # pandas-nunique-constant-series-check
+    "PD002", # pandas-use-of-inplace-argument
+    "PD010", # pandas-use-of-dot-pivot-or-unstack
+    "PD011", # pandas-use-of-dot-values
+    "PD013", # pandas-use-of-dot-stack
+    "PD101", # pandas-nunique-constant-series-check
     # pygrep-hooks
-    "PGH003",  # blanket-type-ignore
+    "PGH003", # blanket-type-ignore
     # pylint
-    "PLC2401",  # non-ascii-name
-    "PLC2801",  # unnecessary-dunder-call
-    "PLR0124",  # Name compared with itself
-    "PLR2004",  # Magic value used in comparison
-    "PLR6104",  # non-augmented-assignment
-    "PLR6301",  # no-self-use
+    "PLC2401", # non-ascii-name
+    "PLC2801", # unnecessary-dunder-call
+    "PLR0124", # Name compared with itself
+    "PLR2004", # Magic value used in comparison
+    "PLR6104", # non-augmented-assignment
+    "PLR6301", # no-self-use
     # pylint-refactor
-    "PLR0904",  # Too many public methods
-    "PLR0911",  # Too many return statements
-    "PLR0912",  # Too many branches
-    "PLR0913",  # Too many arguments in function definition
-    "PLR0914",  # Too many local variables
-    "PLR0915",  # Too many statements
-    "PLR0916",  # Too many boolean expressions
-    "PLR0917",  # Too many positional arguments
+    "PLR0904", # Too many public methods
+    "PLR0911", # Too many return statements
+    "PLR0912", # Too many branches
+    "PLR0913", # Too many arguments in function definition
+    "PLR0914", # Too many local variables
+    "PLR0915", # Too many statements
+    "PLR0916", # Too many boolean expressions
+    "PLR0917", # Too many positional arguments
     # pylint warning rules
-    "PLW1641",  # eq-without-hash
+    "PLW1641", # eq-without-hash
     # flake8-use-pathlib
-    "PTH123",  # builtin-open
+    "PTH123", # builtin-open
     # RET
-    "RET504",  # unnecessary-assign
+    "RET504", # unnecessary-assign
     # RUFF
-    "RUF001",  # ambiguous-unicode-character-string
-    "RUF002",  # ambiguous-unicode-character-docstring
-    "RUF003",  # ambiguous-unicode-character-comment
-    "RUF012",  # Mutable class attributes should be annotated with typing.ClassVar # FIXME: PEP 603
-    "RUF022",  # __all__ not sorted
-    "RUF036",  # None not at the end of type annotation
-    "RUF067",  # non-empty-init-module
-    "RUF106",  # rule-codes-in-suppression-comments
+    "RUF001", # ambiguous-unicode-character-string
+    "RUF002", # ambiguous-unicode-character-docstring
+    "RUF003", # ambiguous-unicode-character-comment
+    "RUF012", # Mutable class attributes should be annotated with typing.ClassVar # FIXME: PEP 603
+    "RUF022", # __all__ not sorted
+    "RUF036", # None not at the end of type annotation
+    "RUF067", # non-empty-init-module
+    "RUF106", # rule-codes-in-suppression-comments
     # flake8-bandit
-    "S101",  # assert statement
-    "S301",  # suspicious-pickle-usage
-    "S311",  # standard-random-usage
-    "S403",  # suspicious-pickle-import
-    "S404",  # suspicious-subprocess-import
-    "S603",  # subprocess-without-shell-equals-true
+    "S101", # assert statement
+    "S301", # suspicious-pickle-usage
+    "S311", # standard-random-usage
+    "S403", # suspicious-pickle-import
+    "S404", # suspicious-subprocess-import
+    "S603", # subprocess-without-shell-equals-true
     # type-checking
-    "TC001",  # Move application library import into a type-checking block
-    "TC002",  # Move third-party library import into a type-checking block
-    "TC003",  # Move standard library import into a type-checking block
+    "TC001", # Move application library import into a type-checking block
+    "TC002", # Move third-party library import into a type-checking block
+    "TC003", # Move standard library import into a type-checking block
     # tryceratops
-    "TRY003",  # Avoid specifying long messages outside the exception class
+    "TRY003", # Avoid specifying long messages outside the exception class
 ]
 
 
@@ -369,12 +367,12 @@ platform = "linux"
 plugins = []
 python_version = "3.15"
 disable_error_code = [
-    "func-returns-value",  # SEE: https://github.com/python/mypy/issues/6549
-    "method-assign",  # SEE: https://github.com/python/mypy/issues/2427#issuecomment-1419206807
-    "no-overload-impl",  # SEE: https://github.com/python/mypy/issues/17618
+    "func-returns-value", # SEE: https://github.com/python/mypy/issues/6549
+    "method-assign", # SEE: https://github.com/python/mypy/issues/2427#issuecomment-1419206807
+    "no-overload-impl", # SEE: https://github.com/python/mypy/issues/17618
     # "overload-overlap",   # SEE: https://mypy.readthedocs.io/en/stable/more_types.html#type-checking-the-variants
-    "no-untyped-def",  # using ruff for this instead.
-    "var-annotated",  # prevents gradual typing.
+    "no-untyped-def", # using ruff for this instead.
+    "var-annotated", # prevents gradual typing.
 ]
 
 # warnings
@@ -565,22 +563,16 @@ markers = [
 required_plugins = [
     "pytest-benchmark",
     "pytest-cov",
-    "pytest-repeat",
-    "pytest-rerunfailures",
     "pytest-xdist",
 ]
 addopts = [
     "-p",
-    "no:tach",  # FIXME: https://github.com/tach-org/tach/issues/903
+    "no:tach", # FIXME: https://github.com/tach-org/tach/issues/903
     "--doctest-modules",
     # "--junit-xml=.reports/pytest.xml",
-    # rerunfailures options
-    #    "--reruns=",          # number of times to re-run failed tests (default 0)
-    #    "--reruns-delay=",    # add time (seconds) delay between reruns.
-    #    "--only-rerun=",      # If passed, only rerun errors matching the regex provided.
     # xdists options
-    "--numprocesses=0",  # number of parallel processes
-    "--dist=loadfile",  # distribute tests by scope (module or class)
+    "--numprocesses=0", # number of parallel processes
+    "--dist=loadfile", # distribute tests by scope (module or class)
     # coverage options
     #    "--cov=tsdm",
     #    "--cov-report=term:skip-covered",
