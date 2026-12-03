@@ -1,6 +1,15 @@
 r"""NumPy Array API namespace with TSDM extensions."""
 
-__all__ = ["equals", "is_null", "nanmax", "nanmean", "nanmin", "nanstd"]
+__all__ = [
+    "drop_nan",
+    "drop_null",
+    "equals",
+    "is_null",
+    "nanmax",
+    "nanmean",
+    "nanmin",
+    "nanstd",
+]
 
 from collections import Counter
 from typing import TYPE_CHECKING, Any
@@ -32,6 +41,20 @@ split = np.split
 
 def is_null(x: NDArray, /) -> NDArray[np.bool_]:
     return np.zeros_like(x, dtype=np.bool_)
+
+
+def drop_null[S: np.generic](x: NDArray[S], /) -> NDArray[S]:
+    r"""Return a one-dimensional array unchanged."""
+    if x.ndim != 1:
+        raise ValueError("drop_null requires a one-dimensional array.")
+    return x
+
+
+def drop_nan[S: np.generic](x: NDArray[S], /) -> NDArray[S]:
+    r"""Remove floating-point NaNs and temporal NaTs."""
+    if x.ndim != 1:
+        raise ValueError("drop_nan requires a one-dimensional array.")
+    return x[~is_nan(x)] if x.dtype.kind in "fcmM" else x
 
 
 def nanmax[S: np.number | np.bool_](x: NDArray[S], /) -> NDArray[S]:

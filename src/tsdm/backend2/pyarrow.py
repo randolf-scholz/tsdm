@@ -6,6 +6,8 @@ __all__ = [
     "astype",
     "clip",
     "concat",
+    "drop_nan",
+    "drop_null",
     "equals",
     "full_like",
     "is_null",
@@ -44,6 +46,7 @@ _abs: Callable[[Array], Array] = pc.abs
 where: Callable[[Array, object, object], Array] = pc.if_else
 is_nan: Callable[[Array], pa.BooleanArray] = pc.is_nan
 is_null: Callable[[Array], pa.BooleanArray] = pc.is_null
+drop_null = Array.drop_null
 
 
 def __dir__() -> list[str]:
@@ -127,6 +130,14 @@ def split(
         indices = indices.to_pylist()
     points = chain((0,), indices, (len(x),))
     return [x[start:stop] for start, stop in pairwise(points)]
+
+
+def drop_nan(x: Array, /) -> Array:
+    r"""Remove NaNs from a floating-point array, retaining stored nulls."""
+    if not pa.types.is_floating(x.type):
+        return x
+    keep = pc.fill_null(pc.invert(is_nan(x)), fill_value=True)
+    return x.filter(keep)
 
 
 def full_like(

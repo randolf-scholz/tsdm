@@ -139,6 +139,14 @@ class TestKernelAvailability:
             assert len(parts) == len(indices) + 1
             assert xp.equals(xp.concat(parts), array, equal_nan=True)
 
+    @pytest.mark.parametrize("case", ARRAYS)
+    def test_drop_nan_preserves_non_nan_values(self, case: str) -> None:
+        array = self.ARRAYS[case]
+        xp = array_namespace(array)
+        expected = xp.concat([array[:3], array[4:]])
+        assert xp.equals(xp.drop_nan(array), expected)
+        assert xp.equals(xp.drop_null(array), array, equal_nan=True)
+
 
 def _numpy_nullable_float(data: pa.Array, /) -> pd.Series:
     r"""Preserve the Arrow null mask and any unmasked NaNs."""
@@ -188,6 +196,19 @@ class TestNullableFloatTypes:
         xp = array_namespace(array)
         assert list(map(bool, xp.is_null(array))) == [False, True, False]
         assert list(map(bool, xp.is_nan(array))) == [False, False, True]
+
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT)
+    def test_drop_distinguishes_nulls_and_nans(self, case: str) -> None:
+        array = self.NULLABLE_FLOAT[case]
+        xp = array_namespace(array)
+
+        non_null = xp.drop_null(array)
+        assert list(map(bool, xp.is_nan(non_null))) == [False, True]
+        assert list(map(bool, xp.is_null(non_null))) == [False, False]
+
+        non_nan = xp.drop_nan(array)
+        assert list(map(bool, xp.is_null(non_nan))) == [False, True]
+        assert list(map(bool, xp.is_nan(non_nan))) == [False, False]
 
     @pytest.mark.parametrize("case", NULLABLE_FLOAT)
     def test_nullable_astype(self, case: str) -> None:
@@ -281,6 +302,51 @@ class TestNullableFloatTypes:
         xp = array_namespace(array)
         assert list(map(bool, xp.is_null(array))) == [False, False]
         assert list(map(bool, xp.is_nan(array))) == [False, True]
+
+
+class TestDropMissing:
+    STANDARD_ARRAYS = {
+        "numpy": np.array([complex(float("nan"), 1), 2 + 3j, complex(1, float("nan"))]),
+        "torch": torch.tensor(
+            [complex(float("nan"), 1), 2 + 3j, complex(1, float("nan"))]
+        ),
+    }
+
+    @pytest.mark.parametrize("case", STANDARD_ARRAYS)
+    def test_drop_complex_nans(self, case: str) -> None:
+        array = self.STANDARD_ARRAYS[case]
+        xp = array_namespace(array)
+        assert xp.equals(xp.drop_nan(array), array[1:2])
+        assert xp.equals(xp.drop_null(array), array, equal_nan=True)
+
+    @pytest.mark.parametrize("case", STANDARD_ARRAYS)
+    def test_drop_requires_one_dimension(self, case: str) -> None:
+        array = self.STANDARD_ARRAYS[case]
+        xp = array_namespace(array)
+        for invalid in (array.reshape(1, -1), array[:1].reshape(())):
+            with pytest.raises(ValueError, match="one-dimensional"):
+                xp.drop_nan(invalid)
+            with pytest.raises(ValueError, match="one-dimensional"):
+                xp.drop_null(invalid)
+
+    _DATETIME = np.array(["NaT", "2025-01-01"], dtype="datetime64[ns]")
+    _TIMEDELTA = np.array(["NaT", 1], dtype="timedelta64[ns]")
+    TEMPORAL_ARRAYS = {
+        "numpy-datetime": _DATETIME,
+        "numpy-timedelta": _TIMEDELTA,
+        "pandas-datetime": pd.Series(_DATETIME),
+        "pandas-timedelta": pd.Series(_TIMEDELTA),
+    }
+
+    @pytest.mark.parametrize("case", TEMPORAL_ARRAYS)
+    def test_drop_nat(self, case: str) -> None:
+        array = self.TEMPORAL_ARRAYS[case]
+        xp = array_namespace(array)
+        assert xp.equals(xp.drop_nan(array), array[1:])
+        retained = xp.drop_null(array)
+        assert len(retained) == len(array)
+        # Native temporal equality considers NaT unequal to itself.
+        assert list(map(bool, np.isnat(np.asarray(retained)))) == [True, False]
 
 
 class TestStaticTyping:
@@ -434,3 +500,6 @@ class TestTemporalTypes:
         assert xp.equals(xp.where(condition, ones, zeros), expected)
         nulls = xp.full_like(expected, None, dtype=dtype)
         assert list(map(bool, xp.is_null(nulls))) == [True, True, True]
+
+        assert xp.equals(xp.drop_nan(expected), expected)
+        assert xp.equals(xp.drop_null(expected), expected[:2])

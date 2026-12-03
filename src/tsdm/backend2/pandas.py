@@ -7,6 +7,8 @@ __all__ = [
     "astype",
     "clip",
     "concat",
+    "drop_nan",
+    "drop_null",
     "equals",
     "full_like",
     "is_null",
@@ -274,6 +276,16 @@ def is_nan(x: Series, /) -> Series:
 def is_null(x: Series, /) -> Series:
     r"""Detect stored missing values, excluding floating-point NaNs."""
     return x.isna() & ~is_nan(x)
+
+
+def drop_null(x: Series, /) -> Series:
+    r"""Remove stored nulls, retaining NaNs and NaTs."""
+    return x[~is_null(x)]
+
+
+def drop_nan(x: Series, /) -> Series:
+    r"""Remove NaNs and NaTs, retaining stored nulls."""
+    return x[~is_nan(x)]
 
 
 def equals(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:

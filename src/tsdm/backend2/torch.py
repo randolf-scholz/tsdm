@@ -1,6 +1,6 @@
 r"""PyTorch Array API namespace with TSDM extensions."""
 
-__all__ = ["equals", "nanmax", "nanmean", "nanmin", "nanstd"]
+__all__ = ["drop_nan", "drop_null", "equals", "nanmax", "nanmean", "nanmin", "nanstd"]
 
 
 from collections import Counter
@@ -33,6 +33,20 @@ split = torch.tensor_split
 
 def is_null(x: Tensor, /) -> Tensor:
     return torch.zeros_like(x, dtype=torch.bool)
+
+
+def drop_null(x: Tensor, /) -> Tensor:
+    r"""Return a one-dimensional tensor unchanged."""
+    if x.ndim != 1:
+        raise ValueError("drop_null requires a one-dimensional tensor.")
+    return x
+
+
+def drop_nan(x: Tensor, /) -> Tensor:
+    r"""Remove NaNs from a one-dimensional tensor."""
+    if x.ndim != 1:
+        raise ValueError("drop_nan requires a one-dimensional tensor.")
+    return x[~is_nan(x)] if x.is_floating_point() or x.is_complex() else x
 
 
 def nanmax(x: Tensor, /) -> Tensor:

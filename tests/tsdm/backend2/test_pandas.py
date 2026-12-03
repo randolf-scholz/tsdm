@@ -74,6 +74,18 @@ class TestPandasBackend:
 
         pd.testing.assert_series_equal(xp.concat([left, right]), expected)
 
+    def test_drop_missing_values_in_object_series(self) -> None:
+        series = pd.Series(
+            [1, None, nan, pd.NA, pd.NaT, complex(1, nan)],
+            index=list("abcdef"),
+            name="values",
+            dtype=object,
+        )
+        xp = array_namespace(series)
+
+        pd.testing.assert_series_equal(xp.drop_null(series), series.loc[list("acef")])
+        pd.testing.assert_series_equal(xp.drop_nan(series), series.loc[list("abd")])
+
     INCOMPATIBLE_FILLS = {
         "numpy-integer-nan": ("int8", nan),
         "numpy-boolean-null": ("bool", None),

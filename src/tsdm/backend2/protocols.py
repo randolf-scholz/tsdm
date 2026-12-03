@@ -171,6 +171,23 @@ class ArrayNamespace[A, R = Any, DataType = Any](Protocol):
         r"""Return whether the array is NaN (but not null)."""
 
     # selection
+    def drop_null(self, x: A, /) -> A:
+        r"""Remove stored nulls from a one-dimensional array and retain NaNs and NaTs.
+
+        Raises:
+            ValueError: If the input is multidimensional or zero-dimensional.
+        """
+
+    def drop_nan(self, x: A, /) -> A:
+        r"""Remove floating-point and complex NaNs and temporal NaTs.
+
+        The input must be one-dimensional. Stored nulls are retained,
+        including missing temporal values represented as nulls by the backend.
+
+        Raises:
+            ValueError: If the input is multidimensional or zero-dimensional.
+        """
+
     def clip(
         self,
         x: A,

@@ -6,6 +6,8 @@ __all__ = [
     "astype",
     "clip",
     "concat",
+    "drop_nan",
+    "drop_null",
     "equals",
     "full_like",
     "is_null",
@@ -44,6 +46,8 @@ __all__ += [
 type PolarsDtype = pl.DataType | type[pl.DataType]
 is_null = Series.is_null
 is_nan = Series.is_nan
+drop_null = Series.drop_nulls
+drop_nan = Series.drop_nans
 nanmax = Series.max
 nanmin = Series.min
 
