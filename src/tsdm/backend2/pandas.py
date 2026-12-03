@@ -16,10 +16,11 @@ __all__ = [
 ]
 
 from enum import Enum
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING
 
 import numpy as np
 import pandas as pd
+from pandas import Series
 from pandas.api.types import (
     is_complex_dtype,
     is_float_dtype,
@@ -81,36 +82,56 @@ def __dir__() -> list[str]:
     return __all__
 
 
-abs = pd.Series.abs  # ruff: ignore[A001]
+abs = Series.abs  # ruff: ignore[A001]
 
 
+@pd.option_context("future.distinguish_nan_and_na", True)
 def full_like(
-    x: pd.Series[Any], fill_value: PandasScalar | None, /, *, dtype: Dtype | None = None
-) -> pd.Series:
-    r"""Fill a series with a scalar, retaining its index, name, and default dtype."""
-    dtype = x.dtype if dtype is None else dtype
-    if fill_value is None:
-        values = pd.array([None], dtype=dtype).repeat(len(x))
-        return pd.Series(values, index=x.index, name=x.name)
-    return pd.Series(fill_value, index=x.index, name=x.name, dtype=dtype)
+    x: Series, fill_value: PandasScalar | None, /, *, dtype: Dtype | None = None
+) -> Series:
+    r"""Fill a series with a scalar, preserving its index, name, and default dtype.
+
+    An explicit `dtype` overrides the input dtype. Reject incompatible fill values.
+    """
+    dtype = x.dtype if dtype is None else pandas_dtype(dtype)
+    # construct one-element series.
+    s = Series([fill_value], dtype=dtype)
+
+    # Interpret integers as counts of the target temporal unit.
+    is_exception = (
+        dtype.kind in {"m", "M"}
+        and pd.api.types.is_integer(fill_value)
+        and fill_value == s.astype("int64").item()
+    )
+
+    # pandas still does funny business like unsafe casting, so we validate ourselves.
+    # XREF: https://github.com/pandas-dev/pandas/issues/45588
+    if (
+        s.dtype != dtype
+        or pd.isna(fill_value) != pd.isna(s.item())
+        or (not pd.isna(fill_value) and not is_exception and fill_value != s.item())
+    ):
+        raise ValueError(f"Cannot represent {fill_value!r} as {dtype}")
+
+    return Series(s.array.repeat(len(x)), index=x.index, name=x.name, copy=False)
 
 
-def zeros_like(x: pd.Series[Any], /, *, dtype: Dtype | None = None) -> pd.Series:
+def zeros_like(x: Series, /, *, dtype: Dtype | None = None) -> Series:
     r"""Create a series of zeros with the original index and name."""
     return full_like(x, 0, dtype=dtype)
 
 
-def ones_like(x: pd.Series[Any], /, *, dtype: Dtype | None = None) -> pd.Series:
+def ones_like(x: Series, /, *, dtype: Dtype | None = None) -> Series:
     r"""Create a series of ones with the original index and name."""
     return full_like(x, 1, dtype=dtype)
 
 
 def where(
-    condition: pd.Series[Any],
-    x: pd.Series[Any] | PandasScalar | None,
-    y: pd.Series[Any] | PandasScalar | None,
+    condition: Series,
+    x: Series | PandasScalar | None,
+    y: Series | PandasScalar | None,
     /,
-) -> pd.Series:
+) -> Series:
     r"""Select `x` for true, `y` for false, and a missing value for a null condition.
 
     Align by index and take the result index and name from the first series
@@ -118,10 +139,10 @@ def where(
     results. NumPy-backed integer and boolean results use nullable pandas dtypes
     when the aligned condition contains missing values.
     """
-    replace_when = not isinstance(x, pd.Series) and isinstance(y, pd.Series)
+    replace_when = not isinstance(x, Series) and isinstance(y, Series)
     base, other = (y, x) if replace_when else (x, y)
-    if not isinstance(base, pd.Series):
-        base = pd.Series(base, index=condition.index, name=condition.name)
+    if not isinstance(base, Series):
+        base = Series(base, index=condition.index, name=condition.name)
     else:
         condition = condition.reindex(base.index)
 
@@ -136,7 +157,7 @@ def where(
     return result.mask(missing)
 
 
-def is_nan(x: pd.Series[Any], /) -> pd.Series:
+def is_nan(x: Series, /) -> Series:
     r"""Detect NaNs, excluding nulls."""
     if is_float_dtype(x.dtype) or is_complex_dtype(x.dtype):
         return (x != x).fillna(value=False).astype(DataType.bool.value)
@@ -145,12 +166,12 @@ def is_nan(x: pd.Series[Any], /) -> pd.Series:
     return zeros_like(x, dtype=DataType.bool.value)
 
 
-def is_null(x: pd.Series[Any], /) -> pd.Series:
+def is_null(x: Series, /) -> Series:
     r"""Detect stored missing values, excluding floating-point NaNs."""
     return x.isna() & ~is_nan(x)
 
 
-def equals(x: pd.Series[Any], y: pd.Series[Any], /, *, equal_nan: bool = False) -> bool:
+def equals(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
     r"""Compare series indexes, dtypes, and values with optional NaN equality.
 
     See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
@@ -166,21 +187,21 @@ def equals(x: pd.Series[Any], y: pd.Series[Any], /, *, equal_nan: bool = False) 
     return bool(equal.fillna(value=False).all())
 
 
-def nanmax(x: pd.Series[Any], /) -> PandasScalar:
+def nanmax(x: Series, /) -> PandasScalar:
     r"""Return the pandas maximum, ignoring NaNs and nulls."""
     return x.max(skipna=True)
 
 
-def nanmin(x: pd.Series[Any], /) -> PandasScalar:
+def nanmin(x: Series, /) -> PandasScalar:
     r"""Return the pandas minimum, ignoring NaNs and nulls."""
     return x.min(skipna=True)
 
 
-def nanmean(x: pd.Series[Any], /) -> PandasScalar:
+def nanmean(x: Series, /) -> PandasScalar:
     r"""Return the pandas mean, ignoring NaNs and nulls."""
     return x.mask(is_nan(x)).mean(skipna=True)
 
 
-def nanstd(x: pd.Series[Any], /, *, correction: int = 0) -> PandasScalar:
+def nanstd(x: Series, /, *, correction: int = 0) -> PandasScalar:
     r"""Return the pandas standard deviation, ignoring NaNs and nulls."""
     return x.mask(is_nan(x)).std(skipna=True, ddof=correction)
