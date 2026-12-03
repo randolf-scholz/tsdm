@@ -70,34 +70,36 @@ def _normalize_values(
 def _bezout(harmonics: Sequence[int], /) -> tuple[int, ...]:
     r"""Express the GCD of integers as an integer linear combination.
 
-    Given integers h₁, …, hₙ, compute integers a₁, …, aₙ such that
+    Given integers $h₁, …, hₙ$, compute coefficients $c₁, …, cₙ$ such that
 
-    $$ ∑ᵢ aᵢ hᵢ = gcd(h₁, …, hₙ) $$
+    $$ ∑ⱼ cⱼ hⱼ = \gcd(h₁, …, hₙ) $$
     """
-    gₖ = 0  # GCD of the processed harmonics.
-    coefs: list[int] = []  # Bézout coefficients representing g.
+    gₖ = 0  # Start at g₀ = 0 before processing any harmonics.
+    coefs: list[int] = []  # Coefficients cⱼ for the current GCD.
 
     for hₖ in harmonics:
-        # Updated GCD, including the current harmonic h.
+        # Save gₖ₋₁ before updating gₖ = gcd(gₖ₋₁, hₖ).
         g_prior = gₖ
         gₖ = gcd(g_prior, hₖ)
 
-        # The existing linear combination already represents the new GCD.
+        # If gₖ = gₖ₋₁, keep the previous coefficients and set cₖ = 0.
         if gₖ == g_prior:
             coefs.append(0)
             continue
 
-        # Find integers u, v satisfying u⋅g + v⋅h = d.
-        mₖ = abs(hₖ) // gₖ  # Modulus of the reduced Bézout equation.
-        uₖ = pow(g_prior // gₖ, -1, mₖ)  # Modular inverse of g/d modulo m.
+        # Divide uₖ⋅gₖ₋₁ + vₖ⋅hₖ = gₖ by gₖ and reduce modulo mₖ = |hₖ|/gₖ.
+        # This gives uₖ⋅(gₖ₋₁/gₖ) ≡ 1 (mod mₖ).
+        mₖ = abs(hₖ) // gₖ
+        uₖ = pow(g_prior // gₖ, -1, mₖ)
 
-        # Choose the centered modular representative to limit coefficient growth.
+        # Choose uₖ ∈ (−mₖ/2, mₖ/2] to limit coefficient growth.
         if 2 * uₖ > mₖ:
             uₖ = uₖ - mₖ
 
-        vₖ = (gₖ - uₖ * g_prior) // hₖ  # Complementary Bézout coefficient.
+        vₖ = (gₖ - uₖ * g_prior) // hₖ
 
-        # Substitute the existing linear combination for g.
+        # Substitute the expansion of gₖ₋₁ by scaling each prior cⱼ by uₖ.
+        # The new coefficient of hₖ is vₖ.
         coefs = [*(uₖ * cⱼ for cⱼ in coefs), vₖ]
 
     return tuple(coefs)
@@ -274,7 +276,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             num: The number of frequencies $n$.
             stop: The last frequency $fₙ₋₁$. Then $γ = (fₙ₋₁/f₀)^{1/(n-1)}$.
                 Mutually exclusive with `ratio`.
-            ratio: The ratio $γ$ between frequencies. Then $fₙ₋₁ = f₀γ^{n-1}$.
+            ratio: The ratio $γ$ between frequencies. Then $fₙ₋₁ = f₀γⁿ⁻¹$.
                 Defaults to $2$ if neither stop nor ratio is provided.
                 This is equivalent to octave spacing.
         """
@@ -404,14 +406,14 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         for k, fₖ in enumerate(self.frequencies, start=1):
             # Compute the fractional phase uₖ using exact arithmetic where possible.
             if self.integer_domain:
-                # For f = p/q, compute r ≡ p⋅x (mod q) exactly with 0 ≤ r < q.
+                # For fₖ = pₖ/qₖ, compute rₖ ≡ pₖ⋅x (mod qₖ) with 0 ≤ rₖ < qₖ.
                 pₖ, qₖ = fₖ.as_integer_ratio()
                 rₖ = _mulmod(x, pₖ, qₖ)
-                # Shift r into (−q/2, q/2] before dividing by q, so the phase
-                # satisfies θ ≡ f⋅x (mod 1) with θ ∈ (−½, ½].
+                # Shift rₖ into (−qₖ/2, qₖ/2] before dividing by qₖ, so the
+                # phase satisfies uₖ ≡ fₖ⋅x (mod 1) with uₖ ∈ (−½, ½].
                 uₖ = (rₖ - (rₖ > qₖ // 2) * qₖ) / qₖ
             else:
-                # sin(2π x) = sin(2π (x mod 1))
+                # Reduce fₖ⋅x to a phase in [0, 1).
                 uₖ = (x * float(fₖ)) % 1.0
 
             # TODO: use sinpi and cospi once available.
@@ -428,7 +430,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         name = self.original_name
         N = len(self.periods)
 
-        # recover uₖ = atan2(yₖ, xₖ)/2π
+        # Recover each phase in cycles as atan2(sinₖ, cosₖ)/(2π).
         phases: list[Series] = []
         for k in range(1, N + 1):
             cos = y[f"{name}_cos_{k}"]
@@ -499,21 +501,21 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         ):
             raise AssertionError("Bézout parameters must be computed.")
 
-        # Recover the fundamental phase u ≡ ∑ᵢ aᵢ θᵢ (mod 1), using ∑ᵢ aᵢ hᵢ = 1.
+        # Recover the fundamental phase u ≡ ∑ₖ aₖ θₖ (mod 1), using ∑ₖ aₖ hₖ = 1.
         u = sum(a * θ for a, θ in zip(coefs, phases, strict=True)) % 1.0
 
-        # Add Δu = ∑ᵢ βᵢ δᵢ with βᵢ = hᵢ/∑ⱼ hⱼ² and δᵢ the shortest
-        # signed residual of θᵢ − hᵢu in [−½, ½]. With correctly unwrapped
-        # residuals, u + Δu gives the local least-squares estimate.
+        # Add Δu = ∑ₖ βₖ δₖ with βₖ = hₖ/∑ⱼ hⱼ² and wrapped residuals δₖ.
+        # With correct unwrapping, u + Δu gives the local least-squares estimate.
         # For independent phase errors of common variance σ², the
-        # refined variance σ² / ∑ᵢ hᵢ² is at most the initial variance σ² ∑ᵢ aᵢ².
-        # By Cauchy–Schwarz, ∑ᵢ aᵢ² ∑ᵢ hᵢ² ≥ (∑ᵢ aᵢ hᵢ)² = 1.
+        # refined variance σ² / ∑ₖ hₖ² is at most the initial variance σ² ∑ₖ aₖ².
+        # By Cauchy–Schwarz, ∑ₖ aₖ² ∑ₖ hₖ² ≥ (∑ₖ aₖ hₖ)² = 1.
         correction = 0.0
         for hₖ, βₖ, θₖ in zip(harmonics, weights, phases, strict=True):
+            # Wrap rₖ ≡ θₖ − hₖu (mod 1) to δₖ = rₖ − round(rₖ) ∈ [−½, ½].
             rₖ = θₖ - (hₖ * u) % 1.0
             correction = correction + float(βₖ) * (rₖ - rₖ.round())
 
-        # Convert the corrected phase to x ∈ [0, T), where T = 1/f∗.
+        # Convert the corrected phase to x̂ ∈ [0, T), where T = 1/f∗.
         return ((u + correction) % 1.0) * float(period)
 
     def _decode_progressive(self, phases: Sequence[Series], /) -> Series:
@@ -533,13 +535,13 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             Reconstruction is greedy and does not guarantee global inversion.
             Refinement may move the estimate outside the initial interval.
         """
-        # Start at x₀ = 1/(2f₁), the center of the longest period.
+        # Start at x̂₀ = 1/(2f₁), the center of the longest period.
         x̂ = 0.5 / float(self.frequencies[0])
         wₖ = 0.0
         f_prior = 0.0
 
         for fₖ, θₖ in zip(map(float, self.frequencies), phases, strict=True):
-            # Wrap θₖ − fₖ xₖ₋₁ into [−½, ½] to get the phase residual rₖ.
+            # Wrap θₖ − fₖ x̂ₖ₋₁ into [−½, ½] to get the phase residual rₖ.
             rₖ = θₖ - (fₖ * x̂) % 1.0
             rₖ = rₖ - rₖ.round()
 
@@ -547,7 +549,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             wₖ = 1.0 + wₖ * float(f_prior / fₖ) ** 2
             f_prior = fₖ
 
-            # Update xₖ = xₖ₋₁ + rₖ/(wₖ fₖ) by incremental least squares.
+            # Update x̂ₖ = x̂ₖ₋₁ + rₖ/(wₖ fₖ) by incremental least squares.
             x̂ = x̂ + rₖ / (wₖ * fₖ)
 
         return x̂
