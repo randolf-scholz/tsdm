@@ -5,6 +5,7 @@ __all__ = [
     "DataType",
     "astype",
     "clip",
+    "concat",
     "equals",
     "full_like",
     "is_null",
@@ -17,7 +18,7 @@ __all__ = [
     "zeros_like",
 ]
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from enum import Enum
 from typing import Literal, cast, overload
 
@@ -105,6 +106,13 @@ def astype(
     if x.type == dtype:
         return x.copy_to(pa.default_cpu_memory_manager())
     return x.cast(dtype)
+
+
+def concat(arrays: Sequence[Array], /, *, axis: int | None = 0) -> Array:
+    r"""Concatenate arrays of the same Arrow type in order."""
+    if axis != 0:
+        raise ValueError(f"PyArrow concat requires axis=0, got {axis!r}.")
+    return pa.concat_arrays(arrays)
 
 
 def full_like(

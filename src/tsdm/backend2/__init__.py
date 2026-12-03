@@ -26,6 +26,10 @@ also produces a missing result.
 Array bounds broadcast by position. The result preserves the input dtype
 and propagates NaNs and, on tabular arrays, nulls.
 
+`concat(arrays, axis=0)` joins arrays along an existing axis. The tabular
+backends require compatible input dtypes and support axis zero. pandas
+preserves input index labels.
+
 The `is_null` kernel identifies
 stored nulls and returns all false for ordinary NumPy arrays and PyTorch
 tensors. For pandas, null detection follows the dtype's representation.

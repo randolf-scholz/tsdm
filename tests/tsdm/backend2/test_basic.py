@@ -201,6 +201,35 @@ class TestNullableFloatTypes:
         assert list(map(bool, xp.is_nan(result))) == [True, False, True]
         assert list(map(bool, xp.is_null(result))) == [False, True, False]
 
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT)
+    def test_concat_preserves_nullable_values(self, case: str) -> None:
+        r"""Preserve dtype, nulls, and NaNs when joining arrays in order."""
+        array = self.NULLABLE_FLOAT[case]
+        xp = array_namespace(array)
+        parts = (array[:1], array[:0], array[1:])
+        result = xp.concat(parts)
+        assert xp.equals(result, array, equal_nan=True)
+
+        for axis in (-1, 1, None):
+            with pytest.raises(ValueError, match="axis=0"):
+                xp.concat(parts, axis=axis)
+
+    CONCAT_SCHEMA_ERRORS = {
+        "polars": pl.exceptions.SchemaError,
+        "pyarrow": pa.ArrowInvalid,
+    }
+
+    @pytest.mark.parametrize("case", CONCAT_SCHEMA_ERRORS)
+    def test_concat_rejects_incompatible_dtypes(self, case: str) -> None:
+        r"""Use the native schema check for incompatible input dtypes."""
+        array = self.NULLABLE_FLOAT[case]
+        xp = array_namespace(array)
+        signed = xp.full_like(array[:1], -1, dtype=xp.int8)
+        unsigned = xp.full_like(array[1:2], 255, dtype=xp.uint8)
+
+        with pytest.raises(self.CONCAT_SCHEMA_ERRORS[case]):
+            xp.concat([signed, unsigned], axis=0)
+
     _NAN_DATA = pa.array([0.0, float("nan")], type=pa.float64())
     NAN_DATA = {
         "pandas": pd.Series(_NAN_DATA, dtype="float64"),

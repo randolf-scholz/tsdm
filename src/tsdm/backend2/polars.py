@@ -5,6 +5,7 @@ __all__ = [
     "DataType",
     "astype",
     "clip",
+    "concat",
     "equals",
     "full_like",
     "is_null",
@@ -17,7 +18,7 @@ __all__ = [
     "zeros_like",
 ]
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from enum import Enum
 from operator import gt, lt
 from typing import Literal, overload
@@ -99,6 +100,13 @@ def astype(
         raise NotImplementedError("Polars astype requires copy=True and device=None.")
 
     return x.cast(dtype)
+
+
+def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:
+    r"""Concatenate series in order, retaining the first series' name."""
+    if axis != 0:
+        raise ValueError(f"Polars concat requires axis=0, got {axis!r}.")
+    return pl.concat(arrays)
 
 
 def nanmean(x: Series, /) -> float | None:

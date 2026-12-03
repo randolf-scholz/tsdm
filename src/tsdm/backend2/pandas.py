@@ -6,6 +6,7 @@ __all__ = [
     "NumpyDataType",
     "astype",
     "clip",
+    "concat",
     "equals",
     "full_like",
     "is_null",
@@ -19,7 +20,7 @@ __all__ = [
 ]
 
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from enum import Enum
 from typing import Literal, overload
 
@@ -128,6 +129,14 @@ def astype(
         raise NotImplementedError("pandas astype requires copy=True and device=None.")
 
     return x.astype(dtype)
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
+def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:
+    r"""Concatenate series in order, preserving their index labels."""
+    if axis != 0:
+        raise ValueError(f"pandas concat requires axis=0, got {axis!r}.")
+    return pd.concat(arrays)
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]

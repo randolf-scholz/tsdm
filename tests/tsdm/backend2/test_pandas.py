@@ -63,6 +63,17 @@ class TestPandasBackend:
             xp.clip(series.iloc[:1], min=lower), lower.rename(series.name)
         )
 
+    def test_concat_preserves_index_labels(self) -> None:
+        r"""Append series without resetting or aligning their indexes."""
+        left = pd.Series([1], index=["b"], name="values", dtype="Int16")
+        right = pd.Series([2, pd.NA], index=["b", "a"], name="values", dtype="Int16")
+        expected = pd.Series(
+            [1, 2, pd.NA], index=["b", "b", "a"], name="values", dtype="Int16"
+        )
+        xp = array_namespace(left)
+
+        pd.testing.assert_series_equal(xp.concat([left, right]), expected)
+
     INCOMPATIBLE_FILLS = {
         "numpy-integer-nan": ("int8", nan),
         "numpy-boolean-null": ("bool", None),

@@ -13,6 +13,7 @@ __all__ = [
 
 
 from builtins import bool as _bool
+from collections.abc import Sequence
 from typing import Any, Protocol
 
 
@@ -125,6 +126,19 @@ class ArrayNamespace[A, R = Any, DataType = Any](Protocol):
 
         References:
             - [Array API `astype`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.astype.html)
+        """
+
+    def concat(self, arrays: Sequence[A], /, *, axis: int | None = 0) -> A:
+        r"""Join a nonempty sequence of arrays along an existing axis.
+
+        Equal input dtypes are preserved. For tabular backends, inputs must be
+        compatible with native concatenation and use `axis=0`.
+
+        Raises:
+            ValueError: If a tabular backend receives an axis other than zero.
+
+        References:
+            - [Array API `concat`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.concat.html)
         """
 
     # unary
