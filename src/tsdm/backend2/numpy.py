@@ -9,9 +9,12 @@ __all__ = [
     "nanmean",
     "nanmin",
     "nanstd",
+    "remove_outliers",
 ]
 
+import builtins
 from collections import Counter
+from operator import ge, gt, le, lt
 from typing import TYPE_CHECKING, Any
 from warnings import warn as _warn
 
@@ -22,9 +25,12 @@ import array_api_compat.numpy as xp
 import numpy as np
 from numpy.typing import NDArray
 
-from .universal import equals
+from .universal import _validate_outlier_bounds, equals
 
 __all__ += xp.__all__
+
+is_nan = np.isnan
+split = np.split
 
 
 def __dir__() -> list[str]:
@@ -33,10 +39,6 @@ def __dir__() -> list[str]:
 
 def __getattr__(name: str, /) -> Any:
     return getattr(xp, name)
-
-
-is_nan = np.isnan
-split = np.split
 
 
 def is_null(x: NDArray, /) -> NDArray[np.bool_]:
@@ -55,6 +57,41 @@ def drop_nan[S: np.generic](x: NDArray[S], /) -> NDArray[S]:
     if x.ndim != 1:
         raise ValueError("drop_nan requires a one-dimensional array.")
     return x[~is_nan(x)] if x.dtype.kind in "fcmM" else x
+
+
+def remove_outliers(
+    x: NDArray,
+    /,
+    *,
+    drop: builtins.bool = True,
+    lower_bound: Any | None,
+    upper_bound: Any | None,
+    lower_inclusive: builtins.bool | None,
+    upper_inclusive: builtins.bool | None,
+) -> NDArray:
+    r"""Filter outliers from a one-dimensional array or replace them with NaN or NaT."""
+    if x.ndim != 1:
+        raise ValueError("remove_outliers requires a one-dimensional array.")
+    if lower_bound is None and upper_bound is None:
+        return x
+    _validate_outlier_bounds(
+        lower_bound=lower_bound,
+        upper_bound=upper_bound,
+        lower_inclusive=lower_inclusive,
+        upper_inclusive=upper_inclusive,
+    )
+
+    outliers = np.zeros_like(x, dtype=np.bool_)
+    for bound, compare in (
+        (lower_bound, lt if lower_inclusive else le),
+        (upper_bound, gt if upper_inclusive else ge),
+    ):
+        if bound is not None:
+            outliers = outliers | compare(x, bound)
+    if drop:
+        return x[~outliers]
+    missing = np.array("NaT", dtype=x.dtype) if x.dtype.kind in "mM" else np.nan
+    return np.where(outliers, missing, x)
 
 
 def nanmax[S: np.number | np.bool_](x: NDArray[S], /) -> NDArray[S]:

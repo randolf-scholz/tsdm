@@ -576,6 +576,53 @@ class TestTemporalTypes:
         assert xp.equals(xp.drop_null(expected), expected[:2])
 
 
+class TestStandardOutlierRemoval:
+    ARRAYS = {
+        "numpy": np.array([0.0, 1.0, 2.0, float("nan")], dtype=np.float32),
+        "torch": torch.tensor([0.0, 1.0, 2.0, float("nan")], dtype=torch.float32),
+    }
+
+    @pytest.mark.parametrize("case", ARRAYS)
+    def test_remove_outliers(self, case: str) -> None:
+        array = self.ARRAYS[case]
+        xp = array_namespace(array)
+        remove = partial(
+            xp.remove_outliers,
+            lower_bound=0,
+            upper_bound=2,
+            lower_inclusive=False,
+            upper_inclusive=False,
+        )
+        expected = xp.concat([array[1:2], array[3:]])
+        assert xp.equals(remove(array), expected, equal_nan=True)
+        masked = remove(array, drop=False)
+        expected = xp.concat(
+            [
+                xp.full_like(array[:1], float("nan")),
+                array[1:2],
+                xp.full_like(array[2:], float("nan")),
+            ]
+        )
+        assert masked.dtype == array.dtype
+        assert xp.equals(masked, expected, equal_nan=True)
+
+    @pytest.mark.parametrize("case", ARRAYS)
+    def test_remove_outliers_requires_one_dimension(self, case: str) -> None:
+        array = self.ARRAYS[case]
+        xp = array_namespace(array)
+        for invalid in (array.reshape(2, 2), array[:1].reshape(())):
+            for drop in (True, False):
+                with pytest.raises(ValueError, match="one-dimensional"):
+                    xp.remove_outliers(
+                        invalid,
+                        drop=drop,
+                        lower_bound=0,
+                        upper_bound=None,
+                        lower_inclusive=True,
+                        upper_inclusive=None,
+                    )
+
+
 class TestOrderedOutlierBounds:
     FACTORIES = {
         "pandas": lambda data: pd.Series(data, dtype=pd.ArrowDtype(data.type)),
