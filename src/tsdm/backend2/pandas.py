@@ -106,21 +106,20 @@ def where(
     results. NumPy-backed integer and boolean results use nullable pandas dtypes
     when the aligned condition contains missing values.
     """
-    if isinstance(x, pd.Series):
-        values, other, replace_when = x, y, False
-    elif isinstance(y, pd.Series):
-        values, other, replace_when = y, x, True
+    replace_when = not isinstance(x, pd.Series) and isinstance(y, pd.Series)
+    base, other = (y, x) if replace_when else (x, y)
+    if not isinstance(base, pd.Series):
+        base = pd.Series(base, index=condition.index, name=condition.name)
     else:
-        values = pd.Series(x, index=condition.index, name=condition.name)
-        other, replace_when = y, False
+        condition = condition.reindex(base.index)
 
-    condition = condition.reindex(values.index)
-    replace = condition.eq(replace_when).fillna(value=False)
-    result = values.mask(replace, other)
     missing = condition.isna()
-    if not missing.any():
-        return result
-    if isinstance(result.dtype, np.dtype) and result.dtype.kind in "biu":
+    result = base.mask(condition.eq(replace_when).fillna(value=False), other)
+    if (
+        isinstance(result.dtype, np.dtype)
+        and result.dtype.kind in "biu"
+        and missing.any()
+    ):
         result = result.convert_dtypes()
     return result.mask(missing)
 

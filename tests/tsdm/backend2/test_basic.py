@@ -233,6 +233,25 @@ class TestWhereOperator:
         assert xp.equals(xp.where(condition, 0.0, y), make_data([0.0, 5.0, None]))
         assert xp.equals(xp.where(condition, x, 0.0), make_data([1.0, 0.0, None]))
 
+    @pytest.mark.parametrize("case", WHERE_ARRAY_FACTORIES)
+    def test_scalar_branches(self, case: str) -> None:
+        r"""Broadcast both scalar branches to the condition and propagate its null."""
+        make_condition, make_data = self.WHERE_ARRAY_FACTORIES[case]
+        condition = make_condition([True, False, None])
+        if isinstance(condition, pd.Series):
+            condition = condition.set_axis(["a", "b", "c"]).rename("condition")
+
+        xp = array_namespace(condition)
+        result = xp.where(condition, 1.0, 2.0)
+
+        if isinstance(condition, pd.Series):
+            expected = pd.Series(
+                [1.0, 2.0, np.nan], index=condition.index, name=condition.name
+            )
+            pd.testing.assert_series_equal(result, expected)
+        else:
+            assert xp.equals(result, make_data([1.0, 2.0, None]))
+
     def test_pandas_aligns_to_series_branch(self) -> None:
         r"""Propagate missing conditions after alignment and retain branch metadata."""
         condition = pd.Series(
