@@ -7,6 +7,7 @@ __all__ = [
     "LikeCreationProto",
     "ReductionProto",
     "ArrayNamespace",
+    "TabularArrayNamespace",
     "FullArrayNamespace",
 ]
 
@@ -134,6 +135,31 @@ class ArrayNamespace[A, R = Any, DataType = Any](Protocol):
     @property
     def nanmin(self) -> ReductionProto[A, R]: ...
     def nanstd(self, x: A, /, *, correction: int = 0) -> R: ...
+
+
+class TabularArrayNamespace[A, R = Any, DataType = Any](
+    ArrayNamespace[A, R, DataType], Protocol
+):
+    r"""Computational API for pandas and Polars series and PyArrow arrays."""
+
+    @property
+    def duration_ms(self) -> DataType: ...
+    @property
+    def duration_us(self) -> DataType: ...
+    @property
+    def duration_ns(self) -> DataType: ...
+    @property
+    def timestamp_ms(self) -> DataType: ...
+    @property
+    def timestamp_us(self) -> DataType: ...
+    @property
+    def timestamp_ns(self) -> DataType: ...
+    @property
+    def timestamp_ms_utc(self) -> DataType: ...
+    @property
+    def timestamp_us_utc(self) -> DataType: ...
+    @property
+    def timestamp_ns_utc(self) -> DataType: ...
 
 
 # TODO: Use https://github.com/data-apis/array-api-typing once released

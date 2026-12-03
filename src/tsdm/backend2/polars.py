@@ -24,7 +24,7 @@ type PolarsDtype = pl.DataType | type[pl.DataType]
 
 
 class DataType(Enum):
-    r"""Numeric dtypes available in Polars series."""
+    r"""Nullable numeric and temporal dtypes available in Polars series."""
 
     bool = pl.Boolean
     int8 = pl.Int8
@@ -41,6 +41,15 @@ class DataType(Enum):
     float32 = pl.Float32
     float64 = pl.Float64
     decimal = pl.Decimal()
+    duration_ms = pl.Duration("ms")
+    duration_us = pl.Duration("us")
+    duration_ns = pl.Duration("ns")
+    timestamp_ms = pl.Datetime("ms")
+    timestamp_us = pl.Datetime("us")
+    timestamp_ns = pl.Datetime("ns")
+    timestamp_ms_utc = pl.Datetime("ms", time_zone="UTC")
+    timestamp_us_utc = pl.Datetime("us", time_zone="UTC")
+    timestamp_ns_utc = pl.Datetime("ns", time_zone="UTC")
 
 
 if not TYPE_CHECKING:

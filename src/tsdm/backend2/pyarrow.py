@@ -24,7 +24,7 @@ import pyarrow.compute as pc
 
 
 class DataType(Enum):
-    r"""Numeric dtypes available in PyArrow arrays."""
+    r"""Nullable numeric and temporal dtypes available in PyArrow arrays."""
 
     bool = pa.bool_()
     int8 = pa.int8()
@@ -38,6 +38,15 @@ class DataType(Enum):
     float16 = pa.float16()
     float32 = pa.float32()
     float64 = pa.float64()
+    duration_ms = pa.duration("ms")
+    duration_us = pa.duration("us")
+    duration_ns = pa.duration("ns")
+    timestamp_ms = pa.timestamp("ms")
+    timestamp_us = pa.timestamp("us")
+    timestamp_ns = pa.timestamp("ns")
+    timestamp_ms_utc = pa.timestamp("ms", tz="UTC")
+    timestamp_us_utc = pa.timestamp("us", tz="UTC")
+    timestamp_ns_utc = pa.timestamp("ns", tz="UTC")
 
 
 if not TYPE_CHECKING:

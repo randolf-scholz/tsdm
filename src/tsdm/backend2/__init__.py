@@ -7,9 +7,12 @@ lazily and keeps values in their native representation.
 The common interface includes `full_like`, `zeros_like`, and `ones_like`.
 They accept dtype attributes such as `xp.int16` and `xp.bool` and preserve
 the input dtype by default. The pandas, Polars, and PyArrow namespaces
-expose their supported numeric dtypes through `DataType`, including native
-extensions to the Array API dtype list. Fixed-point decimal members use the
-backend's maximum precision for that type and a scale of zero.
+expose nullable numeric and temporal dtypes through `DataType`. The pandas
+dtype attributes prefer Arrow and use nullable pandas equivalents when
+available as a fallback. Durations and timestamps support milliseconds
+(`_ms`), microseconds (`_us`), and nanoseconds (`_ns`). Timestamps ending
+in `_utc` use UTC. Other timestamps are timezone-naive. Fixed-point decimal
+members use the backend's maximum precision for that type and a scale of zero.
 
 The `where(condition, x, y)` kernel selects values from `x` at true
 positions and from `y` at false positions. A null condition produces a

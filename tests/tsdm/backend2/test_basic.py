@@ -99,14 +99,46 @@ class TestKernelAvailability:
         assert dtype == xp.int16
         assert list(map(int, result)) == [7] * len(array)
 
-    _NULLABLE = pa.array([*_DATA, None], type=pa.float64())
+
+class TestPandasBackend:
+    PANDAS_DTYPES = {
+        "bool": pd.ArrowDtype(pa.bool_()),
+        "int16": pd.ArrowDtype(pa.int16()),
+        "uint64": pd.ArrowDtype(pa.uint64()),
+        "float32": pd.ArrowDtype(pa.float32()),
+        "float64": pd.ArrowDtype(pa.float64()),
+        "float16": pd.ArrowDtype(pa.float16()),
+    }
+
+    @pytest.mark.parametrize("name", PANDAS_DTYPES)
+    def test_pandas_default_dtype(self, name: str) -> None:
+        r"""Use the default storage for each kind of pandas numeric dtype."""
+        series = pd.Series([1, 2, 3])
+        xp = array_namespace(series)
+        actual = xp.zeros_like(series, dtype=getattr(xp, name))
+        assert actual.dtype == self.PANDAS_DTYPES[name]
+        nulls = xp.full_like(actual, None)
+        assert nulls.dtype == actual.dtype
+        assert list(map(bool, xp.is_null(nulls))) == [True, True, True]
+
+    @pytest.mark.parametrize("dtype", ["float64[pyarrow]", "Float64"])
+    def test_pandas_full_like_nan(self, dtype: str) -> None:
+        r"""Preserve an explicit NaN fill in nullable floating-point series."""
+        series = pd.Series([1.0, 2.0], dtype=dtype)
+        xp = array_namespace(series)
+        result = xp.full_like(series, nan)
+        assert result.dtype == series.dtype
+        assert xp.is_nan(result).to_list() == [True, True]
+        assert xp.is_null(result).to_list() == [False, False]
+
+
+class TestNullableFloatTypes:
+    _DATA = pa.array([0.0, 2.0, 8.0, float("nan"), -6.0, None], type=pa.float64())
     REDUCTION_ARRAYS = {
-        **ARRAYS,
-        "pandas-arrow": pd.Series(_NULLABLE, dtype="double[pyarrow]"),
-        "pandas-numpy": pd.Series(_NULLABLE, dtype="Float64"),
-        "polars": pl.Series(_NULLABLE),
-        "pyarrow": pa.array(_NULLABLE),
-        # "pyarrow-float16": pa.array([*_DATA, None], type=pa.float16()),
+        "pandas-arrow": pd.Series(_DATA, dtype="double[pyarrow]"),
+        "pandas-numpy": pd.Series(_DATA, dtype="Float64"),
+        "polars": pl.Series(_DATA),
+        "pyarrow": pa.array(_DATA),
     }
 
     @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
@@ -128,7 +160,7 @@ class TestKernelAvailability:
 
     _NULL_DATA = pa.array([0.0, None, float("nan")], type=pa.float64())
     NULLABLE_FLOAT = {
-        "pandas-numpy": pd.Series(_NULL_DATA, dtype=np.float64),
+        "pandas-numpy": pd.Series(_NULL_DATA, dtype="Float64"),
         "pandas-arrow": pd.Series(_NULL_DATA, dtype="float64[pyarrow]"),
         "polars": pl.Series(_NULL_DATA, dtype=pl.Float64),
         "pyarrow": pa.array(_NULL_DATA, type=pa.float64()),
@@ -139,36 +171,26 @@ class TestKernelAvailability:
         r"""Nulls and NaNs have separate equality rules."""
         array = self.NULLABLE_FLOAT[case]
         xp = array_namespace(array)
-        match case:
-            case "pandas-numpy":
-                expected_nan = [False, True, True]
-                expected_null = [False, False, False]
-            case _:
-                expected_nan = [False, False, True]
-                expected_null = [False, True, False]
+        assert list(map(bool, xp.is_null(array))) == [False, True, False]
+        assert list(map(bool, xp.is_nan(array))) == [False, False, True]
 
-        assert list(map(bool, xp.is_null(array))) == expected_null
-        assert list(map(bool, xp.is_nan(array))) == expected_nan
-
+    _NAN_DATA = pa.array([0.0, float("nan")], type=pa.float64())
     NAN_DATA = {
-        "pandas": pd.Series([0.0, nan], dtype="float64"),
-        "pandas-numpy": pd.Series([0.0, nan], dtype="Float64"),
-        "pandas-arrow": pd.Series([0.0, nan], dtype="float64[pyarrow]"),
-        "polars": pl.Series([0.0, nan], dtype=pl.Float64),
-        "pyarrow": pa.array([0.0, nan], type=pa.float64()),
-        "torch": torch.tensor([0.0, nan], dtype=torch.float64),
-        "numpy": np.array([0.0, nan], dtype=np.float64),
+        "pandas": pd.Series(_NAN_DATA, dtype="float64"),
+        "pandas-numpy": pd.Series(_NAN_DATA, dtype="Float64"),
+        "pandas-arrow": pd.Series(_NAN_DATA, dtype="float64[pyarrow]"),
+        "polars": pl.Series(_NAN_DATA, dtype=pl.Float64),
+        "pyarrow": pa.array(_NAN_DATA, type=pa.float64()),
+        "torch": torch.tensor(_NAN_DATA, dtype=torch.float64),
+        "numpy": np.array(_NAN_DATA, dtype=np.float64),
     }
 
     @pytest.mark.parametrize("case", NAN_DATA)
     def test_floating_nan(self, case: str) -> None:
         array = self.NAN_DATA[case]
         xp = array_namespace(array)
-        expected_nan = [False, True]
-        expected_null = [False, False]
-
-        assert list(map(bool, xp.is_null(array))) == expected_null
-        assert list(map(bool, xp.is_nan(array))) == expected_nan
+        assert list(map(bool, xp.is_null(array))) == [False, False]
+        assert list(map(bool, xp.is_nan(array))) == [False, True]
 
 
 class TestStaticTyping:

@@ -18,7 +18,7 @@ __all__ = [
 import sys
 from functools import lru_cache
 from types import ModuleType
-from typing import Any, TypeIs, cast
+from typing import Any, TypeIs, cast, overload
 
 from array_api_compat import is_numpy_array, is_torch_array
 lazy import numpy as np
@@ -27,7 +27,7 @@ lazy import polars as pl
 lazy import pyarrow as pa
 lazy import torch
 
-from .protocols import ArrayNamespace, FullArrayNamespace
+from .protocols import ArrayNamespace, FullArrayNamespace, TabularArrayNamespace
 lazy from . import (
     numpy as np_backend,
     pandas as pd_backend,
@@ -37,7 +37,8 @@ lazy from . import (
 )
 
 type StandardArray = np.ndarray[Any, Any] | torch.Tensor
-type Array = StandardArray | pd.Series[Any] | pl.Series | pa.Array
+type TabularArray = pd.Series[Any] | pl.Series | pa.Array
+type Array = StandardArray | TabularArray
 
 
 @lru_cache(maxsize=100)
@@ -81,6 +82,10 @@ def _get_backend(x: object, /, *, full: bool = False) -> ModuleType:
     raise TypeError(f"Unsupported array type: {type(x)}")
 
 
+@overload
+def array_namespace[A: TabularArray](x: A, /) -> TabularArrayNamespace[A]: ...
+@overload
+def array_namespace[A: Array](x: A, /) -> ArrayNamespace[A]: ...
 def array_namespace[A: Array](x: A, /) -> ArrayNamespace[A]:
     r"""Return the common numerical namespace for one array.
 
