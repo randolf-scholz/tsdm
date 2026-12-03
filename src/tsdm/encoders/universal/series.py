@@ -18,7 +18,7 @@ type FloatArray = Any
 
 
 @pretty_repr
-@dataclass(slots=True, frozen=True)
+@dataclass(slots=True)
 class LinearScaler[T: FloatArray](StaticEncoder[T, T]):
     r"""Maps the data linearly $x ↦ σ⋅x + μ$.
 

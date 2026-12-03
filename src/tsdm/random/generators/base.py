@@ -117,7 +117,7 @@ class FrozenIVPSolver[T](Protocol):
 
 
 @pretty_repr
-@dataclass(slots=True, frozen=True)
+@dataclass(slots=True)
 class ScipyIVPSolver(FrozenIVPSolver[NDArray]):
     r"""Wrap `scipy.integrate.solve_ivp` with a fixed system and solver options."""
 

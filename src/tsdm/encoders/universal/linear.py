@@ -129,7 +129,7 @@ def _reduce_param(param: Any, selection: Any) -> Any:
 
 
 @pretty_repr
-@dataclass(slots=True, frozen=True)
+@dataclass(slots=True)
 class LinearScaler[Arr: FloatArray](StaticEncoder[Arr, Arr]):
     r"""Map data linearly as $x ↦ σ⋅x + μ$.
 

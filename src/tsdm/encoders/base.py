@@ -894,7 +894,7 @@ class EncoderDict[
 
 
 @pretty_repr
-@dataclass(slots=True, frozen=True)
+@dataclass(slots=True)
 class WrappedEncoder[X, Y](FittableEncoder[X, Y]):
     r"""Wraps an `Encoder` to a `BaseEncoder`."""
 
@@ -1157,7 +1157,7 @@ r"""Canonical tuple decoder."""
 ########################################################################################
 
 
-@dataclass(slots=True, frozen=True)
+@dataclass(slots=True)
 class InverseEncoder[X, Y](FittableEncoder[Y, X]):
     r"""Applies an encoder in reverse.
 
@@ -1267,7 +1267,7 @@ def diagonal[T](num: int, /, reduction: Reduction[tuple[T, ...], T] = random.cho
 
 
 @pretty_repr
-@dataclass(slots=True, frozen=True)
+@dataclass(slots=True)
 class Choice(StaticEncoder[tuple[Any, ...], Any]):
     r"""Encoder that randomly selects one of the input values.
 
