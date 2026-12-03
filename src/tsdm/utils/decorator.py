@@ -178,7 +178,7 @@ def decorator[**P](deco: Polymorphism[P], /) -> ParametrizedPolymorphism[P]:
                 pass
 
     @wraps(deco)
-    def _deco(obj=_MISSING, /, *args, **kwargs):
+    def _deco(obj=_MISSING, /, *args: P.args, **kwargs: P.kwargs):
         if obj is _MISSING:
             logger.debug(
                 "@decorator used in BRACKET mode.\n"
@@ -191,7 +191,7 @@ def decorator[**P](deco: Polymorphism[P], /) -> ParametrizedPolymorphism[P]:
         logger.debug("@decorator used in FUNCTIONAL/BARE mode.")
         return deco(obj, *args, **kwargs)
 
-    return _deco  # pyright: ignore[reportReturnType]
+    return _deco  # type: ignore
 
 
 def _rpartial[**P, R](  # +R
