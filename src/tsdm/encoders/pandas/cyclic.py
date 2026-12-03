@@ -117,7 +117,7 @@ def _check_integer(
 
 
 @pretty_repr
-@dataclass(init=False)
+@dataclass(slots=True, init=False)
 class CyclicEncoder(FittableEncoder[Series, DataFrame]):
     r"""Encode a numeric Series with cosine and sine features at ordinary frequencies.
 
@@ -333,6 +333,14 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
                 self.frequencies = _normalize_values(_1 / t for t in self.periods)
             case _:
                 raise ValueError("specify exactly one of frequencies and periods.")
+
+        # initialize fields
+        self.original_dtype = None
+        self.original_name = None
+        self.fundamental_frequency = None
+        self.harmonics = None
+        self.ls_coefficients = None
+        self.bezout_coefficients = None
 
         if exact := self.rational_frequencies:
             p = gcd(*(f.numerator for f in exact))
