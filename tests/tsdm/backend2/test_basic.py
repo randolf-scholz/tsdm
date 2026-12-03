@@ -16,6 +16,12 @@ ARRAYS = {
     "torch": torch.tensor(_DATA),
     "polars": pl.Series(_DATA),
 }
+EXPECTED = {
+    "numpy": np.array(_EXPECTED),
+    "pandas": pd.Series(_EXPECTED),
+    "torch": torch.tensor(_EXPECTED),
+    "polars": pl.Series(_EXPECTED),
+}
 
 
 def normalize(x, /):
@@ -35,5 +41,6 @@ def test_normalize(case: str) -> None:
     3. operator forwarding works.
     """
     array = ARRAYS[case]
+    expected = EXPECTED[case]
     result = normalize(array)
-    # compare array to expected
+    # TODO: compare array to expected
