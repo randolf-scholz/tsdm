@@ -1,6 +1,7 @@
 import subprocess
 import sys
 from functools import partial
+from itertools import accumulate
 from typing import assert_type
 
 import numpy as np
@@ -114,6 +115,30 @@ class TestKernelAvailability:
         assert xp.equals(result, xp.full_like(array[1:], 1))
         assert xp.equals(xp.clip(array[:0], max=upper), array[:0])
 
+    @pytest.mark.parametrize("case", ARRAYS)
+    def test_split_after_concat(self, case: str) -> None:
+        r"""Recover all original pieces, including empty ones, after concatenation."""
+        array = self.ARRAYS[case]
+        xp = array_namespace(array)
+        parts = [array[:0], array[:2], array[2:2], array[2:4], array[4:]]
+        indices = list(accumulate(len(part) for part in parts))[:-1]
+
+        result = xp.split(xp.concat(parts), indices)
+        for actual, expected in zip(result, parts, strict=True):
+            assert xp.equals(actual, expected, equal_nan=True)
+
+    @pytest.mark.parametrize("case", ARRAYS)
+    def test_concat_after_split(self, case: str) -> None:
+        r"""Recover the input from splits at endpoints, repeats, and negative positions."""
+        array = self.ARRAYS[case]
+        xp = array_namespace(array)
+        native_indices = xp.astype(array[:2], xp.int64)
+
+        for indices in ([], [0, 2, 2, len(array)], [-4, -1], native_indices):
+            parts = xp.split(array, indices, axis=0)
+            assert len(parts) == len(indices) + 1
+            assert xp.equals(xp.concat(parts), array, equal_nan=True)
+
 
 def _numpy_nullable_float(data: pa.Array, /) -> pd.Series:
     r"""Preserve the Arrow null mask and any unmasked NaNs."""
@@ -213,6 +238,15 @@ class TestNullableFloatTypes:
         for axis in (-1, 1, None):
             with pytest.raises(ValueError, match="axis=0"):
                 xp.concat(parts, axis=axis)
+
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT)
+    def test_split_rejects_other_axes(self, case: str) -> None:
+        array = self.NULLABLE_FLOAT[case]
+        xp = array_namespace(array)
+
+        for axis in (-1, 1, None):
+            with pytest.raises(ValueError, match="axis=0"):
+                xp.split(array, [1], axis=axis)
 
     CONCAT_SCHEMA_ERRORS = {
         "polars": pl.exceptions.SchemaError,

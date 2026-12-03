@@ -14,12 +14,14 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "split",
     "where",
     "zeros_like",
 ]
 
 from collections.abc import Callable, Sequence
 from enum import Enum
+from itertools import chain, pairwise
 from typing import Literal, cast, overload
 
 import pyarrow as pa
@@ -113,6 +115,18 @@ def concat(arrays: Sequence[Array], /, *, axis: int | None = 0) -> Array:
     if axis != 0:
         raise ValueError(f"PyArrow concat requires axis=0, got {axis!r}.")
     return pa.concat_arrays(arrays)
+
+
+def split(
+    x: Array, indices: Array | list[int], /, *, axis: int | None = 0
+) -> list[Array]:
+    r"""Split an array at the given positions."""
+    if axis != 0:
+        raise ValueError(f"PyArrow split requires axis=0, got {axis!r}.")
+    if isinstance(indices, Array):
+        indices = indices.to_pylist()
+    points = chain((0,), indices, (len(x),))
+    return [x[start:stop] for start, stop in pairwise(points)]
 
 
 def full_like(

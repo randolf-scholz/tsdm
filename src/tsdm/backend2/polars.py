@@ -14,12 +14,14 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "split",
     "where",
     "zeros_like",
 ]
 
 from collections.abc import Callable, Sequence
 from enum import Enum
+from itertools import chain, pairwise
 from operator import gt, lt
 from typing import Literal, overload
 
@@ -107,6 +109,16 @@ def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:
     if axis != 0:
         raise ValueError(f"Polars concat requires axis=0, got {axis!r}.")
     return pl.concat(arrays)
+
+
+def split(
+    x: Series, indices: Series | list[int], /, *, axis: int | None = 0
+) -> list[Series]:
+    r"""Split a series by position, retaining its name."""
+    if axis != 0:
+        raise ValueError(f"Polars split requires axis=0, got {axis!r}.")
+    points = chain((0,), indices, (len(x),))
+    return [x[start:stop] for start, stop in pairwise(points)]
 
 
 def nanmean(x: Series, /) -> float | None:

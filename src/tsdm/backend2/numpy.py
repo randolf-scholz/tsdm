@@ -27,6 +27,7 @@ def __getattr__(name: str, /) -> Any:
 
 
 is_nan = np.isnan
+split = np.split
 
 
 def is_null(x: NDArray, /) -> NDArray[np.bool_]:

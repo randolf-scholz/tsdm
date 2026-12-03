@@ -15,6 +15,7 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "split",
     "where",
     "zeros_like",
 ]
@@ -22,6 +23,7 @@ __all__ = [
 
 from collections.abc import Callable, Sequence
 from enum import Enum
+from itertools import chain, pairwise
 from typing import Literal, overload
 
 import numpy as np
@@ -137,6 +139,16 @@ def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:
     if axis != 0:
         raise ValueError(f"pandas concat requires axis=0, got {axis!r}.")
     return pd.concat(arrays)
+
+
+def split(
+    x: Series, indices: Series | list[int], /, *, axis: int | None = 0
+) -> list[Series]:
+    r"""Split a series by position, preserving its index labels."""
+    if axis != 0:
+        raise ValueError(f"pandas split requires axis=0, got {axis!r}.")
+    points = chain((0,), indices, (len(x),))
+    return [x.iloc[start:stop] for start, stop in pairwise(points)]
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]

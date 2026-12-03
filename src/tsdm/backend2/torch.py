@@ -28,6 +28,7 @@ def __getattr__(name: str, /) -> Any:
 
 
 is_nan = torch.isnan
+split = torch.tensor_split
 
 
 def is_null(x: Tensor, /) -> Tensor:

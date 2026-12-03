@@ -141,6 +141,24 @@ class ArrayNamespace[A, R = Any, DataType = Any](Protocol):
             - [Array API `concat`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.concat.html)
         """
 
+    def split(
+        self, x: A, indices: A | list[int], /, *, axis: int | None = 0
+    ) -> Sequence[A]:
+        r"""Split an array at the given positions along an existing axis.
+
+        Supply the positions as a list of integers or a one-dimensional integer
+        array accepted by the backend. Positions in nondecreasing order after
+        slice normalization partition the array. Repeated positions give empty
+        pieces. The tabular backends support only `axis=0`.
+
+        Raises:
+            ValueError: If a tabular backend receives an axis other than zero.
+
+        References:
+            - [NumPy `split`](https://numpy.org/doc/stable/reference/generated/numpy.split.html)
+            - [PyTorch `tensor_split`](https://docs.pytorch.org/docs/2.15/generated/torch.tensor_split.html)
+        """
+
     # unary
     @property
     def abs(self) -> SelfMap[A]: ...
