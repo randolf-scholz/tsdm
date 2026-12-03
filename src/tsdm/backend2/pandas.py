@@ -31,12 +31,7 @@ from typing import Literal, overload
 import numpy as np
 import pandas as pd
 from pandas import Series
-from pandas.api.types import (
-    is_complex_dtype,
-    is_float_dtype,
-    is_object_dtype,
-    pandas_dtype,
-)
+from pandas.api.types import is_object_dtype, pandas_dtype
 from pandas.api.typing import NAType
 from pandas.api.typing.aliases import Dtype, DtypeObj, Scalar
 
@@ -265,8 +260,8 @@ def where(
 
 
 def is_nan(x: Series, /) -> Series:
-    r"""Detect NaNs, excluding nulls."""
-    if is_float_dtype(x.dtype) or is_complex_dtype(x.dtype):
+    r"""Detect floating-point NaNs and temporal NaTs, excluding stored nulls."""
+    if x.dtype.kind in "fcmM":  # float, complex, duration, timestamp
         return (x != x).fillna(value=False).astype(DataType.bool.value)
     if is_object_dtype(x.dtype):
         raise NotImplementedError
@@ -274,7 +269,7 @@ def is_nan(x: Series, /) -> Series:
 
 
 def is_null(x: Series, /) -> Series:
-    r"""Detect stored missing values, excluding floating-point NaNs."""
+    r"""Detect stored nulls while excluding NaNs and NaTs."""
     return x.isna() & ~is_nan(x)
 
 

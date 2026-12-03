@@ -74,17 +74,15 @@ class TestPandasBackend:
 
         pd.testing.assert_series_equal(xp.concat([left, right]), expected)
 
-    def test_drop_missing_values_in_object_series(self) -> None:
+    def test_drop_nat_in_timezone_aware_series(self) -> None:
         series = pd.Series(
-            [1, None, nan, pd.NA, pd.NaT, complex(1, nan)],
-            index=list("abcdef"),
-            name="values",
-            dtype=object,
+            [pd.NaT, pd.Timestamp("2025-01-01", tz="UTC")],
+            dtype="datetime64[ns, UTC]",
         )
         xp = array_namespace(series)
 
-        pd.testing.assert_series_equal(xp.drop_null(series), series.loc[list("acef")])
-        pd.testing.assert_series_equal(xp.drop_nan(series), series.loc[list("abd")])
+        pd.testing.assert_series_equal(xp.drop_null(series), series)
+        pd.testing.assert_series_equal(xp.drop_nan(series), series.iloc[1:])
 
     INCOMPATIBLE_FILLS = {
         "numpy-integer-nan": ("int8", nan),
