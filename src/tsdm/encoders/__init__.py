@@ -124,7 +124,8 @@ __all__ += box_cox.__all__
 __all__ += positional.__all__
 __all__ += universal.__all__
 
-ENCODERS: dict[str, type[base.BaseEncoder]] = {
+# overrides imported universal.ENCODERS
+ENCODERS: dict[str, type[base.BaseEncoder]] = {  # pyrefly: ignore[bad-assignment]
     # base
     "Choice"                    : base.Choice,
     "DeepcopyEncoder"           : base.DeepcopyEncoder,
