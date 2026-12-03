@@ -20,45 +20,57 @@ from typing import TYPE_CHECKING, Any
 
 import numpy as np
 import pandas as pd
-from pandas.api.types import is_complex_dtype, is_float_dtype, is_object_dtype
+from pandas.api.types import (
+    is_complex_dtype,
+    is_float_dtype,
+    is_object_dtype,
+    pandas_dtype,
+)
 from pandas.api.typing import NAType
-from pandas.api.typing.aliases import Dtype, Scalar
+from pandas.api.typing.aliases import Dtype, DtypeObj, Scalar
 
 type PandasScalar = Scalar | NAType
 
 
-class DataType(Enum):
-    r"""NumPy-backed numeric dtypes available in pandas series."""
+def _nullable_dtype(arrow_name: str, numpy_name: str, /) -> DtypeObj:
+    r"""Resolve an Arrow dtype with a nullable NumPy-backed fallback."""
+    try:
+        return pd.ArrowDtype.construct_from_string(f"{arrow_name}[pyarrow]")
+    except ImportError:
+        return pandas_dtype(numpy_name)
 
-    bool = np.dtype("bool")
-    int8 = np.dtype("int8")
-    int16 = np.dtype("int16")
-    int32 = np.dtype("int32")
-    int64 = np.dtype("int64")
-    uint8 = np.dtype("uint8")
-    uint16 = np.dtype("uint16")
-    uint32 = np.dtype("uint32")
-    uint64 = np.dtype("uint64")
-    float16 = np.dtype("float16")
-    float32 = np.dtype("float32")
-    float64 = np.dtype("float64")
-    if hasattr(np, "float96"):
-        float96 = np.dtype(np.float96)
-    if hasattr(np, "float128"):
-        float128 = np.dtype(np.float128)
-    complex64 = np.dtype("complex64")
-    complex128 = np.dtype("complex128")
-    if hasattr(np, "complex192"):
-        complex192 = np.dtype(np.complex192)
-    if hasattr(np, "complex256"):
-        complex256 = np.dtype(np.complex256)
+
+class DataType(Enum):
+    r"""Nullable numeric and temporal dtypes, with Arrow preferred."""
+
+    bool = _nullable_dtype("bool", "boolean")
+    int8 = _nullable_dtype("int8", "Int8")
+    int16 = _nullable_dtype("int16", "Int16")
+    int32 = _nullable_dtype("int32", "Int32")
+    int64 = _nullable_dtype("int64", "Int64")
+    uint8 = _nullable_dtype("uint8", "UInt8")
+    uint16 = _nullable_dtype("uint16", "UInt16")
+    uint32 = _nullable_dtype("uint32", "UInt32")
+    uint64 = _nullable_dtype("uint64", "UInt64")
+    float32 = _nullable_dtype("float32", "Float32")
+    float64 = _nullable_dtype("float64", "Float64")
+
+    duration_ms = _nullable_dtype("duration[ms]", "timedelta64[ms]")
+    duration_us = _nullable_dtype("duration[us]", "timedelta64[us]")
+    duration_ns = _nullable_dtype("duration[ns]", "timedelta64[ns]")
+    timestamp_ms = _nullable_dtype("timestamp[ms]", "datetime64[ms]")
+    timestamp_us = _nullable_dtype("timestamp[us]", "datetime64[us]")
+    timestamp_ns = _nullable_dtype("timestamp[ns]", "datetime64[ns]")
+    timestamp_ms_utc = _nullable_dtype("timestamp[ms, tz=UTC]", "datetime64[ms, UTC]")
+    timestamp_us_utc = _nullable_dtype("timestamp[us, tz=UTC]", "datetime64[us, UTC]")
+    timestamp_ns_utc = _nullable_dtype("timestamp[ns, tz=UTC]", "datetime64[ns, UTC]")
 
 
 if not TYPE_CHECKING:
     __all__ += list(DataType.__members__)
 
 
-def __getattr__(name: str, /) -> np.dtype:
+def __getattr__(name: str, /) -> DtypeObj:
     try:
         return DataType[name].value
     except KeyError:
@@ -127,7 +139,7 @@ def where(
 def is_nan(x: pd.Series[Any], /) -> pd.Series:
     r"""Detect NaNs, excluding nulls."""
     if is_float_dtype(x.dtype) or is_complex_dtype(x.dtype):
-        return (x != x).fillna(False)  # ruff: ignore[FBT003]
+        return (x != x).fillna(value=False).astype(DataType.bool.value)
     if is_object_dtype(x.dtype):
         raise NotImplementedError
     return zeros_like(x, dtype=DataType.bool.value)
