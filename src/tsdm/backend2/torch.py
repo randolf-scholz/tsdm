@@ -12,25 +12,19 @@ if TYPE_CHECKING:
 
 import array_api_compat.torch as xp
 import torch
-from torch import Tensor, get_default_dtype
+from torch import Tensor
 
 from .universal import equals
 
 __all__ += xp.__all__
 
 
-def __getattr__(name: str, /) -> Any:
-    return getattr(xp, name)
-
-
 def __dir__() -> list[str]:
     return __all__
 
 
-def _valid_values(x: Tensor, /) -> Tensor:
-    if x.is_floating_point() or x.is_complex():
-        return x[~x.isnan()]
-    return x.to(dtype=get_default_dtype())
+def __getattr__(name: str, /) -> Any:
+    return getattr(xp, name)
 
 
 is_nan = torch.isnan

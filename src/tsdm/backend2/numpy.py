@@ -18,12 +18,12 @@ from .universal import equals
 __all__ += xp.__all__
 
 
-def __getattr__(name: str, /) -> Any:
-    return getattr(xp, name)
-
-
 def __dir__() -> list[str]:
     return __all__
+
+
+def __getattr__(name: str, /) -> Any:
+    return getattr(xp, name)
 
 
 is_nan = np.isnan

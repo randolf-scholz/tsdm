@@ -1,8 +1,8 @@
 r"""Common numerical operations on Polars series."""
+# ruff: file-ignore[F822]
 
 __all__ = [
     "DataType",
-    "abs",
     "equals",
     "full_like",
     "is_null",
@@ -15,12 +15,48 @@ __all__ = [
     "zeros_like",
 ]
 
+from collections.abc import Callable
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import Literal, overload
 
 import polars as pl
+from polars import Series
+
+__all__ += [
+    "abs",
+    # data types
+    "bool",
+    "int8", "int16", "int32", "int64",
+    "uint8", "uint16", "uint32", "uint64",
+    "float32", "float64",
+    "duration_ms", "duration_us", "duration_ns",
+    "timestamp_ms", "timestamp_us", "timestamp_ns",
+    "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc"
+]  # fmt: skip
+
 
 type PolarsDtype = pl.DataType | type[pl.DataType]
+is_null = Series.is_null
+is_nan = Series.is_nan
+nanmax = Series.max
+nanmin = Series.min
+
+
+def __dir__() -> list[str]:
+    return __all__
+
+
+@overload
+def __getattr__(name: Literal["abs"], /) -> Callable[[Series], Series]: ...
+@overload
+def __getattr__(name: str, /) -> PolarsDtype: ...
+def __getattr__(name: str, /) -> object:
+    if name == "abs":
+        return Series.abs
+    try:
+        return DataType[name].value
+    except KeyError:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
 
 
 class DataType(Enum):
@@ -52,70 +88,48 @@ class DataType(Enum):
     timestamp_ns_utc = pl.Datetime("ns", time_zone="UTC")
 
 
-if not TYPE_CHECKING:
-    __all__ += list(DataType.__members__)
-
-
-def __getattr__(name: str, /) -> PolarsDtype:
-    try:
-        return DataType[name].value
-    except KeyError:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
-
-
-def __dir__() -> list[str]:
-    return __all__
-
-
-abs = pl.Series.abs  # ruff: ignore[A001]
-is_null = pl.Series.is_null
-is_nan = pl.Series.is_nan
-nanmax = pl.Series.max
-nanmin = pl.Series.min
-
-
-def nanmean(x: pl.Series, /) -> float | None:
+def nanmean(x: Series, /) -> float | None:
     r"""Return the Polars mean, ignoring NaNs and nulls."""
-    return x.drop_nans().mean()
+    return x.drop_nans().mean()  # type: ignore
 
 
-def nanstd(x: pl.Series, /, *, correction: int = 0) -> float | None:
+def nanstd(x: Series, /, *, correction: int = 0) -> float | None:
     r"""Return the Polars standard deviation, ignoring NaNs and nulls."""
-    return x.drop_nans().std(ddof=correction)
+    return x.drop_nans().std(ddof=correction)  # type: ignore
 
 
 def full_like(
-    x: pl.Series, fill_value: object, /, *, dtype: PolarsDtype | None = None
-) -> pl.Series:
+    x: Series, fill_value: object, /, *, dtype: PolarsDtype | None = None
+) -> Series:
     r"""Fill a series with a scalar, retaining its length, name, and default dtype."""
     dtype = x.dtype if dtype is None else dtype
     value = pl.lit(fill_value, dtype=dtype)
     return pl.repeat(value, len(x), dtype=dtype, eager=True).rename(x.name)
 
 
-def zeros_like(x: pl.Series, /, *, dtype: PolarsDtype | None = None) -> pl.Series:
+def zeros_like(x: Series, /, *, dtype: PolarsDtype | None = None) -> Series:
     r"""Create a series of zeros with the original length and name."""
     return full_like(x, 0, dtype=dtype)
 
 
-def ones_like(x: pl.Series, /, *, dtype: PolarsDtype | None = None) -> pl.Series:
+def ones_like(x: Series, /, *, dtype: PolarsDtype | None = None) -> Series:
     r"""Create a series of ones with the original length and name."""
     return full_like(x, 1, dtype=dtype)
 
 
-def where(condition: pl.Series, x: object, y: object, /) -> pl.Series:
+def where(condition: Series, x: object, y: object, /) -> Series:
     r"""Select `x` for true, `y` for false, and null for a null condition.
 
     Take the result name from the first series among `x`, `y`, and `condition`.
     """
-    name = next(s.name for s in (x, y, condition) if isinstance(s, pl.Series))
+    name = next(s.name for s in (x, y, condition) if isinstance(s, Series))
 
     predicate = pl.lit(condition)
     result = pl.when(predicate).then(pl.lit(x)).when(~predicate).then(pl.lit(y))
     return pl.select(result.alias(name)).to_series()
 
 
-def equals(x: pl.Series, y: pl.Series, /, *, equal_nan: bool = False) -> bool:
+def equals(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
     r"""Compare series values, matching nulls and optionally NaNs.
 
     See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].

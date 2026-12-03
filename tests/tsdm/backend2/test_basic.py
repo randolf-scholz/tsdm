@@ -99,11 +99,18 @@ class TestKernelAvailability:
         assert list(map(int, result)) == [7] * len(array)
 
 
+def _numpy_nullable_float(data: pa.Array, /) -> pd.Series:
+    r"""Preserve the Arrow null mask and any unmasked NaNs."""
+    values = data.to_numpy(zero_copy_only=False)
+    mask = data.is_null().to_numpy(zero_copy_only=False)
+    return pd.Series(pd.arrays.FloatingArray(values, mask))
+
+
 class TestNullableFloatTypes:
     _DATA = pa.array([0.0, 2.0, 8.0, float("nan"), -6.0, None], type=pa.float64())
     REDUCTION_ARRAYS = {
         "pandas-arrow": pd.Series(_DATA, dtype="double[pyarrow]"),
-        "pandas-numpy": pd.Series(_DATA, dtype="Float64"),
+        "pandas-numpy": _numpy_nullable_float(_DATA),
         "polars": pl.Series(_DATA),
         "pyarrow": pa.array(_DATA),
     }
@@ -127,7 +134,7 @@ class TestNullableFloatTypes:
 
     _NULL_DATA = pa.array([0.0, None, float("nan")], type=pa.float64())
     NULLABLE_FLOAT = {
-        "pandas-numpy": pd.Series(_NULL_DATA, dtype="Float64"),
+        "pandas-numpy": _numpy_nullable_float(_NULL_DATA),
         "pandas-arrow": pd.Series(_NULL_DATA, dtype="float64[pyarrow]"),
         "polars": pl.Series(_NULL_DATA, dtype=pl.Float64),
         "pyarrow": pa.array(_NULL_DATA, type=pa.float64()),
@@ -144,7 +151,7 @@ class TestNullableFloatTypes:
     _NAN_DATA = pa.array([0.0, float("nan")], type=pa.float64())
     NAN_DATA = {
         "pandas": pd.Series(_NAN_DATA, dtype="float64"),
-        "pandas-numpy": pd.Series(_NAN_DATA, dtype="Float64"),
+        "pandas-numpy": _numpy_nullable_float(_NAN_DATA),
         "pandas-arrow": pd.Series(_NAN_DATA, dtype="float64[pyarrow]"),
         "polars": pl.Series(_NAN_DATA, dtype=pl.Float64),
         "pyarrow": pa.array(_NAN_DATA, type=pa.float64()),

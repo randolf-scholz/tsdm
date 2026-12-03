@@ -1,8 +1,9 @@
 r"""Common numerical operations on pandas series."""
+# ruff: file-ignore[F822]
 
 __all__ = [
     "DataType",
-    "abs",
+    "NumpyDataType",
     "equals",
     "full_like",
     "is_null",
@@ -15,8 +16,10 @@ __all__ = [
     "zeros_like",
 ]
 
+
+from collections.abc import Callable
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import Literal, overload
 
 import numpy as np
 import pandas as pd
@@ -30,62 +33,91 @@ from pandas.api.types import (
 from pandas.api.typing import NAType
 from pandas.api.typing.aliases import Dtype, DtypeObj, Scalar
 
+__all__ += [
+    "abs",
+    # data types
+    "bool",
+    "int8", "int16", "int32", "int64",
+    "uint8", "uint16", "uint32", "uint64",
+    "float32", "float64",
+    "duration_ms", "duration_us", "duration_ns",
+    "timestamp_ms", "timestamp_us", "timestamp_ns",
+    "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc"
+]  # fmt: skip
+
 type PandasScalar = Scalar | NAType
-
-
-def _nullable_dtype(arrow_name: str, numpy_name: str, /) -> DtypeObj:
-    r"""Resolve an Arrow dtype with a nullable NumPy-backed fallback."""
-    try:
-        return pd.ArrowDtype.construct_from_string(f"{arrow_name}[pyarrow]")
-    except ImportError:
-        return pandas_dtype(numpy_name)
-
-
-class DataType(Enum):
-    r"""Nullable numeric and temporal dtypes, with Arrow preferred."""
-
-    bool = _nullable_dtype("bool", "boolean")
-    int8 = _nullable_dtype("int8", "Int8")
-    int16 = _nullable_dtype("int16", "Int16")
-    int32 = _nullable_dtype("int32", "Int32")
-    int64 = _nullable_dtype("int64", "Int64")
-    uint8 = _nullable_dtype("uint8", "UInt8")
-    uint16 = _nullable_dtype("uint16", "UInt16")
-    uint32 = _nullable_dtype("uint32", "UInt32")
-    uint64 = _nullable_dtype("uint64", "UInt64")
-    float32 = _nullable_dtype("float32", "Float32")
-    float64 = _nullable_dtype("float64", "Float64")
-
-    duration_ms = _nullable_dtype("duration[ms]", "timedelta64[ms]")
-    duration_us = _nullable_dtype("duration[us]", "timedelta64[us]")
-    duration_ns = _nullable_dtype("duration[ns]", "timedelta64[ns]")
-    timestamp_ms = _nullable_dtype("timestamp[ms]", "datetime64[ms]")
-    timestamp_us = _nullable_dtype("timestamp[us]", "datetime64[us]")
-    timestamp_ns = _nullable_dtype("timestamp[ns]", "datetime64[ns]")
-    timestamp_ms_utc = _nullable_dtype("timestamp[ms, tz=UTC]", "datetime64[ms, UTC]")
-    timestamp_us_utc = _nullable_dtype("timestamp[us, tz=UTC]", "datetime64[us, UTC]")
-    timestamp_ns_utc = _nullable_dtype("timestamp[ns, tz=UTC]", "datetime64[ns, UTC]")
-
-
-if not TYPE_CHECKING:
-    __all__ += list(DataType.__members__)
-
-
-def __getattr__(name: str, /) -> DtypeObj:
-    try:
-        return DataType[name].value
-    except KeyError:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
 
 
 def __dir__() -> list[str]:
     return __all__
 
 
-abs = Series.abs  # ruff: ignore[A001]
+@overload
+def __getattr__(name: Literal["abs"], /) -> Callable[[Series], Series]: ...
+@overload
+def __getattr__(name: str, /) -> DtypeObj: ...
+def __getattr__(name: str, /) -> object:
+    if name == "abs":
+        return Series.abs
+    try:
+        return DataType[name].value
+    except KeyError:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
 
 
-@pd.option_context("future.distinguish_nan_and_na", True)
+class DataType(Enum):
+    r"""Nullable numeric and temporal dtypes, via Arrow backend."""
+
+    bool = pandas_dtype("bool[pyarrow]")
+    int8 = pandas_dtype("int8[pyarrow]")
+    int16 = pandas_dtype("int16[pyarrow]")
+    int32 = pandas_dtype("int32[pyarrow]")
+    int64 = pandas_dtype("int64[pyarrow]")
+    uint8 = pandas_dtype("uint8[pyarrow]")
+    uint16 = pandas_dtype("uint16[pyarrow]")
+    uint32 = pandas_dtype("uint32[pyarrow]")
+    uint64 = pandas_dtype("uint64[pyarrow]")
+    float32 = pandas_dtype("float32[pyarrow]")
+    float64 = pandas_dtype("float64[pyarrow]")
+
+    duration_ms = pandas_dtype("duration[ms][pyarrow]")
+    duration_us = pandas_dtype("duration[us][pyarrow]")
+    duration_ns = pandas_dtype("duration[ns][pyarrow]")
+    timestamp_ms = pandas_dtype("timestamp[ms][pyarrow]")
+    timestamp_us = pandas_dtype("timestamp[us][pyarrow]")
+    timestamp_ns = pandas_dtype("timestamp[ns][pyarrow]")
+    timestamp_ms_utc = pandas_dtype("timestamp[ms, tz=UTC][pyarrow]")
+    timestamp_us_utc = pandas_dtype("timestamp[us, tz=UTC][pyarrow]")
+    timestamp_ns_utc = pandas_dtype("timestamp[ns, tz=UTC][pyarrow]")
+
+
+class NumpyDataType(Enum):
+    r"""Nullable numeric and temporal dtypes, via numpy backend."""
+
+    bool = pandas_dtype("boolean")
+    int8 = pandas_dtype("Int8")
+    int16 = pandas_dtype("Int16")
+    int32 = pandas_dtype("Int32")
+    int64 = pandas_dtype("Int64")
+    uint8 = pandas_dtype("UInt8")
+    uint16 = pandas_dtype("UInt16")
+    uint32 = pandas_dtype("UInt32")
+    uint64 = pandas_dtype("UInt64")
+    float32 = pandas_dtype("Float32")
+    float64 = pandas_dtype("Float64")
+
+    duration_ms = pandas_dtype("timedelta64[ms]")
+    duration_us = pandas_dtype("timedelta64[us]")
+    duration_ns = pandas_dtype("timedelta64[ns]")
+    timestamp_ms = pandas_dtype("datetime64[ms]")
+    timestamp_us = pandas_dtype("datetime64[us]")
+    timestamp_ns = pandas_dtype("datetime64[ns]")
+    timestamp_ms_utc = pandas_dtype("datetime64[ms, UTC]")
+    timestamp_us_utc = pandas_dtype("datetime64[us, UTC]")
+    timestamp_ns_utc = pandas_dtype("datetime64[ns, UTC]")
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
 def full_like(
     x: Series, fill_value: PandasScalar | None, /, *, dtype: Dtype | None = None
 ) -> Series:
@@ -189,12 +221,12 @@ def equals(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
 
 def nanmax(x: Series, /) -> PandasScalar:
     r"""Return the pandas maximum, ignoring NaNs and nulls."""
-    return x.max(skipna=True)
+    return x.mask(is_nan(x)).max(skipna=True)
 
 
 def nanmin(x: Series, /) -> PandasScalar:
     r"""Return the pandas minimum, ignoring NaNs and nulls."""
-    return x.min(skipna=True)
+    return x.mask(is_nan(x)).min(skipna=True)
 
 
 def nanmean(x: Series, /) -> PandasScalar:

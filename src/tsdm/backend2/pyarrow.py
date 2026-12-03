@@ -1,8 +1,8 @@
 r"""Common numerical operations on PyArrow arrays."""
+# ruff: file-ignore[F822]
 
 __all__ = [
     "DataType",
-    "abs",
     "equals",
     "full_like",
     "is_null",
@@ -17,10 +17,45 @@ __all__ = [
 
 from collections.abc import Callable
 from enum import Enum
-from typing import TYPE_CHECKING
+from typing import Literal, overload
 
 import pyarrow as pa
 import pyarrow.compute as pc
+from pyarrow import Array
+
+__all__ += [
+    "abs",
+    # data types
+    "bool",
+    "int8", "int16", "int32", "int64",
+    "uint8", "uint16", "uint32", "uint64",
+    "float32", "float64",
+    "duration_ms", "duration_us", "duration_ns",
+    "timestamp_ms", "timestamp_us", "timestamp_ns",
+    "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc"
+]  # fmt: skip
+
+_abs: Callable[[Array], Array] = pc.abs
+where: Callable[[Array, object, object], Array] = pc.if_else
+is_nan: Callable[[Array], pa.BooleanArray] = pc.is_nan
+is_null: Callable[[Array], pa.BooleanArray] = pc.is_null
+
+
+def __dir__() -> list[str]:
+    return __all__
+
+
+@overload
+def __getattr__(name: Literal["abs"], /) -> Callable[[Array], Array]: ...
+@overload
+def __getattr__(name: str, /) -> pa.DataType: ...
+def __getattr__(name: str, /) -> object:
+    if name == "abs":
+        return _abs
+    try:
+        return DataType[name].value
+    except KeyError:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
 
 
 class DataType(Enum):
@@ -49,32 +84,9 @@ class DataType(Enum):
     timestamp_ns_utc = pa.timestamp("ns", tz="UTC")
 
 
-if not TYPE_CHECKING:
-    __all__ += list(DataType.__members__)
-
-
-def __getattr__(name: str, /) -> pa.DataType:
-    if name == "abs":
-        return pc.abs
-    try:
-        return DataType[name].value
-    except KeyError:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
-
-
-def __dir__() -> list[str]:
-    return __all__
-
-
-where: Callable[[pa.Array, object, object], pa.Array] = pc.if_else
-# abs: Callable[[pa.Array], pa.Array] = pc.abs
-is_nan: Callable[[pa.Array], pa.BooleanArray] = pc.is_nan
-is_null: Callable[[pa.Array], pa.BooleanArray] = pc.is_null
-
-
 def full_like(
-    x: pa.Array, fill_value: object, /, *, dtype: pa.DataType | str | None = None
-) -> pa.Array:
+    x: Array, fill_value: object, /, *, dtype: pa.DataType | str | None = None
+) -> Array:
     r"""Fill an array with a scalar, retaining its length and default dtype."""
     if dtype is None:
         dtype = x.type
@@ -88,17 +100,17 @@ def full_like(
     return pa.repeat(scalar, len(x))
 
 
-def zeros_like(x: pa.Array, /, *, dtype: pa.DataType | str | None = None) -> pa.Array:
+def zeros_like(x: Array, /, *, dtype: pa.DataType | str | None = None) -> Array:
     r"""Create an array of zeros with the original length."""
     return full_like(x, 0, dtype=dtype)
 
 
-def ones_like(x: pa.Array, /, *, dtype: pa.DataType | str | None = None) -> pa.Array:
+def ones_like(x: Array, /, *, dtype: pa.DataType | str | None = None) -> Array:
     r"""Create an array of ones with the original length."""
     return full_like(x, 1, dtype=dtype)
 
 
-def equals(x: pa.Array, y: pa.Array, /, *, equal_nan: bool = False) -> bool:
+def equals(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
     r"""Compare Arrow arrays, optionally matching NaNs in floating-point arrays.
 
     Compare null positions separately from NaN positions. Other Arrow types
@@ -117,25 +129,25 @@ def equals(x: pa.Array, y: pa.Array, /, *, equal_nan: bool = False) -> bool:
     )
 
 
-def nanmax(x: pa.Array, /) -> pa.Scalar:
+def nanmax(x: Array, /) -> pa.Scalar:
     r"""Return the Arrow maximum, ignoring NaNs and nulls."""
     x = pc.if_else(x.is_nan(), None, x)
     return pc.max(x, skip_nulls=True)
 
 
-def nanmin(x: pa.Array, /) -> pa.Scalar:
+def nanmin(x: Array, /) -> pa.Scalar:
     r"""Return the Arrow minimum, ignoring NaNs and nulls."""
     x = pc.if_else(x.is_nan(), None, x)
     return pc.min(x, skip_nulls=True)
 
 
-def nanmean(x: pa.Array, /) -> pa.Scalar:
+def nanmean(x: Array, /) -> pa.Scalar:
     r"""Return the Arrow mean, ignoring NaNs and nulls."""
     x = pc.if_else(x.is_nan(), None, x)
     return pc.mean(x, skip_nulls=True)
 
 
-def nanstd(x: pa.Array, /, *, correction: int = 0) -> pa.Scalar:
+def nanstd(x: Array, /, *, correction: int = 0) -> pa.Scalar:
     r"""Return the Arrow standard deviation, ignoring NaNs and nulls."""
     x = pc.if_else(x.is_nan(), None, x)
     return pc.stddev(x, skip_nulls=True, ddof=correction)
