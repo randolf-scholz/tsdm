@@ -130,7 +130,7 @@ def is_nan(x: pd.Series[Any], /) -> pd.Series:
         return (x != x).fillna(False)  # ruff: ignore[FBT003]
     if is_object_dtype(x.dtype):
         raise NotImplementedError
-    return zeros_like(x, dtype=DataType.bool)
+    return zeros_like(x, dtype=DataType.bool.value)
 
 
 def is_null(x: pd.Series[Any], /) -> pd.Series:
