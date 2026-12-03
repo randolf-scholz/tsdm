@@ -28,7 +28,6 @@ from .universal import _validate_outlier_bounds, equals
 
 __all__ += xp.__all__
 
-
 is_nan = torch.isnan
 split = torch.tensor_split
 

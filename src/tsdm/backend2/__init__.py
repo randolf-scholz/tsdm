@@ -3,6 +3,8 @@ r"""Select a numerical namespace from a native array.
 `array_namespace(x)` provides a common interface for NumPy arrays, PyTorch
 tensors, pandas and Polars series, and PyArrow arrays. It selects a backend
 lazily and keeps values in their native representation.
+For NumPy and PyTorch, it also exposes the Array API operations supplied by
+`array-api-compat`.
 
 The common interface includes `full_like`, `zeros_like`, and `ones_like`.
 They accept dtype attributes such as `xp.int16` and `xp.bool` and preserve
@@ -64,11 +66,19 @@ Example:
     xp = array_namespace(x)
     normalized = x / xp.nanmax(xp.abs(x))
     ```
-
-For NumPy and PyTorch, `array_namespace_full(x)` also exposes the Array API
-operations supplied by `array-api-compat`.
 """
 
-__all__ = ["array_namespace", "array_namespace_full"]
+__all__ = [
+    "kernels",
+    "pandas",
+    "polars",
+    "numpy",
+    "pyarrow",
+    "torch",
+]
 
-from .kernels import array_namespace, array_namespace_full
+from . import kernels
+from .kernels import *  # ruff: ignore[F403]
+lazy from . import numpy, pandas, polars, pyarrow, torch
+
+__all__ += kernels.__all__

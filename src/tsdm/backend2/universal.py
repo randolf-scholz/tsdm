@@ -8,8 +8,6 @@ from typing import Any
 
 from array_api_compat import array_namespace
 
-from .kernels import StandardArray
-
 
 def _validate_outlier_bounds(
     *,
@@ -33,7 +31,7 @@ def _validate_outlier_bounds(
         raise ValueError("Invalid combination of upper_bound and upper_inclusive.")
 
 
-def equals[A: StandardArray](x: A, y: A, /, *, equal_nan: bool = False) -> bool:
+def equals[A: Any](x: A, y: A, /, *, equal_nan: bool = False) -> bool:
     r"""Compare array shapes and values, optionally matching NaNs.
 
     See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].

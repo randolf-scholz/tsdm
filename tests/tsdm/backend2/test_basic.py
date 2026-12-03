@@ -11,8 +11,10 @@ import polars as pl
 import pyarrow as pa
 import pytest
 import torch
+from numpy.typing import NDArray
 
 from tsdm.backend2 import array_namespace
+from tsdm.backend2.protocols import FullArrayNamespace, TabularArrayNamespace
 
 TEST_LAZY_IMPORT = """
 import sys
@@ -422,14 +424,18 @@ class TestDropMissing:
 
 class TestStaticTyping:
     def test_numpy(self) -> None:
-        np_array = np.array([1, 2, 3])
+        np_array = np.array([1, 2, 3], dtype=np.int64)
+        float_array = np.array([1, 2, 3], dtype=np.float64)
         xp = array_namespace(np_array)
-        assert_type(xp.abs(np_array), np.ndarray)
-        assert_type(xp.equals(np_array, np_array), bool)
+        assert_type(xp, FullArrayNamespace[NDArray])
+        assert_type(xp.abs(np_array), NDArray)
+        equal = assert_type(xp.equals(np_array, float_array), bool)
+        assert equal
 
     def test_torch(self) -> None:
         torch_tensor = torch.tensor([1, 2, 3])
         xp = array_namespace(torch_tensor)
+        assert_type(xp, FullArrayNamespace[torch.Tensor])
         assert_type(xp.abs(torch_tensor), torch.Tensor)
 
     def test_pandas(self) -> None:
@@ -440,6 +446,7 @@ class TestStaticTyping:
     def test_polars(self) -> None:
         pl_series = pl.Series([1, 2, 3])
         xp = array_namespace(pl_series)
+        assert_type(xp, TabularArrayNamespace[pl.Series])
         assert_type(xp.abs(pl_series), pl.Series)
 
     def test_pyarrow(self) -> None:

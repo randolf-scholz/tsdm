@@ -1,9 +1,6 @@
 r"""Dispatch backend-specific computational namespaces."""
 
 __all__ = [
-    # types
-    "Array",
-    "StandardArray",
     # functions
     "is_numpy_array",
     "is_torch_array",
@@ -12,7 +9,6 @@ __all__ = [
     "is_pyarrow_array",
     # backend
     "array_namespace",
-    "array_namespace_full",
 ]
 
 import sys
@@ -21,11 +17,11 @@ from types import ModuleType
 from typing import Any, TypeIs, cast, overload
 
 from array_api_compat import is_numpy_array, is_torch_array
-lazy import numpy as np
 lazy import pandas as pd
 lazy import polars as pl
 lazy import pyarrow as pa
 lazy import torch
+lazy from numpy.typing import NDArray
 
 from .protocols import ArrayNamespace, FullArrayNamespace, TabularArrayNamespace
 lazy from . import (
@@ -35,10 +31,6 @@ lazy from . import (
     pyarrow as pa_backend,
     torch as torch_backend,
 )
-
-type StandardArray = np.ndarray[Any, Any] | torch.Tensor
-type TabularArray = pd.Series | pl.Series | pa.Array
-type Array = StandardArray | TabularArray
 
 
 @lru_cache(maxsize=100)
@@ -64,33 +56,39 @@ def is_pyarrow_array(x: object, /) -> TypeIs[pa.Array]:
     return _issubclass_fast(type(x), "pyarrow", "Array")
 
 
-def _get_backend(x: object, /, *, full: bool = False) -> ModuleType:
+def _get_backend(x: object, /) -> ModuleType:
     r"""Return the backend module associated with x."""
     if is_numpy_array(x):
         return np_backend
     if is_torch_array(x):
         return torch_backend
-
-    if not full:
-        if is_pandas_series(x):
-            return pd_backend
-        if is_polars_series(x):
-            return pl_backend
-        if is_pyarrow_array(x):
-            return pa_backend
+    if is_pandas_series(x):
+        return pd_backend
+    if is_polars_series(x):
+        return pl_backend
+    if is_pyarrow_array(x):
+        return pa_backend
 
     raise TypeError(f"Unsupported array type: {type(x)}")
 
 
 @overload
-def array_namespace[A: TabularArray](x: A, /) -> TabularArrayNamespace[A]: ...
+def array_namespace(x: NDArray, /) -> FullArrayNamespace[NDArray]: ...
 @overload
-def array_namespace[A: Array](x: A, /) -> ArrayNamespace[A]: ...
-def array_namespace[A: Array](x: A, /) -> ArrayNamespace[A]:
+def array_namespace(x: torch.Tensor, /) -> FullArrayNamespace[torch.Tensor]: ...
+@overload
+def array_namespace(x: pl.Series, /) -> TabularArrayNamespace[pl.Series]: ...
+@overload
+def array_namespace(x: pd.Series, /) -> TabularArrayNamespace[pd.Series]: ...
+@overload
+def array_namespace(x: pa.Array, /) -> TabularArrayNamespace[pa.Array]: ...
+def array_namespace(x: Any, /) -> ArrayNamespace[Any]:
     r"""Return the common numerical namespace for one array.
 
     The array's type selects the backend. Operations use the backend's native
-    array and scalar representations.
+    array and scalar representations. The NumPy and PyTorch namespaces also
+    expose the Array API operations supplied by `array-api-compat`. Their type
+    annotations accept any array dtype or shape supported by the backend.
 
     Raises:
         TypeError: If `x` is an unsupported type.
@@ -99,13 +97,4 @@ def array_namespace[A: Array](x: A, /) -> ArrayNamespace[A]:
         - <https://data-apis.org/array-api/latest/API_specification/index.html>
         - <https://data-apis.org/array-api-compat>
     """
-    return cast("ArrayNamespace[A]", _get_backend(x))
-
-
-def array_namespace_full[A: StandardArray](x: A, /) -> FullArrayNamespace[A]:
-    r"""Return the NumPy or PyTorch Array API namespace with TSDM extensions.
-
-    Raises:
-        TypeError: If `x` is unsupported by the NumPy and PyTorch backends.
-    """
-    return cast("FullArrayNamespace[A]", _get_backend(x, full=True))
+    return cast("ArrayNamespace[Any]", _get_backend(x))
