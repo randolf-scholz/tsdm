@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from typing import assert_type
 
 import numpy as np
 import pandas as pd
@@ -63,3 +64,25 @@ assert "polars" not in sys.modules
 def test_lazy_imports() -> None:
     r"""Ensure actual backends are not imported."""
     subprocess.run([sys.executable, "-c", TEST_LAZY_IMPORT], check=True)
+
+
+class TestStaticTyping:
+    def test_numpy(self) -> None:
+        np_array = np.array([1, 2, 3])
+        xp = array_namespace(np_array)
+        assert_type(xp.abs(np_array), np.ndarray)
+
+    def test_torch(self) -> None:
+        torch_tensor = torch.tensor([1, 2, 3])
+        xp = array_namespace(torch_tensor)
+        assert_type(xp.abs(torch_tensor), torch.Tensor)
+
+    def test_pandas(self) -> None:
+        pd_series = pd.Series([1, 2, 3])
+        xp = array_namespace(pd_series)
+        assert_type(xp.abs(pd_series), pd.Series)
+
+    def test_polars(self) -> None:
+        pl_series = pl.Series([1, 2, 3])
+        xp = array_namespace(pl_series)
+        assert_type(xp.abs(pl_series), pl.Series)
