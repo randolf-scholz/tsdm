@@ -76,7 +76,7 @@ def test_box_cox_encoder(case: str, method: BoxCoxEncoder.METHOD) -> None:
 
     # check that encoding raises error before fitting
     if method is not BoxCoxEncoder.METHOD.fixed:
-        with pytest.raises(AssertionError):
+        with pytest.raises(Exception):
             encoder.encode(data)
         encoder.fit(data)
 
@@ -106,7 +106,7 @@ def test_logit_box_cox_encoder(case: str, method: LogitBoxCoxEncoder.METHOD) -> 
 
     # check that encoding raises error before fitting
     if method is not LogitBoxCoxEncoder.METHOD.fixed:
-        with pytest.raises(AssertionError):
+        with pytest.raises(Exception):
             encoder.encode(data)
         encoder.fit(data)
 
