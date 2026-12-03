@@ -11,6 +11,7 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "where",
     "zeros_like",
 ]
 
@@ -92,10 +93,42 @@ def ones_like(x: pd.Series[Any], /, *, dtype: Dtype | None = None) -> pd.Series:
     return full_like(x, 1, dtype=dtype)
 
 
+def where(
+    condition: pd.Series[Any],
+    x: pd.Series[Any] | PandasScalar | None,
+    y: pd.Series[Any] | PandasScalar | None,
+    /,
+) -> pd.Series:
+    r"""Select `x` for true, `y` for false, and a missing value for a null condition.
+
+    Align by index and take the result index and name from the first series
+    among `x`, `y`, and `condition`. Missing condition labels also produce missing
+    results. NumPy-backed integer and boolean results use nullable pandas dtypes
+    when the aligned condition contains missing values.
+    """
+    if isinstance(x, pd.Series):
+        values, other, replace_when = x, y, False
+    elif isinstance(y, pd.Series):
+        values, other, replace_when = y, x, True
+    else:
+        values = pd.Series(x, index=condition.index, name=condition.name)
+        other, replace_when = y, False
+
+    condition = condition.reindex(values.index)
+    replace = condition.eq(replace_when).fillna(value=False)
+    result = values.mask(replace, other)
+    missing = condition.isna()
+    if not missing.any():
+        return result
+    if isinstance(result.dtype, np.dtype) and result.dtype.kind in "biu":
+        result = result.convert_dtypes()
+    return result.mask(missing)
+
+
 def is_nan(x: pd.Series[Any], /) -> pd.Series:
     r"""Detect NaNs, excluding nulls."""
     if is_float_dtype(x.dtype) or is_complex_dtype(x.dtype):
-        return (x != x).fillna(False)
+        return (x != x).fillna(False)  # ruff: ignore[FBT003]
     if is_object_dtype(x.dtype):
         raise NotImplementedError
     return zeros_like(x, dtype=DataType.bool)
@@ -134,9 +167,9 @@ def nanmin(x: pd.Series[Any], /) -> PandasScalar:
 
 def nanmean(x: pd.Series[Any], /) -> PandasScalar:
     r"""Return the pandas mean, ignoring NaNs and nulls."""
-    return x.mean(skipna=True)
+    return x.mask(is_nan(x)).mean(skipna=True)
 
 
 def nanstd(x: pd.Series[Any], /, *, correction: int = 0) -> PandasScalar:
     r"""Return the pandas standard deviation, ignoring NaNs and nulls."""
-    return x.std(skipna=True, ddof=correction)
+    return x.mask(is_nan(x)).std(skipna=True, ddof=correction)

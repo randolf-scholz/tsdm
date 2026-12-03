@@ -26,30 +26,43 @@ class ArrayEqualityProto[A](Protocol):
     With compatible shapes and metadata, the arrays compare equal when every
     pair of corresponding values agrees.
 
-    | Values at one position | Result |
-    | --- | --- |
-    | `null`, `null` | `True` |
-    | `null`, any present value, including `NaN` | `False` |
-    | `NaN`, `NaN` | `equal_nan` |
-    | `NaN`, any other present value | `False` |
-    | Two other present values | Ordinary equality |
+    | Values at one position                     | Result            |
+    |--------------------------------------------|-------------------|
+    | `null`, `null`                             | `True`            |
+    | `null`, any present value, including `NaN` | `False`           |
+    | `NaN`, `NaN`                               | `equal_nan`       |
+    | `NaN`, any other present value             | `False`           |
+    | Two other present values                   | Ordinary equality |
     """
 
     def __call__(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool: ...
 
 
-class FullLikeProto[A, DataType = Any](Protocol):
+class FullLikeProto[A, DataType = Any, Device = Any](Protocol):
     r"""Create an array like the input and fill it with a scalar."""
 
     def __call__(
-        self, x: A, fill_value: Any, /, *, dtype: DataType | None = None
+        self,
+        x: A,
+        fill_value: Any,
+        /,
+        *,
+        dtype: DataType | None = None,
+        device: Device | None = None,
     ) -> A: ...
 
 
-class LikeCreationProto[A, DataType = Any](Protocol):
+class LikeCreationProto[A, DataType = Any, Device = Any](Protocol):
     r"""Create an array like the input with an optional dtype override."""
 
-    def __call__(self, x: A, /, *, dtype: DataType | None = None) -> A: ...
+    def __call__(
+        self,
+        x: A,
+        /,
+        *,
+        dtype: DataType | None = None,
+        device: Device | None = None,
+    ) -> A: ...
 
 
 class ReductionProto[A, R = Any](Protocol):
@@ -104,6 +117,10 @@ class ArrayNamespace[A, R = Any, DataType = Any](Protocol):
     @property
     def is_nan(self) -> SelfMap[A]:
         """Return whether the array is NaN (but not null)."""
+
+    # selection
+    def where(self, condition: A, x: A | Any, y: A | Any, /) -> A:
+        r"""Select `x` for true, `y` for false, and null for a null condition."""
 
     # comparison
     @property

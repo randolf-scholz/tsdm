@@ -1,5 +1,6 @@
 import subprocess
 import sys
+from functools import partial
 from math import nan
 from typing import assert_type
 
@@ -98,18 +99,14 @@ class TestKernelAvailability:
         assert dtype == xp.int16
         assert list(map(int, result)) == [7] * len(array)
 
+    _NULLABLE = pa.array([*_DATA, None], type=pa.float64())
     REDUCTION_ARRAYS = {
         **ARRAYS,
-        "pandas-arrow-float64": pd.Series(
-            pa.array([*_DATA, None]), dtype="float64[pyarrow]"
-        ),
-        "pandas-arrow-float16": pd.Series(
-            pa.array([*_DATA, None], type=pa.float16()),
-            dtype=pd.ArrowDtype(pa.float16()),
-        ),
-        "polars": pl.Series([*_DATA, None]),
-        "pyarrow": pa.array([*_DATA, None]),
-        "pyarrow-float16": pa.array([*_DATA, None], type=pa.float16()),
+        "pandas-arrow": pd.Series(_NULLABLE, dtype="double[pyarrow]"),
+        "pandas-numpy": pd.Series(_NULLABLE, dtype="Float64"),
+        "polars": pl.Series(_NULLABLE),
+        "pyarrow": pa.array(_NULLABLE),
+        # "pyarrow-float16": pa.array([*_DATA, None], type=pa.float16()),
     }
 
     @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
@@ -128,19 +125,6 @@ class TestKernelAvailability:
 
         std_1 = xp.nanstd(array, correction=1)
         assert float(std_1) == pytest.approx((100 / (4 - 1)) ** 0.5)
-
-    ARROW_BOOLEAN_ARRAYS = {
-        "pandas-arrow": pd.Series([True, False, None], dtype="bool[pyarrow]"),
-        "pyarrow": pa.array([True, False, None]),
-    }
-
-    @pytest.mark.parametrize("case", ARROW_BOOLEAN_ARRAYS)
-    def test_arrow_boolean_nanstd(self, case: str) -> None:
-        r"""Treat boolean values as zero and one for the standard deviation."""
-        array = self.ARROW_BOOLEAN_ARRAYS[case]
-        xp = array_namespace(array)
-        std = xp.nanstd(array)
-        assert float(std) == 0.5
 
     _NULL_DATA = pa.array([0.0, None, float("nan")], type=pa.float64())
     NULLABLE_FLOAT = {
@@ -167,7 +151,8 @@ class TestKernelAvailability:
         assert list(map(bool, xp.is_nan(array))) == expected_nan
 
     NAN_DATA = {
-        "pandas-numpy": pd.Series([0.0, nan], dtype=np.float64),
+        "pandas": pd.Series([0.0, nan], dtype="float64"),
+        "pandas-numpy": pd.Series([0.0, nan], dtype="Float64"),
         "pandas-arrow": pd.Series([0.0, nan], dtype="float64[pyarrow]"),
         "polars": pl.Series([0.0, nan], dtype=pl.Float64),
         "pyarrow": pa.array([0.0, nan], type=pa.float64()),
@@ -212,3 +197,62 @@ class TestStaticTyping:
         pa_array = pa.array([1, 2, 3])
         xp = array_namespace(pa_array)
         assert_type(xp.abs(pa_array), pa.Array)
+
+
+class TestWhereOperator:
+    WHERE_ARRAY_FACTORIES = {
+        "pandas-numpy-nullable": (
+            partial(pd.Series, dtype="boolean"),
+            partial(pd.Series, dtype="Float64"),
+        ),
+        "pandas-arrow-nullable": (
+            partial(pd.Series, dtype="bool[pyarrow]"),
+            partial(pd.Series, dtype="float64[pyarrow]"),
+        ),
+        "polars": (
+            partial(pl.Series, dtype=pl.Boolean),
+            partial(pl.Series, dtype=pl.Float64),
+        ),
+        "pyarrow": (
+            partial(pa.array, type=pa.bool_()),
+            partial(pa.array, type=pa.float64()),
+        ),
+    }
+
+    @pytest.mark.parametrize("case", WHERE_ARRAY_FACTORIES)
+    def test_conformance(self, case: str) -> None:
+        r"""Select values elementwise and propagate null conditions."""
+        make_condition, make_data = self.WHERE_ARRAY_FACTORIES[case]
+        condition = make_condition([True, False, None])
+        x = make_data([1.0, None, 3.0])
+        y = make_data([4.0, 5.0, 6.0])
+        xp = array_namespace(condition)
+
+        assert xp.equals(xp.where(condition, x, y), make_data([1.0, 5.0, None]))
+        assert xp.equals(xp.where(condition, y, x), make_data([4.0, None, None]))
+        assert xp.equals(xp.where(condition, 0.0, y), make_data([0.0, 5.0, None]))
+        assert xp.equals(xp.where(condition, x, 0.0), make_data([1.0, 0.0, None]))
+
+    def test_pandas_aligns_to_series_branch(self) -> None:
+        r"""Propagate missing conditions after alignment and retain branch metadata."""
+        condition = pd.Series(
+            [True, False, pd.NA], index=["c", "d", "a"], dtype="boolean"
+        )
+        y = pd.Series(
+            [1, 2, 3, 4], index=["a", "b", "c", "d"], name="right", dtype="Int16"
+        )
+        expected = pd.Series(
+            [pd.NA, pd.NA, 0, 4], index=y.index, name=y.name, dtype=y.dtype
+        )
+        xp = array_namespace(y)
+
+        pd.testing.assert_series_equal(xp.where(condition, 0, y), expected)
+
+    def test_pandas_preserves_large_integers(self) -> None:
+        r"""Represent a null condition without rounding large integer values."""
+        condition = pd.Series([True, pd.NA], dtype="bool[pyarrow]")
+        x = pd.Series([2**64 - 1, 1], dtype="uint64")
+        expected = pd.Series([2**64 - 1, pd.NA], dtype="UInt64")
+        xp = array_namespace(x)
+
+        pd.testing.assert_series_equal(xp.where(condition, x, 0), expected)

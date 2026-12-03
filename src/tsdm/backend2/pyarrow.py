@@ -11,9 +11,11 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "where",
     "zeros_like",
 ]
 
+from collections.abc import Callable
 from enum import Enum
 from typing import TYPE_CHECKING
 
@@ -43,6 +45,8 @@ if not TYPE_CHECKING:
 
 
 def __getattr__(name: str, /) -> pa.DataType:
+    if name == "abs":
+        return pc.abs
     try:
         return DataType[name].value
     except KeyError:
@@ -51,6 +55,12 @@ def __getattr__(name: str, /) -> pa.DataType:
 
 def __dir__() -> list[str]:
     return __all__
+
+
+where: Callable[[pa.Array, object, object], pa.Array] = pc.if_else
+# abs: Callable[[pa.Array], pa.Array] = pc.abs
+is_nan: Callable[[pa.Array], pa.BooleanArray] = pc.is_nan
+is_null: Callable[[pa.Array], pa.BooleanArray] = pc.is_null
 
 
 def full_like(
@@ -77,21 +87,6 @@ def zeros_like(x: pa.Array, /, *, dtype: pa.DataType | str | None = None) -> pa.
 def ones_like(x: pa.Array, /, *, dtype: pa.DataType | str | None = None) -> pa.Array:
     r"""Create an array of ones with the original length."""
     return full_like(x, 1, dtype=dtype)
-
-
-def is_null(x: pa.Array, /) -> pa.BooleanArray:
-    r"""Detect nulls using the Arrow validity bitmap."""
-    return x.is_null()
-
-
-def is_nan(x: pa.Array, /) -> pa.BooleanArray:
-    r"""Detect NaNs using the Arrow validity bitmap."""
-    return pc.is_nan(x)
-
-
-def abs(x: pa.Array, /) -> pa.Array:  # ruff: ignore[A001]
-    r"""Return the elementwise absolute value, preserving nulls."""
-    return pc.abs(x)
 
 
 def equals(x: pa.Array, y: pa.Array, /, *, equal_nan: bool = False) -> bool:

@@ -11,6 +11,13 @@ expose their supported numeric dtypes through `DataType`, including native
 extensions to the Array API dtype list. Fixed-point decimal members use the
 backend's maximum precision for that type and a scale of zero.
 
+The `where(condition, x, y)` kernel selects values from `x` at true
+positions and from `y` at false positions. A null condition produces a
+null result at that position, using the result dtype's missing-value
+representation. Branches may be native arrays or scalars supported by
+the backend. In pandas, a missing condition label after index alignment
+also produces a missing result.
+
 The `is_null` kernel identifies
 stored nulls and returns all false for ordinary NumPy arrays and PyTorch
 tensors. For pandas, null detection follows the dtype's representation.
@@ -41,7 +48,7 @@ For NumPy and PyTorch, `array_namespace_full(x)` also exposes the Array API
 operations supplied by `array-api-compat`.
 
 Todo:
-    Extend the common interface with `where`, `clip`, `cast`, `true_like`, and
+    Extend the common interface with `clip`, `cast`, `true_like`, and
     `false_like`.
 """
 

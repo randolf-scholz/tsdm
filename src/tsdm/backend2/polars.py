@@ -11,6 +11,7 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "where",
     "zeros_like",
 ]
 
@@ -91,6 +92,18 @@ def zeros_like(x: pl.Series, /, *, dtype: PolarsDtype | None = None) -> pl.Serie
 def ones_like(x: pl.Series, /, *, dtype: PolarsDtype | None = None) -> pl.Series:
     r"""Create a series of ones with the original length and name."""
     return full_like(x, 1, dtype=dtype)
+
+
+def where(condition: pl.Series, x: object, y: object, /) -> pl.Series:
+    r"""Select `x` for true, `y` for false, and null for a null condition.
+
+    Take the result name from the first series among `x`, `y`, and `condition`.
+    """
+    name = next(s.name for s in (x, y, condition) if isinstance(s, pl.Series))
+
+    predicate = pl.lit(condition)
+    result = pl.when(predicate).then(pl.lit(x)).when(~predicate).then(pl.lit(y))
+    return pl.select(result.alias(name)).to_series()
 
 
 def equals(x: pl.Series, y: pl.Series, /, *, equal_nan: bool = False) -> bool:
