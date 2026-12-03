@@ -1,1 +1,82 @@
-r"""polars kernel implementations."""
+r"""Common numerical operations on Polars series."""
+
+__all__ = [
+    "DataType",
+    "abs",
+    "equals",
+    "full_like",
+    "is_null",
+    "nanmax",
+    "ones_like",
+    "zeros_like",
+]
+
+from enum import Enum
+from typing import TYPE_CHECKING
+
+import polars as pl
+
+type PolarsDtype = pl.DataType | type[pl.DataType]
+
+
+class DataType(Enum):
+    r"""Array API dtypes available in Polars series."""
+
+    bool = pl.Boolean
+    int8 = pl.Int8
+    int16 = pl.Int16
+    int32 = pl.Int32
+    int64 = pl.Int64
+    uint8 = pl.UInt8
+    uint16 = pl.UInt16
+    uint32 = pl.UInt32
+    uint64 = pl.UInt64
+    float32 = pl.Float32
+    float64 = pl.Float64
+
+
+if not TYPE_CHECKING:
+    __all__ += list(DataType.__members__)
+
+
+def __getattr__(name: str, /) -> PolarsDtype:
+    try:
+        return DataType[name].value
+    except KeyError:
+        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
+
+
+def __dir__() -> list[str]:
+    return __all__
+
+
+abs = pl.Series.abs  # ruff: ignore[A001]
+is_null = pl.Series.is_null
+nanmax = pl.Series.max
+
+
+def full_like(
+    x: pl.Series, fill_value: object, /, *, dtype: PolarsDtype | None = None
+) -> pl.Series:
+    r"""Fill a series with a scalar, retaining its length, name, and default dtype."""
+    dtype = x.dtype if dtype is None else dtype
+    value = pl.lit(fill_value, dtype=dtype)
+    return pl.repeat(value, len(x), dtype=dtype, eager=True).rename(x.name)
+
+
+def zeros_like(x: pl.Series, /, *, dtype: PolarsDtype | None = None) -> pl.Series:
+    r"""Create a series of zeros with the original length and name."""
+    return full_like(x, 0, dtype=dtype)
+
+
+def ones_like(x: pl.Series, /, *, dtype: PolarsDtype | None = None) -> pl.Series:
+    r"""Create a series of ones with the original length and name."""
+    return full_like(x, 1, dtype=dtype)
+
+
+def equals(x: pl.Series, y: pl.Series, /, *, equal_nan: bool = False) -> bool:
+    r"""Compare series values, matching nulls and optionally NaNs.
+
+    See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
+    """
+    return x.equals(y) and (equal_nan or not x.dtype.is_float() or not x.is_nan().any())
