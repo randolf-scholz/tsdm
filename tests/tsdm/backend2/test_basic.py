@@ -6,8 +6,8 @@ import torch
 
 from tsdm.backend2 import array_namespace
 
-_DATA = [0.0, 2.0, float("nan"), 8.0]
-_EXPECTED = [0.0, 0.25, float("nan"), 1.0]
+_DATA = [0.0, 2.0, float("nan"), -8.0]
+_EXPECTED = [0.0, 0.25, float("nan"), -1.0]
 
 
 ARRAYS = {
@@ -19,12 +19,21 @@ ARRAYS = {
 
 
 def normalize(x, /):
+    r"""Normalize by maximum absolute value."""
     xp = array_namespace(x)
-    return x / xp.nanmax(x)
+    return x / xp.nanmax(xp.abs(x))
 
 
 @pytest.mark.parametrize("case", ARRAYS)
 def test_normalize(case: str) -> None:
+    """This tests basic integration of array api.
+
+    It checks 3 things:
+
+    1. built-in array api like `xp.abs` is available.
+    2. custom array api like `xp.nanmax` is available.
+    3. operator forwarding works.
+    """
     array = ARRAYS[case]
     result = normalize(array)
     # compare array to expected

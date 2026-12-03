@@ -5,7 +5,6 @@
 # - true_like, false_like
 # - cast
 
-
 __all__ = ["array_namespace"]
 
 from typing import cast
