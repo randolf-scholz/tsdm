@@ -103,7 +103,7 @@ class Helix(BaseIVP_Generator):
         # 1. transform to a basis
         S = np.einsum("...i, ij -> ...j", state, self.Q)
         # 2. extract variables
-        x, y, z = S.moveaxis(-1, 0)
+        x, y, z = np.moveaxis(S, -1, 0)
         # get the current angle (-> new phase)
         theta = np.arctan2(y, x)
 
