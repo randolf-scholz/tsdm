@@ -1,0 +1,43 @@
+r"""Native numeric, boolean, and temporal dtypes exposed by the NumPy backend."""
+
+__all__ = [
+    "bool",
+    "int8", "int16", "int32", "int64",
+    "uint8", "uint16", "uint32", "uint64",
+    "float16", "float32", "float64",
+    "complex64", "complex128",
+    # temporal types
+    "duration_ms", "duration_us", "duration_ns",
+    "timestamp_ms", "timestamp_us", "timestamp_ns",
+    # extra types
+    "string",
+]  # fmt: skip
+
+import numpy as np
+
+# Array API default types
+bool = np.bool_  # noqa: A001
+int8 = np.int8
+int16 = np.int16
+int32 = np.int32
+int64 = np.int64
+uint8 = np.uint8
+uint16 = np.uint16
+uint32 = np.uint32
+uint64 = np.uint64
+float16 = np.float16
+float32 = np.float32
+float64 = np.float64
+complex64 = np.complex64
+complex128 = np.complex128
+
+# temporal types
+duration_ms = np.dtype("timedelta64[ms]")
+duration_us = np.dtype("timedelta64[us]")
+duration_ns = np.dtype("timedelta64[ns]")
+timestamp_ms = np.dtype("datetime64[ms]")
+timestamp_us = np.dtype("datetime64[us]")
+timestamp_ns = np.dtype("datetime64[ns]")
+
+# extra types
+string = np.str_
