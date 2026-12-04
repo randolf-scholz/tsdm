@@ -27,6 +27,7 @@ import array_api_compat.torch as xp
 import torch
 from torch import Tensor
 
+from .protocols import Axis
 from .universal import _validate_outlier_bounds
 
 __all__ += xp.__all__
@@ -114,47 +115,77 @@ def remove_outliers(
     return x[~outliers] if drop else torch.where(outliers, torch.nan, x)
 
 
-def nanmax(x: Tensor, /) -> Tensor:
-    r"""Return a zero-dimensional maximum, ignoring NaNs.
-
-    An all-NaN tensor yields NaN. The result remains on the input device.
-    """
-    if not x.is_floating_point() or x.is_complex():
-        return x.min()
+def nanmax(
+    x: Tensor, /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> Tensor:
+    r"""Return the maximum along the selected axes, ignoring NaNs."""
+    dim = axis if axis is not None else tuple(range(x.ndim))
+    if dim == ():
+        return x
+    if not x.is_floating_point():
+        return x.amax(dim=dim, keepdim=keepdims)
 
     mask = x.isnan()
     return (
         x.masked_fill(mask, -torch.inf)
-        .amax()  # reduce
-        .masked_fill(mask.all(), torch.nan)
+        .amax(dim=dim, keepdim=keepdims)
+        .masked_fill(mask.all(dim=dim, keepdim=keepdims), torch.nan)
     )
 
 
-def nanmin(x: Tensor, /) -> Tensor:
-    r"""Return a zero-dimensional minimum, ignoring NaNs."""
-    if not x.is_floating_point() or x.is_complex():
-        return x.min()
+def nanmin(
+    x: Tensor, /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> Tensor:
+    r"""Return the minimum along the selected axes, ignoring NaNs."""
+    dim = axis if axis is not None else tuple(range(x.ndim))
+    if dim == ():
+        return x
+    if not x.is_floating_point():
+        return x.amin(dim=dim, keepdim=keepdims)
 
     mask = x.isnan()
     return (
         x.masked_fill(mask, torch.inf)
-        .amin()  # reduce
-        .masked_fill(mask.all(), torch.nan)
+        .amin(dim=dim, keepdim=keepdims)
+        .masked_fill(mask.all(dim=dim, keepdim=keepdims), torch.nan)
     )
 
 
-def nanmean(x: Tensor, /) -> Tensor:
-    r"""Return a zero-dimensional mean, ignoring NaNs."""
-    return torch.nanmean(x)
+def nanmean(
+    x: Tensor, /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> Tensor:
+    r"""Return the mean along the selected axes, ignoring NaNs."""
+    if axis == ():
+        # PyTorch reduces all dimensions for dim=(). Reduce a singleton instead.
+        x, axis, keepdims = x.unsqueeze(-1), -1, False
+    return torch.nanmean(x, dim=axis, keepdim=keepdims)
 
 
-def nanstd(x: Tensor, /, *, correction: int = 0) -> Tensor:
-    r"""Return the zero-dimensional standard deviation, ignoring NaNs."""
+def nanstd(
+    x: Tensor,
+    /,
+    *,
+    axis: Axis = None,
+    correction: float = 0,
+    keepdims: builtins.bool = False,
+) -> Tensor:
+    r"""Return the standard deviation along the selected axes, ignoring NaNs."""
+    dim = axis if axis is not None else tuple(range(x.ndim))
+    assert correction >= 0
+    if not (x.is_floating_point() or x.is_complex()):
+        raise TypeError("Expected a floating-point or complex tensor.")
+    if dim == ():
+        x, dim, keepdims = x.unsqueeze(-1), -1, False
+
     mask = x.isnan()
-    count = (~mask).sum()
-    mu = torch.nanmean(x)
-    r = (x - mu).masked_fill(mask, 0) / torch.sqrt(count - correction)
-    return torch.sqrt(r.abs().square().sum())
+    count = (~mask).sum(dim=dim, keepdim=True)
+    dof = count - correction
+
+    mu = nanmean(x, axis=dim, keepdims=True)
+    r = (x - mu).masked_fill(mask, 0).abs()
+    scaled = r / dof.sqrt()
+    result = scaled.square().sum(dim=dim, keepdim=True).sqrt()
+    return result if keepdims else result.squeeze(dim)
 
 
 def _check_for_duplicate() -> None:

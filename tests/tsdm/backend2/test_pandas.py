@@ -16,6 +16,15 @@ class TestPandasBackend:
         "float64": pd.ArrowDtype(pa.float64()),
     }
 
+    @pytest.mark.parametrize("dtype", ["bool", "int64", "int64[pyarrow]"])
+    def test_empty_extrema(self, dtype: str) -> None:
+        series = pd.Series([], dtype=dtype, name="values")
+        xp = array_namespace(series)
+        for reduce in (xp.nanmin, xp.nanmax):
+            result = reduce(series)
+            assert pd.api.types.is_scalar(result)
+            assert pd.isna(result)
+
     @pytest.mark.parametrize("name", PANDAS_DTYPES)
     def test_pandas_default_dtype(self, name: str) -> None:
         r"""Use the default storage for each kind of pandas numeric dtype."""

@@ -51,12 +51,15 @@ compare equal. Set `equal_nan=True` to also match NaNs and temporal NaTs.
 NumPy uses its native `array_equal` dtype rules. Series and Arrow arrays
 apply their native metadata rules. See the
 [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
-The `nanmax`, `nanmean`, `nanmin`, and `nanstd` extensions reduce the entire
-input, skipping NaNs. `nanstd` uses the number of observations minus
-`correction` as the variance denominator. The default correction of zero
-gives the population standard deviation. NumPy and PyTorch return
-zero-dimensional arrays. The series and Arrow backends return their native
-reduction scalars and skip nulls as well.
+The `nanmax`, `nanmean`, `nanmin`, and `nanstd` extensions skip NaNs and
+accept the keyword arguments `axis` and `keepdims`. NumPy and PyTorch reduce
+all axes by default. An empty axis tuple reduces over each element independently,
+and `keepdims=True` retains each reduced axis with length one. The pandas,
+Polars, and PyArrow backends also skip nulls and reduce the whole input to a
+native scalar for any of the supported axes `None`, `()`, `0`, and `(0,)`.
+They raise `ValueError` for other axes or `keepdims=True`. The `nanstd` variance
+denominator is the number of observations minus `correction`, which defaults
+to zero.
 
 Example:
     Given a supported numeric array `x`, divide it by its maximum absolute value.

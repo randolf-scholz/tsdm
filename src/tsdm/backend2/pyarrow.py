@@ -26,13 +26,15 @@ __all__ = [
 from collections.abc import Callable, Sequence
 from enum import Enum
 from itertools import chain, pairwise
+from math import sqrt
 from typing import Any, Literal, cast, overload
 
 import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import Array
 
-from .universal import _validate_outlier_bounds
+from .protocols import Axis
+from .universal import _validate_outlier_bounds, _validate_tabular_reduction
 
 __all__ += [
     "abs",
@@ -266,25 +268,45 @@ def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
     return x_val.equals(y_val) and x_nan.equals(y_nan)
 
 
-def nanmax(x: Array, /) -> pa.Scalar:
+def nanmax(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
     r"""Return the Arrow maximum, ignoring NaNs and nulls."""
+    _validate_tabular_reduction(axis, keepdims=keepdims)
     x = pc.if_else(x.is_nan(), None, x)
     return pc.max(x, skip_nulls=True)
 
 
-def nanmin(x: Array, /) -> pa.Scalar:
+def nanmin(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
     r"""Return the Arrow minimum, ignoring NaNs and nulls."""
+    _validate_tabular_reduction(axis, keepdims=keepdims)
     x = pc.if_else(x.is_nan(), None, x)
     return pc.min(x, skip_nulls=True)
 
 
-def nanmean(x: Array, /) -> pa.Scalar:
+def nanmean(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
     r"""Return the Arrow mean, ignoring NaNs and nulls."""
+    _validate_tabular_reduction(axis, keepdims=keepdims)
     x = pc.if_else(x.is_nan(), None, x)
     return pc.mean(x, skip_nulls=True)
 
 
-def nanstd(x: Array, /, *, correction: int = 0) -> pa.Scalar:
+def nanstd(
+    x: Array,
+    /,
+    *,
+    axis: Axis = None,
+    correction: float = 0,
+    keepdims: bool = False,
+) -> pa.Scalar:
     r"""Return the Arrow standard deviation, ignoring NaNs and nulls."""
+    _validate_tabular_reduction(axis, keepdims=keepdims)
     x = pc.if_else(x.is_nan(), None, x)
-    return pc.stddev(x, skip_nulls=True, ddof=correction)
+    if correction.is_integer():  # also captures 0.0, 1.0, etc.
+        return pc.stddev(x, skip_nulls=True, ddof=int(correction))
+
+    # float ddof not supported. Instead, compute the
+    # max-likelihood estimate (ddof=0) and rescale it
+    estimate = pc.stddev(x, skip_nulls=True, ddof=0)
+    count = len(x) - x.null_count
+    dof = count - correction
+    scale = pa.scalar(sqrt(count / dof), type=estimate.type)
+    return pc.multiply(estimate, scale)

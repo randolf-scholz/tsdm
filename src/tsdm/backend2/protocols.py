@@ -17,6 +17,8 @@ __all__ = [
 from collections.abc import Sequence
 from typing import Any, Protocol
 
+type Axis = tuple[int, ...] | int | None
+
 
 class ArrayEqualityProto[A](Protocol):
     r"""Compare whole arrays with matching nulls and optional matching NaNs.
@@ -61,7 +63,7 @@ class LikeCreationProto[A, DataType = Any, Device = Any](Protocol):
 class ReductionProto[A, R = Any](Protocol):
     r"""Protocol for reduction functions like `sum`, `mean`, `min`, `max`, etc."""
 
-    def __call__(self, x: A, /) -> R: ...
+    def __call__(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
 
 
 class DataTypes[DataType](Protocol):
@@ -260,10 +262,16 @@ class ArrayNamespace[
         """
 
     # reductions
-    def nanmax(self, x: A, /) -> R: ...
-    def nanmean(self, x: A, /) -> R: ...
-    def nanmin(self, x: A, /) -> R: ...
-    def nanstd(self, x: A, /, *, correction: int = 0) -> R: ...
+    def nanmax(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
+    def nanmean(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
+    def nanmin(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
+    def nanstd(
+        self, x: A, /,
+        *,
+        axis: Axis = None,
+        correction: float = 0,
+        keepdims: bool = False,
+    ) -> R: ...  # fmt: skip
 
 
 class TabularArrayNamespace[
@@ -272,7 +280,11 @@ class TabularArrayNamespace[
     DataType = Any,
     Device = Any,
 ](ArrayNamespace[A, R, DataType, Device], Protocol):
-    r"""Computational API for pandas and Polars series and PyArrow arrays."""
+    r"""Computational API for pandas and Polars series and PyArrow arrays.
+
+    Reductions return scalars and require `keepdims=False` with `axis` set to
+    `None`, `()`, `0`, or `(0,)`.
+    """
 
     @property
     def duration_ms(self) -> DataType: ...

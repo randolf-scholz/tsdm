@@ -28,6 +28,7 @@ __all__ = [
 from collections.abc import Callable, Sequence
 from enum import Enum
 from itertools import chain, pairwise
+from math import sqrt
 from typing import Any, Literal, overload
 
 import numpy as np
@@ -37,7 +38,11 @@ from pandas.api.types import is_object_dtype, pandas_dtype
 from pandas.api.typing import NAType
 from pandas.api.typing.aliases import Dtype, DtypeObj, Scalar as PandasScalarType
 
-from .universal import _validate_outlier_bounds
+from .protocols import Axis
+from .universal import (
+    _validate_outlier_bounds,
+    _validate_tabular_reduction,
+)
 
 __all__ += [
     "abs",
@@ -348,21 +353,39 @@ def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
     )
 
 
-def nanmax(x: Series, /) -> PandasScalar:
+def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> PandasScalar:
     r"""Return the pandas maximum, ignoring NaNs and nulls."""
+    _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.mask(is_nan(x)).max(skipna=True)
 
 
-def nanmin(x: Series, /) -> PandasScalar:
+def nanmin(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> PandasScalar:
     r"""Return the pandas minimum, ignoring NaNs and nulls."""
+    _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.mask(is_nan(x)).min(skipna=True)
 
 
-def nanmean(x: Series, /) -> PandasScalar:
+def nanmean(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> PandasScalar:
     r"""Return the pandas mean, ignoring NaNs and nulls."""
+    _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.mask(is_nan(x)).mean(skipna=True)
 
 
-def nanstd(x: Series, /, *, correction: int = 0) -> PandasScalar:
+def nanstd(
+    x: Series,
+    /,
+    *,
+    axis: Axis = None,
+    correction: float = 0,
+    keepdims: bool = False,
+) -> PandasScalar:
     r"""Return the pandas standard deviation, ignoring NaNs and nulls."""
-    return x.mask(is_nan(x)).std(skipna=True, ddof=correction)
+    _validate_tabular_reduction(axis, keepdims=keepdims)
+    x = x.mask(is_nan(x))
+    if correction.is_integer():  # also captures 0.0, 1.0, etc.
+        return x.std(skipna=True, ddof=int(correction))
+
+    estimate = x.std(skipna=True, ddof=0)
+    count = x.count()
+    dof = count - correction
+    return estimate * sqrt(count / dof)

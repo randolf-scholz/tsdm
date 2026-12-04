@@ -26,13 +26,18 @@ __all__ = [
 from collections.abc import Callable, Sequence
 from enum import Enum
 from itertools import chain, pairwise
+from math import sqrt
 from operator import gt, lt
 from typing import Any, Literal, overload
 
 import polars as pl
 from polars import Series
 
-from .universal import _validate_outlier_bounds
+from .protocols import Axis
+from .universal import (
+    _validate_outlier_bounds,
+    _validate_tabular_reduction,
+)
 
 __all__ += [
     "abs",
@@ -48,12 +53,11 @@ __all__ += [
 
 
 type PolarsDtype = pl.DataType | type[pl.DataType]
+
 is_null = Series.is_null
 is_nan = Series.is_nan
 drop_null = Series.drop_nulls
 drop_nan = Series.drop_nans
-nanmax = Series.max
-nanmin = Series.min
 
 
 def __dir__() -> list[str]:
@@ -129,14 +133,42 @@ def split(
     return [x[start:stop] for start, stop in pairwise(points)]
 
 
-def nanmean(x: Series, /) -> float | None:
+def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Any | None:
+    r"""Return the Polars maximum, ignoring NaNs and nulls."""
+    _validate_tabular_reduction(axis, keepdims=keepdims)
+    return x.max()
+
+
+def nanmin(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Any | None:
+    r"""Return the Polars minimum, ignoring NaNs and nulls."""
+    _validate_tabular_reduction(axis, keepdims=keepdims)
+    return x.min()
+
+
+def nanmean(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Any | None:
     r"""Return the Polars mean, ignoring NaNs and nulls."""
-    return x.drop_nans().mean()  # type: ignore
+    _validate_tabular_reduction(axis, keepdims=keepdims)
+    return x.drop_nans().mean()
 
 
-def nanstd(x: Series, /, *, correction: int = 0) -> float | None:
+def nanstd(
+    x: Series,
+    /,
+    *,
+    axis: Axis = None,
+    correction: float = 0,
+    keepdims: bool = False,
+) -> Any | None:
     r"""Return the Polars standard deviation, ignoring NaNs and nulls."""
-    return x.drop_nans().std(ddof=correction)  # type: ignore
+    _validate_tabular_reduction(axis, keepdims=keepdims)
+    x = x.drop_nans()
+    if correction.is_integer():  # also captures 0.0, 1.0, etc.
+        return x.std(ddof=int(correction))
+
+    estimate = x.std(ddof=0)
+    count = len(x) - x.null_count()
+    dof = count - correction
+    return None if estimate is None else estimate * sqrt(count / dof)
 
 
 def full_like(

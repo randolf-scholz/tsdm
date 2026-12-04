@@ -1,10 +1,24 @@
-r"""Shared validation for backend kernels."""
+r"""Shared helpers for backend kernels."""
 
 __all__ = []
 
 from collections.abc import Callable
 from operator import gt
 from typing import Any
+
+from .protocols import Axis
+
+
+def _validate_tabular_reduction(axis: Axis, /, *, keepdims: bool) -> None:
+    if keepdims:
+        raise ValueError("Tabular reductions require keepdims=False.")
+    if axis is None or (type(axis) is int and axis == 0):
+        return
+    if isinstance(axis, tuple) and (
+        not axis or (len(axis) == 1 and type(axis[0]) is int and axis[0] == 0)
+    ):
+        return
+    raise ValueError(f"Expected axis to be None, (), 0, or (0,), got {axis!r}.")
 
 
 def _validate_outlier_bounds(

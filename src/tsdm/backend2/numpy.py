@@ -27,6 +27,7 @@ import array_api_compat.numpy as xp
 import numpy as np
 from numpy.typing import NDArray
 
+from .protocols import Axis
 from .universal import _validate_outlier_bounds
 
 __all__ += xp.__all__
@@ -97,26 +98,37 @@ def remove_outliers(
     return np.where(outliers, missing, x)
 
 
-def nanmax[S: np.number | np.bool_](x: NDArray[S], /) -> NDArray[S]:
-    r"""Return a zero-dimensional maximum, ignoring NaNs."""
-    return np.asarray(np.nanmax(x), dtype=x.dtype)
+def nanmax[S: np.number](
+    x: NDArray[S], /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> NDArray[S]:
+    r"""Return the maximum along the selected axes, ignoring NaNs."""
+    return np.asarray(np.nanmax(x, axis=axis, keepdims=keepdims), dtype=x.dtype)
 
 
-def nanmin[S: np.number | np.bool_](x: NDArray[S], /) -> NDArray[S]:
-    r"""Return a zero-dimensional minimum, ignoring NaNs."""
-    return np.asarray(np.nanmin(x), dtype=x.dtype)
+def nanmin[S: np.number](
+    x: NDArray[S], /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> NDArray[S]:
+    r"""Return the minimum along the selected axes, ignoring NaNs."""
+    return np.asarray(np.nanmin(x, axis=axis, keepdims=keepdims), dtype=x.dtype)
 
 
-def nanmean(x: NDArray[np.number | np.bool_], /) -> NDArray[np.number]:
-    r"""Return a zero-dimensional mean, ignoring NaNs."""
-    return np.asarray(np.nanmean(x))
+def nanmean[S: np.number](
+    x: NDArray[S], /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> NDArray[S]:
+    r"""Return the mean along the selected axes, ignoring NaNs."""
+    return np.asarray(np.nanmean(x, axis=axis, keepdims=keepdims))
 
 
-def nanstd(
-    x: NDArray[np.number | np.bool_], /, *, correction: int = 0
+def nanstd[S: np.number](
+    x: NDArray[S],
+    /,
+    *,
+    axis: Axis = None,
+    correction: float = 0,
+    keepdims: builtins.bool = False,
 ) -> NDArray[np.floating]:
-    r"""Return the zero-dimensional standard deviation, ignoring NaNs."""
-    return np.asarray(np.nanstd(x, ddof=correction))
+    r"""Return the standard deviation along the selected axes, ignoring NaNs."""
+    return np.asarray(np.nanstd(x, axis=axis, ddof=correction, keepdims=keepdims))
 
 
 def _check_for_duplicate() -> None:

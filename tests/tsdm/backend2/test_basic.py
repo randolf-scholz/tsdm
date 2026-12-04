@@ -4,6 +4,7 @@ from datetime import UTC, datetime, timedelta
 from functools import partial
 from itertools import accumulate
 from typing import assert_type
+from warnings import catch_warnings, simplefilter
 
 import numpy as np
 import pandas as pd
@@ -15,6 +16,7 @@ from numpy.typing import NDArray
 
 from tsdm.backend2 import array_namespace
 from tsdm.backend2.protocols import FullArrayNamespace, TabularArrayNamespace
+from tsdm.types.aliases import Axis
 
 TEST_LAZY_IMPORT = """
 import sys
@@ -31,6 +33,27 @@ assert "pyarrow" not in sys.modules
 def test_lazy_imports() -> None:
     r"""Ensure actual backends are not imported."""
     subprocess.run([sys.executable, "-c", TEST_LAZY_IMPORT], check=True)
+
+
+@pytest.mark.parametrize("case", ["numpy", "torch"])
+@pytest.mark.parametrize("axis", [None, (), 0, -1, (0,), (0, 2)])
+@pytest.mark.parametrize("keepdims", [False, True])
+def test_multidimensional_nan_reductions(
+    case: str, *, axis: Axis, keepdims: bool
+) -> None:
+    data = np.arange(24, dtype=np.float64).reshape(2, 3, 4)
+    data[0] = np.nan
+    data[1, 0, 0] = np.nan
+    array = torch.from_numpy(data) if case == "torch" else data
+    xp = array_namespace(array)
+    for name in ("nanmax", "nanmin", "nanmean", "nanstd"):
+        kwargs = {"correction": 0.5} if name == "nanstd" else {}
+        with catch_warnings():
+            simplefilter("ignore", RuntimeWarning)
+            expected = getattr(np, name)(data, axis=axis, keepdims=keepdims, **kwargs)
+            actual = getattr(xp, name)(array, axis=axis, keepdims=keepdims, **kwargs)
+        assert actual.shape == np.shape(expected)
+        np.testing.assert_allclose(np.asarray(actual), expected)
 
 
 class TestKernelAvailability:
@@ -238,21 +261,40 @@ class TestNullableFloatTypes:
             )
 
     @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
-    def test_nan_reductions(self, case: str) -> None:
-        r"""Reduce over the observed values, using population variance."""
+    @pytest.mark.parametrize("axis", [None, (), 0, (0,)])
+    def test_nan_reductions(self, case: str, *, axis: Axis) -> None:
+        r"""Return native scalars for all supported tabular axes."""
         array = self.REDUCTION_ARRAYS[case]
         xp = array_namespace(array)
-        maximum = xp.nanmax(array)
-        minimum = xp.nanmin(array)
-        mean = xp.nanmean(array)
-        std = xp.nanstd(array)
-        assert float(maximum) == 8.0
-        assert float(minimum) == -6.0
-        assert float(mean) == 1.0
-        assert float(std) == 5.0
+        kwargs = {"axis": axis, "keepdims": False}
+        results = (
+            (xp.nanmax(array, **kwargs), 8.0),
+            (xp.nanmin(array, **kwargs), -6.0),
+            (xp.nanmean(array, **kwargs), 1.0),
+            (xp.nanstd(array, **kwargs), 5.0),
+            (xp.nanstd(array, correction=1, **kwargs), (100 / (4 - 1)) ** 0.5),
+            (xp.nanstd(array, correction=0.5, **kwargs), (100 / (4 - 0.5)) ** 0.5),
+        )
+        for result, expected in results:
+            assert isinstance(result, (float, np.floating, pa.Scalar))
+            assert float(result) == pytest.approx(expected)
 
-        std_1 = xp.nanstd(array, correction=1)
-        assert float(std_1) == pytest.approx((100 / (4 - 1)) ** 0.5)
+    @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
+    def test_nan_reductions_reject_keepdims(self, case: str) -> None:
+        array = self.REDUCTION_ARRAYS[case]
+        xp = array_namespace(array)
+        for reduce in (xp.nanmax, xp.nanmin, xp.nanmean, xp.nanstd):
+            with pytest.raises(ValueError, match="keepdims=False"):
+                reduce(array, keepdims=True)
+
+    @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
+    @pytest.mark.parametrize("axis", [1, -1, (0, 0), (1,), (-1,)])
+    def test_nan_reductions_reject_invalid_axes(self, case: str, *, axis: Axis) -> None:
+        array = self.REDUCTION_ARRAYS[case]
+        xp = array_namespace(array)
+        for reduce in (xp.nanmax, xp.nanmin, xp.nanmean, xp.nanstd):
+            with pytest.raises(ValueError, match="Expected axis"):
+                reduce(array, axis=axis)
 
     _NULL_DATA = pa.array([0.0, None, float("nan")], type=pa.float64())
     PANDAS_NULLABLE_FLOAT = {
