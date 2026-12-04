@@ -11,10 +11,11 @@ __all__ = [
     "abstract",
     "pandas",
     "polars",
+    "torch",
 ]
 
 from . import abstract
 from .abstract import *  # ruff: ignore[F403]
-lazy from . import pandas, polars
+lazy from . import pandas, polars, torch
 
 __all__ += abstract.__all__
