@@ -60,12 +60,21 @@ type DType = PandasDtype
 type Device = Never
 type Namespace = SeriesNamespace[Series, Scalar, DType, Device, Scalar]
 
+abs = Series.abs  # ruff: ignore[A001]
+
+
+def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
+    r"""Support pickling this module by reference rather than by value."""
+    # See: https://docs.python.org/3/library/pickle.html#object.__reduce_ex__
+    # See: https://github.com/python/cpython/issues/87259
+    # A non-empty fromlist ensures __import__ returns the requested
+    # submodule rather than the top-level package.
+    # See: https://docs.python.org/3/library/functions.html#__import__
+    return __import__, (__name__, None, None, ("",))
+
 
 def __dir__() -> list[str]:
     return __all__
-
-
-abs = Series.abs  # ruff: ignore[A001]
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]

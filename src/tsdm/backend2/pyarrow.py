@@ -54,6 +54,8 @@ type DType = pa.DataType | str
 type Device = Never
 type Namespace = SeriesNamespace[Array, pa.Scalar, DType, Device, Scalar]
 
+
+abs: Callable[[Array], Array] = pc.abs  # ruff: ignore[A001]
 where: Callable[[Array, Array | Scalar | None, Array | Scalar | None], Array] = (
     pc.if_else
 )
@@ -62,11 +64,18 @@ is_null: Callable[[Array], pa.BooleanArray] = pc.is_null
 drop_null = Array.drop_null
 
 
+def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
+    r"""Support pickling this module by reference rather than by value."""
+    # See: https://docs.python.org/3/library/pickle.html#object.__reduce_ex__
+    # See: https://github.com/python/cpython/issues/87259
+    # A non-empty fromlist ensures __import__ returns the requested
+    # submodule rather than the top-level package.
+    # See: https://docs.python.org/3/library/functions.html#__import__
+    return __import__, (__name__, None, None, ("",))
+
+
 def __dir__() -> list[str]:
     return __all__
-
-
-abs: Callable[[Array], Array] = pc.abs  # ruff: ignore[A001]
 
 
 def astype(
