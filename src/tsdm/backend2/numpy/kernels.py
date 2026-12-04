@@ -6,8 +6,6 @@ __all__ = [
     "DType",
     "Device",
     "Namespace",
-    # namespaces
-    "data_types",
     # kernels
     "array_equal",
     "drop_nan",
@@ -22,53 +20,23 @@ __all__ = [
     "split",
 ]
 
-import builtins
-from collections import Counter
-from operator import ge, gt, le, lt
-from typing import TYPE_CHECKING, Any, Literal
-from warnings import warn as _warn
-
-if TYPE_CHECKING:
-    from array_api_compat.numpy import *  # ruff: ignore[F403]
-
 from collections.abc import Callable
+from operator import ge, gt, le, lt
+from typing import Any, Literal
 
-import array_api_compat.numpy as xp
 import numpy as np
+from numpy import array_equal as array_equal, split as split  # ruff: ignore[PLC0414]
 from numpy.typing import DTypeLike, NDArray
 
-from . import _numpy_dtypes as data_types
-from .protocols import ArrayAPI_Extension, Axis
-from .universal import _validate_outlier_bounds
-
-__all__ += xp.__all__
+from tsdm.backend2.protocols import ArrayAPI_Extension, Axis
+from tsdm.backend2.universal import _validate_outlier_bounds
 
 type Scalar = Any
 type DType = DTypeLike
 type Device = Literal["cpu"]
 type Namespace = ArrayAPI_Extension[NDArray, NDArray, DType, Scalar]
 
-array_equal = np.array_equal
 is_nan: Callable[[NDArray], NDArray[np.bool_]] = np.isnan
-split = np.split
-
-
-def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
-    r"""Support pickling this module by reference rather than by value."""
-    # See: https://docs.python.org/3/library/pickle.html#object.__reduce_ex__
-    # See: https://github.com/python/cpython/issues/87259
-    # A non-empty fromlist ensures __import__ returns the requested
-    # submodule rather than the top-level package.
-    # See: https://docs.python.org/3/library/functions.html#__import__
-    return __import__, (__name__, None, None, ("",))
-
-
-def __dir__() -> list[str]:
-    return __all__
-
-
-def __getattr__(name: str, /) -> Any:
-    return getattr(xp, name)
 
 
 def is_null(x: NDArray, /) -> NDArray[np.bool_]:
@@ -93,11 +61,11 @@ def remove_outliers(
     x: NDArray,
     /,
     *,
-    drop: builtins.bool = True,
+    drop: bool = True,
     lower_bound: Scalar | None,
     upper_bound: Scalar | None,
-    lower_inclusive: builtins.bool | None,
-    upper_inclusive: builtins.bool | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
 ) -> NDArray:
     r"""Filter outliers from a one-dimensional array or replace them with NaN or NaT."""
     if x.ndim != 1:
@@ -125,21 +93,21 @@ def remove_outliers(
 
 
 def nanmax[S: np.number](
-    x: NDArray[S], /, *, axis: Axis = None, keepdims: builtins.bool = False
+    x: NDArray[S], /, *, axis: Axis = None, keepdims: bool = False
 ) -> NDArray[S]:
     r"""Return the maximum along the selected axes, ignoring NaNs."""
     return np.asarray(np.nanmax(x, axis=axis, keepdims=keepdims), dtype=x.dtype)
 
 
 def nanmin[S: np.number](
-    x: NDArray[S], /, *, axis: Axis = None, keepdims: builtins.bool = False
+    x: NDArray[S], /, *, axis: Axis = None, keepdims: bool = False
 ) -> NDArray[S]:
     r"""Return the minimum along the selected axes, ignoring NaNs."""
     return np.asarray(np.nanmin(x, axis=axis, keepdims=keepdims), dtype=x.dtype)
 
 
 def nanmean[S: np.number](
-    x: NDArray[S], /, *, axis: Axis = None, keepdims: builtins.bool = False
+    x: NDArray[S], /, *, axis: Axis = None, keepdims: bool = False
 ) -> NDArray[S]:
     r"""Return the mean along the selected axes, ignoring NaNs."""
     return np.asarray(np.nanmean(x, axis=axis, keepdims=keepdims))
@@ -151,21 +119,7 @@ def nanstd[S: np.number](
     *,
     axis: Axis = None,
     correction: float = 0,
-    keepdims: builtins.bool = False,
+    keepdims: bool = False,
 ) -> NDArray[np.floating]:
     r"""Return the standard deviation along the selected axes, ignoring NaNs."""
     return np.asarray(np.nanstd(x, axis=axis, ddof=correction, keepdims=keepdims))
-
-
-def _check_for_duplicate() -> None:
-    op_count = Counter(__all__)
-    duplicates = sorted(name for name, count in op_count.items() if count > 1)
-    if duplicates:
-        _warn(
-            f"Duplicate exports in {__name__}: {', '.join(duplicates)}",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-
-
-_check_for_duplicate()

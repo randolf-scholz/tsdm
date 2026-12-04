@@ -52,7 +52,6 @@ def test_torch_dispatch() -> None:
     tensor = torch.tensor([1, 2, 3])
     xp = array_namespace(tensor)
     assert_type(xp.unique_values(tensor), torch.Tensor)
-    _torch_dtype: type[pt_backend.DType] = xp.dtype
     assert_type(xp.data_types.float32, pt_backend.DType)
     assert_type(tensor.device, pt_backend.Device)
 

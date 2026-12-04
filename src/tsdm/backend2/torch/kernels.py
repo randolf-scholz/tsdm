@@ -1,12 +1,13 @@
 r"""PyTorch Array API namespace with TSDM extensions."""
 
 __all__ = [
+    # types
     "Scalar",
     "DType",
     "Device",
     "Namespace",
+    # krenels
     "array_equal",
-    "data_types",
     "drop_nan",
     "drop_null",
     "is_nan",
@@ -19,52 +20,22 @@ __all__ = [
     "split",
 ]
 
-import builtins
-from builtins import bool as boolean
 from collections import Counter
 from collections.abc import Callable
 from operator import ge, gt, le, lt
-from typing import TYPE_CHECKING, Any, cast
+from typing import cast
 from warnings import warn as _warn
 
-if TYPE_CHECKING:
-    from array_api_compat.torch import *  # ruff: ignore[F403]
-
-import array_api_compat.torch as xp
 import torch
-from torch import Tensor
+from torch import Tensor, isnan as is_nan, tensor_split as split
 
-from . import _torch_dtypes as data_types
-from .protocols import ArrayAPI_Extension, Axis
-from .universal import _validate_outlier_bounds
+from tsdm.backend2.protocols import ArrayAPI_Extension, Axis
+from tsdm.backend2.universal import _validate_outlier_bounds
 
-__all__ += xp.__all__
-
-type Scalar = boolean | builtins.int | builtins.float | builtins.complex
+type Scalar = bool | int | float | complex
 type DType = torch.dtype
 type Device = torch.device
 type Namespace = ArrayAPI_Extension[Tensor, Tensor, DType, Scalar]
-
-is_nan = torch.isnan
-split = torch.tensor_split
-
-
-def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
-    r"""Support pickling this module by reference rather than by value."""
-    # See: https://docs.python.org/3/library/pickle.html#object.__reduce_ex__
-    # See: https://github.com/python/cpython/issues/87259
-    # A non-empty fromlist ensures __import__ returns the requested
-    # submodule rather than the top-level package.
-    # See: https://docs.python.org/3/library/functions.html#__import__
-    return __import__, (__name__, None, None, ("",))
-
-
-def __dir__() -> list[str]:
-    return __all__
-
-
-def __getattr__(name: str, /) -> Any:
-    return getattr(xp, name)
 
 
 def is_null(x: Tensor, /) -> Tensor:
@@ -85,7 +56,7 @@ def drop_nan(x: Tensor, /) -> Tensor:
     return x[~is_nan(x)] if x.is_floating_point() or x.is_complex() else x
 
 
-def array_equal(x: Tensor, y: Tensor, /, *, equal_nan: boolean = False) -> boolean:
+def array_equal(x: Tensor, y: Tensor, /, *, equal_nan: bool = False) -> bool:
     r"""Compare tensor shapes and values, optionally matching NaNs.
 
     See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
@@ -101,18 +72,18 @@ def array_equal(x: Tensor, y: Tensor, /, *, equal_nan: boolean = False) -> boole
         and (y.dtype.is_floating_point or y.dtype.is_complex)
     ):
         r = r | (x.isnan() & y.isnan())
-    return boolean(r.all())
+    return bool(r.all())
 
 
 def remove_outliers(
     x: Tensor,
     /,
     *,
-    drop: boolean = True,
+    drop: bool = True,
     lower_bound: Scalar | Tensor | None,
     upper_bound: Scalar | Tensor | None,
-    lower_inclusive: boolean | None,
-    upper_inclusive: boolean | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
 ) -> Tensor:
     r"""Filter outliers from a one-dimensional tensor or replace them with NaN."""
     if x.ndim != 1:
@@ -139,7 +110,7 @@ def remove_outliers(
     return x[~outliers] if drop else torch.where(outliers, torch.nan, x)
 
 
-def nanmax(x: Tensor, /, *, axis: Axis = None, keepdims: boolean = False) -> Tensor:
+def nanmax(x: Tensor, /, *, axis: Axis = None, keepdims: bool = False) -> Tensor:
     r"""Return the maximum along the selected axes, ignoring NaNs."""
     dim = axis if axis is not None else tuple(range(x.ndim))
     if dim == ():
@@ -155,7 +126,7 @@ def nanmax(x: Tensor, /, *, axis: Axis = None, keepdims: boolean = False) -> Ten
     )
 
 
-def nanmin(x: Tensor, /, *, axis: Axis = None, keepdims: boolean = False) -> Tensor:
+def nanmin(x: Tensor, /, *, axis: Axis = None, keepdims: bool = False) -> Tensor:
     r"""Return the minimum along the selected axes, ignoring NaNs."""
     dim = axis if axis is not None else tuple(range(x.ndim))
     if dim == ():
@@ -171,7 +142,7 @@ def nanmin(x: Tensor, /, *, axis: Axis = None, keepdims: boolean = False) -> Ten
     )
 
 
-def nanmean(x: Tensor, /, *, axis: Axis = None, keepdims: boolean = False) -> Tensor:
+def nanmean(x: Tensor, /, *, axis: Axis = None, keepdims: bool = False) -> Tensor:
     r"""Return the mean along the selected axes, ignoring NaNs."""
     if axis == ():
         # PyTorch reduces all dimensions for dim=(). Reduce a singleton instead.
@@ -185,7 +156,7 @@ def nanstd(
     *,
     axis: Axis = None,
     correction: float = 0,
-    keepdims: boolean = False,
+    keepdims: bool = False,
 ) -> Tensor:
     r"""Return the standard deviation along the selected axes, ignoring NaNs."""
     dim = axis if axis is not None else tuple(range(x.ndim))
