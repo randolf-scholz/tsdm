@@ -24,7 +24,6 @@ lazy import pyarrow as pa
 lazy import torch
 lazy from numpy.typing import NDArray
 
-from .protocols import ArrayNamespace
 lazy from . import (
     numpy as np_backend,
     pandas as pd_backend,
@@ -93,23 +92,28 @@ def _with_namespace_types[NP, PT, PL, PD, PA](
     _pandas: Callable[[], PD],
     _pyarrow: Callable[[], PA],
     /,
-) -> _NamespaceDispatch[NP, PT, PL, PD, PA]:
-    return cast("_NamespaceDispatch[NP, PT, PL, PD, PA]", _get_backend)
+) -> Callable[[Callable[[object], ModuleType]], _NamespaceDispatch[NP, PT, PL, PD, PA]]:
+    def decorate(
+        dispatch: Callable[[object], ModuleType], /
+    ) -> _NamespaceDispatch[NP, PT, PL, PD, PA]:
+        return cast("_NamespaceDispatch[NP, PT, PL, PD, PA]", dispatch)
+
+    return decorate
 
 
 if not TYPE_CHECKING:  # Display-only signatures collected by Griffe.
     type Module[T] = ModuleType
 
     @overload
-    def array_namespace(x: NDArray, /) -> Module[np_backend]: ...  # noqa: F821
+    def array_namespace(x: NDArray, /) -> Module[np_backend]: ...
     @overload
-    def array_namespace(x: torch.Tensor, /) -> Module[pt_backend]: ...  # noqa: F821
+    def array_namespace(x: torch.Tensor, /) -> Module[pt_backend]: ...
     @overload
-    def array_namespace(x: pl.Series, /) -> Module[pl_backend]: ...  # noqa: F821
+    def array_namespace(x: pl.Series, /) -> Module[pl_backend]: ...
     @overload
-    def array_namespace(x: pd.Series, /) -> Module[pd_backend]: ...  # noqa: F821
+    def array_namespace(x: pd.Series, /) -> Module[pd_backend]: ...
     @overload
-    def array_namespace(x: pa.Array, /) -> Module[pa_backend]: ...  # noqa: F821
+    def array_namespace(x: pa.Array, /) -> Module[pa_backend]: ...
 
 
 # HACK: as of late 2026 there is no generic ModuleType annotation, so we use this
@@ -136,4 +140,4 @@ def array_namespace(x: object, /) -> ModuleType:
         - <https://data-apis.org/array-api/latest/API_specification/index.html>
         - <https://data-apis.org/array-api-compat>
     """
-    return cast("ArrayNamespace[Any]", _get_backend(x))
+    return _get_backend(x)
