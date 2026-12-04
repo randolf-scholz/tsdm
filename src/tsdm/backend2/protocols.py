@@ -7,6 +7,7 @@ __all__ = [
     "LikeCreationProto",
     "ReductionProto",
     # Protocols
+    "ArrayAPI_Extension",
     "ArrayNamespace",
     "SeriesNamespace",
     "DataTypes",
@@ -38,13 +39,13 @@ class ArrayEqualityProto[A](Protocol):
     def __call__(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool: ...
 
 
-class FullLikeProto[A, DataType = Any, Device = Any](Protocol):
+class FullLikeProto[A, DataType = Any, Device = Any, Scalar = Any](Protocol):
     r"""Create an array like the input and fill it with a scalar."""
 
     def __call__(
         self,
         x: A,
-        fill_value: Any,
+        fill_value: Scalar | None,
         /,
         *,
         dtype: DataType | None = None,
@@ -116,25 +117,118 @@ class TemporalDataTypes[DataType](DataTypes[DataType], Protocol):
     def timestamp_ns_utc(self) -> DataType: ...
 
 
-class ArrayNamespace[
+class ArrayAPI_Extension[
     A,
     R = Any,
     DataType = Any,
-    Device = Any,
-](DataTypes[DataType], Protocol):
-    r"""Common computational API supported by all backends."""
+    Scalar = Any,
+](Protocol):
+    r"""Dtypes and kernels supplied directly by the TSDM backends."""
 
     @property
     def data_types(self) -> DataTypes[DataType]:
         r"""Native numeric and boolean dtypes grouped by name."""
 
+    def is_null(self, x: A, /) -> A:
+        r"""Return whether the array is null (but not NaN)."""
+
+    def is_nan(self, x: A, /) -> A:
+        r"""Kernel that detects NaNs while excluding stored nulls."""
+
+    def drop_null(self, x: A, /) -> A:
+        r"""Remove stored nulls from a one-dimensional array and retain NaNs and NaTs.
+
+        Raises:
+            ValueError: If the input is multidimensional or zero-dimensional.
+        """
+
+    def drop_nan(self, x: A, /) -> A:
+        r"""Remove floating-point and complex NaNs and temporal NaTs.
+
+        The input must be one-dimensional. Stored nulls are retained,
+        including missing temporal values represented as nulls by the backend.
+
+        Raises:
+            ValueError: If the input is multidimensional or zero-dimensional.
+        """
+
+    def remove_outliers(
+        self,
+        x: A,
+        /,
+        *,
+        drop: bool = True,
+        lower_bound: Scalar | None,
+        upper_bound: Scalar | None,
+        lower_inclusive: bool | None,
+        upper_inclusive: bool | None,
+    ) -> A:
+        r"""Remove values outside scalar bounds on a one-dimensional orderable array.
+
+        A `None` bound leaves that side unbounded. An inclusive bound admits
+        values equal to it. With `drop=False`, replace outliers with missing
+        values. Existing nulls and NaNs are retained. The bounds must be
+        comparable with the input values under the backend's ordering rules.
+        Masking uses the backend's native missing-value representation and
+        can promote the input dtype.
+
+        Raises:
+            ValueError: If the lower bound exceeds the upper bound or a
+                supplied bound lacks a boolean inclusivity flag. NumPy and
+                PyTorch also raise if the input is not one-dimensional.
+        """
+
+    # comparison
+    def array_equal(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool:
+        r"""Compare whole arrays with matching nulls and optional matching NaNs.
+
+        With compatible shapes and metadata, the arrays compare equal when every
+        pair of corresponding values agrees. The NaN rules also apply to temporal NaTs.
+
+        | Values at one position                     | Result            |
+        |--------------------------------------------|-------------------|
+        | `null`, `null`                             | `True`            |
+        | `null`, any present value, including `NaN` | `False`           |
+        | `NaN`, `NaN`                               | `equal_nan`       |
+        | `NaN`, any other present value             | `False`           |
+        | Two other present values                   | Ordinary equality |
+        """
+
+    # reductions
+    def nanmax(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
+    def nanmean(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
+    def nanmin(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
+    def nanstd(
+        self, x: A, /,
+        *,
+        axis: Axis = None,
+        correction: float = 0,
+        keepdims: bool = False,
+    ) -> R: ...  # fmt: skip
+
+
+class ArrayNamespace[
+    A,
+    R = Any,
+    DataType = Any,
+    Device = Any,
+    Scalar = Any,
+](ArrayAPI_Extension[A, R, DataType, Scalar], DataTypes[DataType], Protocol):
+    r"""Common computational API supported by all backends.
+
+    `Scalar` describes scalar inputs. `R` describes the result of a reduction.
+    """
+
     # creation
     def full_like(
-        self, x: A, fill_value: Any, /,
+        self,
+        x: A,
+        fill_value: Scalar | None,
+        /,
         *,
         dtype: DataType | None = None,
         device: Device | None = None,
-    ) -> A: ...  # fmt: skip
+    ) -> A: ...
     def ones_like(
         self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
     ) -> A: ...
@@ -200,36 +294,12 @@ class ArrayNamespace[
     def abs(self, x: A, /) -> A:
         r"""Return the absolute value of each element in the array."""
 
-    def is_null(self, x: A, /) -> A:
-        r"""Return whether the array is null (but not NaN)."""
-
-    def is_nan(self, x: A, /) -> A:
-        r"""Return whether the array is NaN (but not null)."""
-
-    # selection
-    def drop_null(self, x: A, /) -> A:
-        r"""Remove stored nulls from a one-dimensional array and retain NaNs and NaTs.
-
-        Raises:
-            ValueError: If the input is multidimensional or zero-dimensional.
-        """
-
-    def drop_nan(self, x: A, /) -> A:
-        r"""Remove floating-point and complex NaNs and temporal NaTs.
-
-        The input must be one-dimensional. Stored nulls are retained,
-        including missing temporal values represented as nulls by the backend.
-
-        Raises:
-            ValueError: If the input is multidimensional or zero-dimensional.
-        """
-
     def clip(
         self,
         x: A,
         /,
-        min: A | float | None = None,  # noqa: A002
-        max: A | float | None = None,  # noqa: A002
+        min: A | Scalar | None = None,  # ruff: ignore[A002]
+        max: A | Scalar | None = None,  # ruff: ignore[A002]
     ) -> A:
         r"""Clamp real-valued elements to optional lower and upper bounds.
 
@@ -243,62 +313,8 @@ class ArrayNamespace[
             - [Array API `clip`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.clip.html)
         """
 
-    def remove_outliers(
-        self,
-        x: A,
-        /,
-        *,
-        drop: bool = True,
-        lower_bound: Any | None,
-        upper_bound: Any | None,
-        lower_inclusive: bool | None,
-        upper_inclusive: bool | None,
-    ) -> A:
-        r"""Remove values outside scalar bounds on a one-dimensional orderable array.
-
-        A `None` bound leaves that side unbounded. An inclusive bound admits
-        values equal to it. With `drop=False`, replace outliers with missing
-        values. Existing nulls and NaNs are retained. The bounds must be
-        comparable with the input values under the backend's ordering rules.
-        Masking uses the backend's native missing-value representation and
-        can promote the input dtype.
-
-        Raises:
-            ValueError: If the lower bound exceeds the upper bound or a
-                supplied bound lacks a boolean inclusivity flag. NumPy and
-                PyTorch also raise if the input is not one-dimensional.
-        """
-
-    def where(self, condition: A, x: A | Any, y: A | Any, /) -> A:
+    def where(self, condition: A, x: A | Scalar | None, y: A | Scalar | None, /) -> A:
         r"""Select `x` for true, `y` for false, and null for a null condition."""
-
-    # comparison
-    def array_equal(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool:
-        r"""Compare whole arrays with matching nulls and optional matching NaNs.
-
-        With compatible shapes and metadata, the arrays compare equal when every
-        pair of corresponding values agrees. The NaN rules also apply to temporal NaTs.
-
-        | Values at one position                     | Result            |
-        |--------------------------------------------|-------------------|
-        | `null`, `null`                             | `True`            |
-        | `null`, any present value, including `NaN` | `False`           |
-        | `NaN`, `NaN`                               | `equal_nan`       |
-        | `NaN`, any other present value             | `False`           |
-        | Two other present values                   | Ordinary equality |
-        """
-
-    # reductions
-    def nanmax(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
-    def nanmean(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
-    def nanmin(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
-    def nanstd(
-        self, x: A, /,
-        *,
-        axis: Axis = None,
-        correction: float = 0,
-        keepdims: bool = False,
-    ) -> R: ...  # fmt: skip
 
 
 class SeriesNamespace[
@@ -306,7 +322,12 @@ class SeriesNamespace[
     R = Any,
     DataType = Any,
     Device = Any,
-](ArrayNamespace[A, R, DataType, Device], TemporalDataTypes[DataType], Protocol):
+    Scalar = Any,
+](
+    ArrayNamespace[A, R, DataType, Device, Scalar],
+    TemporalDataTypes[DataType],
+    Protocol,
+):
     r"""Computational API for pandas and Polars series and PyArrow arrays.
 
     Reductions return scalars and require `keepdims=False` with `axis` set to

@@ -1,8 +1,15 @@
 r"""NumPy Array API namespace with TSDM extensions."""
 
 __all__ = [
-    "array_equal",
+    # types
+    "Scalar",
+    "DType",
+    "Device",
+    "Namespace",
+    # namespaces
     "data_types",
+    # kernels
+    "array_equal",
     "drop_nan",
     "drop_null",
     "is_nan",
@@ -18,25 +25,31 @@ __all__ = [
 import builtins
 from collections import Counter
 from operator import ge, gt, le, lt
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, Literal
 from warnings import warn as _warn
 
 if TYPE_CHECKING:
     from array_api_compat.numpy import *  # ruff: ignore[F403]
 
+from collections.abc import Callable
+
 import array_api_compat.numpy as xp
 import numpy as np
-from numpy.typing import NDArray
+from numpy.typing import DTypeLike, NDArray
 
 from . import _numpy_dtypes as data_types
-from .protocols import Axis
+from .protocols import ArrayAPI_Extension, Axis
 from .universal import _validate_outlier_bounds
 
 __all__ += xp.__all__
 
+type Scalar = Any
+type DType = DTypeLike
+type Device = Literal["cpu"]
+type Namespace = ArrayAPI_Extension[NDArray, NDArray, DType, Scalar]
+
 array_equal = np.array_equal
-dtype = np.dtype
-is_nan = np.isnan
+is_nan: Callable[[NDArray], NDArray[np.bool_]] = np.isnan
 split = np.split
 
 
@@ -71,8 +84,8 @@ def remove_outliers(
     /,
     *,
     drop: builtins.bool = True,
-    lower_bound: Any | None,
-    upper_bound: Any | None,
+    lower_bound: Scalar | None,
+    upper_bound: Scalar | None,
     lower_inclusive: builtins.bool | None,
     upper_inclusive: builtins.bool | None,
 ) -> NDArray:

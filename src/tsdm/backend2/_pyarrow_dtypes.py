@@ -16,7 +16,7 @@ __all__ = [
 import pyarrow as pa
 
 # Array API default types
-bool = pa.bool_()  # noqa: A001
+bool = pa.bool_()  # ruff: ignore[A001]
 int8 = pa.int8()
 int16 = pa.int16()
 int32 = pa.int32()

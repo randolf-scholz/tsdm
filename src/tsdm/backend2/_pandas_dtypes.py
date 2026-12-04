@@ -16,7 +16,7 @@ __all__ = [
 from pandas.api.types import pandas_dtype
 
 # Array API default types
-bool = pandas_dtype("bool[pyarrow]")  # noqa: A001
+bool = pandas_dtype("bool[pyarrow]")  # ruff: ignore[A001]
 int8 = pandas_dtype("int8[pyarrow]")
 int16 = pandas_dtype("int16[pyarrow]")
 int32 = pandas_dtype("int32[pyarrow]")

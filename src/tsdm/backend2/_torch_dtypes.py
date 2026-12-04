@@ -11,7 +11,7 @@ __all__ = [
 import torch
 
 # Array API default types
-bool = torch.bool  # noqa: A001
+bool = torch.bool  # ruff: ignore[A001]
 int8 = torch.int8
 int16 = torch.int16
 int32 = torch.int32

@@ -16,7 +16,7 @@ __all__ = [
 import polars as pl
 
 # Array API default types
-bool = pl.Boolean  # noqa: A001
+bool = pl.Boolean  # ruff: ignore[A001]
 int8 = pl.Int8
 int16 = pl.Int16
 int32 = pl.Int32

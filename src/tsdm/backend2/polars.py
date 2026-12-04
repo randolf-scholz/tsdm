@@ -5,11 +5,19 @@ The `data_types` namespace groups native Polars dtypes, such as
 """
 
 __all__ = [
+    # types
+    "Scalar",
+    "DType",
+    "Device",
+    "Namespace",
+    # namespaces
+    "data_types",
+    # kernels
+    "abs",
     "array_equal",
     "astype",
     "clip",
     "concat",
-    "data_types",
     "drop_nan",
     "drop_null",
     "full_like",
@@ -26,29 +34,30 @@ __all__ = [
     "zeros_like",
 ]
 
-import builtins
+from builtins import bool as boolean
 from collections.abc import Sequence
 from itertools import chain, pairwise
 from math import sqrt
 from operator import gt, lt
-from typing import Any
+from typing import Any, Never
 
 import polars as pl
 from polars import Series
 
 from . import _polars_dtypes as data_types
-from ._polars_dtypes import *  # noqa: F403
-from .protocols import Axis
+from ._polars_dtypes import *  # ruff: ignore[F403]
+from .protocols import Axis, SeriesNamespace
 from .universal import (
     _validate_outlier_bounds,
     _validate_tabular_reduction,
 )
 
-__all__ += ["abs"]
 __all__ += data_types.__all__
 
-
-type PolarsDtype = pl.DataType | type[pl.DataType]
+type Scalar = Any
+type DType = pl.DataType | type[pl.DataType]
+type Device = Never
+type Namespace = SeriesNamespace[Series, Scalar | None, DType, Device, Scalar]
 
 is_null = Series.is_null
 is_nan = Series.is_nan
@@ -60,16 +69,16 @@ def __dir__() -> list[str]:
     return __all__
 
 
-abs = Series.abs  # noqa: A001
+abs = Series.abs  # ruff: ignore[A001]
 
 
 def astype(
     x: Series,
-    dtype: PolarsDtype,
+    dtype: DType,
     /,
     *,
-    copy: builtins.bool = True,
-    device: Any | None = None,
+    copy: boolean = True,
+    device: Device | None = None,
 ) -> Series:
     r"""Cast a series while preserving its name."""
     if not copy or device is not None:
@@ -96,24 +105,24 @@ def split(
 
 
 def nanmax(
-    x: Series, /, *, axis: Axis = None, keepdims: builtins.bool = False
-) -> Any | None:
+    x: Series, /, *, axis: Axis = None, keepdims: boolean = False
+) -> Scalar | None:
     r"""Return the Polars maximum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.max()
 
 
 def nanmin(
-    x: Series, /, *, axis: Axis = None, keepdims: builtins.bool = False
-) -> Any | None:
+    x: Series, /, *, axis: Axis = None, keepdims: boolean = False
+) -> Scalar | None:
     r"""Return the Polars minimum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.min()
 
 
 def nanmean(
-    x: Series, /, *, axis: Axis = None, keepdims: builtins.bool = False
-) -> Any | None:
+    x: Series, /, *, axis: Axis = None, keepdims: boolean = False
+) -> Scalar | None:
     r"""Return the Polars mean, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.drop_nans().mean()
@@ -125,8 +134,8 @@ def nanstd(
     *,
     axis: Axis = None,
     correction: float = 0,
-    keepdims: builtins.bool = False,
-) -> Any | None:
+    keepdims: boolean = False,
+) -> Scalar | None:
     r"""Return the Polars standard deviation, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     x = x.drop_nans()
@@ -141,11 +150,11 @@ def nanstd(
 
 def full_like(
     x: Series,
-    fill_value: Any,
+    fill_value: Scalar | None,
     /,
     *,
-    dtype: PolarsDtype | None = None,
-    device: Any | None = None,
+    dtype: DType | None = None,
+    device: Device | None = None,
 ) -> Series:
     r"""Fill a series with a scalar, retaining its length, name, and default dtype."""
     if device is not None:
@@ -157,14 +166,14 @@ def full_like(
 
 
 def zeros_like(
-    x: Series, /, *, dtype: PolarsDtype | None = None, device: Any | None = None
+    x: Series, /, *, dtype: DType | None = None, device: Device | None = None
 ) -> Series:
     r"""Create a series of zeros with the original length and name."""
     return full_like(x, 0, dtype=dtype, device=device)
 
 
 def ones_like(
-    x: Series, /, *, dtype: PolarsDtype | None = None, device: Any | None = None
+    x: Series, /, *, dtype: DType | None = None, device: Device | None = None
 ) -> Series:
     r"""Create a series of ones with the original length and name."""
     return full_like(x, 1, dtype=dtype, device=device)
@@ -173,8 +182,8 @@ def ones_like(
 def clip(
     x: Series,
     /,
-    min: Series | float | None = None,  # noqa: A002
-    max: Series | float | None = None,  # noqa: A002
+    min: Series | Scalar | None = None,  # ruff: ignore[A002]
+    max: Series | Scalar | None = None,  # ruff: ignore[A002]
 ) -> Series:
     r"""Clamp a series to broadcastable bounds while preserving its name."""
     if min is None and max is None:
@@ -201,14 +210,19 @@ def clip(
     return pl.select(values.alias(x.name)).to_series()
 
 
-def where(condition: Series, x: object, y: object, /) -> Series:
+def where(
+    cond: Series,
+    x: Series | Scalar | None,
+    y: Series | Scalar | None,
+    /,
+) -> Series:
     r"""Select `x` for true, `y` for false, and null for a null condition.
 
     Take the result name from the first series among `x`, `y`, and `condition`.
     """
-    name = next(s.name for s in (x, y, condition) if isinstance(s, Series))
+    name = next(s.name for s in (x, y, cond) if isinstance(s, Series))
 
-    predicate = pl.lit(condition)
+    predicate = pl.lit(cond)
     result = pl.when(predicate).then(pl.lit(x)).when(~predicate).then(pl.lit(y))
     return pl.select(result.alias(name)).to_series()
 
@@ -217,11 +231,11 @@ def remove_outliers(
     x: Series,
     /,
     *,
-    drop: builtins.bool = True,
-    lower_bound: Any | None,
-    upper_bound: Any | None,
-    lower_inclusive: builtins.bool | None,
-    upper_inclusive: builtins.bool | None,
+    drop: boolean = True,
+    lower_bound: Scalar | None,
+    upper_bound: Scalar | None,
+    lower_inclusive: boolean | None,
+    upper_inclusive: boolean | None,
 ) -> Series:
     r"""Filter or replace outliers while retaining the series name."""
     if not isinstance(x, Series):
@@ -249,9 +263,7 @@ def remove_outliers(
     return x.filter(~outliers) if drop else x.set(outliers, None)
 
 
-def array_equal(
-    x: Series, y: Series, /, *, equal_nan: builtins.bool = False
-) -> builtins.bool:
+def array_equal(x: Series, y: Series, /, *, equal_nan: boolean = False) -> boolean:
     r"""Compare series values, matching nulls and optionally NaNs.
 
     Compare NaN positions separately, then compare the remaining values with

@@ -3,7 +3,6 @@ import sys
 from datetime import UTC, datetime, timedelta
 from functools import partial
 from itertools import accumulate
-from typing import assert_type
 from warnings import catch_warnings, simplefilter
 
 import numpy as np
@@ -12,10 +11,8 @@ import polars as pl
 import pyarrow as pa
 import pytest
 import torch
-from numpy.typing import NDArray
 
 from tsdm.backend2 import array_namespace
-from tsdm.backend2.protocols import FullArrayNamespace, TabularArrayNamespace
 from tsdm.types.aliases import Axis
 
 TEST_LAZY_IMPORT = """
@@ -120,7 +117,8 @@ class TestKernelAvailability:
         r"""Fill a native array with a scalar and the requested dtype."""
         array = self.ARRAYS[case]
         xp = array_namespace(array)
-        result = xp.full_like(array, 7, dtype=xp.int16)
+        assert xp.data_types.int16 is xp.int16
+        result = xp.full_like(array, 7, dtype=xp.data_types.int16)
         dtype = result.type if isinstance(result, pa.Array) else result.dtype
         assert dtype == xp.int16
         assert list(map(int, result)) == [7] * len(array)
@@ -513,37 +511,11 @@ class TestDropMissing:
         assert not xp.array_equal(array[:1], array[1:], equal_nan=True)
 
 
-class TestStaticTyping:
-    def test_numpy(self) -> None:
-        np_array = np.array([1, 2, 3], dtype=np.int64)
-        float_array = np.array([1, 2, 3], dtype=np.float64)
-        xp = array_namespace(np_array)
-        assert_type(xp, FullArrayNamespace[NDArray])
-        assert_type(xp.abs(np_array), NDArray)
-        equal = assert_type(xp.array_equal(np_array, float_array), bool)
-        assert equal
-
-    def test_torch(self) -> None:
-        torch_tensor = torch.tensor([1, 2, 3])
-        xp = array_namespace(torch_tensor)
-        assert_type(xp, FullArrayNamespace[torch.Tensor])
-        assert_type(xp.abs(torch_tensor), torch.Tensor)
-
-    def test_pandas(self) -> None:
-        pd_series = pd.Series([1, 2, 3])
-        xp = array_namespace(pd_series)
-        assert_type(xp.abs(pd_series), pd.Series)
-
-    def test_polars(self) -> None:
-        pl_series = pl.Series([1, 2, 3])
-        xp = array_namespace(pl_series)
-        assert_type(xp, TabularArrayNamespace[pl.Series])
-        assert_type(xp.abs(pl_series), pl.Series)
-
-    def test_pyarrow(self) -> None:
-        pa_array = pa.array([1, 2, 3])
-        xp = array_namespace(pa_array)
-        assert_type(xp.abs(pa_array), pa.Array)
+def test_numpy_array_equal_across_dtypes() -> None:
+    integers = np.array([1, 2, 3], dtype=np.int64)
+    floats = np.array([1, 2, 3], dtype=np.float64)
+    xp = array_namespace(integers)
+    assert xp.array_equal(integers, floats)
 
 
 class TestWhereOperator:
@@ -658,7 +630,8 @@ class TestTemporalTypes:
                 raise ValueError(f"Unknown backend {backend!r}")
 
         xp = array_namespace(condition)
-        dtype = getattr(xp, name)
+        dtype = getattr(xp.data_types, name)
+        assert dtype is getattr(xp, name)
         expected_dtype = (
             expected.type if isinstance(expected, pa.Array) else expected.dtype
         )

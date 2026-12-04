@@ -30,7 +30,9 @@ class TestPandasBackend:
         r"""Use the default storage for each kind of pandas numeric dtype."""
         series = pd.Series([1, 2, 3])
         xp = array_namespace(series)
-        actual = xp.zeros_like(series, dtype=getattr(xp, name))
+        dtype = getattr(xp.data_types, name)
+        assert dtype is getattr(xp, name)
+        actual = xp.zeros_like(series, dtype=dtype)
         assert actual.dtype == self.PANDAS_DTYPES[name]
         nulls = xp.full_like(actual, None)
         assert nulls.dtype == actual.dtype

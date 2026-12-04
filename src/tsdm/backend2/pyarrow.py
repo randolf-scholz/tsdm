@@ -1,11 +1,18 @@
 r"""Common numerical operations on PyArrow arrays."""
 
 __all__ = [
+    # types
+    "Scalar",
+    "DType",
+    "Device",
+    "Namespace",
+    # namespace
+    "data_types",
+    # kernels
     "array_equal",
     "astype",
     "clip",
     "concat",
-    "data_types",
     "drop_nan",
     "drop_null",
     "full_like",
@@ -22,25 +29,34 @@ __all__ = [
     "zeros_like",
 ]
 
-import builtins
+
+from builtins import bool as boolean
 from collections.abc import Callable, Sequence
 from itertools import chain, pairwise
 from math import sqrt
-from typing import Any, cast
+from typing import Any, Never, cast
 
 import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import Array
 
 from . import _pyarrow_dtypes as data_types
-from ._pyarrow_dtypes import *  # noqa: F403
-from .protocols import Axis
+from ._pyarrow_dtypes import *  # ruff: ignore[F403]
+from .protocols import Axis, SeriesNamespace
 from .universal import _validate_outlier_bounds, _validate_tabular_reduction
 
 __all__ += ["abs"]
 __all__ += data_types.__all__
 
-where: Callable[[Array, object, object], Array] = pc.if_else
+# Arrow converts Python values, including nested values, to scalars of the target dtype.
+type Scalar = Any
+type DType = pa.DataType | str
+type Device = Never
+type Namespace = SeriesNamespace[Array, pa.Scalar, DType, Device, Scalar]
+
+where: Callable[[Array, Array | Scalar | None, Array | Scalar | None], Array] = (
+    pc.if_else
+)
 is_nan: Callable[[Array], pa.BooleanArray] = pc.is_nan
 is_null: Callable[[Array], pa.BooleanArray] = pc.is_null
 drop_null = Array.drop_null
@@ -50,16 +66,16 @@ def __dir__() -> list[str]:
     return __all__
 
 
-abs: Callable[[Array], Array] = pc.abs  # noqa: A001
+abs: Callable[[Array], Array] = pc.abs  # ruff: ignore[A001]
 
 
 def astype(
     x: Array,
-    dtype: pa.DataType | str,
+    dtype: DType,
     /,
     *,
-    copy: builtins.bool = True,
-    device: str | None = None,
+    copy: boolean = True,
+    device: Device | None = None,
 ) -> Array:
     r"""Cast a CPU array to the requested Arrow type."""
     if not copy or device is not None:
@@ -103,11 +119,11 @@ def drop_nan(x: Array, /) -> Array:
 
 def full_like(
     x: Array,
-    fill_value: Any,
+    fill_value: Scalar | None,
     /,
     *,
-    dtype: pa.DataType | str | None = None,
-    device: Any | None = None,
+    dtype: DType | None = None,
+    device: Device | None = None,
 ) -> Array:
     r"""Fill an array with a scalar, retaining its length and default dtype."""
     if device is not None:
@@ -119,20 +135,20 @@ def full_like(
     if isinstance(fill_value, pa.Scalar):
         return pa.repeat(fill_value.cast(dtype), len(x))
     if dtype == data_types.bool and fill_value is not None:
-        fill_value = builtins.bool(fill_value)
+        fill_value = boolean(fill_value)
     scalar = pa.scalar(fill_value, type=dtype)
     return pa.repeat(scalar, len(x))
 
 
 def zeros_like(
-    x: Array, /, *, dtype: pa.DataType | str | None = None, device: Any | None = None
+    x: Array, /, *, dtype: DType | None = None, device: Device | None = None
 ) -> Array:
     r"""Create an array of zeros with the original length."""
     return full_like(x, 0, dtype=dtype, device=device)
 
 
 def ones_like(
-    x: Array, /, *, dtype: pa.DataType | str | None = None, device: Any | None = None
+    x: Array, /, *, dtype: DType | None = None, device: Device | None = None
 ) -> Array:
     r"""Create an array of ones with the original length."""
     return full_like(x, 1, dtype=dtype, device=device)
@@ -141,8 +157,8 @@ def ones_like(
 def clip(
     x: Array,
     /,
-    min: Array | pa.Scalar | float | None = None,  # noqa: A002
-    max: Array | pa.Scalar | float | None = None,  # noqa: A002
+    min: Array | Scalar | None = None,  # ruff: ignore[A002]
+    max: Array | Scalar | None = None,  # ruff: ignore[A002]
 ) -> Array:
     r"""Clamp an array to broadcastable bounds."""
     # convert to scalar for broadcasting if necessary
@@ -183,11 +199,11 @@ def remove_outliers(
     x: Array,
     /,
     *,
-    drop: builtins.bool = True,
-    lower_bound: Any | None,
-    upper_bound: Any | None,
-    lower_inclusive: builtins.bool | None,
-    upper_inclusive: builtins.bool | None,
+    drop: boolean = True,
+    lower_bound: Scalar | None,
+    upper_bound: Scalar | None,
+    lower_inclusive: boolean | None,
+    upper_inclusive: boolean | None,
 ) -> Array:
     r"""Filter outliers from an array or replace them with nulls."""
     if not isinstance(x, Array):
@@ -216,9 +232,7 @@ def remove_outliers(
     return x.filter(keep, null_selection_behavior="emit_null")
 
 
-def array_equal(
-    x: Array, y: Array, /, *, equal_nan: builtins.bool = False
-) -> builtins.bool:
+def array_equal(x: Array, y: Array, /, *, equal_nan: boolean = False) -> boolean:
     r"""Compare Arrow arrays, optionally matching NaNs in floating-point arrays.
 
     Compare null positions separately from NaN positions. Other Arrow types
@@ -236,27 +250,21 @@ def array_equal(
     return x_val.equals(y_val) and x_nan.equals(y_nan)
 
 
-def nanmax(
-    x: Array, /, *, axis: Axis = None, keepdims: builtins.bool = False
-) -> pa.Scalar:
+def nanmax(x: Array, /, *, axis: Axis = None, keepdims: boolean = False) -> pa.Scalar:
     r"""Return the Arrow maximum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     x = pc.if_else(x.is_nan(), None, x)
     return pc.max(x, skip_nulls=True)
 
 
-def nanmin(
-    x: Array, /, *, axis: Axis = None, keepdims: builtins.bool = False
-) -> pa.Scalar:
+def nanmin(x: Array, /, *, axis: Axis = None, keepdims: boolean = False) -> pa.Scalar:
     r"""Return the Arrow minimum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     x = pc.if_else(x.is_nan(), None, x)
     return pc.min(x, skip_nulls=True)
 
 
-def nanmean(
-    x: Array, /, *, axis: Axis = None, keepdims: builtins.bool = False
-) -> pa.Scalar:
+def nanmean(x: Array, /, *, axis: Axis = None, keepdims: boolean = False) -> pa.Scalar:
     r"""Return the Arrow mean, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     x = pc.if_else(x.is_nan(), None, x)
@@ -269,7 +277,7 @@ def nanstd(
     *,
     axis: Axis = None,
     correction: float = 0,
-    keepdims: builtins.bool = False,
+    keepdims: boolean = False,
 ) -> pa.Scalar:
     r"""Return the Arrow standard deviation, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)

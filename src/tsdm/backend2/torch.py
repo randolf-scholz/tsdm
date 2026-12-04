@@ -1,6 +1,10 @@
 r"""PyTorch Array API namespace with TSDM extensions."""
 
 __all__ = [
+    "Scalar",
+    "DType",
+    "Device",
+    "Namespace",
     "array_equal",
     "data_types",
     "drop_nan",
@@ -16,9 +20,11 @@ __all__ = [
 ]
 
 import builtins
+from builtins import bool as boolean
 from collections import Counter
+from collections.abc import Callable
 from operator import ge, gt, le, lt
-from typing import TYPE_CHECKING, Any
+from typing import TYPE_CHECKING, Any, cast
 from warnings import warn as _warn
 
 if TYPE_CHECKING:
@@ -29,10 +35,15 @@ import torch
 from torch import Tensor
 
 from . import _torch_dtypes as data_types
-from .protocols import Axis
+from .protocols import ArrayAPI_Extension, Axis
 from .universal import _validate_outlier_bounds
 
 __all__ += xp.__all__
+
+type Scalar = boolean | builtins.int | builtins.float | builtins.complex
+type DType = torch.dtype
+type Device = torch.device
+type Namespace = ArrayAPI_Extension[Tensor, Tensor, DType, Scalar]
 
 is_nan = torch.isnan
 split = torch.tensor_split
@@ -64,9 +75,7 @@ def drop_nan(x: Tensor, /) -> Tensor:
     return x[~is_nan(x)] if x.is_floating_point() or x.is_complex() else x
 
 
-def array_equal(
-    x: Tensor, y: Tensor, /, *, equal_nan: builtins.bool = False
-) -> builtins.bool:
+def array_equal(x: Tensor, y: Tensor, /, *, equal_nan: boolean = False) -> boolean:
     r"""Compare tensor shapes and values, optionally matching NaNs.
 
     See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
@@ -82,18 +91,18 @@ def array_equal(
         and (y.dtype.is_floating_point or y.dtype.is_complex)
     ):
         r = r | (x.isnan() & y.isnan())
-    return builtins.bool(r.all())
+    return boolean(r.all())
 
 
 def remove_outliers(
     x: Tensor,
     /,
     *,
-    drop: builtins.bool = True,
-    lower_bound: Any | None,
-    upper_bound: Any | None,
-    lower_inclusive: builtins.bool | None,
-    upper_inclusive: builtins.bool | None,
+    drop: boolean = True,
+    lower_bound: Scalar | Tensor | None,
+    upper_bound: Scalar | Tensor | None,
+    lower_inclusive: boolean | None,
+    upper_inclusive: boolean | None,
 ) -> Tensor:
     r"""Filter outliers from a one-dimensional tensor or replace them with NaN."""
     if x.ndim != 1:
@@ -113,13 +122,14 @@ def remove_outliers(
         (upper_bound, gt if upper_inclusive else ge),
     ):
         if bound is not None:
-            outliers = outliers | compare(x, bound)
+            compare_tensor = cast(
+                "Callable[[Tensor, Scalar | Tensor], Tensor]", compare
+            )
+            outliers = outliers | compare_tensor(x, bound)
     return x[~outliers] if drop else torch.where(outliers, torch.nan, x)
 
 
-def nanmax(
-    x: Tensor, /, *, axis: Axis = None, keepdims: builtins.bool = False
-) -> Tensor:
+def nanmax(x: Tensor, /, *, axis: Axis = None, keepdims: boolean = False) -> Tensor:
     r"""Return the maximum along the selected axes, ignoring NaNs."""
     dim = axis if axis is not None else tuple(range(x.ndim))
     if dim == ():
@@ -135,9 +145,7 @@ def nanmax(
     )
 
 
-def nanmin(
-    x: Tensor, /, *, axis: Axis = None, keepdims: builtins.bool = False
-) -> Tensor:
+def nanmin(x: Tensor, /, *, axis: Axis = None, keepdims: boolean = False) -> Tensor:
     r"""Return the minimum along the selected axes, ignoring NaNs."""
     dim = axis if axis is not None else tuple(range(x.ndim))
     if dim == ():
@@ -153,9 +161,7 @@ def nanmin(
     )
 
 
-def nanmean(
-    x: Tensor, /, *, axis: Axis = None, keepdims: builtins.bool = False
-) -> Tensor:
+def nanmean(x: Tensor, /, *, axis: Axis = None, keepdims: boolean = False) -> Tensor:
     r"""Return the mean along the selected axes, ignoring NaNs."""
     if axis == ():
         # PyTorch reduces all dimensions for dim=(). Reduce a singleton instead.
@@ -169,7 +175,7 @@ def nanstd(
     *,
     axis: Axis = None,
     correction: float = 0,
-    keepdims: builtins.bool = False,
+    keepdims: boolean = False,
 ) -> Tensor:
     r"""Return the standard deviation along the selected axes, ignoring NaNs."""
     dim = axis if axis is not None else tuple(range(x.ndim))

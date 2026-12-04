@@ -16,7 +16,7 @@ __all__ = [
 import numpy as np
 
 # Array API default types
-bool = np.bool_  # noqa: A001
+bool = np.bool_  # ruff: ignore[A001]
 int8 = np.int8
 int16 = np.int16
 int32 = np.int32
