@@ -12,9 +12,10 @@ __all__ = [
 ]
 
 import sys
+from collections.abc import Callable
 from functools import lru_cache
 from types import ModuleType
-from typing import Any, TypeIs, cast, overload
+from typing import TYPE_CHECKING, Any, Protocol, TypeIs, cast, overload
 
 from array_api_compat import is_numpy_array, is_torch_array
 lazy import pandas as pd
@@ -23,13 +24,13 @@ lazy import pyarrow as pa
 lazy import torch
 lazy from numpy.typing import NDArray
 
-from .protocols import ArrayNamespace, FullArrayNamespace, TabularArrayNamespace
+from .protocols import ArrayNamespace
 lazy from . import (
     numpy as np_backend,
     pandas as pd_backend,
     polars as pl_backend,
     pyarrow as pa_backend,
-    torch as torch_backend,
+    torch as pt_backend,
 )
 
 
@@ -61,7 +62,7 @@ def _get_backend(x: object, /) -> ModuleType:
     if is_numpy_array(x):
         return np_backend
     if is_torch_array(x):
-        return torch_backend
+        return pt_backend
     if is_pandas_series(x):
         return pd_backend
     if is_polars_series(x):
@@ -72,17 +73,55 @@ def _get_backend(x: object, /) -> ModuleType:
     raise TypeError(f"Unsupported array type: {type(x)}")
 
 
-@overload
-def array_namespace(x: NDArray, /) -> FullArrayNamespace[NDArray]: ...
-@overload
-def array_namespace(x: torch.Tensor, /) -> FullArrayNamespace[torch.Tensor]: ...
-@overload
-def array_namespace(x: pl.Series, /) -> TabularArrayNamespace[pl.Series]: ...
-@overload
-def array_namespace(x: pd.Series, /) -> TabularArrayNamespace[pd.Series]: ...
-@overload
-def array_namespace(x: pa.Array, /) -> TabularArrayNamespace[pa.Array]: ...
-def array_namespace(x: Any, /) -> ArrayNamespace[Any]:
+class _NamespaceDispatch[NP, PT, PL, PD, PA](Protocol):
+    @overload
+    def __call__(self, x: NDArray, /) -> NP: ...
+    @overload
+    def __call__(self, x: torch.Tensor, /) -> PT: ...
+    @overload
+    def __call__(self, x: pl.Series, /) -> PL: ...
+    @overload
+    def __call__(self, x: pd.Series, /) -> PD: ...
+    @overload
+    def __call__(self, x: pa.Array, /) -> PA: ...
+
+
+def _with_namespace_types[NP, PT, PL, PD, PA](
+    _numpy: Callable[[], NP],
+    _torch: Callable[[], PT],
+    _polars: Callable[[], PL],
+    _pandas: Callable[[], PD],
+    _pyarrow: Callable[[], PA],
+    /,
+) -> _NamespaceDispatch[NP, PT, PL, PD, PA]:
+    return cast("_NamespaceDispatch[NP, PT, PL, PD, PA]", _get_backend)
+
+
+if not TYPE_CHECKING:  # Display-only signatures collected by Griffe.
+    type Module[T] = ModuleType
+
+    @overload
+    def array_namespace(x: NDArray, /) -> Module[np_backend]: ...  # noqa: F821
+    @overload
+    def array_namespace(x: torch.Tensor, /) -> Module[pt_backend]: ...  # noqa: F821
+    @overload
+    def array_namespace(x: pl.Series, /) -> Module[pl_backend]: ...  # noqa: F821
+    @overload
+    def array_namespace(x: pd.Series, /) -> Module[pd_backend]: ...  # noqa: F821
+    @overload
+    def array_namespace(x: pa.Array, /) -> Module[pa_backend]: ...  # noqa: F821
+
+
+# HACK: as of late 2026 there is no generic ModuleType annotation, so we use this
+# workaround which gets type checkers to infer Module[backend] literals.
+@_with_namespace_types(
+    lambda: np_backend,
+    lambda: pt_backend,
+    lambda: pl_backend,
+    lambda: pd_backend,
+    lambda: pa_backend,
+)
+def array_namespace(x: object, /) -> ModuleType:
     r"""Return the common numerical namespace for one array.
 
     The array's type selects the backend. Operations use the backend's native
