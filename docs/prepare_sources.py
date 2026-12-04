@@ -2,19 +2,43 @@ r"""Prepare Zensical sources: stage content and assets, and generate API Markdow
 # ruff: noqa: INP001
 
 import ast
+import operator
 import posixpath
 import shutil
+import sys
 import tomllib
-from collections.abc import Collection, Mapping, Sequence, Set as AbstractSet
+from collections.abc import (
+    Callable,
+    Collection,
+    Iterator,
+    Mapping,
+    Sequence,
+    Set as AbstractSet,
+)
 from dataclasses import dataclass
 from pathlib import Path
 from typing import TextIO
+
+import griffe
 
 DOCS_DIR = Path(__file__).resolve().parent
 SOURCE_DIR = DOCS_DIR.parent / "src"
 REFERENCE_DIR = Path("reference")
 REFERENCE_INDEX = REFERENCE_DIR / "index.md"
 type NavigationTree = dict[str, str | NavigationTree]
+type VersionTuple = tuple[object, ...]
+type GuardValue = bool | VersionTuple
+
+VERSION_COMPARISONS: Mapping[
+    type[ast.cmpop], Callable[[VersionTuple, VersionTuple], bool]
+] = {
+    ast.Eq: operator.eq,
+    ast.NotEq: operator.ne,
+    ast.Lt: operator.lt,
+    ast.LtE: operator.le,
+    ast.Gt: operator.gt,
+    ast.GtE: operator.ge,
+}
 
 
 class Navigation:
@@ -162,6 +186,98 @@ def get_class_members(nodes: Sequence[ast.stmt]) -> list[str]:
     return list(dict.fromkeys(members))
 
 
+def evaluate_version_guard(
+    test: ast.Compare, bindings: Mapping[str, GuardValue], /
+) -> bool | None:
+    r"""Evaluate a literal version comparison when its operands are known."""
+    operands = [test.left, *test.comparators]
+    if all(isinstance(operand, ast.Tuple) for operand in operands):
+        return None
+    if any(type(op) not in VERSION_COMPARISONS for op in test.ops):
+        return None
+
+    values: list[VersionTuple] = []
+    try:
+        for operand in operands:
+            value = (
+                ast.literal_eval(operand)
+                if isinstance(operand, ast.Tuple)
+                else bindings.get(ast.unparse(operand))
+            )
+            if not isinstance(value, tuple):
+                return None
+            values.append(value)
+        return all(
+            VERSION_COMPARISONS[type(op)](left, right)
+            for left, op, right in zip(values[:-1], test.ops, values[1:], strict=True)
+        )
+    except TypeError, ValueError:
+        return None
+
+
+def get_runtime_nodes(
+    nodes: Sequence[ast.stmt], /, *, keep_type_checking: bool = False
+) -> list[ast.stmt]:
+    r"""Resolve module-level guards, optionally preserving typing declarations."""
+    constants: dict[str, dict[str, GuardValue]] = {
+        "typing": {"TYPE_CHECKING": False},
+        "typing_extensions": {"TYPE_CHECKING": False},
+        "sys": {"version_info": tuple(sys.version_info)},
+    }
+    bindings: dict[str, GuardValue] = {}
+
+    def visit(statements: Sequence[ast.stmt], /) -> Iterator[ast.stmt]:
+        for node in statements:
+            match node:
+                case ast.Import(names=names):
+                    bindings.update(
+                        (f"{alias.asname or alias.name}.{name}", value)
+                        for alias in names
+                        for name, value in constants.get(alias.name, {}).items()
+                    )
+                case ast.ImportFrom(module=str(module), names=names, level=0):
+                    exports = constants.get(module, {})
+                    bindings.update(
+                        (alias.asname or alias.name, exports[alias.name])
+                        for alias in names
+                        if alias.name in exports
+                    )
+                case ast.If(test=test):
+                    negated = False
+                    while isinstance(test, ast.UnaryOp) and isinstance(
+                        test.op, ast.Not
+                    ):
+                        test = test.operand
+                        negated = not negated
+                    is_version_check = isinstance(test, ast.Compare)
+                    result = (
+                        evaluate_version_guard(test, bindings)
+                        if isinstance(test, ast.Compare)
+                        else bindings.get(ast.unparse(test))
+                    )
+                    if isinstance(result, bool):
+                        branch = node.body if result != negated else node.orelse
+                        if keep_type_checking and not is_version_check:
+                            branch[:] = visit(branch)
+                        else:
+                            yield from visit(branch)
+                            continue
+                case _:
+                    pass
+            yield node
+
+    return list(visit(nodes))
+
+
+class ResolveVersionGuards(griffe.Extension):
+    r"""Select the same version-specific definitions in Griffe and page discovery."""
+
+    def on_module_node(self, *, node: object, **_kwargs: object) -> None:
+        r"""Resolve version guards before Griffe visits the module declarations."""
+        if isinstance(node, ast.Module):
+            node.body = get_runtime_nodes(node.body, keep_type_checking=True)
+
+
 def get_modules(source_dir: Path, /) -> dict[str, Module]:
     r"""Discover public modules, excluding private paths and `__main__` scripts."""
     modules: dict[str, Module] = {}
@@ -179,15 +295,15 @@ def get_modules(source_dir: Path, /) -> dict[str, Module]:
         # Inspect source without importing modules or running their initialization.
         identifier = ".".join(module_parts)
         source = source_path.read_text(encoding="utf-8")
-        tree = ast.parse(source, filename=str(source_path))
-        exports = get_exports(tree.body)
+        nodes = get_runtime_nodes(ast.parse(source, filename=str(source_path)).body)
+        exports = get_exports(nodes)
         modules[identifier] = Module(
             identifier=identifier,
             doc_path=REFERENCE_DIR.joinpath(*module_parts, "index.md"),
             exports=exports,
             is_package=is_package,
-            kinds=get_kinds(tree.body, exports),
-            nodes=tree.body,
+            kinds=get_kinds(nodes, exports),
+            nodes=nodes,
         )
     return modules
 
