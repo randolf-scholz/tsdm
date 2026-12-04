@@ -56,22 +56,6 @@ def is_pyarrow_array(x: object, /) -> TypeIs[pa.Array]:
     return _issubclass_fast(type(x), "pyarrow", "Array")
 
 
-def _get_backend(x: object, /) -> ModuleType:
-    r"""Return the backend module associated with x."""
-    if is_numpy_array(x):
-        return np_backend
-    if is_torch_array(x):
-        return pt_backend
-    if is_pandas_series(x):
-        return pd_backend
-    if is_polars_series(x):
-        return pl_backend
-    if is_pyarrow_array(x):
-        return pa_backend
-
-    raise TypeError(f"Unsupported array type: {type(x)}")
-
-
 class _NamespaceDispatch[NP, PT, PL, PD, PA](Protocol):
     @overload
     def __call__(self, x: NDArray, /) -> NP: ...
@@ -140,4 +124,15 @@ def array_namespace(x: object, /) -> ModuleType:
         - <https://data-apis.org/array-api/latest/API_specification/index.html>
         - <https://data-apis.org/array-api-compat>
     """
-    return _get_backend(x)
+    if is_numpy_array(x):
+        return np_backend
+    if is_torch_array(x):
+        return pt_backend
+    if is_pandas_series(x):
+        return pd_backend
+    if is_polars_series(x):
+        return pl_backend
+    if is_pyarrow_array(x):
+        return pa_backend
+
+    raise TypeError(f"Unsupported array type: {type(x)}")
