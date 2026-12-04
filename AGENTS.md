@@ -19,6 +19,9 @@ files along the path to those files.
 - Prefer `list`/`dict`/`set` comprehensions over `for` loops and `map`/`filter` constructs.
 - Use context managers (`with` statements) for resource management (e.g., file handling, database connections).
 
+When using PascalCase, preserving the original capitalization of acronyms. Insert an underscore between consecutive
+terms whenever the preceding term ends in an uppercase letter.
+
 ## Type hinting policy
 
 ### Annotation style
