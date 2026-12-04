@@ -10,8 +10,6 @@ __all__ = [
     "DType",
     "Device",
     "Namespace",
-    # namespaces
-    "data_types",
     # kernels
     "abs",
     "array_equal",
@@ -34,7 +32,6 @@ __all__ = [
     "zeros_like",
 ]
 
-from builtins import bool as boolean
 from collections.abc import Sequence
 from itertools import chain, pairwise
 from math import sqrt
@@ -44,15 +41,11 @@ from typing import Any, Never
 import polars as pl
 from polars import Series
 
-from . import _polars_dtypes as data_types
-from ._polars_dtypes import *  # ruff: ignore[F403]
-from .protocols import Axis, SeriesNamespace
-from .universal import (
+from tsdm.backend2.protocols import Axis, SeriesNamespace
+from tsdm.backend2.universal import (
     _validate_outlier_bounds,
     _validate_tabular_reduction,
 )
-
-__all__ += data_types.__all__
 
 type Scalar = Any
 type DType = pl.DataType | type[pl.DataType]
@@ -66,26 +59,12 @@ drop_null = Series.drop_nulls
 drop_nan = Series.drop_nans
 
 
-def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
-    r"""Support pickling this module by reference rather than by value."""
-    # See: https://docs.python.org/3/library/pickle.html#object.__reduce_ex__
-    # See: https://github.com/python/cpython/issues/87259
-    # A non-empty fromlist ensures __import__ returns the requested
-    # submodule rather than the top-level package.
-    # See: https://docs.python.org/3/library/functions.html#__import__
-    return __import__, (__name__, None, None, ("",))
-
-
-def __dir__() -> list[str]:
-    return __all__
-
-
 def astype(
     x: Series,
     dtype: DType,
     /,
     *,
-    copy: boolean = True,
+    copy: bool = True,
     device: Device | None = None,
 ) -> Series:
     r"""Cast a series while preserving its name."""
@@ -112,24 +91,20 @@ def split(
     return [x[start:stop] for start, stop in pairwise(points)]
 
 
-def nanmax(
-    x: Series, /, *, axis: Axis = None, keepdims: boolean = False
-) -> Scalar | None:
+def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar | None:
     r"""Return the Polars maximum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.max()
 
 
-def nanmin(
-    x: Series, /, *, axis: Axis = None, keepdims: boolean = False
-) -> Scalar | None:
+def nanmin(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar | None:
     r"""Return the Polars minimum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.min()
 
 
 def nanmean(
-    x: Series, /, *, axis: Axis = None, keepdims: boolean = False
+    x: Series, /, *, axis: Axis = None, keepdims: bool = False
 ) -> Scalar | None:
     r"""Return the Polars mean, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
@@ -142,7 +117,7 @@ def nanstd(
     *,
     axis: Axis = None,
     correction: float = 0,
-    keepdims: boolean = False,
+    keepdims: bool = False,
 ) -> Scalar | None:
     r"""Return the Polars standard deviation, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
@@ -239,11 +214,11 @@ def remove_outliers(
     x: Series,
     /,
     *,
-    drop: boolean = True,
+    drop: bool = True,
     lower_bound: Scalar | None,
     upper_bound: Scalar | None,
-    lower_inclusive: boolean | None,
-    upper_inclusive: boolean | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
 ) -> Series:
     r"""Filter or replace outliers while retaining the series name."""
     if not isinstance(x, Series):
@@ -271,7 +246,7 @@ def remove_outliers(
     return x.filter(~outliers) if drop else x.set(outliers, None)
 
 
-def array_equal(x: Series, y: Series, /, *, equal_nan: boolean = False) -> boolean:
+def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
     r"""Compare series values, matching nulls and optionally NaNs.
 
     Compare NaN positions separately, then compare the remaining values with

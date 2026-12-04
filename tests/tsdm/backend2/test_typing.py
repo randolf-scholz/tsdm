@@ -66,7 +66,7 @@ def test_polars_dispatch() -> None:
     series = pl.Series([1, 2, 3])
     xp = array_namespace(series)
     assert_type(xp.abs(series), pl.Series)
-    assert_type(xp.data_types.float32(), pl.Float32)
+    assert_type(xp.data_types.float32, pl.Float32)
     assert_type(xp.data_types.duration_ms, pl.Duration)
 
 

@@ -6,8 +6,6 @@ __all__ = [
     "DType",
     "Device",
     "Namespace",
-    # namespaces
-    "data_types",
     # kernels
     "abs",
     "array_equal",
@@ -31,7 +29,6 @@ __all__ = [
 ]
 
 
-from builtins import bool as boolean
 from collections.abc import Sequence
 from itertools import chain, pairwise
 from math import sqrt
@@ -44,16 +41,13 @@ from pandas.api.types import is_object_dtype, pandas_dtype
 from pandas.api.typing import NaTType, NAType
 from pandas.api.typing.aliases import Dtype as PandasDtype, Scalar as PandasScalarType
 
-from . import _pandas_dtypes as data_types
-from ._pandas_dtypes import *  # ruff: ignore[F403]
-from .protocols import Axis, SeriesNamespace
-from .universal import (
+from tsdm.backend2.protocols import Axis, SeriesNamespace
+from tsdm.backend2.universal import (
     _validate_outlier_bounds,
     _validate_tabular_reduction,
 )
 
-__all__ += data_types.__all__
-
+from . import data_types
 
 type Scalar = PandasScalarType | NAType | NaTType
 type DType = PandasDtype
@@ -63,23 +57,9 @@ type Namespace = SeriesNamespace[Series, Scalar, DType, Device, Scalar]
 abs = Series.abs  # ruff: ignore[A001]
 
 
-def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
-    r"""Support pickling this module by reference rather than by value."""
-    # See: https://docs.python.org/3/library/pickle.html#object.__reduce_ex__
-    # See: https://github.com/python/cpython/issues/87259
-    # A non-empty fromlist ensures __import__ returns the requested
-    # submodule rather than the top-level package.
-    # See: https://docs.python.org/3/library/functions.html#__import__
-    return __import__, (__name__, None, None, ("",))
-
-
-def __dir__() -> list[str]:
-    return __all__
-
-
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
 def astype(
-    x: Series, dtype: DType, /, *, copy: boolean = True, device: Device | None = None
+    x: Series, dtype: DType, /, *, copy: bool = True, device: Device | None = None
 ) -> Series:
     r"""Cast a series while preserving its index and name."""
     if not copy or device is not None:
@@ -208,7 +188,7 @@ def where(
 
     Align by index and take the result index and name from the first series
     among `x`, `y`, and `condition`. Missing condition labels also produce missing
-    results. NumPy-backed integer and boolean results use nullable pandas dtypes
+    results. NumPy-backed integer and bool results use nullable pandas dtypes
     when the aligned condition contains missing values.
     """
     replace_when = not isinstance(x, Series) and isinstance(y, Series)
@@ -257,11 +237,11 @@ def remove_outliers(
     x: Series,
     /,
     *,
-    drop: boolean = True,
+    drop: bool = True,
     lower_bound: Scalar | None,
     upper_bound: Scalar | None,
-    lower_inclusive: boolean | None,
-    upper_inclusive: boolean | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
 ) -> Series:
     r"""Filter or mask outliers while retaining the series index and name."""
     if not isinstance(x, Series):
@@ -295,7 +275,7 @@ def remove_outliers(
     return x.mask(outliers)
 
 
-def array_equal(x: Series, y: Series, /, *, equal_nan: boolean = False) -> boolean:
+def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
     r"""Compare series indexes, dtypes, and values, optionally matching NaNs and NaTs.
 
     Compare NaN and NaT positions separately, then compare the remaining values
@@ -309,24 +289,24 @@ def array_equal(x: Series, y: Series, /, *, equal_nan: boolean = False) -> boole
     x_mask, y_mask = ~is_nan(x), ~is_nan(y)
     return (
         x_mask.equals(y_mask)
-        and (equal_nan or boolean(x_mask.all()))
+        and (equal_nan or bool(x_mask.all()))
         and x[x_mask].equals(y[y_mask])
     )
 
 
-def nanmax(x: Series, /, *, axis: Axis = None, keepdims: boolean = False) -> Scalar:
+def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar:
     r"""Return the pandas maximum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.mask(is_nan(x)).max(skipna=True)
 
 
-def nanmin(x: Series, /, *, axis: Axis = None, keepdims: boolean = False) -> Scalar:
+def nanmin(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar:
     r"""Return the pandas minimum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.mask(is_nan(x)).min(skipna=True)
 
 
-def nanmean(x: Series, /, *, axis: Axis = None, keepdims: boolean = False) -> Scalar:
+def nanmean(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar:
     r"""Return the pandas mean, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.mask(is_nan(x)).mean(skipna=True)
@@ -338,7 +318,7 @@ def nanstd(
     *,
     axis: Axis = None,
     correction: float = 0,
-    keepdims: boolean = False,
+    keepdims: bool = False,
 ) -> Scalar:
     r"""Return the pandas standard deviation, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
