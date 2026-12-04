@@ -1,12 +1,10 @@
-r"""Shared kernels for Array API backends."""
+r"""Shared validation for backend kernels."""
 
-__all__ = ["equals"]
+__all__ = []
 
 from collections.abc import Callable
 from operator import gt
 from typing import Any
-
-from array_api_compat import array_namespace
 
 
 def _validate_outlier_bounds(
@@ -29,20 +27,3 @@ def _validate_outlier_bounds(
         raise ValueError("Invalid combination of lower_bound and lower_inclusive.")
     if upper_bound is not None and not isinstance(upper_inclusive, bool):
         raise ValueError("Invalid combination of upper_bound and upper_inclusive.")
-
-
-def equals[A: Any](x: A, y: A, /, *, equal_nan: bool = False) -> bool:
-    r"""Compare array shapes and values, optionally matching NaNs.
-
-    See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
-    """
-    if x.shape != y.shape:
-        return False
-
-    xp = array_namespace(x, y)
-    equal = xp.equal(x, y)
-    floating = ("real floating", "complex floating")
-    if equal_nan and xp.isdtype(x.dtype, floating) and xp.isdtype(y.dtype, floating):
-        x_nan, y_nan = xp.isnan(x), xp.isnan(y)
-        equal = xp.where(x_nan | y_nan, x_nan & y_nan, equal)
-    return bool(xp.all(equal))

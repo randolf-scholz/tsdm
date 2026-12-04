@@ -4,13 +4,14 @@ r"""Common numerical operations on pandas series."""
 __all__ = [
     "DataType",
     "NumpyDataType",
+    "array_equal",
     "astype",
     "clip",
     "concat",
     "drop_nan",
     "drop_null",
-    "equals",
     "full_like",
+    "is_nan",
     "is_null",
     "nanmax",
     "nanmean",
@@ -328,20 +329,23 @@ def remove_outliers(
     return x.mask(outliers)
 
 
-def equals(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
-    r"""Compare series indexes, dtypes, and values with optional NaN equality.
+def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
+    r"""Compare series indexes, dtypes, and values, optionally matching NaNs and NaTs.
+
+    Compare NaN and NaT positions separately, then compare the remaining values
+    with pandas' native null-aware equality.
 
     See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
     """
     if x.dtype != y.dtype or not x.index.equals(y.index):
         return False
 
-    x_null, y_null = is_null(x), is_null(y)
-    equal = x.eq(y)
-    if equal_nan:
-        equal = equal | (is_nan(x) & is_nan(y))
-    equal = equal.where(~(x_null | y_null), x_null & y_null)
-    return bool(equal.fillna(value=False).all())
+    x_mask, y_mask = ~is_nan(x), ~is_nan(y)
+    return (
+        x_mask.equals(y_mask)
+        and (equal_nan or bool(x_mask.all()))
+        and x[x_mask].equals(y[y_mask])
+    )
 
 
 def nanmax(x: Series, /) -> PandasScalar:

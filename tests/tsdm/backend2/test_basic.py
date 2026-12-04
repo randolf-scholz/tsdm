@@ -65,19 +65,19 @@ class TestKernelAvailability:
         expected = self.EXPECTED[case]
         xp = array_namespace(array)
         result = self.normalize(array)
-        assert not xp.equals(result, expected)
-        assert xp.equals(result, expected, equal_nan=True)
+        assert not xp.array_equal(result, expected)
+        assert xp.array_equal(result, expected, equal_nan=True)
 
     @pytest.mark.parametrize("case", ARRAYS)
-    def test_equals_mismatch(self, case: str) -> None:
+    def test_array_equal_mismatch(self, case: str) -> None:
         r"""Reject differently shaped arrays and a NaN paired with a finite value."""
         array = self.ARRAYS[case]
         xp = array_namespace(array)
         finite = array[:1]
         missing = array[2:3]
-        assert not xp.equals(array, finite)
-        assert not xp.equals(finite, missing)
-        assert not xp.equals(finite, missing, equal_nan=True)
+        assert not xp.array_equal(array, finite)
+        assert not xp.array_equal(finite, missing)
+        assert not xp.array_equal(finite, missing, equal_nan=True)
 
     @pytest.mark.parametrize("case", ARRAYS)
     def test_boolean_creation(self, case: str) -> None:
@@ -90,7 +90,7 @@ class TestKernelAvailability:
             dtype = result.type if isinstance(result, pa.Array) else result.dtype
             assert dtype == xp.bool
             assert list(map(bool, result)) == [value] * len(array)
-        assert xp.equals(xp.is_null(array), zeros)
+        assert xp.array_equal(xp.is_null(array), zeros)
 
     @pytest.mark.parametrize("case", ARRAYS)
     def test_full_like(self, case: str) -> None:
@@ -108,15 +108,15 @@ class TestKernelAvailability:
         array = self.ARRAYS[case][:3]
         xp = array_namespace(array)
 
-        assert xp.equals(xp.clip(array), array)
+        assert xp.array_equal(xp.clip(array), array)
         result = xp.clip(array, 1, max=3)
         assert list(map(float, result)) == [1, 2, 3]
         upper = xp.full_like(array[:1], 3)
-        assert xp.equals(xp.clip(array, 1, upper), result)
-        assert xp.equals(xp.clip(array[:1], min=array), array)
+        assert xp.array_equal(xp.clip(array, 1, upper), result)
+        assert xp.array_equal(xp.clip(array[:1], min=array), array)
         result = xp.clip(array[:1], 1, max=array[1:])
-        assert xp.equals(result, xp.full_like(array[1:], 1))
-        assert xp.equals(xp.clip(array[:0], max=upper), array[:0])
+        assert xp.array_equal(result, xp.full_like(array[1:], 1))
+        assert xp.array_equal(xp.clip(array[:0], max=upper), array[:0])
 
     @pytest.mark.parametrize("case", ARRAYS)
     def test_split_after_concat(self, case: str) -> None:
@@ -128,7 +128,7 @@ class TestKernelAvailability:
 
         result = xp.split(xp.concat(parts), indices)
         for actual, expected in zip(result, parts, strict=True):
-            assert xp.equals(actual, expected, equal_nan=True)
+            assert xp.array_equal(actual, expected, equal_nan=True)
 
     @pytest.mark.parametrize("case", ARRAYS)
     def test_concat_after_split(self, case: str) -> None:
@@ -140,15 +140,15 @@ class TestKernelAvailability:
         for indices in ([], [0, 2, 2, len(array)], [-4, -1], native_indices):
             parts = xp.split(array, indices, axis=0)
             assert len(parts) == len(indices) + 1
-            assert xp.equals(xp.concat(parts), array, equal_nan=True)
+            assert xp.array_equal(xp.concat(parts), array, equal_nan=True)
 
     @pytest.mark.parametrize("case", ARRAYS)
     def test_drop_nan_preserves_non_nan_values(self, case: str) -> None:
         array = self.ARRAYS[case]
         xp = array_namespace(array)
         expected = xp.concat([array[:3], array[4:]])
-        assert xp.equals(xp.drop_nan(array), expected)
-        assert xp.equals(xp.drop_null(array), array, equal_nan=True)
+        assert xp.array_equal(xp.drop_nan(array), expected)
+        assert xp.array_equal(xp.drop_null(array), array, equal_nan=True)
 
 
 def _numpy_nullable_float(data: pa.Array, /) -> pd.Series:
@@ -198,8 +198,8 @@ class TestNullableFloatTypes:
             lower_inclusive=True,
             upper_inclusive=False,
         )
-        assert xp.equals(result, expected, equal_nan=True)
-        assert xp.equals(masked, expected_masked, equal_nan=True)
+        assert xp.array_equal(result, expected, equal_nan=True)
+        assert xp.array_equal(masked, expected_masked, equal_nan=True)
 
     @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
     def test_remove_outliers_with_one_bound(self, case: str) -> None:
@@ -213,7 +213,7 @@ class TestNullableFloatTypes:
             lower_inclusive=False,
             upper_inclusive=None,
         )
-        assert xp.equals(result, expected, equal_nan=True)
+        assert xp.array_equal(result, expected, equal_nan=True)
 
     @pytest.mark.parametrize("case", REDUCTION_ARRAYS)
     def test_remove_outliers_validates_bounds(self, case: str) -> None:
@@ -255,9 +255,12 @@ class TestNullableFloatTypes:
         assert float(std_1) == pytest.approx((100 / (4 - 1)) ** 0.5)
 
     _NULL_DATA = pa.array([0.0, None, float("nan")], type=pa.float64())
-    NULLABLE_FLOAT = {
+    PANDAS_NULLABLE_FLOAT = {
         "pandas-numpy": _numpy_nullable_float(_NULL_DATA),
         "pandas-arrow": pd.Series(_NULL_DATA, dtype="float64[pyarrow]"),
+    }
+    NULLABLE_FLOAT = {
+        **PANDAS_NULLABLE_FLOAT,
         "polars": pl.Series(_NULL_DATA, dtype=pl.Float64),
         "pyarrow": pa.array(_NULL_DATA, type=pa.float64()),
     }
@@ -269,6 +272,40 @@ class TestNullableFloatTypes:
         xp = array_namespace(array)
         assert list(map(bool, xp.is_null(array))) == [False, True, False]
         assert list(map(bool, xp.is_nan(array))) == [False, False, True]
+
+    @pytest.mark.parametrize("case", PANDAS_NULLABLE_FLOAT)
+    def test_pandas_array_equal_with_nulls_and_nans(self, case: str) -> None:
+        x = self.PANDAS_NULLABLE_FLOAT[case].set_axis(["a", "a", "b"])
+        y = x.rename("values")
+        swapped = x.iloc[[0, 2, 1]].set_axis(x.index)
+        relabeled = x.set_axis(["a", "a", "c"])
+        finite = x.iloc[:1]
+        cast = finite.astype("float64")
+        xp = array_namespace(x)
+
+        assert not xp.array_equal(x, y)
+        assert xp.array_equal(x, y, equal_nan=True)
+        assert not xp.array_equal(x, swapped, equal_nan=True)
+        assert not xp.array_equal(x, relabeled, equal_nan=True)
+        assert not xp.array_equal(finite, cast)
+
+    def test_polars_array_equal_nulls_and_nans(self) -> None:
+        nan = float("nan")
+        x = pl.Series("x", [1.0, None, nan], dtype=pl.Float32)
+        y = pl.Series("y", [1.0, None, nan], dtype=pl.Float64)
+        swapped = pl.Series("y", [1.0, nan, None], dtype=pl.Float64)
+        different = pl.Series("y", [2.0, None, nan], dtype=pl.Float64)
+        integers = pl.Series("ints", [1, None, 2])
+        xp = array_namespace(x)
+
+        assert xp.array_equal(x[:2], y[:2])
+        assert xp.array_equal(x[:2], integers[:2])
+        for a, b in ((x, y), (y, x)):
+            assert not xp.array_equal(a, b)
+            assert xp.array_equal(a, b, equal_nan=True)
+        assert not xp.array_equal(x, swapped, equal_nan=True)
+        assert not xp.array_equal(x, different, equal_nan=True)
+        assert not xp.array_equal(x, integers, equal_nan=True)
 
     @pytest.mark.parametrize("case", NULLABLE_FLOAT)
     def test_drop_distinguishes_nulls_and_nans(self, case: str) -> None:
@@ -297,7 +334,7 @@ class TestNullableFloatTypes:
 
         copied = xp.astype(array, original_dtype)
         assert copied is not array
-        assert xp.equals(copied, array, equal_nan=True)
+        assert xp.array_equal(copied, array, equal_nan=True)
 
         result = xp.astype(array, xp.float32, device=None)
         dtype = result.type if isinstance(result, pa.Array) else result.dtype
@@ -327,7 +364,7 @@ class TestNullableFloatTypes:
         xp = array_namespace(array)
         parts = (array[:1], array[:0], array[1:])
         result = xp.concat(parts)
-        assert xp.equals(result, array, equal_nan=True)
+        assert xp.array_equal(result, array, equal_nan=True)
 
         for axis in (-1, 1, None):
             with pytest.raises(ValueError, match="axis=0"):
@@ -389,8 +426,8 @@ class TestDropMissing:
     def test_drop_complex_nans(self, case: str) -> None:
         array = self.STANDARD_ARRAYS[case]
         xp = array_namespace(array)
-        assert xp.equals(xp.drop_nan(array), array[1:2])
-        assert xp.equals(xp.drop_null(array), array, equal_nan=True)
+        assert xp.array_equal(xp.drop_nan(array), array[1:2])
+        assert xp.array_equal(xp.drop_null(array), array, equal_nan=True)
 
     @pytest.mark.parametrize("case", STANDARD_ARRAYS)
     def test_drop_requires_one_dimension(self, case: str) -> None:
@@ -404,9 +441,12 @@ class TestDropMissing:
 
     _DATETIME = np.array(["NaT", "2025-01-01"], dtype="datetime64[ns]")
     _TIMEDELTA = np.array(["NaT", 1], dtype="timedelta64[ns]")
-    TEMPORAL_ARRAYS = {
+    NUMPY_TEMPORAL_ARRAYS = {
         "numpy-datetime": _DATETIME,
         "numpy-timedelta": _TIMEDELTA,
+    }
+    TEMPORAL_ARRAYS = {
+        **NUMPY_TEMPORAL_ARRAYS,
         "pandas-datetime": pd.Series(_DATETIME),
         "pandas-timedelta": pd.Series(_TIMEDELTA),
     }
@@ -415,11 +455,20 @@ class TestDropMissing:
     def test_drop_nat(self, case: str) -> None:
         array = self.TEMPORAL_ARRAYS[case]
         xp = array_namespace(array)
-        assert xp.equals(xp.drop_nan(array), array[1:])
+        assert xp.array_equal(xp.drop_nan(array), array[1:])
         retained = xp.drop_null(array)
         assert len(retained) == len(array)
         # Native temporal equality considers NaT unequal to itself.
         assert list(map(bool, np.isnat(np.asarray(retained)))) == [True, False]
+
+    @pytest.mark.parametrize("case", NUMPY_TEMPORAL_ARRAYS)
+    def test_array_equal_nat(self, case: str) -> None:
+        array = self.NUMPY_TEMPORAL_ARRAYS[case]
+        xp = array_namespace(array)
+        copied = array.copy()
+        assert not xp.array_equal(array, copied)
+        assert xp.array_equal(array, copied, equal_nan=True)
+        assert not xp.array_equal(array[:1], array[1:], equal_nan=True)
 
 
 class TestStaticTyping:
@@ -429,7 +478,7 @@ class TestStaticTyping:
         xp = array_namespace(np_array)
         assert_type(xp, FullArrayNamespace[NDArray])
         assert_type(xp.abs(np_array), NDArray)
-        equal = assert_type(xp.equals(np_array, float_array), bool)
+        equal = assert_type(xp.array_equal(np_array, float_array), bool)
         assert equal
 
     def test_torch(self) -> None:
@@ -484,10 +533,10 @@ class TestWhereOperator:
         y = make_data([4.0, 5.0, 6.0])
         xp = array_namespace(condition)
 
-        assert xp.equals(xp.where(condition, x, y), make_data([1.0, 5.0, None]))
-        assert xp.equals(xp.where(condition, y, x), make_data([4.0, None, None]))
-        assert xp.equals(xp.where(condition, 0.0, y), make_data([0.0, 5.0, None]))
-        assert xp.equals(xp.where(condition, x, 0.0), make_data([1.0, 0.0, None]))
+        assert xp.array_equal(xp.where(condition, x, y), make_data([1.0, 5.0, None]))
+        assert xp.array_equal(xp.where(condition, y, x), make_data([4.0, None, None]))
+        assert xp.array_equal(xp.where(condition, 0.0, y), make_data([0.0, 5.0, None]))
+        assert xp.array_equal(xp.where(condition, x, 0.0), make_data([1.0, 0.0, None]))
 
     @pytest.mark.parametrize("case", WHERE_ARRAY_FACTORIES)
     def test_scalar_branches(self, case: str) -> None:
@@ -506,7 +555,7 @@ class TestWhereOperator:
             )
             pd.testing.assert_series_equal(result, expected)
         else:
-            assert xp.equals(result, make_data([1.0, 2.0, None]))
+            assert xp.array_equal(result, make_data([1.0, 2.0, None]))
 
     def test_pandas_aligns_to_series_branch(self) -> None:
         r"""Propagate missing conditions after alignment and retain branch metadata."""
@@ -575,12 +624,12 @@ class TestTemporalTypes:
 
         zeros = xp.zeros_like(condition, dtype=dtype)
         ones = xp.ones_like(condition, dtype=dtype)
-        assert xp.equals(xp.where(condition, ones, zeros), expected)
+        assert xp.array_equal(xp.where(condition, ones, zeros), expected)
         nulls = xp.full_like(expected, None, dtype=dtype)
         assert list(map(bool, xp.is_null(nulls))) == [True, True, True]
 
-        assert xp.equals(xp.drop_nan(expected), expected)
-        assert xp.equals(xp.drop_null(expected), expected[:2])
+        assert xp.array_equal(xp.drop_nan(expected), expected)
+        assert xp.array_equal(xp.drop_null(expected), expected[:2])
 
 
 class TestStandardOutlierRemoval:
@@ -601,7 +650,7 @@ class TestStandardOutlierRemoval:
             upper_inclusive=False,
         )
         expected = xp.concat([array[1:2], array[3:]])
-        assert xp.equals(remove(array), expected, equal_nan=True)
+        assert xp.array_equal(remove(array), expected, equal_nan=True)
         masked = remove(array, drop=False)
         expected = xp.concat(
             [
@@ -611,7 +660,7 @@ class TestStandardOutlierRemoval:
             ]
         )
         assert masked.dtype == array.dtype
-        assert xp.equals(masked, expected, equal_nan=True)
+        assert xp.array_equal(masked, expected, equal_nan=True)
 
     @pytest.mark.parametrize("case", ARRAYS)
     def test_remove_outliers_requires_one_dimension(self, case: str) -> None:
@@ -665,6 +714,6 @@ class TestOrderedOutlierBounds:
             upper_inclusive=False,
         )
 
-        assert xp.equals(remove(array), xp.concat([array[1:2], array[3:]]))
+        assert xp.array_equal(remove(array), xp.concat([array[1:2], array[3:]]))
         expected = factory(pa.array([None, values[1], None, None], type=dtype))
-        assert xp.equals(remove(array, drop=False), expected)
+        assert xp.array_equal(remove(array, drop=False), expected)

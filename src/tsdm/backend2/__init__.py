@@ -46,9 +46,10 @@ complex NaNs and temporal NaTs on backends that represent them separately.
 `remove_outliers` filters values outside scalar bounds from one-dimensional
 arrays. With `drop=False`, it replaces those values with missing values.
 
-`equals` compares whole arrays and returns a Python bool. Matching nulls
-compare equal. Set `equal_nan=True` to also match NaNs in numerical arrays.
-Series and Arrow arrays apply their native metadata rules. See the
+`array_equal` compares whole arrays and returns a Python bool. Matching nulls
+compare equal. Set `equal_nan=True` to also match NaNs and temporal NaTs.
+NumPy uses its native `array_equal` dtype rules. Series and Arrow arrays
+apply their native metadata rules. See the
 [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
 The `nanmax`, `nanmean`, `nanmin`, and `nanstd` extensions reduce the entire
 input, skipping NaNs. `nanstd` uses the number of observations minus

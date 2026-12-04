@@ -3,13 +3,14 @@ r"""Common numerical operations on Polars series."""
 
 __all__ = [
     "DataType",
+    "array_equal",
     "astype",
     "clip",
     "concat",
     "drop_nan",
     "drop_null",
-    "equals",
     "full_like",
+    "is_nan",
     "is_null",
     "nanmax",
     "nanmean",
@@ -236,9 +237,25 @@ def remove_outliers(
     return x.filter(~outliers) if drop else x.set(outliers, None)
 
 
-def equals(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
+def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
     r"""Compare series values, matching nulls and optionally NaNs.
+
+    Compare NaN positions separately, then compare the remaining values with
+    native null-aware equality.
 
     See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
     """
-    return x.equals(y) and (equal_nan or not x.dtype.is_float() or not x.is_nan().any())
+    if not (x.dtype.is_float() or y.dtype.is_float()):
+        return x.equals(y, null_equal=True)
+
+    x_mask, y_mask = (
+        s.is_not_nan().fill_null(value=True)
+        if s.dtype.is_float()
+        else ones_like(s, dtype=pl.Boolean)
+        for s in (x, y)
+    )
+    return (
+        x_mask.equals(y_mask)
+        and (equal_nan or x_mask.all())
+        and x.filter(x_mask).equals(y.filter(y_mask), null_equal=True)
+    )

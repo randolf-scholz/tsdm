@@ -1,14 +1,17 @@
 r"""PyTorch Array API namespace with TSDM extensions."""
 
 __all__ = [
+    "array_equal",
     "drop_nan",
     "drop_null",
-    "equals",
+    "is_nan",
+    "is_null",
     "nanmax",
     "nanmean",
     "nanmin",
     "nanstd",
     "remove_outliers",
+    "split",
 ]
 
 import builtins
@@ -24,7 +27,7 @@ import array_api_compat.torch as xp
 import torch
 from torch import Tensor
 
-from .universal import _validate_outlier_bounds, equals
+from .universal import _validate_outlier_bounds
 
 __all__ += xp.__all__
 
@@ -56,6 +59,27 @@ def drop_nan(x: Tensor, /) -> Tensor:
     if x.ndim != 1:
         raise ValueError("drop_nan requires a one-dimensional tensor.")
     return x[~is_nan(x)] if x.is_floating_point() or x.is_complex() else x
+
+
+def array_equal(
+    x: Tensor, y: Tensor, /, *, equal_nan: builtins.bool = False
+) -> builtins.bool:
+    r"""Compare tensor shapes and values, optionally matching NaNs.
+
+    See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
+    """
+    if x.shape != y.shape:
+        return False
+
+    # Preserve Array API dtype promotion for zero-dimensional tensors.
+    r = x == y
+    if (
+        equal_nan
+        and (x.dtype.is_floating_point or x.dtype.is_complex)
+        and (y.dtype.is_floating_point or y.dtype.is_complex)
+    ):
+        r = r | (x.isnan() & y.isnan())
+    return builtins.bool(r.all())
 
 
 def remove_outliers(

@@ -22,7 +22,7 @@ class ArrayEqualityProto[A](Protocol):
     r"""Compare whole arrays with matching nulls and optional matching NaNs.
 
     With compatible shapes and metadata, the arrays compare equal when every
-    pair of corresponding values agrees.
+    pair of corresponding values agrees. The NaN rules also apply to temporal NaTs.
 
     | Values at one position                     | Result            |
     |--------------------------------------------|-------------------|
@@ -244,11 +244,11 @@ class ArrayNamespace[
         r"""Select `x` for true, `y` for false, and null for a null condition."""
 
     # comparison
-    def equals(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool:
+    def array_equal(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool:
         r"""Compare whole arrays with matching nulls and optional matching NaNs.
 
         With compatible shapes and metadata, the arrays compare equal when every
-        pair of corresponding values agrees.
+        pair of corresponding values agrees. The NaN rules also apply to temporal NaTs.
 
         | Values at one position                     | Result            |
         |--------------------------------------------|-------------------|

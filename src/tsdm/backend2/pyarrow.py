@@ -3,13 +3,14 @@ r"""Common numerical operations on PyArrow arrays."""
 
 __all__ = [
     "DataType",
+    "array_equal",
     "astype",
     "clip",
     "concat",
     "drop_nan",
     "drop_null",
-    "equals",
     "full_like",
+    "is_nan",
     "is_null",
     "nanmax",
     "nanmean",
@@ -247,7 +248,7 @@ def remove_outliers(
     return x.filter(keep, null_selection_behavior="emit_null")
 
 
-def equals(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
+def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
     r"""Compare Arrow arrays, optionally matching NaNs in floating-point arrays.
 
     Compare null positions separately from NaN positions. Other Arrow types
@@ -261,9 +262,8 @@ def equals(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
         return False
 
     x_nan, y_nan = pc.is_nan(x), pc.is_nan(y)
-    return x_nan.equals(y_nan) and pc.if_else(x_nan, None, x).equals(
-        pc.if_else(y_nan, None, y)
-    )
+    x_val, y_val = pc.if_else(x_nan, None, x), pc.if_else(y_nan, None, y)
+    return x_val.equals(y_val) and x_nan.equals(y_nan)
 
 
 def nanmax(x: Array, /) -> pa.Scalar:

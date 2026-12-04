@@ -1,15 +1,17 @@
 r"""NumPy Array API namespace with TSDM extensions."""
 
 __all__ = [
+    "array_equal",
     "drop_nan",
     "drop_null",
-    "equals",
+    "is_nan",
     "is_null",
     "nanmax",
     "nanmean",
     "nanmin",
     "nanstd",
     "remove_outliers",
+    "split",
 ]
 
 import builtins
@@ -25,10 +27,11 @@ import array_api_compat.numpy as xp
 import numpy as np
 from numpy.typing import NDArray
 
-from .universal import _validate_outlier_bounds, equals
+from .universal import _validate_outlier_bounds
 
 __all__ += xp.__all__
 
+array_equal = np.array_equal
 is_nan = np.isnan
 split = np.split
 
