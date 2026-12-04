@@ -8,9 +8,9 @@ __all__ = [
     "ReductionProto",
     # Protocols
     "ArrayNamespace",
-    "TabularArrayNamespace",
-    "FullArrayNamespace",
+    "SeriesNamespace",
     "DataTypes",
+    "TemporalDataTypes",
 ]
 
 
@@ -67,7 +67,7 @@ class ReductionProto[A, R = Any](Protocol):
 
 
 class DataTypes[DataType](Protocol):
-    r"""Protocol for data types."""
+    r"""Native numeric and boolean dtypes."""
 
     @property
     def bool(self) -> DataType: ...
@@ -93,6 +93,29 @@ class DataTypes[DataType](Protocol):
     def float64(self) -> DataType: ...
 
 
+class TemporalDataTypes[DataType](DataTypes[DataType], Protocol):
+    r"""Native dtypes, including durations and timestamps, for tabular data."""
+
+    @property
+    def duration_ms(self) -> DataType: ...
+    @property
+    def duration_us(self) -> DataType: ...
+    @property
+    def duration_ns(self) -> DataType: ...
+    @property
+    def timestamp_ms(self) -> DataType: ...
+    @property
+    def timestamp_us(self) -> DataType: ...
+    @property
+    def timestamp_ns(self) -> DataType: ...
+    @property
+    def timestamp_ms_utc(self) -> DataType: ...
+    @property
+    def timestamp_us_utc(self) -> DataType: ...
+    @property
+    def timestamp_ns_utc(self) -> DataType: ...
+
+
 class ArrayNamespace[
     A,
     R = Any,
@@ -100,6 +123,10 @@ class ArrayNamespace[
     Device = Any,
 ](DataTypes[DataType], Protocol):
     r"""Common computational API supported by all backends."""
+
+    @property
+    def data_types(self) -> DataTypes[DataType]:
+        r"""Native numeric and boolean dtypes grouped by name."""
 
     # creation
     def full_like(
@@ -274,12 +301,12 @@ class ArrayNamespace[
     ) -> R: ...  # fmt: skip
 
 
-class TabularArrayNamespace[
+class SeriesNamespace[
     A,
     R = Any,
     DataType = Any,
     Device = Any,
-](ArrayNamespace[A, R, DataType, Device], Protocol):
+](ArrayNamespace[A, R, DataType, Device], TemporalDataTypes[DataType], Protocol):
     r"""Computational API for pandas and Polars series and PyArrow arrays.
 
     Reductions return scalars and require `keepdims=False` with `axis` set to
@@ -287,27 +314,5 @@ class TabularArrayNamespace[
     """
 
     @property
-    def duration_ms(self) -> DataType: ...
-    @property
-    def duration_us(self) -> DataType: ...
-    @property
-    def duration_ns(self) -> DataType: ...
-    @property
-    def timestamp_ms(self) -> DataType: ...
-    @property
-    def timestamp_us(self) -> DataType: ...
-    @property
-    def timestamp_ns(self) -> DataType: ...
-    @property
-    def timestamp_ms_utc(self) -> DataType: ...
-    @property
-    def timestamp_us_utc(self) -> DataType: ...
-    @property
-    def timestamp_ns_utc(self) -> DataType: ...
-
-
-# TODO: Use https://github.com/data-apis/array-api-typing once released
-class FullArrayNamespace[A](ArrayNamespace[A, A], Protocol):
-    r"""Complete Array API with additional kernels."""
-
-    def __getattr__(self, name: str, /) -> Any: ...
+    def data_types(self) -> TemporalDataTypes[DataType]:
+        r"""Native tabular dtypes grouped by name."""

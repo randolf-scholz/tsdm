@@ -1,13 +1,12 @@
 r"""Common numerical operations on pandas series."""
-# ruff: file-ignore[F822]
 
 __all__ = [
-    "DataType",
     "NumpyDataType",
     "array_equal",
     "astype",
     "clip",
     "concat",
+    "data_types",
     "drop_nan",
     "drop_null",
     "full_like",
@@ -25,36 +24,30 @@ __all__ = [
 ]
 
 
-from collections.abc import Callable, Sequence
+import builtins
+from collections.abc import Sequence
 from enum import Enum
 from itertools import chain, pairwise
 from math import sqrt
-from typing import Any, Literal, overload
+from typing import Any
 
 import numpy as np
 import pandas as pd
 from pandas import Series
 from pandas.api.types import is_object_dtype, pandas_dtype
 from pandas.api.typing import NAType
-from pandas.api.typing.aliases import Dtype, DtypeObj, Scalar as PandasScalarType
+from pandas.api.typing.aliases import Dtype, Scalar as PandasScalarType
 
+from . import _pandas_dtypes as data_types
+from ._pandas_dtypes import *  # noqa: F403
 from .protocols import Axis
 from .universal import (
     _validate_outlier_bounds,
     _validate_tabular_reduction,
 )
 
-__all__ += [
-    "abs",
-    # data types
-    "bool",
-    "int8", "int16", "int32", "int64",
-    "uint8", "uint16", "uint32", "uint64",
-    "float32", "float64",
-    "duration_ms", "duration_us", "duration_ns",
-    "timestamp_ms", "timestamp_us", "timestamp_ns",
-    "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc"
-]  # fmt: skip
+__all__ += ["abs"]
+__all__ += data_types.__all__
 
 type PandasScalar = PandasScalarType | NAType
 
@@ -63,43 +56,7 @@ def __dir__() -> list[str]:
     return __all__
 
 
-@overload
-def __getattr__(name: Literal["abs"], /) -> Callable[[Series], Series]: ...
-@overload
-def __getattr__(name: str, /) -> DtypeObj: ...
-def __getattr__(name: str, /) -> object:
-    if name == "abs":
-        return Series.abs
-    try:
-        return DataType[name].value
-    except KeyError:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
-
-
-class DataType(Enum):
-    r"""Nullable numeric and temporal dtypes, via Arrow backend."""
-
-    bool = pandas_dtype("bool[pyarrow]")
-    int8 = pandas_dtype("int8[pyarrow]")
-    int16 = pandas_dtype("int16[pyarrow]")
-    int32 = pandas_dtype("int32[pyarrow]")
-    int64 = pandas_dtype("int64[pyarrow]")
-    uint8 = pandas_dtype("uint8[pyarrow]")
-    uint16 = pandas_dtype("uint16[pyarrow]")
-    uint32 = pandas_dtype("uint32[pyarrow]")
-    uint64 = pandas_dtype("uint64[pyarrow]")
-    float32 = pandas_dtype("float32[pyarrow]")
-    float64 = pandas_dtype("float64[pyarrow]")
-
-    duration_ms = pandas_dtype("duration[ms][pyarrow]")
-    duration_us = pandas_dtype("duration[us][pyarrow]")
-    duration_ns = pandas_dtype("duration[ns][pyarrow]")
-    timestamp_ms = pandas_dtype("timestamp[ms][pyarrow]")
-    timestamp_us = pandas_dtype("timestamp[us][pyarrow]")
-    timestamp_ns = pandas_dtype("timestamp[ns][pyarrow]")
-    timestamp_ms_utc = pandas_dtype("timestamp[ms, tz=UTC][pyarrow]")
-    timestamp_us_utc = pandas_dtype("timestamp[us, tz=UTC][pyarrow]")
-    timestamp_ns_utc = pandas_dtype("timestamp[ns, tz=UTC][pyarrow]")
+abs = Series.abs  # noqa: A001
 
 
 class NumpyDataType(Enum):
@@ -130,7 +87,7 @@ class NumpyDataType(Enum):
 
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
 def astype(
-    x: Series, dtype: Dtype, /, *, copy: bool = True, device: str | None = None
+    x: Series, dtype: Dtype, /, *, copy: builtins.bool = True, device: Any | None = None
 ) -> Series:
     r"""Cast a series while preserving its index and name."""
     if not copy or device is not None:
@@ -159,12 +116,20 @@ def split(
 
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
 def full_like(
-    x: Series, fill_value: PandasScalar | None, /, *, dtype: Dtype | None = None
+    x: Series,
+    fill_value: PandasScalar | None,
+    /,
+    *,
+    dtype: Dtype | None = None,
+    device: Any | None = None,
 ) -> Series:
     r"""Fill a series with a scalar, preserving its index, name, and default dtype.
 
     An explicit `dtype` overrides the input dtype. Reject incompatible fill values.
     """
+    if device is not None:
+        raise NotImplementedError("pandas full_like requires device=None.")
+
     dtype = x.dtype if dtype is None else pandas_dtype(dtype)
     # construct one-element series.
     s = Series([fill_value], dtype=dtype)
@@ -188,14 +153,18 @@ def full_like(
     return Series(s.array.repeat(len(x)), index=x.index, name=x.name, copy=False)
 
 
-def zeros_like(x: Series, /, *, dtype: Dtype | None = None) -> Series:
+def zeros_like(
+    x: Series, /, *, dtype: Dtype | None = None, device: Any | None = None
+) -> Series:
     r"""Create a series of zeros with the original index and name."""
-    return full_like(x, 0, dtype=dtype)
+    return full_like(x, 0, dtype=dtype, device=device)
 
 
-def ones_like(x: Series, /, *, dtype: Dtype | None = None) -> Series:
+def ones_like(
+    x: Series, /, *, dtype: Dtype | None = None, device: Any | None = None
+) -> Series:
     r"""Create a series of ones with the original index and name."""
-    return full_like(x, 1, dtype=dtype)
+    return full_like(x, 1, dtype=dtype, device=device)
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
@@ -271,10 +240,10 @@ def where(
 def is_nan(x: Series, /) -> Series:
     r"""Detect floating-point NaNs and temporal NaTs, excluding stored nulls."""
     if x.dtype.kind in "fcmM":  # float, complex, duration, timestamp
-        return (x != x).fillna(value=False).astype(DataType.bool.value)
+        return (x != x).fillna(value=False).astype(data_types.bool)
     if is_object_dtype(x.dtype):
         raise NotImplementedError
-    return zeros_like(x, dtype=DataType.bool.value)
+    return zeros_like(x, dtype=data_types.bool)
 
 
 def is_null(x: Series, /) -> Series:
@@ -296,11 +265,11 @@ def remove_outliers(
     x: Series,
     /,
     *,
-    drop: bool = True,
+    drop: builtins.bool = True,
     lower_bound: Any | None,
     upper_bound: Any | None,
-    lower_inclusive: bool | None,
-    upper_inclusive: bool | None,
+    lower_inclusive: builtins.bool | None,
+    upper_inclusive: builtins.bool | None,
 ) -> Series:
     r"""Filter or mask outliers while retaining the series index and name."""
     if not isinstance(x, Series):
@@ -317,7 +286,7 @@ def remove_outliers(
         upper_inclusive=upper_inclusive,
     )
 
-    outliers = zeros_like(x, dtype=DataType.bool.value)
+    outliers = zeros_like(x, dtype=data_types.bool)
     for bound, compare in (
         (lower_bound, Series.lt if lower_inclusive else Series.le),
         (upper_bound, Series.gt if upper_inclusive else Series.ge),
@@ -334,7 +303,9 @@ def remove_outliers(
     return x.mask(outliers)
 
 
-def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
+def array_equal(
+    x: Series, y: Series, /, *, equal_nan: builtins.bool = False
+) -> builtins.bool:
     r"""Compare series indexes, dtypes, and values, optionally matching NaNs and NaTs.
 
     Compare NaN and NaT positions separately, then compare the remaining values
@@ -348,24 +319,30 @@ def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
     x_mask, y_mask = ~is_nan(x), ~is_nan(y)
     return (
         x_mask.equals(y_mask)
-        and (equal_nan or bool(x_mask.all()))
+        and (equal_nan or builtins.bool(x_mask.all()))
         and x[x_mask].equals(y[y_mask])
     )
 
 
-def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> PandasScalar:
+def nanmax(
+    x: Series, /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> PandasScalar:
     r"""Return the pandas maximum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.mask(is_nan(x)).max(skipna=True)
 
 
-def nanmin(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> PandasScalar:
+def nanmin(
+    x: Series, /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> PandasScalar:
     r"""Return the pandas minimum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.mask(is_nan(x)).min(skipna=True)
 
 
-def nanmean(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> PandasScalar:
+def nanmean(
+    x: Series, /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> PandasScalar:
     r"""Return the pandas mean, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.mask(is_nan(x)).mean(skipna=True)
@@ -377,7 +354,7 @@ def nanstd(
     *,
     axis: Axis = None,
     correction: float = 0,
-    keepdims: bool = False,
+    keepdims: builtins.bool = False,
 ) -> PandasScalar:
     r"""Return the pandas standard deviation, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)

@@ -1,12 +1,15 @@
-r"""Common numerical operations on Polars series."""
-# ruff: file-ignore[F822]
+r"""Common numerical operations on Polars series.
+
+The `data_types` namespace groups native Polars dtypes, such as
+`data_types.float32` and `data_types.timestamp_ms_utc`.
+"""
 
 __all__ = [
-    "DataType",
     "array_equal",
     "astype",
     "clip",
     "concat",
+    "data_types",
     "drop_nan",
     "drop_null",
     "full_like",
@@ -23,33 +26,26 @@ __all__ = [
     "zeros_like",
 ]
 
-from collections.abc import Callable, Sequence
-from enum import Enum
+import builtins
+from collections.abc import Sequence
 from itertools import chain, pairwise
 from math import sqrt
 from operator import gt, lt
-from typing import Any, Literal, overload
+from typing import Any
 
 import polars as pl
 from polars import Series
 
+from . import _polars_dtypes as data_types
+from ._polars_dtypes import *  # noqa: F403
 from .protocols import Axis
 from .universal import (
     _validate_outlier_bounds,
     _validate_tabular_reduction,
 )
 
-__all__ += [
-    "abs",
-    # data types
-    "bool",
-    "int8", "int16", "int32", "int64",
-    "uint8", "uint16", "uint32", "uint64",
-    "float32", "float64",
-    "duration_ms", "duration_us", "duration_ns",
-    "timestamp_ms", "timestamp_us", "timestamp_ns",
-    "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc"
-]  # fmt: skip
+__all__ += ["abs"]
+__all__ += data_types.__all__
 
 
 type PolarsDtype = pl.DataType | type[pl.DataType]
@@ -64,50 +60,16 @@ def __dir__() -> list[str]:
     return __all__
 
 
-@overload
-def __getattr__(name: Literal["abs"], /) -> Callable[[Series], Series]: ...
-@overload
-def __getattr__(name: str, /) -> PolarsDtype: ...
-def __getattr__(name: str, /) -> object:
-    if name == "abs":
-        return Series.abs
-    try:
-        return DataType[name].value
-    except KeyError:
-        raise AttributeError(f"module {__name__!r} has no attribute {name!r}") from None
-
-
-class DataType(Enum):
-    r"""Nullable numeric and temporal dtypes available in Polars series."""
-
-    bool = pl.Boolean
-    int8 = pl.Int8
-    int16 = pl.Int16
-    int32 = pl.Int32
-    int64 = pl.Int64
-    int128 = pl.Int128
-    uint8 = pl.UInt8
-    uint16 = pl.UInt16
-    uint32 = pl.UInt32
-    uint64 = pl.UInt64
-    uint128 = pl.UInt128
-    float16 = pl.Float16
-    float32 = pl.Float32
-    float64 = pl.Float64
-    decimal = pl.Decimal()
-    duration_ms = pl.Duration("ms")
-    duration_us = pl.Duration("us")
-    duration_ns = pl.Duration("ns")
-    timestamp_ms = pl.Datetime("ms")
-    timestamp_us = pl.Datetime("us")
-    timestamp_ns = pl.Datetime("ns")
-    timestamp_ms_utc = pl.Datetime("ms", time_zone="UTC")
-    timestamp_us_utc = pl.Datetime("us", time_zone="UTC")
-    timestamp_ns_utc = pl.Datetime("ns", time_zone="UTC")
+abs = Series.abs  # noqa: A001
 
 
 def astype(
-    x: Series, dtype: PolarsDtype, /, *, copy: bool = True, device: str | None = None
+    x: Series,
+    dtype: PolarsDtype,
+    /,
+    *,
+    copy: builtins.bool = True,
+    device: Any | None = None,
 ) -> Series:
     r"""Cast a series while preserving its name."""
     if not copy or device is not None:
@@ -133,19 +95,25 @@ def split(
     return [x[start:stop] for start, stop in pairwise(points)]
 
 
-def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Any | None:
+def nanmax(
+    x: Series, /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> Any | None:
     r"""Return the Polars maximum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.max()
 
 
-def nanmin(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Any | None:
+def nanmin(
+    x: Series, /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> Any | None:
     r"""Return the Polars minimum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.min()
 
 
-def nanmean(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Any | None:
+def nanmean(
+    x: Series, /, *, axis: Axis = None, keepdims: builtins.bool = False
+) -> Any | None:
     r"""Return the Polars mean, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     return x.drop_nans().mean()
@@ -157,7 +125,7 @@ def nanstd(
     *,
     axis: Axis = None,
     correction: float = 0,
-    keepdims: bool = False,
+    keepdims: builtins.bool = False,
 ) -> Any | None:
     r"""Return the Polars standard deviation, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
@@ -172,22 +140,34 @@ def nanstd(
 
 
 def full_like(
-    x: Series, fill_value: object, /, *, dtype: PolarsDtype | None = None
+    x: Series,
+    fill_value: Any,
+    /,
+    *,
+    dtype: PolarsDtype | None = None,
+    device: Any | None = None,
 ) -> Series:
     r"""Fill a series with a scalar, retaining its length, name, and default dtype."""
+    if device is not None:
+        raise NotImplementedError("Polars full_like requires device=None.")
+
     dtype = x.dtype if dtype is None else dtype
     value = pl.lit(fill_value, dtype=dtype)
     return pl.repeat(value, len(x), dtype=dtype, eager=True).rename(x.name)
 
 
-def zeros_like(x: Series, /, *, dtype: PolarsDtype | None = None) -> Series:
+def zeros_like(
+    x: Series, /, *, dtype: PolarsDtype | None = None, device: Any | None = None
+) -> Series:
     r"""Create a series of zeros with the original length and name."""
-    return full_like(x, 0, dtype=dtype)
+    return full_like(x, 0, dtype=dtype, device=device)
 
 
-def ones_like(x: Series, /, *, dtype: PolarsDtype | None = None) -> Series:
+def ones_like(
+    x: Series, /, *, dtype: PolarsDtype | None = None, device: Any | None = None
+) -> Series:
     r"""Create a series of ones with the original length and name."""
-    return full_like(x, 1, dtype=dtype)
+    return full_like(x, 1, dtype=dtype, device=device)
 
 
 def clip(
@@ -237,11 +217,11 @@ def remove_outliers(
     x: Series,
     /,
     *,
-    drop: bool = True,
+    drop: builtins.bool = True,
     lower_bound: Any | None,
     upper_bound: Any | None,
-    lower_inclusive: bool | None,
-    upper_inclusive: bool | None,
+    lower_inclusive: builtins.bool | None,
+    upper_inclusive: builtins.bool | None,
 ) -> Series:
     r"""Filter or replace outliers while retaining the series name."""
     if not isinstance(x, Series):
@@ -269,7 +249,9 @@ def remove_outliers(
     return x.filter(~outliers) if drop else x.set(outliers, None)
 
 
-def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
+def array_equal(
+    x: Series, y: Series, /, *, equal_nan: builtins.bool = False
+) -> builtins.bool:
     r"""Compare series values, matching nulls and optionally NaNs.
 
     Compare NaN positions separately, then compare the remaining values with

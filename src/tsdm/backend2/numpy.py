@@ -2,6 +2,7 @@ r"""NumPy Array API namespace with TSDM extensions."""
 
 __all__ = [
     "array_equal",
+    "data_types",
     "drop_nan",
     "drop_null",
     "is_nan",
@@ -27,12 +28,14 @@ import array_api_compat.numpy as xp
 import numpy as np
 from numpy.typing import NDArray
 
+from . import _numpy_dtypes as data_types
 from .protocols import Axis
 from .universal import _validate_outlier_bounds
 
 __all__ += xp.__all__
 
 array_equal = np.array_equal
+dtype = np.dtype
 is_nan = np.isnan
 split = np.split
 

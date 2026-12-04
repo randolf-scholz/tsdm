@@ -2,6 +2,7 @@ r"""PyTorch Array API namespace with TSDM extensions."""
 
 __all__ = [
     "array_equal",
+    "data_types",
     "drop_nan",
     "drop_null",
     "is_nan",
@@ -27,6 +28,7 @@ import array_api_compat.torch as xp
 import torch
 from torch import Tensor
 
+from . import _torch_dtypes as data_types
 from .protocols import Axis
 from .universal import _validate_outlier_bounds
 
