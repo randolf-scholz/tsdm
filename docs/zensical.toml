@@ -91,17 +91,26 @@ custom_templates = "templates"
 [project.plugins.mkdocstrings.handlers.python]
 paths = ["../src"]
 inventories = [
-    "https://numpy.org/doc/stable/objects.inv",
-    "https://docs.pytest.org/en/stable/objects.inv",
-    "https://docs.python.org/3/objects.inv",
-    "https://docs.scipy.org/doc/scipy/objects.inv",
-    "https://scikit-learn.org/stable/objects.inv",
-    "https://docs.pytorch.org/docs/stable/objects.inv",
-    "https://typing-extensions.readthedocs.io/en/latest/objects.inv",
+    "https://data-apis.org/array-api-compat/objects.inv", # array-api-compat
+    "https://pydantic.dev/docs/httpx2/objects.inv", # httpx2
+    "https://matplotlib.org/stable/objects.inv", # matplotlib
+    "https://numpy.org/doc/stable/objects.inv", # numpy
+    "https://pandas.pydata.org/docs/objects.inv", # pandas
+    # FIXME: polars lacks some symbols https://github.com/pola-rs/polars/issues/7027
+    "https://docs.pola.rs/api/python/stable/objects.inv", # polars
+    { url = "file:polars.local.inv", base_url = "https://docs.pola.rs/api/python/stable/" },
+    "https://arrow.apache.org/docs/objects.inv", # pyarrow
+    "https://docs.pytest.org/en/stable/objects.inv", # pytest
+    "https://docs.python.org/3/objects.inv", # python
+    "https://docs.scipy.org/doc/scipy/objects.inv", # scipy
+    "https://scikit-learn.org/stable/objects.inv", # scikit-learn
+    "https://docs.pytorch.org/docs/stable/objects.inv", # torch
+    "https://typing-extensions.readthedocs.io/en/latest/objects.inv", # typing-extensions
 ]
 
 [project.plugins.mkdocstrings.handlers.python.options]
 # general
+extensions = ["prepare_sources.py:ResolveVersionGuards"]
 show_bases = true
 show_source = true
 # headings

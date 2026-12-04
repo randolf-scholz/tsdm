@@ -1,0 +1,14 @@
+# Python objects missing from the Polars inventory.
+# https://github.com/pola-rs/polars/issues/7027
+
+polars py:module 0 reference/index.html -
+polars.Config py:class 1 reference/config.html -
+polars.DataFrame py:class 1 reference/dataframe/index.html -
+polars.DataType py:class 1 reference/api/polars.datatypes.DataType.html#polars.datatypes.DataType -
+polars.Expr py:class 1 reference/expressions/index.html -
+polars.LazyFrame py:class 1 reference/lazyframe/index.html -
+polars.Schema py:class 1 reference/schema/index.html -
+polars.Series py:class 1 reference/series/index.html -
+polars.datatypes py:module 0 reference/datatypes.html -
+polars.expressions py:module 0 reference/expressions/index.html -
+polars.functions py:module 0 reference/functions.html -

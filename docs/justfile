@@ -8,8 +8,29 @@ help:
 
 alias make := build
 
+[doc("Encode the supplemental Polars inventory.")]
+encode-inventory:
+    #!/usr/bin/env -S uv run python
+    from datetime import timedelta
+    from pathlib import Path
+
+    from mkdocs.utils.cache import download_and_cache_url
+    from mkdocstrings import Inventory, InventoryItem
+
+    source = Path("polars-missing-inventory.txt")
+    items = [
+        InventoryItem.parse_sphinx(line)
+        for raw_line in source.read_text(encoding="utf-8").splitlines()
+        if (line := raw_line.strip()) and not line.startswith("#")
+    ]
+    output = Path("polars.local.inv")
+    output.write_bytes(Inventory(items, project="Polars supplement").format_sphinx())
+
+    # mkdocstrings caches file URLs too, so refresh this entry on each encode.
+    download_and_cache_url(f"file:{output}", timedelta(seconds=-1))
+
 [doc("Build the Zensical site with generated API Markdown and strict validation.")]
-build *zensical_args:
+build *zensical_args: encode-inventory
     # Stage authored pages and static files, and generate API Markdown and navigation.
     uv run python prepare_sources.py
     uv run zensical build --strict --config-file zensical.toml {{ zensical_args }}
