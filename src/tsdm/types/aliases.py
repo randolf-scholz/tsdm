@@ -25,7 +25,7 @@ type FilePath = str | os.PathLike[str]  # includes pathlib.Path
 r"""Type alias for strings and path-like objects identifying files."""
 type FileStream = IO[bytes]  # Note: io.BytesIO <: IO[bytes]
 r"""Type alias for binary file-like objects."""
-type Axis = None | int | tuple[int, ...]
+type Axis = tuple[int, ...] | int | None
 r"""Type alias for a single axis, a tuple of axes, or `None` for all axes."""
 type DictArg[K, V] = Mapping[K, V] | Iterable[tuple[K, V]]
 r"""Type alias for mappings or iterables of key-value pairs."""
