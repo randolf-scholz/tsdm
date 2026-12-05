@@ -274,6 +274,8 @@ max-doc-length = 120
 max-line-length = 120
 ignore-overlong-task-comments = true
 
+[tool.ruff.lint.flake8-tidy-imports.banned-api]
+"numbers".msg = "Avoid using the numbers module."
 
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false
