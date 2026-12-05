@@ -1,37 +1,59 @@
 __all__ = [
     "TestArrayNamespace",
-    "test_lazy_imports",
+    "TestImport",
     "test_pickle",
 ]
 
 import pickle
 import subprocess
 import sys
+from textwrap import dedent
 from types import ModuleType
 
 import numpy as np
 import pytest
 import torch
 
+import tsdm.backend2 as B
 from tsdm.backend2 import array_namespace
 
 from .fixtures import ARRAY_FACTORIES, STANDARD_FLOAT_DATA
 
-TEST_LAZY_IMPORT = """
-import sys
-import tsdm.backend2
 
-assert "torch" not in sys.modules
-assert "numpy" not in sys.modules
-assert "pandas" not in sys.modules
-assert "polars" not in sys.modules
-assert "pyarrow" not in sys.modules
-"""
+class TestImport:
+    BACKEND_DEPENDENCIES = {
+        B.numpy.__name__: {"numpy"},
+        # pandas uses NumPy and exposes Arrow dtypes.
+        B.pandas.__name__: {"pandas", "numpy", "pyarrow"},
+        B.polars.__name__: {"polars"},
+        B.pyarrow.__name__: {"pyarrow", "numpy"},
+        B.torch.__name__: {"torch", "numpy"},
+    }
+    LIBS = frozenset(*deps for deps in BACKEND_DEPENDENCIES.values())  # pyrefly: ignore[not-a-type]
 
+    def test_lazy_imports(self) -> None:
+        r"""Ensure actual backends are not imported."""
+        script = f"""
+            import sys
+            import {B.__name__}
 
-def test_lazy_imports() -> None:
-    r"""Ensure actual backends are not imported."""
-    subprocess.run([sys.executable, "-c", TEST_LAZY_IMPORT], check=True)
+            assert {B.__name__!r} in sys.modules
+            assert not any(lib in sys.modules for lib in {self.LIBS})
+            """
+        subprocess.run([sys.executable, "-I", "-c", dedent(script)], check=True)
+
+    @pytest.mark.parametrize("backend", BACKEND_DEPENDENCIES)
+    def test_backend_import(self, backend: str) -> None:
+        r"""Import the backend's library and keep unrelated libraries unloaded."""
+        deps = self.BACKEND_DEPENDENCIES[backend]
+        script = f"""
+            import sys
+            import {backend}
+
+            assert all(lib in sys.modules for lib in {deps})
+            assert not any(lib in sys.modules for lib in {self.LIBS - deps})
+            """
+        subprocess.run([sys.executable, "-I", "-c", dedent(script)], check=True)
 
 
 class TestArrayNamespace:
