@@ -10,6 +10,7 @@ __all__ = [
     "abs",
     "array_equal",
     "astype",
+    "between",
     "clip",
     "concat",
     "drop_nan",
@@ -22,7 +23,9 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "outside",
     "remove_outliers",
+    "select_outliers",
     "shape",
     "split",
     "supports_nan",
@@ -49,6 +52,7 @@ from pandas.api.typing.aliases import Dtype as PandasDtype, Scalar as PandasScal
 
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
 from tsdm.backend2.universal import (
+    _validate_interval_bounds,
     _validate_outlier_bounds,
     _validate_tabular_reduction,
 )
@@ -150,6 +154,31 @@ def ones_like(
     return full_like(x, 1, dtype=dtype, device=device)
 
 
+def _broadcast_bounds(
+    x: Series, /, *bounds: Series | Scalar | None
+) -> tuple[Series, tuple[Series | Scalar | None, ...]]:
+    r"""Broadcast series by position and carry scalar bounds through."""
+    arrays = [array for array in (x, *bounds) if isinstance(array, Series)]
+    (size,) = np.broadcast_shapes(*(array.shape for array in arrays))
+    index = next(array.index for array in arrays if len(array) == size)
+
+    values = x
+    if len(x) != size:
+        values = Series(x.array.repeat(size), index=index, name=x.name, copy=False)
+
+    limits = tuple(
+        Series(
+            bound.array if len(bound) == size else bound.array.repeat(size),
+            index=index,
+            copy=False,
+        )
+        if isinstance(bound, Series)
+        else bound
+        for bound in bounds
+    )
+    return values, limits
+
+
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
 def clip(
     x: Series,
@@ -165,27 +194,20 @@ def clip(
     if min is None and max is None:
         return x
 
-    arrays = [a for a in (x, min, max) if isinstance(a, Series)]
-    (size,) = np.broadcast_shapes(*(a.shape for a in arrays))
-    index = next(a.index for a in arrays if len(a) == size)
-
-    values = x
-    if len(x) != size:
-        values = Series(x.array.repeat(size), index=index, name=x.name, copy=False)
-
-    for bound, compare in ((min, Series.lt), (max, Series.gt)):
-        if bound is None:
+    values, bounds = _broadcast_bounds(x, min, max)
+    for bound, compare in zip(bounds, (Series.lt, Series.gt), strict=True):
+        if bound is None or bound is pd.NA:
             continue
-        if isinstance(bound, Series):
-            data = bound.array if len(bound) == size else bound.array.repeat(size)
-            limit = Series(data, index=index, copy=False)
-        else:
-            limit = Series(bound, index=index, dtype=x.dtype)
+        limit = (
+            bound
+            if isinstance(bound, Series)
+            else Series(bound, index=values.index, dtype=x.dtype)
+        )
 
-        update = compare(values, limit)
-        # Select null and NaN bounds, while preserving nulls already in values.
-        update = update.fillna(value=True) | (limit != limit).fillna(value=False)
-        values = values.mask(update & ~values.isna(), limit)
+        update = compare(values, limit).fillna(value=False)
+        if supports_nan(limit.dtype):
+            update = update | is_nan(limit)
+        values = values.mask(update & values.notna(), limit)
     return values
 
 
@@ -256,6 +278,61 @@ def is_null(x: Series, /) -> Series:
     return x.isna() & ~is_nan(x)
 
 
+def _interval_mask(
+    x: Series,
+    /,
+    *,
+    min: Series | Scalar | None,  # ruff: ignore[A002]
+    max: Series | Scalar | None,  # ruff: ignore[A002]
+    above: Series | Scalar | None,
+    below: Series | Scalar | None,
+    outside: bool,
+) -> Series:
+    _validate_interval_bounds(min=min, max=max, above=above, below=below)
+    values, bounds = _broadcast_bounds(x, min, max, above, below)
+    present = values.notna()
+    if supports_nan(values.dtype):
+        present = present & ~is_nan(values)
+
+    inside = present
+    comparisons = (Series.ge, Series.le, Series.gt, Series.lt)
+    for bound, compare in zip(bounds, comparisons, strict=True):
+        if bound is not None:
+            inside = inside & compare(values, bound).fillna(value=False)
+
+    result = present & ~inside if outside else inside
+    dtype = (
+        "bool[pyarrow]" if getattr(x.dtype, "storage", None) == "pyarrow" else "boolean"
+    )
+    return result.astype(dtype).rename(x.name)
+
+
+def between(
+    x: Series,
+    /,
+    min: Series | Scalar | None = None,  # ruff: ignore[A002]
+    max: Series | Scalar | None = None,  # ruff: ignore[A002]
+    *,
+    above: Series | Scalar | None = None,
+    below: Series | Scalar | None = None,
+) -> Series:
+    r"""Return a boolean mask of present values inside the interval."""
+    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=False)
+
+
+def outside(
+    x: Series,
+    /,
+    min: Series | Scalar | None = None,  # ruff: ignore[A002]
+    max: Series | Scalar | None = None,  # ruff: ignore[A002]
+    *,
+    above: Series | Scalar | None = None,
+    below: Series | Scalar | None = None,
+) -> Series:
+    r"""Return a boolean mask of present values outside the interval."""
+    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=True)
+
+
 def drop_null(x: Series, /) -> Series:
     r"""Remove stored nulls, retaining NaNs and NaTs."""
     return x[~is_null(x)]
@@ -264,6 +341,34 @@ def drop_null(x: Series, /) -> Series:
 def drop_nan(x: Series, /) -> Series:
     r"""Remove NaNs and NaTs, retaining stored nulls."""
     return x[~is_nan(x)]
+
+
+def select_outliers(
+    x: Series,
+    /,
+    *,
+    lower_bound: Scalar | None,
+    upper_bound: Scalar | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
+) -> Series:
+    r"""Select outliers by position, preserving the series index and name."""
+    if lower_bound is None and upper_bound is None:
+        return zeros_like(x, dtype="bool")
+
+    _validate_outlier_bounds(
+        lower_bound=lower_bound,
+        upper_bound=upper_bound,
+        lower_inclusive=lower_inclusive,
+        upper_inclusive=upper_inclusive,
+    )
+
+    comparisons = (
+        (lower_bound, Series.lt if lower_inclusive else Series.le),
+        (upper_bound, Series.gt if upper_inclusive else Series.ge),
+    )
+    masks = (compare(x, bound) for bound, compare in comparisons if bound is not None)
+    return reduce(or_, masks).fillna(value=False)
 
 
 def remove_outliers(
@@ -284,20 +389,13 @@ def remove_outliers(
     if lower_bound is None and upper_bound is None:
         return x
 
-    _validate_outlier_bounds(
+    outliers = select_outliers(
+        x,
         lower_bound=lower_bound,
         upper_bound=upper_bound,
         lower_inclusive=lower_inclusive,
         upper_inclusive=upper_inclusive,
     )
-
-    comparisons = (
-        (lower_bound, Series.lt if lower_inclusive else Series.le),
-        (upper_bound, Series.gt if upper_inclusive else Series.ge),
-    )
-    masks = (compare(x, bound) for bound, compare in comparisons if bound is not None)
-    outliers = reduce(or_, masks).fillna(value=False)
-
     if drop:
         return x[~outliers]
     if isinstance(x.dtype, np.dtype) and x.dtype.kind in "iu" and outliers.any():

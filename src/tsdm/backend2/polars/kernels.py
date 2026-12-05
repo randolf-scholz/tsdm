@@ -14,6 +14,7 @@ __all__ = [
     "abs",
     "array_equal",
     "astype",
+    "between",
     "clip",
     "concat",
     "drop_nan",
@@ -26,7 +27,9 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "outside",
     "remove_outliers",
+    "select_outliers",
     "shape",
     "split",
     "supports_nan",
@@ -38,7 +41,8 @@ __all__ = [
 from collections.abc import Sequence
 from itertools import pairwise
 from math import sqrt
-from operator import gt, lt
+from numbers import Real
+from operator import ge, gt, le, lt
 from typing import Any, Never
 
 import polars as pl
@@ -46,6 +50,7 @@ from polars import Series
 
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
 from tsdm.backend2.universal import (
+    _validate_interval_bounds,
     _validate_outlier_bounds,
     _validate_tabular_reduction,
 )
@@ -201,15 +206,9 @@ def clip(
         if x.dtype.is_float():
             # Polars orders NaN above finite values, so an upper bound can
             # replace an input NaN. Ignore that comparison for NaN inputs
-            # and select NaN bounds explicitly. Nulls take precedence below.
+            # and select NaN bounds explicitly.
             update = (~values.is_nan() & update) | limit.is_nan()
-        values = (
-            pl.when(values.is_null() | limit.is_null())
-            .then(None)
-            .when(update)
-            .then(limit)
-            .otherwise(values)
-        )
+        values = pl.when(values.is_not_null() & update).then(limit).otherwise(values)
     return pl.select(values.alias(x.name)).to_series()
 
 
@@ -230,21 +229,74 @@ def where(
     return pl.select(result.alias(name)).to_series()
 
 
-def remove_outliers(
+def _interval_mask(
     x: Series,
     /,
     *,
-    drop: bool = True,
+    min: Series | Scalar | None,  # ruff: ignore[A002]
+    max: Series | Scalar | None,  # ruff: ignore[A002]
+    above: Series | Scalar | None,
+    below: Series | Scalar | None,
+    outside: bool,
+) -> Series:
+    _validate_interval_bounds(min=min, max=max, above=above, below=below)
+    values = pl.lit(x)
+    inside = pl.lit(value=True)
+    for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
+        if bound is None:
+            continue
+        limit = pl.lit(bound)
+        comparison = compare(values, limit)
+        # Polars orders NaN above finite values in its native comparisons.
+        if isinstance(bound, Series) and supports_nan(bound.dtype):
+            comparison = comparison & ~limit.is_nan()
+        elif isinstance(bound, Real) and bound != bound:
+            comparison = pl.lit(value=False)
+        inside = inside & comparison.fill_null(value=False)
+
+    present = values.is_not_null()
+    if supports_nan(x.dtype):
+        present = present & ~values.is_nan()
+    result = (~inside if outside else inside) & present
+    return pl.select(result.alias(x.name)).to_series()
+
+
+def between(
+    x: Series,
+    /,
+    min: Series | Scalar | None = None,  # ruff: ignore[A002]
+    max: Series | Scalar | None = None,  # ruff: ignore[A002]
+    *,
+    above: Series | Scalar | None = None,
+    below: Series | Scalar | None = None,
+) -> Series:
+    r"""Return a boolean mask of present values inside the interval."""
+    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=False)
+
+
+def outside(
+    x: Series,
+    /,
+    min: Series | Scalar | None = None,  # ruff: ignore[A002]
+    max: Series | Scalar | None = None,  # ruff: ignore[A002]
+    *,
+    above: Series | Scalar | None = None,
+    below: Series | Scalar | None = None,
+) -> Series:
+    r"""Return a boolean mask of present values outside the interval."""
+    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=True)
+
+
+def select_outliers(
+    x: Series,
+    /,
+    *,
     lower_bound: Scalar | None,
     upper_bound: Scalar | None,
     lower_inclusive: bool | None,
     upper_inclusive: bool | None,
 ) -> Series:
-    r"""Filter or replace outliers while retaining the series name."""
-    if not isinstance(x, Series):
-        raise TypeError(f"Expected a Polars Series, got {type(x)}.")
-    if lower_bound is None and upper_bound is None:
-        return x
+    r"""Select values outside the supplied scalar bounds."""
     _validate_outlier_bounds(
         lower_bound=lower_bound,
         upper_bound=upper_bound,
@@ -262,7 +314,32 @@ def remove_outliers(
     if x.dtype.is_float():
         # Polars orders NaN above finite bounds.
         outliers = outliers & ~x.is_nan()
-    outliers = outliers.fill_null(value=False)
+    return outliers.fill_null(value=False)
+
+
+def remove_outliers(
+    x: Series,
+    /,
+    *,
+    drop: bool = True,
+    lower_bound: Scalar | None,
+    upper_bound: Scalar | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
+) -> Series:
+    r"""Filter or replace outliers while retaining the series name."""
+    if not isinstance(x, Series):
+        raise TypeError(f"Expected a Polars Series, got {type(x)}.")
+    if lower_bound is None and upper_bound is None:
+        return x
+
+    outliers = select_outliers(
+        x,
+        lower_bound=lower_bound,
+        upper_bound=upper_bound,
+        lower_inclusive=lower_inclusive,
+        upper_inclusive=upper_inclusive,
+    )
     return x.filter(~outliers) if drop else x.set(outliers, None)
 
 

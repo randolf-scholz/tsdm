@@ -7,6 +7,7 @@ __all__ = [
     "Device",
     "Namespace",
     # kernels
+    "between",
     "drop_nan",
     "drop_null",
     "is_null",
@@ -15,7 +16,9 @@ __all__ = [
     "nanmean",  # thin wrapper that always returns NDArray
     "nanmin",  # thin wrapper that always returns NDArray
     "nanstd",  # thin wrapper that always returns NDArray
+    "outside",
     "remove_outliers",
+    "select_outliers",
     "split",
     "supports_nan",
     "supports_null",
@@ -29,7 +32,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
-from tsdm.backend2.universal import _validate_outlier_bounds
+from tsdm.backend2.universal import _validate_interval_bounds, _validate_outlier_bounds
 
 type Scalar = Any
 type DType = np.dtype
@@ -67,6 +70,54 @@ def supports_nan(dtype: DType, /) -> bool:
     return np.dtype(dtype).kind in "fcmM"
 
 
+def _interval_mask(
+    x: NDArray,
+    /,
+    *,
+    min: NDArray | Scalar | None,  # ruff: ignore[A002]
+    max: NDArray | Scalar | None,  # ruff: ignore[A002]
+    above: NDArray | Scalar | None,
+    below: NDArray | Scalar | None,
+    outside: bool,
+) -> NDArray[np.bool_]:
+    _validate_interval_bounds(min=min, max=max, above=above, below=below)
+    inside = np.ones_like(x, dtype=np.bool_)
+    for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
+        if bound is not None:
+            inside = inside & compare(x, bound)
+
+    result = ~inside if outside else inside
+    if supports_nan(x.dtype):
+        result = result & ~is_nan(x)
+    return np.asarray(result)
+
+
+def between(
+    x: NDArray,
+    /,
+    min: NDArray | Scalar | None = None,  # ruff: ignore[A002]
+    max: NDArray | Scalar | None = None,  # ruff: ignore[A002]
+    *,
+    above: NDArray | Scalar | None = None,
+    below: NDArray | Scalar | None = None,
+) -> NDArray[np.bool_]:
+    r"""Return a boolean mask of present values inside the interval."""
+    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=False)
+
+
+def outside(
+    x: NDArray,
+    /,
+    min: NDArray | Scalar | None = None,  # ruff: ignore[A002]
+    max: NDArray | Scalar | None = None,  # ruff: ignore[A002]
+    *,
+    above: NDArray | Scalar | None = None,
+    below: NDArray | Scalar | None = None,
+) -> NDArray[np.bool_]:
+    r"""Return a boolean mask of present values outside the interval."""
+    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=True)
+
+
 def drop_null[S: np.generic](x: NDArray[S], /) -> NDArray[S]:
     r"""Return a one-dimensional array unchanged."""
     if x.ndim != 1:
@@ -79,6 +130,33 @@ def drop_nan[S: np.generic](x: NDArray[S], /) -> NDArray[S]:
     if x.ndim != 1:
         raise ValueError("drop_nan requires a one-dimensional array.")
     return x[~np.isnan(x)] if x.dtype.kind in "fcmM" else x
+
+
+def select_outliers(
+    x: NDArray,
+    /,
+    *,
+    lower_bound: Scalar | None,
+    upper_bound: Scalar | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
+) -> NDArray[np.bool_]:
+    r"""Select values outside the supplied scalar bounds."""
+    _validate_outlier_bounds(
+        lower_bound=lower_bound,
+        upper_bound=upper_bound,
+        lower_inclusive=lower_inclusive,
+        upper_inclusive=upper_inclusive,
+    )
+
+    outliers = np.zeros_like(x, dtype=np.bool_)
+    for bound, compare in (
+        (lower_bound, lt if lower_inclusive else le),
+        (upper_bound, gt if upper_inclusive else ge),
+    ):
+        if bound is not None:
+            outliers = outliers | compare(x, bound)
+    return outliers
 
 
 def remove_outliers(
@@ -96,20 +174,13 @@ def remove_outliers(
         raise ValueError("remove_outliers requires a one-dimensional array.")
     if lower_bound is None and upper_bound is None:
         return x
-    _validate_outlier_bounds(
+    outliers = select_outliers(
+        x,
         lower_bound=lower_bound,
         upper_bound=upper_bound,
         lower_inclusive=lower_inclusive,
         upper_inclusive=upper_inclusive,
     )
-
-    outliers = np.zeros_like(x, dtype=np.bool_)
-    for bound, compare in (
-        (lower_bound, lt if lower_inclusive else le),
-        (upper_bound, gt if upper_inclusive else ge),
-    ):
-        if bound is not None:
-            outliers = outliers | compare(x, bound)
     if drop:
         return x[~outliers]
     missing = np.array("NaT", dtype=x.dtype) if x.dtype.kind in "mM" else np.nan

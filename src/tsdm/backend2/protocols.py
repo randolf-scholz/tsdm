@@ -1,10 +1,11 @@
-r"""Protocols for common computational APIs supported by all backends."""
+r"""Protocols for backend computational APIs."""
 
 __all__ = [
     # Protocols
     "ArrayAPI_Extension",
     "DataTypes",
     "ExtendedDataTypes",
+    "IntervalPredicates",
     "UTC_DataTypes",
 ]
 
@@ -74,6 +75,50 @@ class UTC_DataTypes[DataType](Protocol):
     def timestamp_ns_utc(self) -> DataType: ...
 
 
+class IntervalPredicates[A, Scalar = Any](Protocol):
+    r"""Elementwise membership tests for intervals on orderable arrays."""
+
+    def between(
+        self,
+        x: A,
+        /,
+        min: A | Scalar | None = None,  # ruff: ignore[A002]
+        max: A | Scalar | None = None,  # ruff: ignore[A002]
+        *,
+        above: A | Scalar | None = None,
+        below: A | Scalar | None = None,
+    ) -> A:
+        r"""Return a boolean mask of present values inside the interval.
+
+        `min` and `max` specify inclusive bounds. `above` and `below` specify
+        exclusive bounds. A bound can be a compatible scalar or a broadcastable
+        array. `None` omits a bound. A missing value in a bound array makes
+        that comparison false. With no bounds, the mask selects every present
+        value in `x`. Series bounds are compared by position.
+
+        Raises:
+            ValueError: If both a strict and an inclusive bound are supplied
+                on the same side.
+        """
+
+    def outside(
+        self,
+        x: A,
+        /,
+        min: A | Scalar | None = None,  # ruff: ignore[A002]
+        max: A | Scalar | None = None,  # ruff: ignore[A002]
+        *,
+        above: A | Scalar | None = None,
+        below: A | Scalar | None = None,
+    ) -> A:
+        r"""Return a boolean mask of present values outside the interval.
+
+        Bounds and broadcasting follow [`between`][tsdm.backend2.protocols.IntervalPredicates.between].
+        For present values in `x`, this is the complement of `between`.
+        Missing values in `x` are false in both masks.
+        """
+
+
 class ArrayAPI_Extension[
     A,
     ReductionResult = A,
@@ -81,7 +126,7 @@ class ArrayAPI_Extension[
     Scalar = Any,
     Device = Any,
     DTypes: DataTypes[Any] = DataTypes[DataType],
-](Protocol):
+](IntervalPredicates[A, Scalar], Protocol):
     r"""Common computational API supported by all backends.
 
     `Scalar` describes scalar inputs. `ReductionResult` describes the backend's
@@ -161,10 +206,25 @@ class ArrayAPI_Extension[
         r"""Clamp real-valued elements to optional lower and upper bounds.
 
         A bound can be a compatible scalar or a broadcastable array of the
-        input dtype. A `None` bound leaves that side unbounded. The result
-        retains the input dtype and propagates NaNs in any operand. Tabular
-        arrays also propagate nulls, giving them precedence over NaNs.
-        Supported dtypes follow the backend's native comparisons.
+        input dtype. The result retains the input dtype. At each position,
+        a null bound acts like a bound of `None` and leaves that side unbounded.
+
+        In the table, *omitted* means null or `None` and *ordered* includes
+        positive and negative infinity.
+
+        | `xᵢ`    | `minᵢ`             | `maxᵢ`    | Result                          |
+        |---------|--------------------|-----------|---------------------------------|
+        | null    | any                | any       | null                            |
+        | NaN     | any                | any       | NaN                             |
+        | ordered | NaN                | any       | NaN                             |
+        | ordered | ordered or omitted | NaN       | NaN                             |
+        | ordered | omitted            | omitted   | `xᵢ`                            |
+        | ordered | ordered            | omitted   | `maximum(xᵢ, minᵢ)`             |
+        | ordered | omitted            | ordered   | `minimum(xᵢ, maxᵢ)`             |
+        | ordered | ordered            | ordered   | `xᵢ` clamped to `[minᵢ, maxᵢ]`  |
+
+        As in the Array API, behavior is unspecified where both bounds are
+        ordered and `minᵢ > maxᵢ`.
 
         References:
             - [Array API `clip`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.clip.html)
@@ -218,6 +278,21 @@ class ArrayAPI_Extension[
 
         Raises:
             ValueError: If the input is multidimensional or zero-dimensional.
+        """
+
+    def select_outliers(
+        self,
+        x: A,
+        /,
+        *,
+        lower_bound: Scalar | None,
+        upper_bound: Scalar | None,
+        lower_inclusive: bool | None,
+        upper_inclusive: bool | None,
+    ) -> A:
+        r"""Return a boolean mask of values outside the supplied scalar bounds.
+
+        A `None` bound leaves that side unbounded. Nulls and NaNs are never selected.
         """
 
     def remove_outliers(

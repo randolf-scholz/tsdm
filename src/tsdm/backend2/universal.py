@@ -9,6 +9,19 @@ from typing import Any
 from .protocols import Axis
 
 
+def _validate_interval_bounds(
+    *,
+    min: object,  # ruff: ignore[A002]
+    max: object,  # ruff: ignore[A002]
+    above: object,
+    below: object,
+) -> None:
+    if min is not None and above is not None:
+        raise ValueError("Supply at most one of min and above.")
+    if max is not None and below is not None:
+        raise ValueError("Supply at most one of max and below.")
+
+
 def _validate_tabular_reduction(axis: Axis, /, *, keepdims: bool) -> None:
     if keepdims:
         raise ValueError("Tabular reductions require keepdims=False.")

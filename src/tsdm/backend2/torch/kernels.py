@@ -8,6 +8,7 @@ __all__ = [
     "Namespace",
     # krenels
     "array_equal",
+    "between",
     "drop_nan",
     "drop_null",
     "is_null",
@@ -16,7 +17,9 @@ __all__ = [
     "nanmean",  # thin wrapper of nanmean
     "nanmin",
     "nanstd",
+    "outside",
     "remove_outliers",
+    "select_outliers",
     "shape",
     "split",  # thin wrapper of tensor_split
     "supports_nan",
@@ -31,7 +34,7 @@ import torch
 from torch import Tensor, isnan as is_nan
 
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis
-from tsdm.backend2.universal import _validate_outlier_bounds
+from tsdm.backend2.universal import _validate_interval_bounds, _validate_outlier_bounds
 
 type Scalar = bool | int | float | complex
 type DType = torch.dtype
@@ -64,6 +67,58 @@ def supports_nan(dtype: DType, /) -> bool:
     return dtype.is_complex or (
         dtype.is_floating_point and dtype != torch.float4_e2m1fn_x2
     )
+
+
+def _interval_mask(
+    x: Tensor,
+    /,
+    *,
+    min: Tensor | Scalar | None,  # ruff: ignore[A002]
+    max: Tensor | Scalar | None,  # ruff: ignore[A002]
+    above: Tensor | Scalar | None,
+    below: Tensor | Scalar | None,
+    outside: bool,
+) -> Tensor:
+    _validate_interval_bounds(min=min, max=max, above=above, below=below)
+
+    inside = torch.ones_like(x, dtype=torch.bool)
+    for bound, compare in (
+        (min, torch.ge),
+        (max, torch.le),
+        (above, torch.gt),
+        (below, torch.lt),
+    ):
+        if bound is not None:
+            inside = inside & compare(x, bound)
+
+    result = ~inside if outside else inside
+    return result & ~is_nan(x) if supports_nan(x.dtype) else result
+
+
+def between(
+    x: Tensor,
+    /,
+    min: Tensor | Scalar | None = None,  # ruff: ignore[A002]
+    max: Tensor | Scalar | None = None,  # ruff: ignore[A002]
+    *,
+    above: Tensor | Scalar | None = None,
+    below: Tensor | Scalar | None = None,
+) -> Tensor:
+    r"""Return a boolean mask of present values inside the interval."""
+    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=False)
+
+
+def outside(
+    x: Tensor,
+    /,
+    min: Tensor | Scalar | None = None,  # ruff: ignore[A002]
+    max: Tensor | Scalar | None = None,  # ruff: ignore[A002]
+    *,
+    above: Tensor | Scalar | None = None,
+    below: Tensor | Scalar | None = None,
+) -> Tensor:
+    r"""Return a boolean mask of present values outside the interval."""
+    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=True)
 
 
 def drop_null(x: Tensor, /) -> Tensor:
@@ -99,21 +154,16 @@ def array_equal(x: Tensor, y: Tensor, /, *, equal_nan: bool = False) -> bool:
     return bool(r.all())
 
 
-def remove_outliers(
+def select_outliers(
     x: Tensor,
     /,
     *,
-    drop: bool = True,
     lower_bound: Scalar | Tensor | None,
     upper_bound: Scalar | Tensor | None,
     lower_inclusive: bool | None,
     upper_inclusive: bool | None,
 ) -> Tensor:
-    r"""Filter outliers from a one-dimensional tensor or replace them with NaN."""
-    if x.ndim != 1:
-        raise ValueError("remove_outliers requires a one-dimensional tensor.")
-    if lower_bound is None and upper_bound is None:
-        return x
+    r"""Select values outside the supplied scalar bounds."""
     _validate_outlier_bounds(
         lower_bound=lower_bound,
         upper_bound=upper_bound,
@@ -131,6 +181,31 @@ def remove_outliers(
                 "Callable[[Tensor, Scalar | Tensor], Tensor]", compare
             )
             outliers = outliers | compare_tensor(x, bound)
+    return outliers
+
+
+def remove_outliers(
+    x: Tensor,
+    /,
+    *,
+    drop: bool = True,
+    lower_bound: Scalar | Tensor | None,
+    upper_bound: Scalar | Tensor | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
+) -> Tensor:
+    r"""Filter outliers from a one-dimensional tensor or replace them with NaN."""
+    if x.ndim != 1:
+        raise ValueError("remove_outliers requires a one-dimensional tensor.")
+    if lower_bound is None and upper_bound is None:
+        return x
+    outliers = select_outliers(
+        x,
+        lower_bound=lower_bound,
+        upper_bound=upper_bound,
+        lower_inclusive=lower_inclusive,
+        upper_inclusive=upper_inclusive,
+    )
     return x[~outliers] if drop else torch.where(outliers, torch.nan, x)
 
 

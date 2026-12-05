@@ -5,6 +5,7 @@ __all__ = [
     "TestConcat",
     "TestDropMissing",
     "TestFullLike",
+    "TestIntervalPredicates",
     "TestLikeCreation",
     "TestMissingPredicates",
     "TestNanReductions",
@@ -48,6 +49,75 @@ TEMPORAL_ARRAYS = {
     "pandas-datetime": pd.Series(_DATETIME),
     "pandas-timedelta": pd.Series(_TIMEDELTA),
 }
+
+
+class TestIntervalPredicates:
+    BOUNDS = {
+        "closed": ((0, 1), {}, [False, True, True, False, False]),
+        "left-closed": ((0,), {"below": 1}, [False, True, False, False, False]),
+        "right-closed": ((None, 1), {"above": 0}, [False, False, True, False, False]),
+        "open": ((), {"above": 0, "below": 1}, [False, False, False, False, False]),
+        "unbounded": ((), {}, [True, True, True, True, False]),
+    }
+
+    @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
+    @pytest.mark.parametrize("case", BOUNDS)
+    def test_endpoints(self, backend: str, case: str) -> None:
+        x = ARRAY_FACTORIES[backend]([-1.0, 0.0, 1.0, 2.0, nan])
+        xp = array_namespace(x)
+        args, kwargs, expected = self.BOUNDS[case]
+        inside = xp.between(x, *args, **kwargs)
+        outside = xp.outside(x, *args, **kwargs)
+        expected_outside = [*[not value for value in expected[:-1]], False]
+        assert np.asarray(inside).tolist() == expected
+        assert np.asarray(outside).tolist() == expected_outside
+
+    @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
+    def test_conflicting_bounds(self, backend: str) -> None:
+        x = ARRAY_FACTORIES[backend]([0, 1, 2])
+        xp = array_namespace(x)
+        for predicate in (xp.between, xp.outside):
+            with pytest.raises(ValueError, match="min and above"):
+                predicate(x, 0, above=0)
+            with pytest.raises(ValueError, match="max and below"):
+                predicate(x, None, 1, below=1)
+
+    @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
+    def test_broadcast_bounds(self, backend: str) -> None:
+        factory = ARRAY_FACTORIES[backend]
+        x = factory([1])
+        xp = array_namespace(x)
+        lower = factory([0, 1, 2])
+        upper = factory([1])
+        inside = xp.between(x, lower, upper)
+        outside = xp.outside(x, lower, upper)
+        assert np.asarray(inside).tolist() == [True, True, False]
+        assert np.asarray(outside).tolist() == [False, False, True]
+
+    @pytest.mark.parametrize("backend", NULLABLE_FLOAT_FACTORIES)
+    def test_missing_values_and_bounds(self, backend: str) -> None:
+        factory = NULLABLE_FLOAT_FACTORIES[backend]
+        x = factory(pa.array([1.0, 1.0, nan, None]))
+        xp = array_namespace(x)
+        upper = factory(pa.array([nan, None, 2.0, 2.0]))
+        inside = xp.between(x, max=upper)
+        outside = xp.outside(x, max=upper)
+        assert np.asarray(inside).tolist() == [False, False, False, False]
+        assert np.asarray(outside).tolist() == [True, True, False, False]
+
+    def test_pandas_bounds_are_positional(self) -> None:
+        x = pd.Series([1, 2], index=["a", "b"], name="values")
+        lower = pd.Series([2, 1], index=["b", "a"])
+        xp = array_namespace(x)
+        inside = xp.between(x, lower)
+        expected = pd.Series([False, True], index=x.index, name=x.name, dtype=xp.bool)
+        pd.testing.assert_series_equal(inside, expected)
+
+    def test_arrow_unsigned_scalar_bound_preserves_precision(self) -> None:
+        x = pa.array([0, 2**64 - 2, 2**64 - 1], type=pa.uint64())
+        xp = array_namespace(x)
+        inside = xp.between(x, 0, below=2**64 - 1)
+        assert inside.to_pylist() == [True, True, False]
 
 
 class TestArrayEqual:
@@ -139,6 +209,30 @@ class TestAstype:
 
 
 class TestClip:
+    MISSING_CASES = (
+        # x, lower, upper, expected
+        (None, None, None, None),
+        (None, 0.0, 2.0, None),
+        (None, nan, nan, None),
+        (nan, None, None, nan),
+        (nan, 0.0, 2.0, nan),
+        (nan, nan, None, nan),
+        (nan, None, nan, nan),
+        (1.0, nan, 2.0, nan),
+        (1.0, 0.0, nan, nan),
+        (1.0, nan, None, nan),
+        (1.0, None, nan, nan),
+        (1.0, nan, nan, nan),
+        (-1.0, None, None, -1.0),
+        (-1.0, None, 2.0, -1.0),
+        (3.0, None, 2.0, 2.0),
+        (-1.0, 0.0, None, 0.0),
+        (3.0, 0.0, None, 3.0),
+        (-1.0, 0.0, 2.0, 0.0),
+        (1.0, 0.0, 2.0, 1.0),
+        (3.0, 0.0, 2.0, 2.0),
+    )
+
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_clip_bounds(self, case: str) -> None:
         r"""Clip with scalar bounds and broadcast length-one arrays in either role."""
@@ -156,19 +250,56 @@ class TestClip:
         assert xp.array_equal(xp.clip(array[:0], max=upper), array[:0])
 
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_clip_propagates_missing_operands(self, case: str) -> None:
-        r"""Propagate NaNs and nulls from both the input and the bounds."""
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_FLOAT_DATA)
+    def test_clip_missing_operands(self, case: str) -> None:
+        r"""Retain input nulls, ignore null bounds, and propagate NaNs."""
+        factory = NULLABLE_FLOAT_FACTORIES[case]
+        array, lower, upper, expected = (
+            factory(pa.array(values, type=pa.float64()))
+            for values in zip(*self.MISSING_CASES, strict=True)
+        )
         xp = array_namespace(array)
-        bounds = xp.full_like(array, float("nan"))
+        result = xp.clip(array, lower, upper)
+        assert xp.array_equal(result, expected, equal_nan=True)
 
-        for result in (xp.clip(array, min=bounds), xp.clip(array, max=float("nan"))):
-            assert list(map(bool, xp.is_nan(result))) == [True, False, True]
-            assert list(map(bool, xp.is_null(result))) == [False, True, False]
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
+    def test_clip_null_bounds_equal_omitted_bounds(self, case: str) -> None:
+        factory = NULLABLE_FLOAT_FACTORIES[case]
+        array = factory(NULLABLE_FLOAT_DATA)
+        null_bound = factory(pa.array([None], type=pa.float64()))
+        xp = array_namespace(array)
+        lower = xp.clip(array, null_bound, 1.0)
+        upper = xp.clip(array, -1.0, null_bound)
+        unbounded = xp.clip(array, null_bound, null_bound)
+        assert xp.array_equal(lower, xp.clip(array, max=1.0), equal_nan=True)
+        assert xp.array_equal(upper, xp.clip(array, min=-1.0), equal_nan=True)
+        assert xp.array_equal(unbounded, xp.clip(array), equal_nan=True)
 
-        result = xp.clip(bounds, min=array, max=1)
-        assert list(map(bool, xp.is_nan(result))) == [True, False, True]
-        assert list(map(bool, xp.is_null(result))) == [False, True, False]
+    @pytest.mark.parametrize("case", ARRAY_FACTORIES)
+    def test_clip_propagates_nans(self, case: str) -> None:
+        factory = ARRAY_FACTORIES[case]
+        array = factory([nan, 0.0, 0.0, 3.0])
+        lower = factory([0.0, nan, 0.0, 0.0])
+        upper = factory([2.0, 2.0, nan, 2.0])
+        xp = array_namespace(array)
+        result = xp.clip(array, lower, upper)
+        assert xp.array_equal(result, factory([nan, nan, nan, 2.0]), equal_nan=True)
+
+    @pytest.mark.parametrize("dtype", ["float64", "Float64", "float64[pyarrow]"])
+    def test_pandas_clip_ignores_null_scalar(self, dtype: str) -> None:
+        array = pd.Series([0.0, nan, 3.0], dtype=dtype)
+        xp = array_namespace(array)
+        lower = xp.clip(array, pd.NA, 2.0)
+        upper = xp.clip(array, 1.0, pd.NA)
+        assert xp.array_equal(lower, xp.clip(array, max=2.0), equal_nan=True)
+        assert xp.array_equal(upper, xp.clip(array, min=1.0), equal_nan=True)
+
+    def test_pandas_clip_ignores_missing_string_bound(self) -> None:
+        array = pd.Series(["a", "m", "z"], dtype="str")
+        upper = pd.Series([None, "z", "m"], dtype="str")
+        xp = array_namespace(array)
+        result = xp.clip(array, max=upper)
+        expected = pd.Series(["a", "m", "m"], dtype=array.dtype)
+        pd.testing.assert_series_equal(result, expected)
 
     def test_clip_matches_bounds_by_position(self) -> None:
         r"""Match by position and preserve the index and name of the result."""

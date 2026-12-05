@@ -28,7 +28,12 @@ also produces a missing result.
 
 `clip(x, min, max)` clamps values to optional scalar or array bounds.
 Array bounds broadcast by position. The result preserves the input dtype
-and propagates NaNs and, on tabular arrays, nulls.
+and preserves nulls in the input array. Null bounds leave that side
+unbounded, and NaNs propagate at positions with a non-null input.
+
+`between(x, min, max)` and `outside(x, min, max)` return boolean masks
+for an interval with inclusive bounds. Use `above` and `below` for strict
+bounds. Both masks exclude missing values in `x`.
 
 `concat(arrays, axis=0)` joins arrays along an existing axis. The tabular
 backends require compatible input dtypes and support axis zero. pandas

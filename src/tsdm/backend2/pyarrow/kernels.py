@@ -10,6 +10,7 @@ __all__ = [
     "abs",
     "array_equal",
     "astype",
+    "between",
     "clip",
     "concat",
     "drop_nan",
@@ -22,7 +23,9 @@ __all__ = [
     "nanmin",
     "nanstd",
     "ones_like",
+    "outside",
     "remove_outliers",
+    "select_outliers",
     "shape",
     "split",
     "supports_nan",
@@ -43,6 +46,7 @@ from pyarrow import Array
 
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
 from tsdm.backend2.universal import (
+    _validate_interval_bounds,
     _validate_outlier_bounds,
     _validate_tabular_reduction,
 )
@@ -202,10 +206,107 @@ def clip(
         update = compare(values, limit)
         if is_floating:
             update = pc.or_(update, pc.is_nan(limit))
-        values = pc.if_else(update, limit, values)
+        values = pc.if_else(pc.fill_null(update, fill_value=False), limit, values)
 
     # A non-singleton array bound broadcasts a scalar input back to an array.
     return cast("Array", values)
+
+
+def _interval_mask(
+    x: Array,
+    /,
+    *,
+    min: Array | Scalar | None,  # ruff: ignore[A002]
+    max: Array | Scalar | None,  # ruff: ignore[A002]
+    above: Array | Scalar | None,
+    below: Array | Scalar | None,
+    outside: bool,
+) -> pa.BooleanArray:
+    _validate_interval_bounds(min=min, max=max, above=above, below=below)
+    bounds = (
+        (min, pc.greater_equal),
+        (max, pc.less_equal),
+        (above, pc.greater),
+        (below, pc.less),
+    )
+    # Arrow broadcasts scalars. Unbox singleton arrays only when lengths differ.
+    broadcast_x = len(x) == 1 and any(
+        isinstance(bound, Array) and len(bound) != 1 for bound, _ in bounds
+    )
+    values = x[0] if broadcast_x else x
+    inside = pa.scalar(value=True)
+    for bound, compare in bounds:
+        if bound is not None:
+            limit = bound[0] if isinstance(bound, Array) and len(bound) == 1 else bound
+            # Keep large unsigned values from being coerced to signed integers.
+            if (
+                isinstance(limit, int)
+                and limit >= 0
+                and pa.types.is_unsigned_integer(x.type)
+            ):
+                limit = pa.scalar(limit, type=pa.uint64())
+            inside = pc.and_(
+                inside, pc.fill_null(compare(values, limit), fill_value=False)
+            )
+
+    present = pc.is_valid(values)
+    if supports_nan(x.type):
+        present = pc.and_(present, pc.invert(pc.is_nan(values)))
+    result = pc.invert(inside) if outside else inside
+    return pc.fill_null(pc.and_(result, present), fill_value=False)
+
+
+def between(
+    x: Array,
+    /,
+    min: Array | Scalar | None = None,  # ruff: ignore[A002]
+    max: Array | Scalar | None = None,  # ruff: ignore[A002]
+    *,
+    above: Array | Scalar | None = None,
+    below: Array | Scalar | None = None,
+) -> pa.BooleanArray:
+    r"""Return a boolean mask of present values inside the interval."""
+    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=False)
+
+
+def outside(
+    x: Array,
+    /,
+    min: Array | Scalar | None = None,  # ruff: ignore[A002]
+    max: Array | Scalar | None = None,  # ruff: ignore[A002]
+    *,
+    above: Array | Scalar | None = None,
+    below: Array | Scalar | None = None,
+) -> pa.BooleanArray:
+    r"""Return a boolean mask of present values outside the interval."""
+    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=True)
+
+
+def select_outliers(
+    x: Array,
+    /,
+    *,
+    lower_bound: Scalar | None,
+    upper_bound: Scalar | None,
+    lower_inclusive: bool | None,
+    upper_inclusive: bool | None,
+) -> pa.BooleanArray:
+    r"""Select values outside the supplied scalar bounds."""
+    _validate_outlier_bounds(
+        lower_bound=lower_bound,
+        upper_bound=upper_bound,
+        lower_inclusive=lower_inclusive,
+        upper_inclusive=upper_inclusive,
+        greater=pc.greater,
+    )
+    outliers = zeros_like(x, dtype=pa.bool_())
+    for bound, compare in (
+        (lower_bound, pc.less if lower_inclusive else pc.less_equal),
+        (upper_bound, pc.greater if upper_inclusive else pc.greater_equal),
+    ):
+        if bound is not None:
+            outliers = pc.or_(outliers, compare(x, bound))
+    return pc.fill_null(outliers, fill_value=False)
 
 
 def remove_outliers(
@@ -224,21 +325,13 @@ def remove_outliers(
     if lower_bound is None and upper_bound is None:
         return x
 
-    _validate_outlier_bounds(
+    outliers = select_outliers(
+        x,
         lower_bound=lower_bound,
         upper_bound=upper_bound,
         lower_inclusive=lower_inclusive,
         upper_inclusive=upper_inclusive,
-        greater=pc.greater,
     )
-    outliers = zeros_like(x, dtype=pa.bool_())
-    for bound, compare in (
-        (lower_bound, pc.less if lower_inclusive else pc.less_equal),
-        (upper_bound, pc.greater if upper_inclusive else pc.greater_equal),
-    ):
-        if bound is not None:
-            outliers = pc.or_(outliers, compare(x, bound))
-    outliers = pc.fill_null(outliers, fill_value=False)
     if drop:
         return x.filter(pc.invert(outliers))
     keep = where(outliers, None, pa.scalar(value=True))
@@ -267,21 +360,21 @@ def nanmax(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scal
     r"""Return the Arrow maximum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     x = pc.if_else(x.is_nan(), None, x)
-    return pc.max(x, skip_nulls=True)
+    return pc.max(x, skip_nulls=True).as_py()
 
 
 def nanmin(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
     r"""Return the Arrow minimum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     x = pc.if_else(x.is_nan(), None, x)
-    return pc.min(x, skip_nulls=True)
+    return pc.min(x, skip_nulls=True).as_py()
 
 
 def nanmean(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
     r"""Return the Arrow mean, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
     x = pc.if_else(x.is_nan(), None, x)
-    return pc.mean(x, skip_nulls=True)
+    return pc.mean(x, skip_nulls=True).as_py()
 
 
 def nanstd(
@@ -304,4 +397,4 @@ def nanstd(
     count = len(x) - x.null_count
     dof = count - correction
     scale = pa.scalar(sqrt(count / dof), type=estimate.type)
-    return pc.multiply(estimate, scale)
+    return pc.multiply(estimate, scale).as_py()
