@@ -7,31 +7,56 @@ import pandas as pd
 import polars as pl
 import pyarrow as pa
 import pytest
+from pandas.api.types import pandas_dtype
 
 from tsdm.backend2 import array_namespace
 
 
 class TestPandasDataTypes:
+    ARROW_DTYPES = {
+        "bool": "bool[pyarrow]",
+        "int16": "int16[pyarrow]",
+        "uint64": "uint64[pyarrow]",
+        "float32": "float32[pyarrow]",
+        "float64": "float64[pyarrow]",
+    }
+    NUMPY_DTYPES = {
+        "bool": "boolean",
+        "int16": "Int16",
+        "uint64": "UInt64",
+        "float32": "Float32",
+        "float64": "Float64",
+    }
     PANDAS_DTYPES = {
-        "bool": pd.ArrowDtype(pa.bool_()),
-        "int16": pd.ArrowDtype(pa.int16()),
-        "uint64": pd.ArrowDtype(pa.uint64()),
-        "float32": pd.ArrowDtype(pa.float32()),
-        "float64": pd.ArrowDtype(pa.float64()),
+        "int16": NUMPY_DTYPES,
+        "Int16": NUMPY_DTYPES,
+        "int16[pyarrow]": ARROW_DTYPES,
     }
 
-    @pytest.mark.parametrize("name", PANDAS_DTYPES)
-    def test_pandas_default_dtype(self, name: str) -> None:
-        r"""Use the default storage for each kind of pandas numeric dtype."""
-        series = pd.Series([1, 2, 3])
+    @pytest.mark.parametrize("input_dtype", PANDAS_DTYPES)
+    def test_pandas_default_dtypes(self, input_dtype: str) -> None:
+        r"""Use the default dtypes for the storage family of the input values."""
+        series = pd.Series(
+            [1, 2, 3], dtype=input_dtype, index=["a", "b", "c"], name="x"
+        )
         xp = array_namespace(series)
-        dtype = getattr(xp.data_types, name)
-        assert dtype is getattr(xp, name)
-        actual = xp.zeros_like(series, dtype=dtype)
-        assert actual.dtype == self.PANDAS_DTYPES[name]
-        nulls = xp.full_like(actual, None)
-        assert nulls.dtype == actual.dtype
-        assert list(map(bool, xp.is_null(nulls))) == [True, True, True]
+        for name, expected_dtype in self.PANDAS_DTYPES[input_dtype].items():
+            dtype = getattr(xp.data_types, name)
+            assert dtype is getattr(xp, name)
+            actual = xp.zeros_like(series, dtype=dtype)
+            assert actual.dtype == pandas_dtype(expected_dtype)
+            nulls = xp.full_like(actual, None)
+            assert nulls.dtype == actual.dtype
+            expected = xp.ones_like(series, dtype=xp.bool)
+            pd.testing.assert_series_equal(xp.is_null(nulls), expected)
+
+    @pytest.mark.parametrize("input_dtype", PANDAS_DTYPES)
+    def test_pandas_nan_mask_dtype(self, input_dtype: str) -> None:
+        r"""Preserve labels and use the namespace boolean dtype for NaN masks."""
+        series = pd.Series([1], dtype=input_dtype, index=["a"], name="x")
+        xp = array_namespace(series)
+        expected = xp.zeros_like(series, dtype=xp.bool)
+        pd.testing.assert_series_equal(xp.is_nan(series), expected)
 
 
 class TestTemporalTypes:
@@ -56,7 +81,7 @@ class TestTemporalTypes:
         mask = pa.array([True, False, None], type=pa.bool_())
         match backend:
             case "pandas":
-                condition = pd.Series(mask, dtype="boolean")
+                condition = pd.Series(mask, dtype="bool[pyarrow]")
                 expected = pd.Series(data, dtype=pd.ArrowDtype(arrow_dtype))
             case "polars":
                 condition = pl.Series(mask)

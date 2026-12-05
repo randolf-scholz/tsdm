@@ -14,6 +14,8 @@ BACKENDS = {
     "numpy": B.numpy,
     "torch": B.torch,
     "pandas": B.pandas,
+    "pandas-arrow": B.pandas.arrow,
+    "pandas-numpy": B.pandas.numpy,
     "polars": B.polars,
     "pyarrow": B.pyarrow,
 }

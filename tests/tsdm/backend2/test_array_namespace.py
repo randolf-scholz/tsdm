@@ -7,10 +7,12 @@ __all__ = [
 import pickle
 import subprocess
 import sys
+from functools import partial
 from textwrap import dedent
 from types import ModuleType
 
 import numpy as np
+import pandas as pd
 import pytest
 import torch
 
@@ -19,12 +21,17 @@ from tsdm.backend2 import array_namespace
 
 from .fixtures import ARRAY_FACTORIES, STANDARD_FLOAT_DATA
 
+PICKLE_FACTORIES = ARRAY_FACTORIES | {
+    "pandas-arrow": partial(pd.Series, dtype="int64[pyarrow]")
+}
+
 
 class TestImport:
     BACKEND_DEPENDENCIES = {
         B.numpy.__name__: {"numpy"},
         # pandas uses NumPy and exposes Arrow dtypes.
-        B.pandas.__name__: {"pandas", "numpy", "pyarrow"},
+        B.pandas.arrow.__name__: {"pandas", "numpy", "pyarrow"},
+        B.pandas.numpy.__name__: {"pandas", "numpy", "pyarrow"},
         B.polars.__name__: {"polars"},
         B.pyarrow.__name__: {"pyarrow", "numpy"},
         B.torch.__name__: {"torch", "numpy"},
@@ -57,6 +64,14 @@ class TestImport:
 
 
 class TestArrayNamespace:
+    PANDAS_NAMESPACES = {
+        "int32": B.pandas.numpy,
+        "Int32": B.pandas.numpy,
+        "int32[pyarrow]": B.pandas.arrow,
+        "string[python]": B.pandas.numpy,
+        "string[pyarrow]": B.pandas.arrow,
+    }
+
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_homogeneous_nested_arrays(self, case: str) -> None:
         array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)
@@ -74,6 +89,23 @@ class TestArrayNamespace:
         data = {"left": [np.array([1])], "right": (torch.tensor([2]),)}
         with pytest.raises(TypeError, match=r"^Multiple namespaces for array inputs"):
             array_namespace(data)
+
+    @pytest.mark.parametrize("dtype", PANDAS_NAMESPACES)
+    def test_pandas_dispatch_uses_value_storage(self, dtype: str) -> None:
+        r"""Dispatch from the Series dtype even when the index uses other storage."""
+        index = pd.Index(
+            [0, 1], dtype="int64[pyarrow]" if dtype == "int32" else "int64"
+        )
+        series = pd.Series([1, 2], dtype=dtype, index=index)
+        assert array_namespace(series) is self.PANDAS_NAMESPACES[dtype]
+
+    def test_mixed_pandas_namespaces(self) -> None:
+        numpy = pd.Series([1], dtype="int32")
+        nullable = pd.Series([2], dtype="Int32")
+        arrow = pd.Series([3], dtype="int32[pyarrow]")
+        assert array_namespace((numpy, nullable)) is B.pandas.numpy
+        with pytest.raises(TypeError, match=r"^Multiple namespaces for array inputs"):
+            array_namespace({"series": (numpy, arrow)})
 
     def test_ignores_auxiliary_data(self) -> None:
         array = np.array([1, 2])
@@ -95,9 +127,9 @@ class HoldsNamespace:
         self.xp = namespace
 
 
-@pytest.mark.parametrize("backend", ARRAY_FACTORIES)
+@pytest.mark.parametrize("backend", PICKLE_FACTORIES)
 def test_pickle(backend: str) -> None:
-    namespace = array_namespace(ARRAY_FACTORIES[backend]([1]))
+    namespace = array_namespace(PICKLE_FACTORIES[backend]([1]))
     obj = HoldsNamespace(namespace)
 
     restored = pickle.loads(pickle.dumps(obj))

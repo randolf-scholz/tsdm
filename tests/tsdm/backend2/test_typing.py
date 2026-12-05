@@ -22,16 +22,20 @@ from tsdm.backend2.protocols import ExtendedDataTypes
 
 if TYPE_CHECKING:
     from tsdm.backend2 import (
-        pandas as pd_backend,
         polars as pl_backend,
         pyarrow as pa_backend,
+    )
+    from tsdm.backend2.pandas import (
+        arrow as pd_arrow_backend,
+        numpy as pd_numpy_backend,
     )
 
     _data_types: ExtendedDataTypes[np.dtype] = np_backend.data_types
 
     _numpy: np_backend.Namespace = np_backend
     _torch: pt_backend.Namespace = pt_backend
-    _pandas: pd_backend.Namespace = pd_backend
+    _pandas_arrow: pd_arrow_backend.Namespace = pd_arrow_backend
+    _pandas_numpy: pd_numpy_backend.Namespace = pd_numpy_backend
     _polars: pl_backend.Namespace = pl_backend
     _pyarrow: pa_backend.Namespace = pa_backend
 
