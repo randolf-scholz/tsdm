@@ -70,6 +70,7 @@ linters = [
     "tach>=0.35.3",
 ]
 tests = [
+    "array-api-strict>=2.6.1",
     "coverage>=7.18.0",
     "hypothesis[numpy,pandas,pytest]>=6.170.27",
     "psutil>=7.2.2",
