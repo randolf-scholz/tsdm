@@ -31,7 +31,7 @@ __all__ = [
 
 
 from collections.abc import Callable, Sequence
-from itertools import chain, pairwise
+from itertools import pairwise
 from math import sqrt
 from typing import Any, Never, cast
 
@@ -100,14 +100,12 @@ def shape(x: Array, /) -> tuple[int]:
 
 def split(
     x: Array, indices: Array | list[int], /, *, axis: int | None = 0
-) -> list[Array]:
+) -> tuple[Array, ...]:
     r"""Split an array at the given positions."""
     if axis != 0:
         raise ValueError(f"PyArrow split requires axis=0, got {axis!r}.")
-    if isinstance(indices, Array):
-        indices = indices.to_pylist()
-    points = chain((0,), indices, (len(x),))
-    return [x[start:stop] for start, stop in pairwise(points)]
+    points = (None, *indices, None)
+    return tuple(x[start:stop] for start, stop in pairwise(points))
 
 
 def drop_nan(x: Array, /) -> Array:

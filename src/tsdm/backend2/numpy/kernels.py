@@ -16,11 +16,12 @@ __all__ = [
     "nanmin",  # thin wrapper that always returns NDArray
     "nanstd",  # thin wrapper that always returns NDArray
     "remove_outliers",
+    "split",
 ]
 
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from operator import ge, gt, le, lt
-from typing import Any, Literal
+from typing import Any, Literal, SupportsIndex
 
 import numpy as np
 from numpy.typing import NDArray
@@ -37,6 +38,17 @@ type Namespace = ArrayAPI_Extension[
 
 # simplified type hints otherwise pyrefly doesn't match our protocol.
 is_nan: Callable[[NDArray], NDArray[np.bool_]] = np.isnan
+
+
+def split[S: np.generic](
+    x: NDArray[S],
+    indices: NDArray | Sequence[SupportsIndex] | SupportsIndex,
+    /,
+    *,
+    axis: int = 0,
+) -> tuple[NDArray[S], ...]:
+    r"""Split an array into a tuple of views along an axis."""
+    return tuple(np.split(x, indices, axis=axis))
 
 
 def is_null(x: NDArray, /) -> NDArray[np.bool_]:

@@ -31,7 +31,7 @@ __all__ = [
 
 
 from collections.abc import Sequence
-from itertools import chain, pairwise
+from itertools import pairwise
 from math import sqrt
 from typing import Never
 
@@ -86,12 +86,12 @@ def shape(x: Series, /) -> tuple[int, ...]:
 
 def split(
     x: Series, indices: Series | list[int], /, *, axis: int | None = 0
-) -> list[Series]:
+) -> tuple[Series, ...]:
     r"""Split a series by position, preserving its index labels."""
     if axis != 0:
         raise ValueError(f"pandas split requires axis=0, got {axis!r}.")
-    points = chain((0,), indices, (len(x),))
-    return [x.iloc[start:stop] for start, stop in pairwise(points)]
+    points = (None, *indices, None)
+    return tuple(x[start:stop] for start, stop in pairwise(points))
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]

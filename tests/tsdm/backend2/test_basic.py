@@ -148,6 +148,7 @@ class TestKernelAvailability:
         indices = list(accumulate(len(part) for part in parts))[:-1]
 
         result = xp.split(xp.concat(parts), indices)
+        assert isinstance(result, tuple)
         for actual, expected in zip(result, parts, strict=True):
             assert xp.array_equal(actual, expected, equal_nan=True)
 

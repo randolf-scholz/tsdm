@@ -34,7 +34,7 @@ __all__ = [
 ]
 
 from collections.abc import Sequence
-from itertools import chain, pairwise
+from itertools import pairwise
 from math import sqrt
 from operator import gt, lt
 from typing import Any, Never
@@ -91,12 +91,12 @@ def shape(x: Series, /) -> tuple[int]:
 
 def split(
     x: Series, indices: Series | list[int], /, *, axis: int | None = 0
-) -> list[Series]:
+) -> tuple[Series, ...]:
     r"""Split a series by position, retaining its name."""
     if axis != 0:
         raise ValueError(f"Polars split requires axis=0, got {axis!r}.")
-    points = chain((0,), indices, (len(x),))
-    return [x[start:stop] for start, stop in pairwise(points)]
+    points = (None, *indices, None)
+    return tuple(x[start:stop] for start, stop in pairwise(points))
 
 
 def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar | None:

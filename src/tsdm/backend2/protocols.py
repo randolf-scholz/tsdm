@@ -9,7 +9,7 @@ __all__ = [
 ]
 
 
-from collections.abc import Callable, Sequence
+from collections.abc import Callable
 from typing import Any, Protocol
 
 type Axis = tuple[int, ...] | int | None
@@ -275,7 +275,7 @@ class ArrayAPI_Extension[
             - [NumPy `shape`](https://numpy.org/devdocs/reference/generated/numpy.shape.html)
         """
 
-    def split(self, x: A, indices: A | list[int], /, *, axis: int = 0) -> Sequence[A]:
+    def split(self, x: A, indices: A | list[int], /, *, axis: int = 0) -> tuple[A, ...]:
         r"""Split an array at the given positions along an existing axis.
 
         Supply the positions as a list of integers or a one-dimensional integer
