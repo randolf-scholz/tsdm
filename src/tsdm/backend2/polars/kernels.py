@@ -41,7 +41,6 @@ __all__ = [
 from collections.abc import Sequence
 from itertools import pairwise
 from math import sqrt
-from numbers import Real
 from operator import ge, gt, le, lt
 from typing import Any, Never
 
@@ -64,7 +63,6 @@ type Namespace = ArrayAPI_Extension[
 
 abs = Series.abs  # ruff: ignore[A001]
 is_null = Series.is_null
-is_nan = Series.is_nan
 drop_null = Series.drop_nulls
 drop_nan = Series.drop_nans
 
@@ -77,6 +75,13 @@ def supports_null(_dtype: DType, /) -> bool:
 def supports_nan(dtype: DType, /) -> bool:
     r"""Detect floating-point dtypes."""
     return dtype.is_float()
+
+
+def is_nan(x: Series, /) -> Series:
+    r"""Detect NaNs, with an all-false mask for dtypes without them."""
+    if supports_nan(x.dtype):
+        return x.is_nan()
+    return zeros_like(x, dtype=pl.Boolean)
 
 
 def astype(
@@ -231,34 +236,30 @@ def where(
 
 def _interval_mask(
     x: Series,
-    /,
-    *,
     min: Series | Scalar | None,  # ruff: ignore[A002]
     max: Series | Scalar | None,  # ruff: ignore[A002]
+    /,
+    *,
     above: Series | Scalar | None,
     below: Series | Scalar | None,
-    outside: bool,
+    inside: bool,
 ) -> Series:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
-    values = pl.lit(x)
-    inside = pl.lit(value=True)
+
+    valid = ones_like(x, dtype=pl.Boolean)
+    has_nan = is_nan(x).fill_null(value=False)
+
     for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
         if bound is None:
             continue
-        limit = pl.lit(bound)
-        comparison = compare(values, limit)
-        # Polars orders NaN above finite values in its native comparisons.
-        if isinstance(bound, Series) and supports_nan(bound.dtype):
-            comparison = comparison & ~limit.is_nan()
-        elif isinstance(bound, Real) and bound != bound:
-            comparison = pl.lit(value=False)
-        inside = inside & comparison.fill_null(value=False)
 
-    present = values.is_not_null()
-    if supports_nan(x.dtype):
-        present = present & ~values.is_nan()
-    result = (~inside if outside else inside) & present
-    return pl.select(result.alias(x.name)).to_series()
+        limit = bound if isinstance(bound, Series) else Series([bound])
+        # Null bounds leave that side unbounded. Input nulls are restored below.
+        valid = valid & compare(x, limit).fill_null(value=True)
+        has_nan = has_nan | is_nan(limit).fill_null(value=False)
+
+    result = (valid if inside else ~valid) & ~has_nan
+    return result.zip_with(x.is_not_null(), Series([None], dtype=pl.Boolean))
 
 
 def between(
@@ -271,7 +272,7 @@ def between(
     below: Series | Scalar | None = None,
 ) -> Series:
     r"""Return a boolean mask of present values inside the interval."""
-    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=False)
+    return _interval_mask(x, min, max, above=above, below=below, inside=True)
 
 
 def outside(
@@ -284,7 +285,7 @@ def outside(
     below: Series | Scalar | None = None,
 ) -> Series:
     r"""Return a boolean mask of present values outside the interval."""
-    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=True)
+    return _interval_mask(x, min, max, above=above, below=below, inside=False)
 
 
 def select_outliers(
