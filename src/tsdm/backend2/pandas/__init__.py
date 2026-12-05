@@ -11,7 +11,7 @@ __all__ += kernels.__all__
 __all__ += data_types.__all__
 
 
-def __reduce_ex__(_protocol, /):  # ruff: ignore[N807]
+def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
     r"""Support pickling this module by reference rather than by value."""
     # See: https://docs.python.org/3/library/pickle.html#object.__reduce_ex__
     # See: https://github.com/python/cpython/issues/87259

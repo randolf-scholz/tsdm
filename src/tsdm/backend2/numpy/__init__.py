@@ -20,12 +20,16 @@ if TYPE_CHECKING:
 from . import data_types, kernels
 from .kernels import *  # ruff: ignore[F403]
 
-__all__ += xp.__all__
 __all__ += kernels.__all__
+__all__ += xp.__all__
+
+if not TYPE_CHECKING:
+    # de-duplicate __all__  (we override nanmean, nanmax, etc.)
+    __all__ = list(dict.fromkeys(__all__))
 del TYPE_CHECKING, xp
 
 
-def __reduce_ex__(_protocol, /):  # ruff: ignore[N807]
+def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
     r"""Support pickling this module by reference rather than by value."""
     # See: https://docs.python.org/3/library/pickle.html#object.__reduce_ex__
     # See: https://github.com/python/cpython/issues/87259
