@@ -77,23 +77,27 @@ def is_null(x: NDArray, /) -> NDArray[np.bool_]:
 def _interval_mask(
     x: NDArray,
     /,
-    *,
     min: NDArray | Scalar | None,  # ruff: ignore[A002]
     max: NDArray | Scalar | None,  # ruff: ignore[A002]
+    *,
     above: NDArray | Scalar | None,
     below: NDArray | Scalar | None,
-    outside: bool,
+    inside: bool,
 ) -> NDArray[np.bool_]:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
-    inside = np.ones_like(x, dtype=np.bool_)
-    for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
-        if bound is not None:
-            inside = inside & compare(x, bound)
 
-    result = ~inside if outside else inside
-    if supports_nan(x.dtype):
-        result = result & ~is_nan(x)
-    return np.asarray(result)
+    valid = np.ones_like(x, dtype=np.bool_)
+    has_nan = is_nan(x)
+
+    for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
+        if bound is None:
+            continue
+
+        valid &= compare(x, bound)
+        has_nan |= is_nan(np.asarray(bound))
+
+    result = valid if inside else ~valid
+    return np.asarray(result & ~has_nan)
 
 
 def between(
@@ -106,7 +110,7 @@ def between(
     below: NDArray | Scalar | None = None,
 ) -> NDArray[np.bool_]:
     r"""Return a boolean mask of present values inside the interval."""
-    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=False)
+    return _interval_mask(x, min, max, above=above, below=below, inside=True)
 
 
 def outside(
@@ -119,7 +123,7 @@ def outside(
     below: NDArray | Scalar | None = None,
 ) -> NDArray[np.bool_]:
     r"""Return a boolean mask of present values outside the interval."""
-    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=True)
+    return _interval_mask(x, min, max, above=above, below=below, inside=False)
 
 
 def drop_null[S: np.generic](x: NDArray[S], /) -> NDArray[S]:
