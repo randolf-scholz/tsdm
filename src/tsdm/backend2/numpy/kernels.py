@@ -89,12 +89,7 @@ def _interval_mask(
     valid = np.ones_like(x, dtype=np.bool_)
     has_nan = is_nan(x)
 
-    for bound, compare in (
-        (min, ge),
-        (max, le),
-        (above, gt),
-        (below, lt),
-    ):
+    for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
         if bound is None:
             continue
 

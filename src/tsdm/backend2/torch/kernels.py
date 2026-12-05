@@ -91,16 +91,11 @@ def _interval_mask(
     valid = torch.ones_like(x, dtype=torch.bool)
     has_nan = is_nan(x)
 
-    for bound, compare in (
-        (min, torch.ge),
-        (max, torch.le),
-        (above, torch.gt),
-        (below, torch.lt),
-    ):
+    for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
         if bound is None:
             continue
 
-        valid = valid & compare(x, bound)
+        valid = valid & compare(x, bound)  # type: ignore
         has_nan = has_nan | is_nan(torch.as_tensor(bound, device=x.device))
 
     result = valid if inside else ~valid
