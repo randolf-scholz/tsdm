@@ -7,16 +7,15 @@ from dataclasses import KW_ONLY, InitVar, dataclass, field
 from enum import StrEnum
 from typing import Any, ClassVar
 
-from tsdm.backend import Backend, get_backend
+from tsdm.backend2 import array_namespace
+from tsdm.backend2.protocols import ArrayAPI_Extension
 from tsdm.encoders.base import UNDEFINED, FittableEncoder
 from tsdm.utils import pretty_repr
-
-type FloatArray = Any
 
 
 @pretty_repr
 @dataclass(slots=True)
-class BoundaryEncoder(FittableEncoder[Any, Any]):
+class BoundaryEncoder[Arr](FittableEncoder[Arr, Arr]):
     r"""Clip or mask values outside a given range.
 
     Args:
@@ -25,11 +24,19 @@ class BoundaryEncoder(FittableEncoder[Any, Any]):
         lower_included: whether the lower boundary is included in the range.
         upper_included: whether the upper boundary is included in the range.
         mode: Either `'mask'` or `'clip'`, or a pair specifying the lower and upper modes.
-            Masking replaces out-of-range values with `NA`; clipping moves them to the boundary.
+            Masking replaces out-of-range values with missing values. Clipping moves
+            them to the boundary.
+
+    Invariants:
+        - Fitting selects the backend for one-dimensional inputs.
+        - `lower_bound`, `upper_bound`: Omitted bounds are learned from the
+          fitting data, which must contain a nonmissing value. A bound of
+          `None` or an explicit NaN leaves that side unbounded.
+        - Clipping requires the corresponding boundary to be included.
 
     Note:
-        Fitting is required when either bound is omitted. Missing bounds are
-        determined from the minimum and maximum of the fitting data.
+        This encoder is lossy. Existing missing values are preserved, and
+        decoding returns the transformed data without restoring outliers.
 
     Examples:
         - `BoundaryEncoder()` will mask values outside the range `[data_min, data_max]`
@@ -48,8 +55,6 @@ class BoundaryEncoder(FittableEncoder[Any, Any]):
         "lower_mode",
         "upper_mode",
         "backend",
-        "lower_value",
-        "upper_value",
     )
 
     class MODES(StrEnum):
@@ -71,10 +76,9 @@ class BoundaryEncoder(FittableEncoder[Any, Any]):
     # dependent fields
     lower_mode: MODES = field(init=False)
     upper_mode: MODES = field(init=False)
+
     # fitted fields
-    backend: Backend = field(init=False, default=UNDEFINED)
-    lower_value: float = field(init=False, default=UNDEFINED)
-    upper_value: float = field(init=False, default=UNDEFINED)
+    backend: ArrayAPI_Extension[Arr, Any] = field(init=False, default=UNDEFINED)
 
     def __post_init__(
         self, mode: MODES | str | tuple[MODES | str, MODES | str]
@@ -106,76 +110,66 @@ class BoundaryEncoder(FittableEncoder[Any, Any]):
         r"""Validate the encoder configuration."""
         super().validate_params()  # check for UNDEFINED
 
-        if (
-            self.upper_bound is not None
-            and self.lower_bound is not None
-            and self.upper_bound <= self.lower_bound
-        ):
+        upper = self.upper_bound
+        lower = self.lower_bound
+        if isinstance(upper, float) and math.isnan(upper):
+            raise ValueError("upper bound cannot be NaN.")
+        if isinstance(lower, float) and math.isnan(lower):
+            raise ValueError("lower bound cannot be NaN.")
+        if upper is not None and lower is not None and upper <= lower:
             raise ValueError("lower_bound must be smaller than upper_bound.")
 
-    def fit(self, data: FloatArray, /) -> None:
-        if len(data.shape) != 1:
+    def fit(self, data: Arr, /) -> None:
+        # Report the rank error for unsupported multidimensional containers as well.
+        self.backend = xp = array_namespace(data)
+        if len(shape := xp.shape(data)) != 1:
             raise ValueError(
-                f"BoundaryEncoder expected one-dimensional data, got shape {data.shape}."
+                f"BoundaryEncoder expected one-dimensional data, got shape {shape}."
             )
-        # select the backend
-        self.backend: Backend = get_backend(data)
 
-        # set lower_bound
-        if self.lower_bound is UNDEFINED:
-            self.lower_bound = float(self.backend.nanmin(data))
-        elif self.lower_bound is None:
-            pass
-        elif math.isnan(self.lower_bound):
-            self.lower_bound = None
+        lower_bound = self.lower_bound
+        upper_bound = self.upper_bound
+        if lower_bound is UNDEFINED:
+            lower_bound = xp.nanmin(data)
+        elif lower_bound is not None and math.isnan(lower_bound):
+            lower_bound = None
+        if upper_bound is UNDEFINED:
+            upper_bound = xp.nanmax(data)
+        elif upper_bound is not None and math.isnan(upper_bound):
+            upper_bound = None
 
-        # set upper_bound
-        if self.upper_bound is UNDEFINED:
-            self.upper_bound = float(self.backend.nanmax(data))
-        elif self.upper_bound is None:
-            pass
-        elif math.isnan(self.upper_bound):
-            self.upper_bound = None
+        self.lower_bound = lower_bound
+        self.upper_bound = upper_bound
 
-        # set lower_value
-        if self.lower_bound is None:
-            self.lower_value = -math.inf
-        elif self.lower_mode is self.MODES.mask:
-            self.lower_value = math.nan
-        elif self.lower_mode is self.MODES.clip:
-            self.lower_value = self.lower_bound
-        else:
-            raise NotImplementedError
+    def _mask(
+        self,
+        data: Arr,
+        /,
+        *,
+        lower_bound: float | None = None,
+        upper_bound: float | None = None,
+    ) -> Arr:
+        return self.backend.remove_outliers(
+            data,
+            drop=False,
+            lower_bound=lower_bound,
+            upper_bound=upper_bound,
+            lower_inclusive=self.lower_included,
+            upper_inclusive=self.upper_included,
+        )
 
-        # set upper_value
-        if self.upper_bound is None:
-            self.upper_value = math.inf
-        elif self.upper_mode is self.MODES.mask:
-            self.upper_value = math.nan
-        elif self.upper_mode is self.MODES.clip:
-            self.upper_value = self.upper_bound
-        else:
-            raise NotImplementedError
+    def encode(self, data: Arr, /) -> Arr:
+        xp = self.backend
+        lower, upper = self.lower_bound, self.upper_bound
+        match self.lower_mode, self.upper_mode:
+            case self.MODES.clip, self.MODES.clip:
+                return xp.clip(data, min=lower, max=upper)
+            case self.MODES.mask, self.MODES.mask:
+                return self._mask(data, lower_bound=lower, upper_bound=upper)
+            case self.MODES.mask, self.MODES.clip:
+                return xp.clip(self._mask(data, lower_bound=lower), max=upper)
+            case self.MODES.clip, self.MODES.mask:
+                return xp.clip(self._mask(data, upper_bound=upper), min=lower)
 
-    def lower_satisfied[Arr: FloatArray](self, x: Arr, /) -> Arr:
-        r"""Return a boolean mask for the lower boundary (true: value ok)."""
-        if self.lower_bound is None:
-            return self.backend.true_like(x)
-        r = (x >= self.lower_bound) if self.lower_included else (x > self.lower_bound)
-        return self.backend.where(self.backend.is_null(x), self.backend.true_like(x), r)
-
-    def upper_satisfied[Arr: FloatArray](self, x: Arr, /) -> Arr:
-        r"""Return a boolean mask for the upper boundary (true: value ok)."""
-        if self.upper_bound is None:
-            return self.backend.true_like(x)
-        r = (x <= self.upper_bound) if self.upper_included else (x < self.upper_bound)
-        return self.backend.where(self.backend.is_null(x), self.backend.true_like(x), r)
-
-    def encode[Arr: FloatArray](self, data: Arr, /) -> Arr:
-        # NOTE: frame.where(cond, other) replaces with other if condition is false!
-        data = self.backend.where(self.lower_satisfied(data), data, self.lower_value)
-        data = self.backend.where(self.upper_satisfied(data), data, self.upper_value)
-        return data
-
-    def decode[Arr: FloatArray](self, data: Arr, /) -> Arr:
+    def decode(self, data: Arr, /) -> Arr:
         return data
