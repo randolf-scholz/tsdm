@@ -1,5 +1,13 @@
 r"""Static conformance checks for the backend namespaces."""
 
+__all__ = [
+    "test_numpy_dispatch",
+    "test_pandas_dispatch",
+    "test_polars_dispatch",
+    "test_pyarrow_dispatch",
+    "test_torch_dispatch",
+]
+
 from typing import TYPE_CHECKING, assert_type
 
 import numpy as np

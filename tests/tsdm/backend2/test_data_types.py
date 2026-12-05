@@ -1,3 +1,8 @@
+__all__ = [
+    "TestPandasDataTypes",
+    "TestTemporalTypes",
+]
+
 import pandas as pd
 import polars as pl
 import pyarrow as pa

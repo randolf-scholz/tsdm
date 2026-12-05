@@ -1,3 +1,9 @@
+__all__ = [
+    "TestArrayNamespace",
+    "test_lazy_imports",
+    "test_pickle",
+]
+
 import pickle
 import subprocess
 import sys

@@ -1,3 +1,8 @@
+__all__ = [
+    "test_array_api_extension_exports",
+    "test_duplicate_all",
+]
+
 from collections import Counter
 
 import pytest

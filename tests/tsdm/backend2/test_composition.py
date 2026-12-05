@@ -1,3 +1,8 @@
+__all__ = [
+    "TestNormalization",
+    "TestSplitConcat",
+]
+
 from itertools import accumulate
 
 import pytest
