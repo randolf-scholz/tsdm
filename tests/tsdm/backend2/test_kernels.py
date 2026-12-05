@@ -5,7 +5,7 @@ __all__ = [
     "TestConcat",
     "TestDropMissing",
     "TestFullLike",
-    "TestIntervalPredicates",
+    "TestBetweenOutside",
     "TestLikeCreation",
     "TestMissingPredicates",
     "TestNanReductions",
@@ -16,13 +16,15 @@ __all__ = [
 
 from datetime import UTC, datetime, timedelta
 from functools import partial
-from math import nan
+from itertools import product
+from math import inf, nan
 from warnings import catch_warnings, simplefilter
 
 import numpy as np
 import pandas as pd
 import polars as pl
 import pyarrow as pa
+import pyarrow.compute as pc
 import pytest
 import torch
 
@@ -51,13 +53,26 @@ TEMPORAL_ARRAYS = {
 }
 
 
-class TestIntervalPredicates:
+class TestBetweenOutside:
     BOUNDS = {
         "closed": ((0, 1), {}, [False, True, True, False, False]),
         "left-closed": ((0,), {"below": 1}, [False, True, False, False, False]),
         "right-closed": ((None, 1), {"above": 0}, [False, False, True, False, False]),
         "open": ((), {"above": 0, "below": 1}, [False, False, False, False, False]),
         "unbounded": ((), {}, [True, True, True, True, False]),
+    }
+    BOUND_VALUES = {
+        "omitted": (None, None),
+        "null": (None, None),
+        "nan": (nan, nan),
+        "finite": (0.0, 2.0),
+    }
+    BOUND_PAIRS = {
+        f"{backend}-lower-{lower}-upper-{upper}": (backend, lower, upper)
+        for backend, lower, upper in product(
+            ("numpy", "torch", *NULLABLE_FLOAT_FACTORIES), BOUND_VALUES, BOUND_VALUES
+        )
+        if backend in NULLABLE_FLOAT_FACTORIES or "null" not in (lower, upper)
     }
 
     @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
@@ -94,16 +109,68 @@ class TestIntervalPredicates:
         assert np.asarray(inside).tolist() == [True, True, False]
         assert np.asarray(outside).tolist() == [False, False, True]
 
+    @pytest.mark.parametrize("case", BOUND_PAIRS)
+    def test_bound_pairs(self, case: str) -> None:
+        r"""Check both interval masks and their XOR across all bound pairs."""
+        backend, lower_kind, upper_kind = self.BOUND_PAIRS[case]
+        lower = self.BOUND_VALUES[lower_kind][0]
+        upper = self.BOUND_VALUES[upper_kind][1]
+        x = np.array([-1.0, 0.0, 1.0, 2.0, 3.0, nan])
+
+        if nullable := (backend in NULLABLE_FLOAT_FACTORIES):
+            factory = NULLABLE_FLOAT_FACTORIES[backend]
+            arg = factory(pa.array([*x, None], type=pa.float64()))
+            null_bound = factory(pa.array([None], type=pa.float64()))
+        else:
+            arg = ARRAY_FACTORIES[backend](x)
+            null_bound = None
+
+        xp = array_namespace(arg)
+        bounds = (
+            null_bound if lower_kind == "null" else lower,
+            null_bound if upper_kind == "null" else upper,
+        )
+        inside, outside = (
+            pa.array(np.asarray(result), type=pa.bool_(), from_pandas=True)
+            for result in (xp.between(arg, *bounds), xp.outside(arg, *bounds))
+        )
+        actual = {
+            "between": inside.to_pylist(),
+            "outside": outside.to_pylist(),
+            "xor": pc.xor(inside[: len(x)], outside[: len(x)]).to_pylist(),
+        }
+
+        # assemble expected result
+        min_value = -inf if lower is None else lower
+        max_value = inf if upper is None else upper
+        has_nan = np.isnan(x) | np.isnan(min_value) | np.isnan(max_value)
+        expected_inside = (~has_nan & (min_value <= x) & (x <= max_value)).tolist()
+        expected_outside = (~has_nan & ((x < min_value) | (max_value < x))).tolist()
+        null_result = None if xp.supports_null(xp.data_types.bool) else False
+        if nullable:
+            expected_inside.append(null_result)
+            expected_outside.append(null_result)
+        expected = {
+            "between": expected_inside,
+            "outside": expected_outside,
+            "xor": (~has_nan).tolist(),
+        }
+        assert actual == expected
+
     @pytest.mark.parametrize("backend", NULLABLE_FLOAT_FACTORIES)
     def test_missing_values_and_bounds(self, backend: str) -> None:
         factory = NULLABLE_FLOAT_FACTORIES[backend]
         x = factory(pa.array([1.0, 1.0, nan, None]))
         xp = array_namespace(x)
         upper = factory(pa.array([nan, None, 2.0, 2.0]))
-        inside = xp.between(x, max=upper)
-        outside = xp.outside(x, max=upper)
-        assert np.asarray(inside).tolist() == [False, False, False, False]
-        assert np.asarray(outside).tolist() == [True, True, False, False]
+        inside = pa.array(xp.between(x, max=upper)).to_pylist()
+        outside = pa.array(xp.outside(x, max=upper)).to_pylist()
+        actual = {"between": inside, "outside": outside}
+        expected = {
+            "between": [False, True, False, None],
+            "outside": [False, False, False, None],
+        }
+        assert actual == expected
 
     def test_pandas_bounds_are_positional(self) -> None:
         x = pd.Series([1, 2], index=["a", "b"], name="values")
