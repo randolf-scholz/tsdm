@@ -21,7 +21,7 @@ from array_api_compat import is_numpy_array, is_torch_array
 lazy import pandas as pd
 lazy import polars as pl
 lazy import pyarrow as pa
-lazy import torch
+lazy import torch as pt
 lazy from numpy.typing import NDArray
 
 lazy from . import (
@@ -62,7 +62,7 @@ if TYPE_CHECKING:
         @overload
         def __call__(self, x: NDArray, /) -> NP: ...
         @overload
-        def __call__(self, x: torch.Tensor, /) -> PT: ...
+        def __call__(self, x: pt.Tensor, /) -> PT: ...
         @overload
         def __call__(self, x: pl.Series, /) -> PL: ...
         @overload
@@ -104,7 +104,7 @@ else:
     @overload
     def array_namespace(x: "NDArray", /) -> Module["np_backend"]: ...  # ruff: ignore[UP037]
     @overload
-    def array_namespace(x: "torch.Tensor", /) -> Module["pt_backend"]: ...  # ruff: ignore[UP037]
+    def array_namespace(x: "pt.Tensor", /) -> Module["pt_backend"]: ...  # ruff: ignore[UP037]
     @overload
     def array_namespace(x: "pl.Series", /) -> Module["pl_backend"]: ...  # ruff: ignore[UP037]
     @overload
