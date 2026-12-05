@@ -17,6 +17,7 @@ __all__ = [
     "nanmin",
     "nanstd",
     "remove_outliers",
+    "shape",
     "split",  # thin wrapper of tensor_split
 ]
 
@@ -34,6 +35,11 @@ type Scalar = bool | int | float | complex
 type DType = torch.dtype
 type Device = torch.device
 type Namespace = ArrayAPI_Extension[Tensor, Tensor, DType, Scalar, Device]
+
+
+def shape(x: Tensor, /) -> torch.Size:
+    r"""Return the shape of the tensor."""
+    return x.shape
 
 
 def split(

@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from numpy import (
         abs as abs,  # ruff: ignore[A004]]
         array_equal as array_equal,
+        shape as shape,
         split as split,
         where as where,
     )

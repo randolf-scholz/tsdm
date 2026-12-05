@@ -23,6 +23,7 @@ __all__ = [
     "nanstd",
     "ones_like",
     "remove_outliers",
+    "shape",
     "split",
     "where",
     "zeros_like",
@@ -90,6 +91,11 @@ def concat(arrays: Sequence[Array], /, *, axis: int | None = 0) -> Array:
     if axis != 0:
         raise ValueError(f"PyArrow concat requires axis=0, got {axis!r}.")
     return pa.concat_arrays(arrays)
+
+
+def shape(x: Array, /) -> tuple[int]:
+    r"""Return the length of the array as a one-element tuple."""
+    return (len(x),)
 
 
 def split(

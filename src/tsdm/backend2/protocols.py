@@ -266,6 +266,15 @@ class ArrayAPI_Extension[
         keepdims: bool = False,
     ) -> ReductionResult: ...  # fmt: skip
 
+    def shape(self, x: A, /) -> tuple[int, ...]:
+        r"""Return the length of each dimension as a tuple.
+
+        A zero-dimensional array has shape `()`.
+
+        References:
+            - [NumPy `shape`](https://numpy.org/devdocs/reference/generated/numpy.shape.html)
+        """
+
     def split(self, x: A, indices: A | list[int], /, *, axis: int = 0) -> Sequence[A]:
         r"""Split an array at the given positions along an existing axis.
 

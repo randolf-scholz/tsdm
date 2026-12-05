@@ -27,6 +27,7 @@ __all__ = [
     "nanstd",
     "ones_like",
     "remove_outliers",
+    "shape",
     "split",
     "where",
     "zeros_like",
@@ -81,6 +82,11 @@ def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:
     if axis != 0:
         raise ValueError(f"Polars concat requires axis=0, got {axis!r}.")
     return pl.concat(arrays)
+
+
+def shape(x: Series, /) -> tuple[int]:
+    r"""Return the shape of the series."""
+    return x.shape
 
 
 def split(
