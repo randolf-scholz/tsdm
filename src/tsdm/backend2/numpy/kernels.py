@@ -96,8 +96,7 @@ def _interval_mask(
         valid &= compare(x, bound)
         has_nan |= is_nan(np.asarray(bound, device=x.device))
 
-    result = valid if inside else ~valid
-    return np.asarray(result & ~has_nan)
+    return (valid if inside else ~valid) & ~has_nan
 
 
 def between(

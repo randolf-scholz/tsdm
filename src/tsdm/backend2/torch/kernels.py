@@ -98,8 +98,7 @@ def _interval_mask(
         valid = valid & compare(x, bound)  # type: ignore
         has_nan = has_nan | is_nan(torch.as_tensor(bound, device=x.device))
 
-    result = valid if inside else ~valid
-    return result & ~has_nan
+    return (valid if inside else ~valid) & ~has_nan
 
 
 def between(
