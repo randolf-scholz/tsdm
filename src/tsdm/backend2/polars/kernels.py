@@ -234,6 +234,12 @@ def where(
     return pl.select(result.alias(name)).to_series()
 
 
+def _nan_mask(s: Series, /) -> pl.Expr:
+    if supports_nan(s.dtype):
+        return pl.lit(s).is_nan().fill_null(value=False)
+    return pl.lit(value=False)
+
+
 def _interval_mask(
     x: Series,
     min: Series | Scalar | None,  # ruff: ignore[A002]
@@ -246,20 +252,24 @@ def _interval_mask(
 ) -> Series:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
 
-    valid = ones_like(x, dtype=pl.Boolean)
-    has_nan = is_nan(x).fill_null(value=False)
+    values = pl.lit(x)
+    valid = pl.lit(value=True)
+    has_nan = _nan_mask(x)
 
     for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
         if bound is None:
             continue
+        # NOTE: polars uses Kleene logic (null | True = True)
+        # Null bounds leave that side unbounded. Input nulls are restored below.
+        mask = compare(values, pl.lit(bound)).fill_null(value=True)
+        valid = valid & mask
 
         limit = bound if isinstance(bound, Series) else Series([bound])
-        # Null bounds leave that side unbounded. Input nulls are restored below.
-        valid = valid & compare(x, limit).fill_null(value=True)
-        has_nan = has_nan | is_nan(limit).fill_null(value=False)
+        has_nan = has_nan | _nan_mask(limit)
 
     result = (valid if inside else ~valid) & ~has_nan
-    return result.zip_with(x.is_not_null(), Series([None], dtype=pl.Boolean))
+    mask = pl.when(values.is_not_null()).then(result)
+    return pl.select(mask.alias(x.name)).to_series()
 
 
 def between(
