@@ -24,7 +24,7 @@ __all__ = [
     "supports_null",
 ]
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from operator import ge, gt, le, lt
 from typing import Any, Literal, SupportsIndex
 
@@ -41,9 +41,6 @@ type Namespace = ArrayAPI_Extension[
     NDArray[Any], NDArray[Any], DType, Scalar, Device, ExtendedDataTypes[DType]
 ]
 
-# simplified type hints otherwise pyrefly doesn't match our protocol.
-is_nan: Callable[[NDArray], NDArray[np.bool_]] = np.isnan
-
 
 def split[S: np.generic](
     x: NDArray[S],
@@ -56,10 +53,6 @@ def split[S: np.generic](
     return tuple(np.split(x, indices, axis=axis))
 
 
-def is_null(x: NDArray, /) -> NDArray[np.bool_]:
-    return np.zeros_like(x, dtype=np.bool_)
-
-
 def supports_null(_dtype: DType, /) -> bool:
     r"""Return false for ordinary NumPy array dtypes."""
     return False
@@ -68,6 +61,17 @@ def supports_null(_dtype: DType, /) -> bool:
 def supports_nan(dtype: DType, /) -> bool:
     r"""Detect floating-point, complex, and temporal dtypes."""
     return np.dtype(dtype).kind in "fcmM"
+
+
+def is_nan(x: NDArray, /) -> NDArray[np.bool_]:
+    r"""Detect NaNs and NaTs, with an all-false mask for other dtypes."""
+    if supports_nan(x.dtype):
+        return np.isnan(x)
+    return np.zeros_like(x, dtype=np.bool_)
+
+
+def is_null(x: NDArray, /) -> NDArray[np.bool_]:
+    return np.zeros_like(x, dtype=np.bool_)
 
 
 def _interval_mask(
