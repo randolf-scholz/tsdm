@@ -104,8 +104,8 @@ def split(
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
 def full_like(
     x: Series,
-    fill_value: Scalar | None,
     /,
+    fill_value: Scalar | None,
     *,
     dtype: DType | None = None,
     device: Device | None = None,

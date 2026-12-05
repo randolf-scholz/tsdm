@@ -136,8 +136,8 @@ def drop_nan(x: Array, /) -> Array:
 
 def full_like(
     x: Array,
-    fill_value: Scalar | None,
     /,
+    fill_value: Scalar | None,
     *,
     dtype: DType | None = None,
     device: Device | None = None,

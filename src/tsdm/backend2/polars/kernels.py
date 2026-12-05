@@ -158,8 +158,8 @@ def nanstd(
 
 def full_like(
     x: Series,
-    fill_value: Scalar | None,
     /,
+    fill_value: Scalar | None,
     *,
     dtype: DType | None = None,
     device: Device | None = None,
