@@ -28,6 +28,7 @@ __all__ = [
     "TensorSplitter",
 ]
 
+from collections.abc import Sequence
 from dataclasses import KW_ONLY, dataclass
 from typing import Any, ClassVar
 
@@ -40,54 +41,70 @@ type Array = Any
 
 @pretty_repr
 @dataclass(slots=True)
-class TensorSplitter[Arr: Array](FittableEncoder[Arr, list[Arr]]):
+class TensorSplitter[Arr: Array](
+    FittableEncoder[
+        tuple[Arr, list[int]],
+        Sequence[Arr],
+    ]
+):
     r"""Split tensor along specified axis."""
 
-    PARAMETERS: ClassVar[tuple[str, ...]] = ("indices", "axis", "backend")
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("axis", "backend")
 
     _: KW_ONLY
-    indices: int | list[int] = 1
+
     axis: int = 0
+
+    # fitted fields
     backend: Backend = UNDEFINED
 
     def __invert__(self) -> TensorConcatenator[Arr]:
-        return TensorConcatenator(
-            axis=self.axis, indices=self.indices, backend=self.backend
-        )
+        return TensorConcatenator[Arr](axis=self.axis, backend=self.backend)
 
-    def fit(self, x: Arr, /) -> None:
-        self.backend = get_backend(x)
+    def fit(self, arg: tuple[Arr, list[int]], /) -> None:
+        tensor, _ = arg
+        self.backend = get_backend(tensor)
 
-    def encode(self, x: Arr, /) -> list[Arr]:
-        return self.backend.array_split(x, self.indices, axis=self.axis)
+    def encode(self, arg: tuple[Arr, list[int]], /) -> Sequence[Arr]:
+        tensor, indices = arg
+        return self.backend.array_split(tensor, indices, axis=self.axis)
 
-    def decode(self, y: list[Arr], /) -> Arr:
-        return self.backend.concatenate(y, axis=self.axis)
+    def decode(self, y: Sequence[Arr], /) -> tuple[Arr, list[int]]:
+        indices = [arr.shape[self.axis] for arr in y]
+        joined = self.backend.concatenate(y, axis=self.axis)
+        return joined, indices
 
 
 @pretty_repr
 @dataclass(slots=True)
-class TensorConcatenator[Arr: Array](FittableEncoder[list[Arr], Arr]):
+class TensorConcatenator[Arr: Array](
+    FittableEncoder[
+        Sequence[Arr],
+        tuple[Arr, list[int]],
+    ]
+):
     r"""Concatenate multiple tensors."""
 
-    PARAMETERS: ClassVar[tuple[str, ...]] = ("indices", "axis", "backend")
+    PARAMETERS: ClassVar[tuple[str, ...]] = ("axis", "backend")
 
     _: KW_ONLY
-    indices: int | list[int] = UNDEFINED
+
     axis: int = 0
+
+    # fitted fields
     backend: Backend = UNDEFINED
 
     def __invert__(self) -> TensorSplitter[Arr]:
-        return TensorSplitter(
-            axis=self.axis, indices=self.indices, backend=self.backend
-        )
+        return TensorSplitter[Arr](axis=self.axis, backend=self.backend)
 
-    def fit(self, x: list[Arr], /) -> None:
+    def fit(self, x: Sequence[Arr], /) -> None:
         self.backend = get_backend(x)
-        self.indices = [arr.shape[self.axis] for arr in x]
 
-    def encode(self, x: list[Arr], /) -> Arr:
-        return self.backend.concatenate(x, axis=self.axis)
+    def encode(self, y: Sequence[Arr], /) -> tuple[Arr, list[int]]:
+        indices = [arr.shape[self.axis] for arr in y]
+        joined = self.backend.concatenate(y, axis=self.axis)
+        return joined, indices
 
-    def decode(self, y: Arr, /) -> list[Arr]:
-        return self.backend.array_split(y, self.indices, axis=self.axis)
+    def decode(self, arg: tuple[Arr, list[int]], /) -> Sequence[Arr]:
+        tensor, indices = arg
+        return self.backend.array_split(tensor, indices, axis=self.axis)

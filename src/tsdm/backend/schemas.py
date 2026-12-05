@@ -22,7 +22,7 @@ __all__ = [
     "WhereProto",
 ]
 
-from collections.abc import Callable as Fn, Mapping
+from collections.abc import Callable as Fn, Mapping, Sequence
 from typing import Any, Protocol, overload
 
 from numpy.typing import ArrayLike
@@ -101,13 +101,13 @@ class ApplyAlongAxes[T](Protocol):  # T
 class ArraySplitProto[T](Protocol):  # T
     r"""Callback protocol for the `split_tensor` function."""
 
-    def __call__(self, x: T, indices: int | list[int], /, *, axis: int) -> list[T]: ...
+    def __call__(self, x: T, indices: list[int], /, *, axis: int) -> Sequence[T]: ...
 
 
 class ConcatenateProto[T](Protocol):  # T
     r"""Callback protocol for the `concatenate` function."""
 
-    def __call__(self, x: list[T], /, *, axis: int) -> T: ...
+    def __call__(self, x: Sequence[T], /, *, axis: int) -> T: ...
 
 
 class ScalarProto[T](Protocol):  # +T
