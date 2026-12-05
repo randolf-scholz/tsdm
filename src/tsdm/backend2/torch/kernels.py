@@ -10,24 +10,22 @@ __all__ = [
     "array_equal",
     "drop_nan",
     "drop_null",
-    "is_nan",
     "is_null",
+    "is_nan",  # re-export of isnan
     "nanmax",
-    "nanmean",
+    "nanmean",  # thin wrapper of nanmean
     "nanmin",
     "nanstd",
     "remove_outliers",
-    "split",
+    "split",  # thin wrapper of tensor_split
 ]
 
-from collections import Counter
 from collections.abc import Callable
 from operator import ge, gt, le, lt
 from typing import cast
-from warnings import warn as _warn
 
 import torch
-from torch import Tensor, isnan as is_nan, tensor_split as split
+from torch import Tensor, isnan as is_nan
 
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis
 from tsdm.backend2.universal import _validate_outlier_bounds
@@ -35,7 +33,13 @@ from tsdm.backend2.universal import _validate_outlier_bounds
 type Scalar = bool | int | float | complex
 type DType = torch.dtype
 type Device = torch.device
-type Namespace = ArrayAPI_Extension[Tensor, Tensor, DType, Scalar]
+type Namespace = ArrayAPI_Extension[Tensor, Tensor, DType, Scalar, Device]
+
+
+def split(
+    x: Tensor, indices: Tensor | list[int], /, *, axis: int = 0
+) -> tuple[Tensor, ...]:
+    return torch.tensor_split(x, indices, dim=axis)
 
 
 def is_null(x: Tensor, /) -> Tensor:
@@ -53,7 +57,7 @@ def drop_nan(x: Tensor, /) -> Tensor:
     r"""Remove NaNs from a one-dimensional tensor."""
     if x.ndim != 1:
         raise ValueError("drop_nan requires a one-dimensional tensor.")
-    return x[~is_nan(x)] if x.is_floating_point() or x.is_complex() else x
+    return x[~x.isnan()] if x.is_floating_point() or x.is_complex() else x
 
 
 def array_equal(x: Tensor, y: Tensor, /, *, equal_nan: bool = False) -> bool:
@@ -175,17 +179,3 @@ def nanstd(
     scaled = r / dof.sqrt()
     result = scaled.square().sum(dim=dim, keepdim=True).sqrt()
     return result if keepdims else result.squeeze(dim)
-
-
-def _check_for_duplicate() -> None:
-    op_count = Counter(__all__)
-    duplicates = sorted(name for name, count in op_count.items() if count > 1)
-    if duplicates:
-        _warn(
-            f"Duplicate exports in {__name__}: {', '.join(duplicates)}",
-            RuntimeWarning,
-            stacklevel=2,
-        )
-
-
-_check_for_duplicate()
