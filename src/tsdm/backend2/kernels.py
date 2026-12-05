@@ -17,13 +17,15 @@ from functools import lru_cache
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Protocol, TypeIs, cast, overload
 
-from array_api_compat import is_numpy_array, is_torch_array
+import array_api_compat as xp
+from array_api_compat import is_array_api_obj, is_numpy_array, is_torch_array
 lazy import pandas as pd
 lazy import polars as pl
 lazy import pyarrow as pa
 lazy import torch as pt
 lazy from numpy.typing import NDArray
 
+from .protocols import ArrayAPI_Extension
 lazy from . import (
     numpy as np_backend,
     pandas as pd_backend,
@@ -69,6 +71,8 @@ if TYPE_CHECKING:
         def __call__(self, x: pd.Series, /) -> PD: ...
         @overload
         def __call__(self, x: pa.Array, /) -> PA: ...
+        @overload
+        def __call__(self, x: object, /) -> ArrayAPI_Extension[Any]: ...
 
     def _with_namespace_types[NP, PT, PL, PD, PA](
         _numpy: Callable[[], NP],
@@ -111,7 +115,9 @@ else:
     def array_namespace(x: "pd.Series", /) -> Module["pd_backend"]: ...  # ruff: ignore[UP037]
     @overload
     def array_namespace(x: "pa.Array", /) -> Module["pa_backend"]: ...  # ruff: ignore[UP037]
-    def array_namespace(x: object, /) -> ModuleType:
+    @overload
+    def array_namespace(x: object, /) -> ArrayAPI_Extension[Any]: ...
+    def array_namespace(arg: object, /) -> ModuleType:
         r"""Return the common numerical namespace for one array.
 
         The array's type selects the backend. Operations use the backend's native
@@ -126,15 +132,33 @@ else:
             - <https://data-apis.org/array-api/latest/API_specification/index.html>
             - <https://data-apis.org/array-api-compat>
         """
-        if is_numpy_array(x):
-            return np_backend
-        if is_torch_array(x):
-            return pt_backend
-        if is_pandas_series(x):
-            return pd_backend
-        if is_polars_series(x):
-            return pl_backend
-        if is_pyarrow_array(x):
-            return pa_backend
+        namespaces = _get_namespaces(arg)
+        if not namespaces:
+            raise TypeError(f"Unsupported array type: {type(arg)}")
+        if len(namespaces) == 1:
+            return namespaces.pop()
+        raise TypeError(f"Multiple namespaces for array inputs {namespaces}")
 
-        raise TypeError(f"Unsupported array type: {type(x)}")
+
+def _get_namespaces(arg: object) -> set:
+    # return our extension
+    if is_numpy_array(arg):
+        return {np_backend}
+    if is_torch_array(arg):
+        return {pt_backend}
+    if is_pandas_series(arg):
+        return {pd_backend}
+    if is_polars_series(arg):
+        return {pl_backend}
+    if is_pyarrow_array(arg):
+        return {pa_backend}
+    if is_array_api_obj(arg):
+        return {xp.array_namespace(arg)}
+
+    # recurse on builtin containers:
+    if isinstance(arg, (dict, frozendict)):
+        return {array_namespace(v) for v in arg.values()}
+    if isinstance(arg, (list, tuple, set, frozenset)):
+        return {array_namespace(v) for v in arg}
+
+    return {*()}
