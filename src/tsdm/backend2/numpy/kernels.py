@@ -7,6 +7,7 @@ __all__ = [
     "Device",
     "Namespace",
     # kernels
+    "abs",
     "array_equal",
     "drop_nan",
     "drop_null",
@@ -18,6 +19,7 @@ __all__ = [
     "nanstd",
     "remove_outliers",
     "split",
+    "where",
 ]
 
 from collections.abc import Callable
@@ -25,17 +27,20 @@ from operator import ge, gt, le, lt
 from typing import Any, Literal
 
 import numpy as np
-from numpy import array_equal as array_equal, split as split  # ruff: ignore[PLC0414]
-from numpy.typing import DTypeLike, NDArray
+from numpy import array_equal as array_equal, split as split, where as where  # ruff: ignore[PLC0414]
+from numpy.typing import NDArray
 
-from tsdm.backend2.protocols import ArrayAPI_Extension, Axis
+from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
 from tsdm.backend2.universal import _validate_outlier_bounds
 
 type Scalar = Any
-type DType = DTypeLike
+type DType = np.dtype
 type Device = Literal["cpu"]
-type Namespace = ArrayAPI_Extension[NDArray, NDArray, DType, Scalar]
+type Namespace = ArrayAPI_Extension[
+    NDArray, NDArray, DType, Scalar, Device, ExtendedDataTypes[DType]
+]
 
+abs: Callable[[NDArray], NDArray] = np.abs  # ruff: ignore[A001]
 is_nan: Callable[[NDArray], NDArray[np.bool_]] = np.isnan
 
 
@@ -89,7 +94,7 @@ def remove_outliers(
     if drop:
         return x[~outliers]
     missing = np.array("NaT", dtype=x.dtype) if x.dtype.kind in "mM" else np.nan
-    return np.where(outliers, missing, x)
+    return where(outliers, missing, x)
 
 
 def nanmax[S: np.number](
