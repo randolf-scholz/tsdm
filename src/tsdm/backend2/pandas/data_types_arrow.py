@@ -10,7 +10,7 @@ __all__ = [
     "timestamp_ms", "timestamp_us", "timestamp_ns",
     "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc",
     # extra types
-    "float16", "string",
+    "string",
 ]  # fmt: skip
 
 from pandas.api.types import pandas_dtype
@@ -40,5 +40,4 @@ timestamp_us_utc = pandas_dtype("timestamp[us, tz=UTC][pyarrow]")
 timestamp_ns_utc = pandas_dtype("timestamp[ns, tz=UTC][pyarrow]")
 
 # extra types
-float16 = pandas_dtype("float16[pyarrow]")
 string = pandas_dtype("large_string[pyarrow]")
