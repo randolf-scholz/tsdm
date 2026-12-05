@@ -164,25 +164,24 @@ class ArrayAPI_Overrides[
         r"""Clamp real-valued elements to optional lower and upper bounds.
 
         A bound can be a compatible scalar or a broadcastable array of the
-        input dtype. The result retains the input dtype. At each position,
-        a null bound acts like a bound of `None` and leaves that side unbounded.
+        input dtype. The result retains the input dtype.
 
-        In the table, *omitted* means null or `None` and *ordered* includes
-        positive and negative infinity.
+        An em dash marks a side left unbounded by `None` or a null bound.
+        *Other* includes positive and negative infinity.
 
-        | `xᵢ`    | `minᵢ`             | `maxᵢ`    | Result                          |
-        |---------|--------------------|-----------|---------------------------------|
-        | null    | any                | any       | null                            |
-        | NaN     | any                | any       | NaN                             |
-        | ordered | NaN                | any       | NaN                             |
-        | ordered | ordered or omitted | NaN       | NaN                             |
-        | ordered | omitted            | omitted   | `xᵢ`                            |
-        | ordered | ordered            | omitted   | `maximum(xᵢ, minᵢ)`             |
-        | ordered | omitted            | ordered   | `minimum(xᵢ, maxᵢ)`             |
-        | ordered | ordered            | ordered   | `xᵢ` clamped to `[minᵢ, maxᵢ]`  |
+        | `xᵢ`  | `minᵢ` | `maxᵢ` | Result                         |
+        |-------|--------|--------|--------------------------------|
+        | null  | any    | any    | null                           |
+        | NaN   | any    | any    | NaN                            |
+        | other | NaN    | any    | NaN                            |
+        | other | any    | NaN    | NaN                            |
+        | other | —      | —      | `xᵢ`                           |
+        | other | other  | —      | `max(xᵢ, minᵢ)`                |
+        | other | —      | other  | `min(xᵢ, maxᵢ)`                |
+        | other | other  | other  | `xᵢ` clamped to `[minᵢ, maxᵢ]` |
 
-        As in the Array API, behavior is unspecified where both bounds are
-        ordered and `minᵢ > maxᵢ`.
+        As in the Array API, behavior is unspecified if two present bounds
+        satisfy `minᵢ > maxᵢ`.
 
         References:
             - [Array API `clip`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.clip.html)
@@ -369,11 +368,32 @@ class ArrayAPI_Extension[
     ) -> A:
         r"""Return a boolean mask of present values inside the interval.
 
-        `min` and `max` specify inclusive bounds. `above` and `below` specify
-        exclusive bounds. A bound can be a compatible scalar or a broadcastable
-        array. `None` omits a bound. A missing value in a bound array makes
-        that comparison false. With no bounds, the mask selects every present
-        value in `x`. Series bounds are compared by position.
+        The table uses inclusive `min` and `max` bounds. The analogous cases
+        for `above` and `below` use strict bounds. A bound can be a compatible
+        scalar or a broadcastable array. Series bounds are compared by position.
+
+        An em dash marks a side left unbounded by `None` or a null bound.
+        *Other* includes positive and negative infinity. NaN also covers NaT
+        where supported.
+
+        | `xᵢ`  | `minᵢ`      | `maxᵢ`      | Result                |
+        |-------|-------------|-------------|-----------------------|
+        | null  | any         | any         | `null`[^1]            |
+        | NaN   | any         | any         | `False`               |
+        | other | NaN         | any         | `False`               |
+        | other | any         | NaN         | `False`               |
+        | other | —           | —           | `True`                |
+        | other | other       | —           | `xᵢ ≥ minᵢ`           |
+        | other | —           | other       | `xᵢ ≤ maxᵢ`           |
+        | other | other       | other       | `minᵢ ≤ xᵢ ≤ maxᵢ`    |
+
+        [^1]: `null` if the boolean dtype supports nulls, otherwise `False`.
+
+        Invariants:
+            At each non-null input position, `(between ^ outside) == ~has_nan`.
+            `has_nan` is the elementwise mask for NaN in `x` or any active
+            bound. At such a position, both predicates are `False` when
+            `has_nan` is true.
 
         Raises:
             ValueError: If both a strict and an inclusive bound are supplied
@@ -392,7 +412,25 @@ class ArrayAPI_Extension[
     ) -> A:
         r"""Return a boolean mask of present values outside the interval.
 
-        Bounds and broadcasting follow [`between`][tsdm.backend2.protocols.IntervalPredicates.between].
-        For present values in `x`, this is the complement of `between`.
-        Missing values in `x` are false in both masks.
+        Bounds, broadcasting, and table notation follow
+        [`between`][tsdm.backend2.protocols.ArrayAPI_Extension.between].
+
+        | `xᵢ`  | `minᵢ`      | `maxᵢ`      | Result                     |
+        |-------|-------------|-------------|----------------------------|
+        | null  | any         | any         | `null`[^2]                 |
+        | NaN   | any         | any         | `False`                    |
+        | other | NaN         | any         | `False`                    |
+        | other | any         | NaN         | `False`                    |
+        | other | —           | —           | `False`                    |
+        | other | other       | —           | `xᵢ < minᵢ`                |
+        | other | —           | other       | `xᵢ > maxᵢ`                |
+        | other | other       | other       | `xᵢ < minᵢ` or `xᵢ > maxᵢ` |
+
+        [^2]: `null` if the boolean dtype supports nulls, otherwise `False`.
+
+        Invariants:
+            At each non-null input position, `(between ^ outside) == ~has_nan`.
+            `has_nan` is the elementwise mask for NaN in `x` or any active
+            bound. At such a position, both predicates are `False` when
+            `has_nan` is true.
         """
