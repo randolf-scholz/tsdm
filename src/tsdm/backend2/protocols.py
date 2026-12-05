@@ -258,9 +258,7 @@ class ArrayAPI_Extension[
         keepdims: bool = False,
     ) -> R: ...  # fmt: skip
 
-    def split(
-        self, x: A, indices: A | Sequence[int], /, *, axis: int = 0
-    ) -> Sequence[A]:
+    def split(self, x: A, indices: A | list[int], /, *, axis: int = 0) -> Sequence[A]:
         r"""Split an array at the given positions along an existing axis.
 
         Supply the positions as a list of integers or a one-dimensional integer
