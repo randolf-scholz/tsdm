@@ -46,7 +46,17 @@ For example, if `is_integer_dtype(x.dtype)` holds during `fit`, subsequent calls
 input with the corresponding dtype.
 
 Document nontrivial configuration and fitted-state invariants in a dedicated `Invariants:` section of the class
-docstring. Use local comments where reliance on an invariant is nonobvious.
+docstring. Use Markdown bullets with one invariant per bullet. A bullet may start with a subject label in the form
+`- subject: description` when the label helps readers scan the section. Use inline code for field and parameter names.
+For invariants that relate several subjects, either list them in one label or state the relationship directly.
+
+```text
+Invariants:
+    - `indices`: Cut positions are nondecreasing. Repeated positions give empty pieces.
+    - Each cut lies between zero and the length of `array` along `axis`, inclusive.
+```
+
+Use local comments where reliance on an invariant is nonobvious.
 
 ## Encoding and decoding
 
