@@ -41,7 +41,7 @@ from typing import Any, Never
 import polars as pl
 from polars import Series
 
-from tsdm.backend2.protocols import Axis, SeriesNamespace
+from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
 from tsdm.backend2.universal import (
     _validate_outlier_bounds,
     _validate_tabular_reduction,
@@ -50,7 +50,9 @@ from tsdm.backend2.universal import (
 type Scalar = Any
 type DType = pl.DataType | type[pl.DataType]
 type Device = Never
-type Namespace = SeriesNamespace[Series, Scalar | None, DType, Device, Scalar]
+type Namespace = ArrayAPI_Extension[
+    Series, Scalar | None, DType, Scalar, Device, ExtendedDataTypes[DType]
+]
 
 abs = Series.abs  # ruff: ignore[A001]
 is_null = Series.is_null

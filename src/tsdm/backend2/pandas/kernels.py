@@ -41,7 +41,7 @@ from pandas.api.types import is_object_dtype, pandas_dtype
 from pandas.api.typing import NaTType, NAType
 from pandas.api.typing.aliases import Dtype as PandasDtype, Scalar as PandasScalarType
 
-from tsdm.backend2.protocols import Axis, SeriesNamespace
+from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
 from tsdm.backend2.universal import (
     _validate_outlier_bounds,
     _validate_tabular_reduction,
@@ -52,7 +52,9 @@ from . import data_types
 type Scalar = PandasScalarType | NAType | NaTType
 type DType = PandasDtype
 type Device = Never
-type Namespace = SeriesNamespace[Series, Scalar, DType, Device, Scalar]
+type Namespace = ArrayAPI_Extension[
+    Series, Scalar, DType, Scalar | None, Device, ExtendedDataTypes[DType]
+]
 
 abs = Series.abs  # ruff: ignore[A001]
 

@@ -38,7 +38,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import Array
 
-from tsdm.backend2.protocols import Axis, SeriesNamespace
+from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
 from tsdm.backend2.universal import (
     _validate_outlier_bounds,
     _validate_tabular_reduction,
@@ -50,7 +50,9 @@ from . import data_types
 type Scalar = Any
 type DType = pa.DataType | str
 type Device = Never
-type Namespace = SeriesNamespace[Array, pa.Scalar, DType, Device, Scalar]
+type Namespace = ArrayAPI_Extension[
+    Array, pa.Scalar, DType, Scalar, Device, ExtendedDataTypes[DType]
+]
 
 
 abs: Callable[[Array], Array] = pc.abs  # ruff: ignore[A001]

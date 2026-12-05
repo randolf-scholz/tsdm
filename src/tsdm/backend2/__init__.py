@@ -9,12 +9,12 @@ For NumPy and PyTorch, it also exposes the Array API operations supplied by
 The common interface includes `full_like`, `zeros_like`, and `ones_like`.
 They accept native dtypes such as `xp.data_types.int16` and preserve the input
 dtype by default. Use `astype(x, dtype)` to cast an existing array.
-Every backend groups numeric and boolean dtypes under `xp.data_types`. The
-pandas, Polars, and PyArrow namespaces also include temporal dtypes. The pandas
-namespace uses Arrow-backed dtypes. Durations and timestamps support milliseconds
-(`_ms`), microseconds (`_us`), and nanoseconds (`_ns`). Timestamps ending
-in `_utc` use UTC. Other timestamps are timezone-naive. Fixed-point decimal
-members use the backend's maximum precision for that type and a scale of zero.
+Every backend groups numeric and boolean dtypes under `xp.data_types`. NumPy,
+pandas, Polars, and PyArrow also expose durations and timezone-naive timestamps
+in milliseconds (`_ms`), microseconds (`_us`), and nanoseconds (`_ns`). pandas,
+Polars, and PyArrow expose UTC timestamps with the suffix `_utc`. The pandas
+namespace uses Arrow-backed dtypes. Fixed-point decimal members use the
+backend's maximum precision for that type and a scale of zero.
 
 The `where(condition, x, y)` kernel selects values from `x` at true
 positions and from `y` at false positions. A null condition produces a

@@ -1,70 +1,18 @@
 r"""Protocols for common computational APIs supported by all backends."""
 
 __all__ = [
-    # Callbacks
-    "ArrayEqualityProto",
-    "FullLikeProto",
-    "LikeCreationProto",
-    "ReductionProto",
     # Protocols
     "ArrayAPI_Extension",
-    "ArrayNamespace",
-    "SeriesNamespace",
     "DataTypes",
-    "TemporalDataTypes",
+    "ExtendedDataTypes",
+    "UTC_DataTypes",
 ]
 
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 type Axis = tuple[int, ...] | int | None
-
-
-class ArrayEqualityProto[A](Protocol):
-    r"""Compare whole arrays with matching nulls and optional matching NaNs.
-
-    With compatible shapes and metadata, the arrays compare equal when every
-    pair of corresponding values agrees. The NaN rules also apply to temporal NaTs.
-
-    | Values at one position                     | Result            |
-    |--------------------------------------------|-------------------|
-    | `null`, `null`                             | `True`            |
-    | `null`, any present value, including `NaN` | `False`           |
-    | `NaN`, `NaN`                               | `equal_nan`       |
-    | `NaN`, any other present value             | `False`           |
-    | Two other present values                   | Ordinary equality |
-    """
-
-    def __call__(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool: ...
-
-
-class FullLikeProto[A, DataType = Any, Device = Any, Scalar = Any](Protocol):
-    r"""Create an array like the input and fill it with a scalar."""
-
-    def __call__(
-        self,
-        x: A,
-        fill_value: Scalar | None,
-        /,
-        *,
-        dtype: DataType | None = None,
-        device: Device | None = None,
-    ) -> A: ...
-
-
-class LikeCreationProto[A, DataType = Any, Device = Any](Protocol):
-    r"""Create an array like the input with an optional dtype override."""
-
-    def __call__(
-        self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
-    ) -> A: ...
-
-
-class ReductionProto[A, R = Any](Protocol):
-    r"""Protocol for reduction functions like `sum`, `mean`, `min`, `max`, etc."""
-
-    def __call__(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
 
 
 class DataTypes[DataType](Protocol):
@@ -94,8 +42,8 @@ class DataTypes[DataType](Protocol):
     def float64(self) -> DataType: ...
 
 
-class TemporalDataTypes[DataType](DataTypes[DataType], Protocol):
-    r"""Native dtypes, including durations and timestamps, for tabular data."""
+class ExtendedDataTypes[DataType](DataTypes[DataType], Protocol):
+    r"""Native dtypes including durations and timezone-naive timestamps."""
 
     @property
     def duration_ms(self) -> DataType: ...
@@ -109,6 +57,15 @@ class TemporalDataTypes[DataType](DataTypes[DataType], Protocol):
     def timestamp_us(self) -> DataType: ...
     @property
     def timestamp_ns(self) -> DataType: ...
+
+    @property
+    def string(self) -> DataType: ...
+
+
+# experimental
+class UTC_DataTypes[DataType](Protocol):
+    r"""Native temporal dtypes including UTC timestamps."""
+
     @property
     def timestamp_ms_utc(self) -> DataType: ...
     @property
@@ -122,18 +79,113 @@ class ArrayAPI_Extension[
     R = Any,
     DataType = Any,
     Scalar = Any,
+    Device = Any,
+    DTypes: DataTypes[Any] = DataTypes[DataType],
 ](Protocol):
-    r"""Dtypes and kernels supplied directly by the TSDM backends."""
+    r"""Common computational API supported by all backends.
+
+    `Scalar` describes scalar inputs. `R` describes the result of a reduction.
+    `DTypes` describes the dtype names supplied by the backend. The methods
+    cover a subset of the Array API and TSDM extensions.
+
+    Tabular backends reduce to scalars and require `keepdims=False` with
+    `axis` set to `None`, `()`, `0`, or `(0,)`.
+    """
+
+    # region Array API operations
+    def full_like(
+        self,
+        x: A,
+        fill_value: Scalar,
+        /,
+        *,
+        dtype: DataType | None = None,
+        device: Device | None = None,
+    ) -> A: ...
+    def ones_like(
+        self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
+    ) -> A: ...
+    def zeros_like(
+        self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
+    ) -> A: ...
+
+    def astype(
+        self, x: A, dtype: DataType, /,
+        *,
+        copy: bool = True,
+        device: Device | None = None,
+    ) -> A:  # fmt: skip
+        r"""Cast an array to the requested dtype while retaining its shape.
+
+        Args:
+            x: Input array.
+            dtype: Target dtype. Supported conversions follow the backend's rules.
+            copy: Return a new array by default. NumPy and PyTorch can reuse
+                `x` with `copy=False` when the dtype and device already match.
+            device: Output device, inferred from `x` by default.
+
+        Raises:
+            NotImplementedError: If pandas, Polars, or PyArrow receives
+                `copy=False` or a device other than `None`.
+
+        References:
+            - [Array API `astype`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.astype.html)
+        """
+
+    def concat(self, arrays: list[A] | tuple[A, ...], /, *, axis: int | None = 0) -> A:
+        r"""Join a nonempty sequence of arrays along an existing axis.
+
+        Equal input dtypes are preserved. For tabular backends, inputs must be
+        compatible with native concatenation and use `axis=0`.
+
+        Raises:
+            ValueError: If a tabular backend receives an axis other than zero.
+
+        References:
+            - [Array API `concat`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.concat.html)
+        """
 
     @property
-    def data_types(self) -> DataTypes[DataType]:
-        r"""Native numeric and boolean dtypes grouped by name."""
+    def abs(self) -> Callable[[A], A]:
+        r"""Kernel that returns the absolute value of each element in the array."""
+
+    def clip(
+        self,
+        x: A,
+        /,
+        min: A | float | None = None,  # ruff: ignore[A002]
+        max: A | float | None = None,  # ruff: ignore[A002]
+    ) -> A:
+        r"""Clamp real-valued elements to optional lower and upper bounds.
+
+        A bound can be a compatible scalar or a broadcastable array of the
+        input dtype. A `None` bound leaves that side unbounded. The result
+        retains the input dtype and propagates NaNs in any operand. Tabular
+        arrays also propagate nulls, giving them precedence over NaNs.
+        Supported dtypes follow the backend's native comparisons.
+
+        References:
+            - [Array API `clip`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.clip.html)
+        """
+
+    def where(self, condition: A, x: A | Scalar, y: A | Scalar, /) -> A:
+        r"""Select `x` for true, `y` for false, and null for a null condition."""
+
+    # endregion Array API operations
+
+    # region TSDM extensions
+    @property
+    def data_types(self) -> DTypes:
+        r"""Native dtypes grouped by name."""
 
     def is_null(self, x: A, /) -> A:
-        r"""Return whether the array is null (but not NaN)."""
+        r"""Return where the array is null (but not NaN)."""
 
     def is_nan(self, x: A, /) -> A:
-        r"""Kernel that detects NaNs while excluding stored nulls."""
+        r"""Detect NaNs while excluding stored nulls.
+
+        This is the null-aware counterpart to the Array API's `isnan`.
+        """
 
     def drop_null(self, x: A, /) -> A:
         r"""Remove stored nulls from a one-dimensional array and retain NaNs and NaTs.
@@ -206,74 +258,8 @@ class ArrayAPI_Extension[
         keepdims: bool = False,
     ) -> R: ...  # fmt: skip
 
-
-class ArrayNamespace[
-    A,
-    R = Any,
-    DataType = Any,
-    Device = Any,
-    Scalar = Any,
-](ArrayAPI_Extension[A, R, DataType, Scalar], DataTypes[DataType], Protocol):
-    r"""Common computational API supported by all backends.
-
-    `Scalar` describes scalar inputs. `R` describes the result of a reduction.
-    """
-
-    # creation
-    def full_like(
-        self,
-        x: A,
-        fill_value: Scalar | None,
-        /,
-        *,
-        dtype: DataType | None = None,
-        device: Device | None = None,
-    ) -> A: ...
-    def ones_like(
-        self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
-    ) -> A: ...
-    def zeros_like(
-        self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
-    ) -> A: ...
-
-    def astype(
-        self, x: A, dtype: DataType, /,
-        *,
-        copy: bool = True,
-        device: Device | None = None,
-    ) -> A:  # fmt: skip
-        r"""Cast an array to the requested dtype while retaining its shape.
-
-        Args:
-            x: Input array.
-            dtype: Target dtype. Supported conversions follow the backend's rules.
-            copy: Return a new array by default. NumPy and PyTorch can reuse
-                `x` with `copy=False` when the dtype and device already match.
-            device: Output device, inferred from `x` by default.
-
-        Raises:
-            NotImplementedError: If pandas, Polars, or PyArrow receives
-                `copy=False` or a device other than `None`.
-
-        References:
-            - [Array API `astype`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.astype.html)
-        """
-
-    def concat(self, arrays: Sequence[A], /, *, axis: int | None = 0) -> A:
-        r"""Join a nonempty sequence of arrays along an existing axis.
-
-        Equal input dtypes are preserved. For tabular backends, inputs must be
-        compatible with native concatenation and use `axis=0`.
-
-        Raises:
-            ValueError: If a tabular backend receives an axis other than zero.
-
-        References:
-            - [Array API `concat`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.concat.html)
-        """
-
     def split(
-        self, x: A, indices: A | list[int], /, *, axis: int | None = 0
+        self, x: A, indices: A | Sequence[int], /, *, axis: int = 0
     ) -> Sequence[A]:
         r"""Split an array at the given positions along an existing axis.
 
@@ -290,50 +276,4 @@ class ArrayNamespace[
             - [PyTorch `tensor_split`](https://docs.pytorch.org/docs/2.15/generated/torch.tensor_split.html)
         """
 
-    # unary
-    def abs(self, x: A, /) -> A:
-        r"""Return the absolute value of each element in the array."""
-
-    def clip(
-        self,
-        x: A,
-        /,
-        min: A | Scalar | None = None,  # ruff: ignore[A002]
-        max: A | Scalar | None = None,  # ruff: ignore[A002]
-    ) -> A:
-        r"""Clamp real-valued elements to optional lower and upper bounds.
-
-        A bound can be a compatible scalar or a broadcastable array of the
-        input dtype. A `None` bound leaves that side unbounded. The result
-        retains the input dtype and propagates NaNs in any operand. Tabular
-        arrays also propagate nulls, giving them precedence over NaNs.
-        Supported dtypes follow the backend's native comparisons.
-
-        References:
-            - [Array API `clip`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.clip.html)
-        """
-
-    def where(self, condition: A, x: A | Scalar | None, y: A | Scalar | None, /) -> A:
-        r"""Select `x` for true, `y` for false, and null for a null condition."""
-
-
-class SeriesNamespace[
-    A,
-    R = Any,
-    DataType = Any,
-    Device = Any,
-    Scalar = Any,
-](
-    ArrayNamespace[A, R, DataType, Device, Scalar],
-    TemporalDataTypes[DataType],
-    Protocol,
-):
-    r"""Computational API for pandas and Polars series and PyArrow arrays.
-
-    Reductions return scalars and require `keepdims=False` with `axis` set to
-    `None`, `()`, `0`, or `(0,)`.
-    """
-
-    @property
-    def data_types(self) -> TemporalDataTypes[DataType]:
-        r"""Native tabular dtypes grouped by name."""
+    # endregion TSDM extensions
