@@ -25,6 +25,8 @@ __all__ = [
     "remove_outliers",
     "shape",
     "split",
+    "supports_nan",
+    "supports_null",
     "where",
     "zeros_like",
 ]
@@ -40,6 +42,7 @@ from typing import Never
 import numpy as np
 import pandas as pd
 from pandas import Series
+from pandas.api.extensions import ExtensionDtype
 from pandas.api.types import is_object_dtype, pandas_dtype
 from pandas.api.typing import NaTType, NAType
 from pandas.api.typing.aliases import Dtype as PandasDtype, Scalar as PandasScalarType
@@ -215,6 +218,28 @@ def where(
     ):
         result = result.convert_dtypes()
     return result.mask(missing)
+
+
+def supports_null(dtype: DType | str, /) -> bool:
+    r"""Detect dtypes that can represent a pandas null without promotion."""
+    dtype = pandas_dtype(dtype)
+    if isinstance(dtype, pd.ArrowDtype):
+        return True
+    if isinstance(dtype, pd.SparseDtype):
+        return dtype.kind not in "fcmM" and bool(pd.isna(dtype.fill_value))
+    return (
+        isinstance(dtype, ExtensionDtype)
+        and dtype.kind not in "mM"
+        and dtype._can_hold_na  # noqa: SLF001
+    )
+
+
+def supports_nan(dtype: DType | str, /) -> bool:
+    r"""Detect numeric NaNs and native temporal NaTs in pandas dtypes."""
+    dtype = pandas_dtype(dtype)
+    if isinstance(dtype, pd.ArrowDtype):
+        return dtype.kind == "f"
+    return dtype.kind in "fcmM"
 
 
 def is_nan(x: Series, /) -> Series:

@@ -19,6 +19,8 @@ __all__ = [
     "remove_outliers",
     "shape",
     "split",  # thin wrapper of tensor_split
+    "supports_nan",
+    "supports_null",
 ]
 
 from collections.abc import Callable
@@ -50,6 +52,18 @@ def split(
 
 def is_null(x: Tensor, /) -> Tensor:
     return torch.zeros_like(x, dtype=torch.bool)
+
+
+def supports_null(_dtype: DType, /) -> bool:
+    r"""Return false for PyTorch tensor dtypes."""
+    return False
+
+
+def supports_nan(dtype: DType, /) -> bool:
+    r"""Detect floating-point and complex dtypes with a NaN representation."""
+    return dtype.is_complex or (
+        dtype.is_floating_point and dtype != torch.float4_e2m1fn_x2
+    )
 
 
 def drop_null(x: Tensor, /) -> Tensor:

@@ -36,6 +36,10 @@ preserves input index labels.
 `split(x, indices, axis=0)` partitions an array at the given positions and
 returns a tuple of pieces. Tabular arrays support axis zero.
 
+The dtype predicates `supports_null(dtype)` and `supports_nan(dtype)` report
+whether a dtype can represent each kind of missing value. The latter includes
+temporal NaT where `is_nan` recognizes it.
+
 The `is_null` kernel identifies
 stored nulls and returns all false for ordinary NumPy arrays and PyTorch
 tensors. For pandas, null detection follows the dtype's representation.

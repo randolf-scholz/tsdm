@@ -25,6 +25,8 @@ __all__ = [
     "remove_outliers",
     "shape",
     "split",
+    "supports_nan",
+    "supports_null",
     "where",
     "zeros_like",
 ]
@@ -52,7 +54,7 @@ type Scalar = Any
 type DType = pa.DataType | str
 type Device = Never
 type Namespace = ArrayAPI_Extension[
-    Array, pa.Scalar, DType, Scalar, Device, ExtendedDataTypes[DType]
+    Array, pa.Scalar, DType, Scalar, Device, ExtendedDataTypes[pa.DataType]
 ]
 
 
@@ -63,6 +65,18 @@ where: Callable[[Array, Array | Scalar | None, Array | Scalar | None], Array] = 
 is_nan: Callable[[Array], pa.BooleanArray] = pc.is_nan
 is_null: Callable[[Array], pa.BooleanArray] = pc.is_null
 drop_null = Array.drop_null
+
+
+def supports_null(_dtype: DType, /) -> bool:
+    r"""Return true for PyArrow array dtypes."""
+    return True
+
+
+def supports_nan(dtype: DType, /) -> bool:
+    r"""Detect floating-point dtypes, accepting Arrow type aliases."""
+    if isinstance(dtype, str):
+        dtype = pa.type_for_alias(dtype)
+    return pa.types.is_floating(dtype)
 
 
 def astype(

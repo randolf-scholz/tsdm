@@ -29,6 +29,8 @@ __all__ = [
     "remove_outliers",
     "shape",
     "split",
+    "supports_nan",
+    "supports_null",
     "where",
     "zeros_like",
 ]
@@ -60,6 +62,16 @@ is_null = Series.is_null
 is_nan = Series.is_nan
 drop_null = Series.drop_nulls
 drop_nan = Series.drop_nans
+
+
+def supports_null(_dtype: DType, /) -> bool:
+    r"""Return true for Polars series dtypes."""
+    return True
+
+
+def supports_nan(dtype: DType, /) -> bool:
+    r"""Detect floating-point dtypes."""
+    return dtype.is_float()
 
 
 def astype(

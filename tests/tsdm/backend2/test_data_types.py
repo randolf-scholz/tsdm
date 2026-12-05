@@ -1,15 +1,100 @@
 __all__ = [
+    "TestMissingValueSupport",
     "TestPandasDataTypes",
     "TestTemporalTypes",
 ]
 
+import numpy as np
 import pandas as pd
 import polars as pl
 import pyarrow as pa
 import pytest
+import torch
 from pandas.api.types import pandas_dtype
 
-from tsdm.backend2 import array_namespace
+from tsdm.backend2 import (
+    array_namespace,
+    numpy as np_backend,
+    polars as pl_backend,
+    pyarrow as pa_backend,
+    torch as torch_backend,
+)
+from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
+from tsdm.backend2.protocols import ArrayAPI_Extension
+
+
+class TestMissingValueSupport:
+    CASES: dict[str, tuple[ArrayAPI_Extension, object, bool, bool]] = {
+        "numpy-int": (np_backend, np.dtype("int64"), False, False),
+        "numpy-float": (np_backend, np.dtype("float64"), False, True),
+        "numpy-complex": (np_backend, np.dtype("complex128"), False, True),
+        "numpy-timestamp": (np_backend, np.dtype("datetime64[ns]"), False, True),
+        "numpy-duration": (np_backend, np.dtype("timedelta64[ns]"), False, True),
+        "torch-bool": (torch_backend, torch.bool, False, False),
+        "torch-int": (torch_backend, torch.int64, False, False),
+        "torch-float": (torch_backend, torch.bfloat16, False, True),
+        "torch-complex": (torch_backend, torch.complex64, False, True),
+        "torch-float4": (torch_backend, torch.float4_e2m1fn_x2, False, False),
+        "pandas-numpy-int": (pd_numpy_backend, np.dtype("int64"), False, False),
+        "pandas-numpy-float": (pd_numpy_backend, np.dtype("float64"), False, True),
+        "pandas-nullable-int": (pd_numpy_backend, pd.Int64Dtype(), True, False),
+        "pandas-nullable-float": (pd_numpy_backend, pd.Float64Dtype(), True, True),
+        "pandas-numpy-timestamp": (pd_numpy_backend, "datetime64[ns]", False, True),
+        "pandas-numpy-timestamp-utc": (
+            pd_numpy_backend,
+            "datetime64[ns, UTC]",
+            False,
+            True,
+        ),
+        "pandas-category": (pd_numpy_backend, pd.CategoricalDtype(), True, False),
+        "pandas-int-interval": (pd_numpy_backend, "interval[int64]", False, False),
+        "pandas-sparse-int": (pd_numpy_backend, pd.SparseDtype("int64"), False, False),
+        "pandas-sparse-nullable-int": (
+            pd_numpy_backend,
+            pd.SparseDtype("int64", float("nan")),
+            True,
+            False,
+        ),
+        "pandas-sparse-float": (
+            pd_numpy_backend,
+            pd.SparseDtype("float64"),
+            False,
+            True,
+        ),
+        "pandas-arrow-int": (pd_arrow_backend, "int64[pyarrow]", True, False),
+        "pandas-arrow-float": (pd_arrow_backend, "float64[pyarrow]", True, True),
+        "pandas-arrow-timestamp": (
+            pd_arrow_backend,
+            "timestamp[ns][pyarrow]",
+            True,
+            False,
+        ),
+        "pandas-arrow-duration": (
+            pd_arrow_backend,
+            "duration[ns][pyarrow]",
+            True,
+            False,
+        ),
+        "polars-int": (pl_backend, pl.Int64, True, False),
+        "polars-float": (pl_backend, pl.Float64, True, True),
+        "polars-timestamp": (pl_backend, pl.Datetime("ns", "UTC"), True, False),
+        "pyarrow-int": (pa_backend, pa.int64(), True, False),
+        "pyarrow-float": (pa_backend, pa.float16(), True, True),
+        "pyarrow-float-alias": (pa_backend, "double", True, True),
+        "pyarrow-timestamp": (pa_backend, pa.timestamp("ns"), True, False),
+    }
+
+    @pytest.mark.parametrize("case", CASES)
+    def test_supports_null(self, case: str) -> None:
+        r"""Identify dtypes with a stored null representation."""
+        xp, dtype, expected, _ = self.CASES[case]
+        assert xp.supports_null(dtype) is expected
+
+    @pytest.mark.parametrize("case", CASES)
+    def test_supports_nan(self, case: str) -> None:
+        r"""Identify dtypes with a numeric NaN or native temporal NaT."""
+        xp, dtype, _, expected = self.CASES[case]
+        assert xp.supports_nan(dtype) is expected
 
 
 class TestPandasDataTypes:

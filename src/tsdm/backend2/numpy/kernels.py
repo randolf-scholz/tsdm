@@ -17,6 +17,8 @@ __all__ = [
     "nanstd",  # thin wrapper that always returns NDArray
     "remove_outliers",
     "split",
+    "supports_nan",
+    "supports_null",
 ]
 
 from collections.abc import Callable, Sequence
@@ -53,6 +55,16 @@ def split[S: np.generic](
 
 def is_null(x: NDArray, /) -> NDArray[np.bool_]:
     return np.zeros_like(x, dtype=np.bool_)
+
+
+def supports_null(_dtype: DType, /) -> bool:
+    r"""Return false for ordinary NumPy array dtypes."""
+    return False
+
+
+def supports_nan(dtype: DType, /) -> bool:
+    r"""Detect floating-point, complex, and temporal dtypes."""
+    return np.dtype(dtype).kind in "fcmM"
 
 
 def drop_null[S: np.generic](x: NDArray[S], /) -> NDArray[S]:

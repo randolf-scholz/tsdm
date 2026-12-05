@@ -180,6 +180,20 @@ class ArrayAPI_Extension[
     def data_types(self) -> DTypes:
         r"""Native dtypes grouped by name."""
 
+    def supports_null(self, dtype: DataType, /) -> bool:
+        r"""Return whether the dtype can store a null without changing dtype.
+
+        A null is a missing value recognized by `is_null`, distinct from a NaN
+        or NaT recognized by `is_nan`.
+        """
+
+    def supports_nan(self, dtype: DataType, /) -> bool:
+        r"""Return whether the dtype can store a NaN recognized by `is_nan`.
+
+        This includes NaT for temporal dtypes that represent it separately
+        from stored nulls.
+        """
+
     def is_null(self, x: A, /) -> A:
         r"""Return where the array is null (but not NaN)."""
 
