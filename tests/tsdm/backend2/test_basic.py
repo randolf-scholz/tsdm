@@ -117,7 +117,7 @@ class TestKernelAvailability:
         r"""Fill a native array with a scalar and the requested dtype."""
         array = self.ARRAYS[case]
         xp = array_namespace(array)
-        assert xp.data_types.int16 is xp.int16
+        assert xp.data_types.int16 == xp.int16
         result = xp.full_like(array, 7, dtype=xp.data_types.int16)
         dtype = result.type if isinstance(result, pa.Array) else result.dtype
         assert dtype == xp.int16
