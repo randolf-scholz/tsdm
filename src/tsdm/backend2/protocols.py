@@ -3,9 +3,9 @@ r"""Protocols for backend computational APIs."""
 __all__ = [
     # Protocols
     "ArrayAPI_Extension",
+    "ArrayAPI_Overrides",
     "DataTypes",
     "ExtendedDataTypes",
-    "IntervalPredicates",
     "UTC_DataTypes",
 ]
 
@@ -75,75 +75,35 @@ class UTC_DataTypes[DataType](Protocol):
     def timestamp_ns_utc(self) -> DataType: ...
 
 
-class IntervalPredicates[A, Scalar = Any](Protocol):
-    r"""Elementwise membership tests for intervals on orderable arrays."""
-
-    def between(
-        self,
-        x: A,
-        /,
-        min: A | Scalar | None = None,  # ruff: ignore[A002]
-        max: A | Scalar | None = None,  # ruff: ignore[A002]
-        *,
-        above: A | Scalar | None = None,
-        below: A | Scalar | None = None,
-    ) -> A:
-        r"""Return a boolean mask of present values inside the interval.
-
-        `min` and `max` specify inclusive bounds. `above` and `below` specify
-        exclusive bounds. A bound can be a compatible scalar or a broadcastable
-        array. `None` omits a bound. A missing value in a bound array makes
-        that comparison false. With no bounds, the mask selects every present
-        value in `x`. Series bounds are compared by position.
-
-        Raises:
-            ValueError: If both a strict and an inclusive bound are supplied
-                on the same side.
-        """
-
-    def outside(
-        self,
-        x: A,
-        /,
-        min: A | Scalar | None = None,  # ruff: ignore[A002]
-        max: A | Scalar | None = None,  # ruff: ignore[A002]
-        *,
-        above: A | Scalar | None = None,
-        below: A | Scalar | None = None,
-    ) -> A:
-        r"""Return a boolean mask of present values outside the interval.
-
-        Bounds and broadcasting follow [`between`][tsdm.backend2.protocols.IntervalPredicates.between].
-        For present values in `x`, this is the complement of `between`.
-        Missing values in `x` are false in both masks.
-        """
-
-
-class ArrayAPI_Extension[
+# TODO: add xref to https://data-apis.org/array-api/latest/API_specification/generated/array_api.full_like.html
+class ArrayAPI_Overrides[
     A,
-    ReductionResult = A,
     DataType = Any,
-    Scalar = Any,
     Device = Any,
-    DTypes: DataTypes[Any] = DataTypes[DataType],
-](IntervalPredicates[A, Scalar], Protocol):
-    r"""Common computational API supported by all backends.
+    Scalar = Any,
+](Protocol):
+    r"""Array API operations shared by all TSDM backends.
 
-    `Scalar` describes scalar inputs. `ReductionResult` describes the backend's
-    return type for NaN-skipping reductions, including any array or scalar results.
-    `DTypes` describes the dtype names supplied by the backend. The methods
-    cover a subset of the Array API and TSDM extensions.
+    This protocol forms the base of
+    [`ArrayAPI_Extension`][tsdm.backend2.protocols.ArrayAPI_Extension].
+    Backends can reuse Array API implementations or supply kernels for their
+    native arrays. Individual methods document backend-specific behavior,
+    including null handling and restrictions on axes and devices.
 
-    Tabular backends reduce to scalars and require `keepdims=False` with
-    `axis` set to `None`, `()`, `0`, or `(0,)`.
+    `A` is the backend's native array type for inputs and results. `DataType`,
+    `Device`, and `Scalar` describe its dtype, device, and scalar inputs.
     """
 
-    # region Array API operations
+    # TODO: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
+    @property
+    def abs(self) -> Callable[[A], A]:
+        r"""Kernel that returns the absolute value of each element in the array."""
+
     def full_like(
         self,
         x: A,
-        fill_value: Scalar,
         /,
+        fill_value: Scalar,
         *,
         dtype: DataType | None = None,
         device: Device | None = None,
@@ -156,11 +116,14 @@ class ArrayAPI_Extension[
     ) -> A: ...
 
     def astype(
-        self, x: A, dtype: DataType, /,
+        self,
+        x: A,
+        dtype: DataType,
+        /,
         *,
         copy: bool = True,
         device: Device | None = None,
-    ) -> A:  # fmt: skip
+    ) -> A:
         r"""Cast an array to the requested dtype while retaining its shape.
 
         Args:
@@ -190,11 +153,6 @@ class ArrayAPI_Extension[
         References:
             - [Array API `concat`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.concat.html)
         """
-
-    # TODO: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
-    @property
-    def abs(self) -> Callable[[A], A]:
-        r"""Kernel that returns the absolute value of each element in the array."""
 
     def clip(
         self,
@@ -233,9 +191,26 @@ class ArrayAPI_Extension[
     def where(self, condition: A, x: A | Scalar, y: A | Scalar, /) -> A:
         r"""Select `x` for true, `y` for false, and null for a null condition."""
 
-    # endregion Array API operations
 
-    # region TSDM extensions
+class ArrayAPI_Extension[
+    A,
+    ReductionResult = A,
+    DataType = Any,
+    Scalar = Any,
+    Device = Any,
+    DTypes: DataTypes[Any] = DataTypes[DataType],
+](ArrayAPI_Overrides[A, DataType, Device, Scalar], Protocol):
+    r"""Common computational API supported by all backends.
+
+    `Scalar` describes scalar inputs. `ReductionResult` describes the backend's
+    return type for NaN-skipping reductions, including any array or scalar results.
+    `DTypes` describes the dtype names supplied by the backend. The methods
+    cover a subset of the Array API and TSDM extensions.
+
+    Tabular backends reduce to scalars and require `keepdims=False` with
+    `axis` set to `None`, `()`, `0`, or `(0,)`.
+    """
+
     @property
     def data_types(self) -> DTypes:
         r"""Native dtypes grouped by name."""
@@ -348,12 +323,14 @@ class ArrayAPI_Extension[
         self, x: A, /, *, axis: Axis = None, keepdims: bool = False
     ) -> ReductionResult: ...
     def nanstd(
-        self, x: A, /,
+        self,
+        x: A,
+        /,
         *,
         axis: Axis = None,
         correction: float = 0,
         keepdims: bool = False,
-    ) -> ReductionResult: ...  # fmt: skip
+    ) -> ReductionResult: ...
 
     def shape(self, x: A, /) -> tuple[int, ...]:
         r"""Return the length of each dimension as a tuple.
@@ -380,4 +357,42 @@ class ArrayAPI_Extension[
             - [PyTorch `tensor_split`](https://docs.pytorch.org/docs/2.15/generated/torch.tensor_split.html)
         """
 
-    # endregion TSDM extensions
+    def between(
+        self,
+        x: A,
+        /,
+        min: A | Scalar | None = None,  # ruff: ignore[A002]
+        max: A | Scalar | None = None,  # ruff: ignore[A002]
+        *,
+        above: A | Scalar | None = None,
+        below: A | Scalar | None = None,
+    ) -> A:
+        r"""Return a boolean mask of present values inside the interval.
+
+        `min` and `max` specify inclusive bounds. `above` and `below` specify
+        exclusive bounds. A bound can be a compatible scalar or a broadcastable
+        array. `None` omits a bound. A missing value in a bound array makes
+        that comparison false. With no bounds, the mask selects every present
+        value in `x`. Series bounds are compared by position.
+
+        Raises:
+            ValueError: If both a strict and an inclusive bound are supplied
+                on the same side.
+        """
+
+    def outside(
+        self,
+        x: A,
+        /,
+        min: A | Scalar | None = None,  # ruff: ignore[A002]
+        max: A | Scalar | None = None,  # ruff: ignore[A002]
+        *,
+        above: A | Scalar | None = None,
+        below: A | Scalar | None = None,
+    ) -> A:
+        r"""Return a boolean mask of present values outside the interval.
+
+        Bounds and broadcasting follow [`between`][tsdm.backend2.protocols.IntervalPredicates.between].
+        For present values in `x`, this is the complement of `between`.
+        Missing values in `x` are false in both masks.
+        """
