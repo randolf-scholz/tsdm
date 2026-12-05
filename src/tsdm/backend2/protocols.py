@@ -9,7 +9,7 @@ __all__ = [
 ]
 
 
-from collections.abc import Callable, Sequence
+from collections.abc import Sequence
 from typing import Any, Protocol
 
 type Axis = tuple[int, ...] | int | None
@@ -145,8 +145,7 @@ class ArrayAPI_Extension[
             - [Array API `concat`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.concat.html)
         """
 
-    @property
-    def abs(self) -> Callable[[A], A]:
+    def abs(self, x: A, /) -> A:
         r"""Kernel that returns the absolute value of each element in the array."""
 
     def clip(
