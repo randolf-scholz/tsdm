@@ -9,7 +9,7 @@ __all__ = [
 ]
 
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from typing import Any, Protocol
 
 type Axis = tuple[int, ...] | int | None
@@ -76,7 +76,7 @@ class UTC_DataTypes[DataType](Protocol):
 
 class ArrayAPI_Extension[
     A,
-    R = Any,
+    ReductionResult = A,
     DataType = Any,
     Scalar = Any,
     Device = Any,
@@ -84,7 +84,8 @@ class ArrayAPI_Extension[
 ](Protocol):
     r"""Common computational API supported by all backends.
 
-    `Scalar` describes scalar inputs. `R` describes the result of a reduction.
+    `Scalar` describes scalar inputs. `ReductionResult` describes the backend's
+    return type for NaN-skipping reductions, including any array or scalar results.
     `DTypes` describes the dtype names supplied by the backend. The methods
     cover a subset of the Array API and TSDM extensions.
 
@@ -145,7 +146,9 @@ class ArrayAPI_Extension[
             - [Array API `concat`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.concat.html)
         """
 
-    def abs(self, x: A, /) -> A:
+    # TODO: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
+    @property
+    def abs(self) -> Callable[[A], A]:
         r"""Kernel that returns the absolute value of each element in the array."""
 
     def clip(
@@ -246,16 +249,22 @@ class ArrayAPI_Extension[
         """
 
     # reductions
-    def nanmax(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
-    def nanmean(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
-    def nanmin(self, x: A, /, *, axis: Axis = None, keepdims: bool = False) -> R: ...
+    def nanmax(
+        self, x: A, /, *, axis: Axis = None, keepdims: bool = False
+    ) -> ReductionResult: ...
+    def nanmean(
+        self, x: A, /, *, axis: Axis = None, keepdims: bool = False
+    ) -> ReductionResult: ...
+    def nanmin(
+        self, x: A, /, *, axis: Axis = None, keepdims: bool = False
+    ) -> ReductionResult: ...
     def nanstd(
         self, x: A, /,
         *,
         axis: Axis = None,
         correction: float = 0,
         keepdims: bool = False,
-    ) -> R: ...  # fmt: skip
+    ) -> ReductionResult: ...  # fmt: skip
 
     def split(self, x: A, indices: A | list[int], /, *, axis: int = 0) -> Sequence[A]:
         r"""Split an array at the given positions along an existing axis.

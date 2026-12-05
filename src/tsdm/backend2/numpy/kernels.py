@@ -7,19 +7,15 @@ __all__ = [
     "Device",
     "Namespace",
     # kernels
-    "abs",
-    "array_equal",
     "drop_nan",
     "drop_null",
-    "is_nan",
     "is_null",
-    "nanmax",
-    "nanmean",
-    "nanmin",
-    "nanstd",
+    "is_nan",
+    "nanmax",  # thin wrapper that always returns NDArray
+    "nanmean",  # thin wrapper that always returns NDArray
+    "nanmin",  # thin wrapper that always returns NDArray
+    "nanstd",  # thin wrapper that always returns NDArray
     "remove_outliers",
-    "split",
-    "where",
 ]
 
 from collections.abc import Callable
@@ -27,7 +23,6 @@ from operator import ge, gt, le, lt
 from typing import Any, Literal
 
 import numpy as np
-from numpy import array_equal as array_equal, split as split, where as where  # ruff: ignore[PLC0414]
 from numpy.typing import NDArray
 
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
@@ -37,10 +32,10 @@ type Scalar = Any
 type DType = np.dtype
 type Device = Literal["cpu"]
 type Namespace = ArrayAPI_Extension[
-    NDArray, NDArray, DType, Scalar, Device, ExtendedDataTypes[DType]
+    NDArray[Any], NDArray[Any], DType, Scalar, Device, ExtendedDataTypes[DType]
 ]
 
-abs: Callable[[NDArray], NDArray] = np.abs  # ruff: ignore[A001]
+# simplified type hints otherwise pyrefly doesn't match our protocol.
 is_nan: Callable[[NDArray], NDArray[np.bool_]] = np.isnan
 
 
@@ -59,7 +54,7 @@ def drop_nan[S: np.generic](x: NDArray[S], /) -> NDArray[S]:
     r"""Remove floating-point NaNs and temporal NaTs."""
     if x.ndim != 1:
         raise ValueError("drop_nan requires a one-dimensional array.")
-    return x[~is_nan(x)] if x.dtype.kind in "fcmM" else x
+    return x[~np.isnan(x)] if x.dtype.kind in "fcmM" else x
 
 
 def remove_outliers(
@@ -94,32 +89,36 @@ def remove_outliers(
     if drop:
         return x[~outliers]
     missing = np.array("NaT", dtype=x.dtype) if x.dtype.kind in "mM" else np.nan
-    return where(outliers, missing, x)
+    return np.where(outliers, missing, x)
 
 
-def nanmax[S: np.number](
+def nanmax[S: np.number | np.datetime64 | np.timedelta64](
     x: NDArray[S], /, *, axis: Axis = None, keepdims: bool = False
 ) -> NDArray[S]:
     r"""Return the maximum along the selected axes, ignoring NaNs."""
     return np.asarray(np.nanmax(x, axis=axis, keepdims=keepdims), dtype=x.dtype)
 
 
-def nanmin[S: np.number](
+def nanmin[S: np.number | np.datetime64 | np.timedelta64](
     x: NDArray[S], /, *, axis: Axis = None, keepdims: bool = False
 ) -> NDArray[S]:
     r"""Return the minimum along the selected axes, ignoring NaNs."""
     return np.asarray(np.nanmin(x, axis=axis, keepdims=keepdims), dtype=x.dtype)
 
 
-def nanmean[S: np.number](
-    x: NDArray[S], /, *, axis: Axis = None, keepdims: bool = False
-) -> NDArray[S]:
+def nanmean(
+    x: NDArray[np.number | np.timedelta64],
+    /,
+    *,
+    axis: Axis = None,
+    keepdims: bool = False,
+) -> NDArray[np.inexact]:
     r"""Return the mean along the selected axes, ignoring NaNs."""
     return np.asarray(np.nanmean(x, axis=axis, keepdims=keepdims))
 
 
-def nanstd[S: np.number](
-    x: NDArray[S],
+def nanstd(
+    x: NDArray[np.number],  # not timedelta, because squared units.
     /,
     *,
     axis: Axis = None,

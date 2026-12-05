@@ -2,15 +2,27 @@ r"""NumPy Array API namespace with TSDM extensions."""
 
 __all__ = ["data_types", "kernels"]
 
+from typing import TYPE_CHECKING
+
 import array_api_compat.numpy as xp
 from array_api_compat.numpy import *  # ruff: ignore[F403]
+
+if TYPE_CHECKING:
+    # array-api-compat clones these exports dynamically.
+    from numpy import (
+        abs as abs,  # ruff: ignore[A004]]
+        array_equal as array_equal,
+        split as split,
+        where as where,
+    )
+
 
 from . import data_types, kernels
 from .kernels import *  # ruff: ignore[F403]
 
-__all__ += kernels.__all__
 __all__ += xp.__all__
-del xp
+__all__ += kernels.__all__
+del TYPE_CHECKING, xp
 
 
 def __reduce_ex__(_protocol, /):  # ruff: ignore[N807]
@@ -21,13 +33,3 @@ def __reduce_ex__(_protocol, /):  # ruff: ignore[N807]
     # submodule rather than the top-level package.
     # See: https://docs.python.org/3/library/functions.html#__import__
     return __import__, (__name__, None, None, ("",))
-
-
-def _check_for_duplicate() -> None:
-    op_count = {op: __all__.count(op) for op in set(__all__)}
-    duplicates = sorted(name for name, count in op_count.items() if count > 1)
-    if duplicates:
-        print(f"Duplicate exports in {__name__}: {', '.join(duplicates)}")
-
-
-_check_for_duplicate()

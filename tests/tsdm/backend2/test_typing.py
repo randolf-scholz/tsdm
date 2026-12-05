@@ -10,6 +10,7 @@ import torch
 from numpy.typing import NDArray
 
 from tsdm.backend2 import array_namespace, numpy as np_backend, torch as pt_backend
+from tsdm.backend2.protocols import ExtendedDataTypes
 
 if TYPE_CHECKING:
     from tsdm.backend2 import (
@@ -17,6 +18,8 @@ if TYPE_CHECKING:
         polars as pl_backend,
         pyarrow as pa_backend,
     )
+
+    _data_types: ExtendedDataTypes[np.dtype] = np_backend.data_types
 
     _numpy: np_backend.Namespace = np_backend
     _torch: pt_backend.Namespace = pt_backend
@@ -26,8 +29,11 @@ if TYPE_CHECKING:
 
     assert_type(_torch.data_types.float32, pt_backend.DType)
 
-    def _check_numpy_data_types(namespace: np_backend.Namespace, /) -> None:
-        assert_type(namespace.data_types.timestamp_ms, np_backend.DType)
+    def _check_numpy_data_types(
+        namespace: np_backend.Namespace, array: NDArray, /
+    ) -> None:
+        assert_type(namespace.data_types.timestamp_ms, np.dtype)
+        assert_type(namespace.astype(array, namespace.data_types.int16), NDArray)
 
 
 def test_numpy_dispatch() -> None:
@@ -36,14 +42,14 @@ def test_numpy_dispatch() -> None:
     assert_type(xp.drop_null(array), NDArray[np.int64])
     assert_type(xp.isdtype(array.dtype, "integral"), bool)
     assert_type(array.device, np_backend.Device)
-    assert_type(xp.data_types.float32(0), np.float32)
+    assert_type(xp.data_types.float32, np.dtype[np.float32])
 
 
 def test_torch_dispatch() -> None:
     tensor = torch.tensor([1, 2, 3])
     xp = array_namespace(tensor)
     assert_type(xp.unique_values(tensor), torch.Tensor)
-    assert_type(xp.data_types.float32, pt_backend.DType)
+    assert_type(xp.data_types.float32, torch.dtype)
     assert_type(tensor.device, pt_backend.Device)
 
 
