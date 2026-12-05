@@ -1,27 +1,4 @@
-r"""Encoders for numpy arrays, can also be applied to pandas dataframes.
-
-Numerical Encoders should be able to be applied with different backends such as
-
-- numpy arrays
-- pandas dataframes
-- torch tensors
-- pyarrow tables
-- etc.
-
-To ensure performance during encoding/decoding, the backend should be fixed.
-
-## Goals
-
-- numerical encoders should allow for different backends: numpy, pandas, torch, etc.
-- numerical encoders should be vectorized and fast
-- we should be able to "slice" vectorized encoders just like we slice numpy arrays
-- calling fit twice on the same data should not change the encoder (idempotent)
-- one should be able to (partially or fully) fix the encoder parameters
-- should have an axis attribute that allows for broadcasting.
-- switching between backends should be easy and fast
-    - switching between backends probably not considered a "fit" operation
-    - fitting changes the encoder parameter values, switching backends changes their types.
-"""
+r"""Split and concatenate arrays along an axis using their native backend."""
 
 __all__ = [
     "TensorConcatenator",
@@ -30,24 +7,27 @@ __all__ = [
 
 from collections.abc import Sequence
 from dataclasses import KW_ONLY, dataclass
-from typing import Any, ClassVar
+from itertools import accumulate
+from typing import ClassVar
 
-from tsdm.backend import Backend, get_backend
+from tsdm.backend2 import array_namespace
+from tsdm.backend2.protocols import ArrayAPI_Extension
 from tsdm.encoders.base import UNDEFINED, FittableEncoder
 from tsdm.utils import pretty_repr
-
-type Array = Any
 
 
 @pretty_repr
 @dataclass(slots=True)
-class TensorSplitter[Arr: Array](
-    FittableEncoder[
-        tuple[Arr, list[int]],
-        Sequence[Arr],
-    ]
-):
-    r"""Split tensor along specified axis."""
+class TensorSplitter[Arr](FittableEncoder[tuple[Arr, list[int]], tuple[Arr, ...]]):
+    r"""Split an `(array, indices)` pair into a tuple of consecutive pieces.
+
+    Invariants:
+        - `indices`: Cut positions are nondecreasing. Repeated positions give
+          empty pieces.
+        - Each cut lies between zero and the length of `array` along `axis`,
+          inclusive.
+        - `backend`: All arrays use the backend selected during fitting.
+    """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = ("axis", "backend")
 
@@ -56,34 +36,38 @@ class TensorSplitter[Arr: Array](
     axis: int = 0
 
     # fitted fields
-    backend: Backend = UNDEFINED
+    backend: ArrayAPI_Extension[Arr] = UNDEFINED
 
     def __invert__(self) -> TensorConcatenator[Arr]:
         return TensorConcatenator[Arr](axis=self.axis, backend=self.backend)
 
     def fit(self, arg: tuple[Arr, list[int]], /) -> None:
         tensor, _ = arg
-        self.backend = get_backend(tensor)
+        self.backend = array_namespace(tensor)
 
-    def encode(self, arg: tuple[Arr, list[int]], /) -> Sequence[Arr]:
+    def encode(self, arg: tuple[Arr, list[int]], /) -> tuple[Arr, ...]:
         tensor, indices = arg
-        return self.backend.array_split(tensor, indices, axis=self.axis)
+        return self.backend.split(tensor, indices, axis=self.axis)
 
-    def decode(self, y: Sequence[Arr], /) -> tuple[Arr, list[int]]:
-        indices = [arr.shape[self.axis] for arr in y]
-        joined = self.backend.concatenate(y, axis=self.axis)
-        return joined, indices
+    def decode(self, arrays: tuple[Arr, ...], /) -> tuple[Arr, list[int]]:
+        axis = self.axis
+        joined = self.backend.concat(arrays, axis=axis)
+        lengths = accumulate(self.backend.shape(arr)[axis] for arr in arrays[:-1])
+        return joined, [*lengths]
 
 
 @pretty_repr
 @dataclass(slots=True)
-class TensorConcatenator[Arr: Array](
-    FittableEncoder[
-        Sequence[Arr],
-        tuple[Arr, list[int]],
-    ]
-):
-    r"""Concatenate multiple tensors."""
+class TensorConcatenator[Arr](FittableEncoder[tuple[Arr, ...], tuple[Arr, list[int]]]):
+    r"""Join pieces into an `(array, indices)` pair.
+
+    Invariants:
+        - `arrays`: A nonempty tuple of arrays from the fitted backend.
+        - The arrays share a rank, shape outside `axis`, dtype, and any
+          metadata shared by the joined array, such as a series name.
+        - `indices`: The output contains one cut position between each pair
+          of consecutive pieces.
+    """
 
     PARAMETERS: ClassVar[tuple[str, ...]] = ("axis", "backend")
 
@@ -92,19 +76,20 @@ class TensorConcatenator[Arr: Array](
     axis: int = 0
 
     # fitted fields
-    backend: Backend = UNDEFINED
+    backend: ArrayAPI_Extension[Arr] = UNDEFINED
 
     def __invert__(self) -> TensorSplitter[Arr]:
         return TensorSplitter[Arr](axis=self.axis, backend=self.backend)
 
     def fit(self, x: Sequence[Arr], /) -> None:
-        self.backend = get_backend(x)
+        self.backend = array_namespace(tuple(x))
 
-    def encode(self, y: Sequence[Arr], /) -> tuple[Arr, list[int]]:
-        indices = [arr.shape[self.axis] for arr in y]
-        joined = self.backend.concatenate(y, axis=self.axis)
-        return joined, indices
+    def encode(self, arrays: tuple[Arr, ...], /) -> tuple[Arr, list[int]]:
+        axis = self.axis
+        joined = self.backend.concat(arrays, axis=axis)
+        lengths = accumulate(self.backend.shape(arr)[axis] for arr in arrays[:-1])
+        return joined, [*lengths]
 
-    def decode(self, arg: tuple[Arr, list[int]], /) -> Sequence[Arr]:
+    def decode(self, arg: tuple[Arr, list[int]], /) -> tuple[Arr, ...]:
         tensor, indices = arg
-        return self.backend.array_split(tensor, indices, axis=self.axis)
+        return self.backend.split(tensor, indices, axis=self.axis)

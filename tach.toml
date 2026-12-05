@@ -30,6 +30,10 @@ path = "tsdm.backend"
 depends_on = ["tsdm.types"]
 
 [[modules]]
+path = "tsdm.backend2"
+depends_on = []
+
+[[modules]]
 path = "tsdm.config"
 depends_on = []
 utility = true
@@ -55,6 +59,7 @@ depends_on = [
 path = "tsdm.encoders.universal"
 depends_on = [
     "tsdm.backend",
+    "tsdm.backend2",
     "tsdm.encoders",
     "tsdm.types",
 ]
