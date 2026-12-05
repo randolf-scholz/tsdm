@@ -172,6 +172,40 @@ class TestKernelAvailability:
         assert xp.array_equal(xp.drop_null(array), array, equal_nan=True)
 
 
+class TestArrayNamespace:
+    @pytest.mark.parametrize("case", TestKernelAvailability.ARRAYS)
+    def test_homogeneous_nested_arrays(self, case: str) -> None:
+        array = TestKernelAvailability.ARRAYS[case]
+        data = {"chunks": frozendict(parts=[(array[:2], array[2:])])}
+        expected = array_namespace(array)
+        assert array_namespace(data) is expected
+
+    def test_arrays_in_sets(self) -> None:
+        array = torch.tensor([1, 2])
+        data = {frozenset({array[:1], array[1:]})}
+        expected = array_namespace(array)
+        assert array_namespace(data) is expected
+
+    def test_mixed_namespaces(self) -> None:
+        data = {"left": [np.array([1])], "right": (torch.tensor([2]),)}
+        with pytest.raises(TypeError, match=r"^Multiple namespaces for array inputs"):
+            array_namespace(data)
+
+    def test_ignores_auxiliary_data(self) -> None:
+        array = np.array([1, 2])
+        data = {
+            "metadata": {"name": "measurements", "scale": 0.5, "count": 2},
+            "chunks": [(array, True, None), []],
+        }
+        expected = array_namespace(array)
+        assert array_namespace(data) is expected
+
+    def test_no_supported_arrays(self) -> None:
+        data = {"metadata": [1, "measurements", None]}
+        with pytest.raises(TypeError, match=r"^Unsupported array type"):
+            array_namespace(data)
+
+
 def _numpy_nullable_float(data: pa.Array, /) -> pd.Series:
     r"""Preserve the Arrow null mask and any unmasked NaNs."""
     values = data.to_numpy(zero_copy_only=False)

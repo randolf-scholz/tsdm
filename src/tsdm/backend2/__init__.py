@@ -1,8 +1,9 @@
-r"""Select a numerical namespace from a native array.
+r"""Select a numerical namespace from native arrays.
 
-`array_namespace(x)` provides a common interface for NumPy arrays, PyTorch
-tensors, pandas and Polars series, and PyArrow arrays. It selects a backend
-lazily and keeps values in their native representation.
+[`array_namespace(x)`][tsdm.backend2.kernels.array_namespace] accepts a single
+array or a nested Python container whose arrays all use the same backend. It
+ignores auxiliary data, selects a backend lazily, and keeps values in their
+native representation.
 For NumPy and PyTorch, it also exposes the Array API operations supplied by
 `array-api-compat`.
 

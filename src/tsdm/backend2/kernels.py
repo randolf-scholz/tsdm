@@ -17,8 +17,7 @@ from functools import lru_cache
 from types import ModuleType
 from typing import TYPE_CHECKING, Any, Protocol, TypeIs, cast, overload
 
-import array_api_compat as xp
-from array_api_compat import is_array_api_obj, is_numpy_array, is_torch_array
+from array_api_compat import is_numpy_array, is_torch_array
 lazy import pandas as pd
 lazy import polars as pl
 lazy import pyarrow as pa
@@ -118,15 +117,34 @@ else:
     @overload
     def array_namespace(x: object, /) -> ArrayAPI_Extension[Any]: ...
     def array_namespace(arg: object, /) -> ModuleType:
-        r"""Return the common numerical namespace for one array.
+        r"""Return the common numerical namespace of the arrays in `arg`.
 
-        The array's type selects the backend. Operations use the backend's native
-        array and scalar representations. The NumPy and PyTorch namespaces also
-        expose the Array API operations supplied by `array-api-compat`. Their type
+        `arg` can be a single array or an acyclic structure of nested Python
+        containers.
+
+        **Supported array types**
+
+        - `numpy.ndarray`
+        - `torch.Tensor`
+        - `pandas.Series`
+        - `polars.Series`
+        - `pyarrow.Array`
+
+        **Container traversal**
+
+        - Values of `dict` and `frozendict`.
+        - Elements of `list`, `tuple`, `set`, and `frozenset`.
+
+        Other values, including Python scalars and strings, are ignored.
+
+        Operations use the selected backend's native array and scalar
+        representations. The NumPy and PyTorch namespaces also expose the
+        Array API operations supplied by `array-api-compat`. Their type
         annotations accept any array dtype or shape supported by the backend.
 
         Raises:
-            TypeError: If `x` is an unsupported type.
+            TypeError: If no supported arrays are found or the arrays use multiple
+                backends.
 
         References:
             - <https://data-apis.org/array-api/latest/API_specification/index.html>
@@ -152,13 +170,9 @@ def _get_namespaces(arg: object) -> set:
         return {pl_backend}
     if is_pyarrow_array(arg):
         return {pa_backend}
-    if is_array_api_obj(arg):
-        return {xp.array_namespace(arg)}
-
     # recurse on builtin containers:
     if isinstance(arg, (dict, frozendict)):
-        return {array_namespace(v) for v in arg.values()}
+        return {*_get_namespaces(v) for v in arg.values()}  # pyrefly: ignore[invalid-annotation]
     if isinstance(arg, (list, tuple, set, frozenset)):
-        return {array_namespace(v) for v in arg}
-
+        return {*_get_namespaces(v) for v in arg}  # pyrefly: ignore[invalid-annotation]
     return {*()}
