@@ -31,8 +31,10 @@ __all__ = [
 
 
 from collections.abc import Sequence
+from functools import reduce
 from itertools import pairwise
 from math import sqrt
+from operator import or_
 from typing import Never
 
 import numpy as np
@@ -47,8 +49,6 @@ from tsdm.backend2.universal import (
     _validate_outlier_bounds,
     _validate_tabular_reduction,
 )
-
-from . import data_types
 
 type Scalar = PandasScalarType | NAType | NaTType
 type DType = PandasDtype
@@ -220,10 +220,10 @@ def where(
 def is_nan(x: Series, /) -> Series:
     r"""Detect floating-point NaNs and temporal NaTs, excluding stored nulls."""
     if x.dtype.kind in "fcmM":  # float, complex, duration, timestamp
-        return (x != x).fillna(value=False).astype(data_types.bool)
+        return (x != x).fillna(value=False)
     if is_object_dtype(x.dtype):
         raise NotImplementedError
-    return zeros_like(x, dtype=data_types.bool)
+    return Series(data=False, index=x.index, name=x.name)
 
 
 def is_null(x: Series, /) -> Series:
@@ -266,14 +266,12 @@ def remove_outliers(
         upper_inclusive=upper_inclusive,
     )
 
-    outliers = zeros_like(x, dtype=data_types.bool)
-    for bound, compare in (
+    comparisons = (
         (lower_bound, Series.lt if lower_inclusive else Series.le),
         (upper_bound, Series.gt if upper_inclusive else Series.ge),
-    ):
-        if bound is not None:
-            outliers = outliers | compare(x, bound)
-    outliers = outliers.fillna(value=False)
+    )
+    masks = (compare(x, bound) for bound, compare in comparisons if bound is not None)
+    outliers = reduce(or_, masks).fillna(value=False)
 
     if drop:
         return x[~outliers]

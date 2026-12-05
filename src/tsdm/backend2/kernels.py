@@ -42,7 +42,7 @@ def _issubclass_fast(cls: type, modname: str, clsname: str, /) -> bool:
     return issubclass(cls, getattr(mod, clsname))
 
 
-def is_pandas_series(x: object, /) -> TypeIs[pd.Series[Any]]:
+def is_pandas_series(x: object, /) -> TypeIs[pd.Series]:
     r"""Return whether `x` is a pandas series without importing pandas."""
     return _issubclass_fast(type(x), "pandas", "Series")
 
@@ -59,7 +59,7 @@ def is_pyarrow_array(x: object, /) -> TypeIs[pa.Array]:
 
 if TYPE_CHECKING:
 
-    class _NamespaceDispatch[NP, PT, PL, PD, PA](Protocol):
+    class _NamespaceDispatch[NP, PT, PL, PDA, PDN, PA](Protocol):
         @overload
         def __call__(self, x: NDArray, /) -> NP: ...
         @overload
@@ -67,37 +67,39 @@ if TYPE_CHECKING:
         @overload
         def __call__(self, x: pl.Series, /) -> PL: ...
         @overload
-        def __call__(self, x: pd.Series, /) -> PD: ...
+        def __call__(self, x: pd.Series, /) -> PDA | PDN: ...
         @overload
         def __call__(self, x: pa.Array, /) -> PA: ...
         @overload
         def __call__(self, x: object, /) -> ArrayAPI_Extension[Any]: ...
 
-    def _with_namespace_types[NP, PT, PL, PD, PA](
-        _numpy: Callable[[], NP],
-        _torch: Callable[[], PT],
-        _polars: Callable[[], PL],
-        _pandas: Callable[[], PD],
-        _pyarrow: Callable[[], PA],
-        /,
+    def _with_namespace_types[NP, PT, PL, PDA, PDN, PA](
+        *,
+        numpy: Callable[[], NP],  # ruff: ignore[ARG001]
+        torch: Callable[[], PT],  # ruff: ignore[ARG001]
+        polars: Callable[[], PL],  # ruff: ignore[ARG001]
+        pandas_arrow: Callable[[], PDA],  # ruff: ignore[ARG001]
+        pandas_numpy: Callable[[], PDN],  # ruff: ignore[ARG001]
+        pyarrow: Callable[[], PA],  # ruff: ignore[ARG001]
     ) -> Callable[
-        [Callable[[object], ModuleType]], _NamespaceDispatch[NP, PT, PL, PD, PA]
+        [Callable[[object], ModuleType]], _NamespaceDispatch[NP, PT, PL, PDA, PDN, PA]
     ]:
         def decorate(
             dispatch: Callable[[object], ModuleType], /
-        ) -> _NamespaceDispatch[NP, PT, PL, PD, PA]:
-            return cast("_NamespaceDispatch[NP, PT, PL, PD, PA]", dispatch)
+        ) -> _NamespaceDispatch[NP, PT, PL, PDA, PDN, PA]:
+            return cast("_NamespaceDispatch[NP, PT, PL, PDA, PDN, PA]", dispatch)
 
         return decorate
 
     # HACK: as of late 2026 there is no generic ModuleType annotation, so we use this
     # workaround which gets type checkers to infer Module[backend] literals.
     @_with_namespace_types(
-        lambda: np_backend,
-        lambda: pt_backend,
-        lambda: pl_backend,
-        lambda: pd_backend,
-        lambda: pa_backend,
+        numpy=lambda: np_backend,
+        torch=lambda: pt_backend,
+        polars=lambda: pl_backend,
+        pandas_arrow=lambda: pd_backend.arrow,
+        pandas_numpy=lambda: pd_backend.numpy,
+        pyarrow=lambda: pa_backend,
     )
     def array_namespace(x: object, /) -> ModuleType: ...
 else:
@@ -111,7 +113,10 @@ else:
     @overload
     def array_namespace(x: "pl.Series", /) -> Module["pl_backend"]: ...  # ruff: ignore[UP037]
     @overload
-    def array_namespace(x: "pd.Series", /) -> Module["pd_backend"]: ...  # ruff: ignore[UP037]
+    def array_namespace(
+        x: "pd.Series",  # ruff: ignore[UP037]
+        /,
+    ) -> Module["pd_backend.arrow"] | Module["pd_backend.numpy"]: ...  # ruff: ignore[UP037]
     @overload
     def array_namespace(x: "pa.Array", /) -> Module["pa_backend"]: ...  # ruff: ignore[UP037]
     @overload
@@ -138,7 +143,9 @@ else:
         Other values, including Python scalars and strings, are ignored.
 
         Operations use the selected backend's native array and scalar
-        representations. The NumPy and PyTorch namespaces also expose the
+        representations. A pandas series selects the Arrow or NumPy namespace
+        based on its values' storage, regardless of its index dtype.
+        The NumPy and PyTorch namespaces also expose the
         Array API operations supplied by `array-api-compat`. Their type
         annotations accept any array dtype or shape supported by the backend.
 
@@ -165,7 +172,9 @@ def _get_namespaces(arg: object) -> set:
     if is_torch_array(arg):
         return {pt_backend}
     if is_pandas_series(arg):
-        return {pd_backend}
+        if getattr(arg.dtype, "storage", None) == "pyarrow":
+            return {pd_backend.arrow}
+        return {pd_backend.numpy}
     if is_polars_series(arg):
         return {pl_backend}
     if is_pyarrow_array(arg):

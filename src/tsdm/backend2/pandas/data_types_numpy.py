@@ -9,6 +9,8 @@ __all__ = [
     "duration_ms", "duration_us", "duration_ns",
     "timestamp_ms", "timestamp_us", "timestamp_ns",
     "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc",
+    # extra types
+    "string",
 ]  # fmt: skip
 
 from pandas.api.types import pandas_dtype
@@ -36,3 +38,6 @@ timestamp_ns = pandas_dtype("datetime64[ns]")
 timestamp_ms_utc = pandas_dtype("datetime64[ms, UTC]")
 timestamp_us_utc = pandas_dtype("datetime64[us, UTC]")
 timestamp_ns_utc = pandas_dtype("datetime64[ns, UTC]")
+
+# extra types
+string = pandas_dtype("string[python]")

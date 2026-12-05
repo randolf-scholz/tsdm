@@ -13,9 +13,11 @@ dtype by default. Use `astype(x, dtype)` to cast an existing array.
 Every backend groups numeric and boolean dtypes under `xp.data_types`. NumPy,
 pandas, Polars, and PyArrow also expose durations and timezone-naive timestamps
 in milliseconds (`_ms`), microseconds (`_us`), and nanoseconds (`_ns`). pandas,
-Polars, and PyArrow expose UTC timestamps with the suffix `_utc`. The pandas
-namespace uses Arrow-backed dtypes. Fixed-point decimal members use the
-backend's maximum precision for that type and a scale of zero.
+Polars, and PyArrow expose UTC timestamps with the suffix `_utc`. Series with
+Arrow-backed values select `pandas.arrow`. Plain and nullable NumPy-backed
+series select `pandas.numpy`. Index labels can use either storage family.
+Fixed-point decimal members use the backend's maximum precision for that type
+and a scale of zero.
 
 The `where(condition, x, y)` kernel selects values from `x` at true
 positions and from `y` at false positions. A null condition produces a
