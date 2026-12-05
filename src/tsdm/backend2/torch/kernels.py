@@ -12,7 +12,7 @@ __all__ = [
     "drop_nan",
     "drop_null",
     "is_null",
-    "is_nan",  # re-export of isnan
+    "is_nan",
     "nanmax",
     "nanmean",  # thin wrapper of nanmean
     "nanmin",
@@ -31,7 +31,7 @@ from operator import ge, gt, le, lt
 from typing import cast
 
 import torch
-from torch import Tensor, isnan as is_nan
+from torch import Tensor
 
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis
 from tsdm.backend2.universal import _validate_interval_bounds, _validate_outlier_bounds
@@ -69,30 +69,42 @@ def supports_nan(dtype: DType, /) -> bool:
     )
 
 
+def is_nan(x: Tensor, /) -> Tensor:
+    r"""Detect NaNs, with an all-false mask for dtypes without them."""
+    if supports_nan(x.dtype):
+        return torch.isnan(x)
+    return torch.zeros_like(x, dtype=torch.bool)
+
+
 def _interval_mask(
     x: Tensor,
-    /,
-    *,
     min: Tensor | Scalar | None,  # ruff: ignore[A002]
     max: Tensor | Scalar | None,  # ruff: ignore[A002]
+    /,
+    *,
     above: Tensor | Scalar | None,
     below: Tensor | Scalar | None,
-    outside: bool,
+    inside: bool,
 ) -> Tensor:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
 
-    inside = torch.ones_like(x, dtype=torch.bool)
+    valid = torch.ones_like(x, dtype=torch.bool)
+    has_nan = is_nan(x)
+
     for bound, compare in (
         (min, torch.ge),
         (max, torch.le),
         (above, torch.gt),
         (below, torch.lt),
     ):
-        if bound is not None:
-            inside = inside & compare(x, bound)
+        if bound is None:
+            continue
 
-    result = ~inside if outside else inside
-    return result & ~is_nan(x) if supports_nan(x.dtype) else result
+        valid = valid & compare(x, bound)
+        has_nan = has_nan | is_nan(torch.as_tensor(bound, device=x.device))
+
+    result = valid if inside else ~valid
+    return result & ~has_nan
 
 
 def between(
@@ -105,7 +117,7 @@ def between(
     below: Tensor | Scalar | None = None,
 ) -> Tensor:
     r"""Return a boolean mask of present values inside the interval."""
-    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=False)
+    return _interval_mask(x, min, max, above=above, below=below, inside=True)
 
 
 def outside(
@@ -118,7 +130,7 @@ def outside(
     below: Tensor | Scalar | None = None,
 ) -> Tensor:
     r"""Return a boolean mask of present values outside the interval."""
-    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=True)
+    return _interval_mask(x, min, max, above=above, below=below, inside=False)
 
 
 def drop_null(x: Tensor, /) -> Tensor:
