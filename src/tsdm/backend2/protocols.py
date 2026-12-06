@@ -232,8 +232,8 @@ class ArrayAPI_Overrides[
             - [Array API `clip`][array_api.clip]
         """
 
-    def where(self, condition: A, x: A | Scalar, y: A | Scalar, /) -> A:
-        r"""Select `x` for true, `y` for false, and null for a null condition."""
+    def where(self, condition: A, yes: A | Scalar, no: A | Scalar, /) -> A:
+        r"""Select `yes` for true, `no` for false, and null for a null condition."""
 
 
 class ArrayAPI_Extension[

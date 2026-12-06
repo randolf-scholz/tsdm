@@ -299,36 +299,39 @@ def clip(
 
 
 def where(
-    condition: Series,
-    x: Series | Scalar | None,
-    y: Series | Scalar | None,
+    cond: Series,
+    yes: Series | Scalar | None,
+    no: Series | Scalar | None,
     /,
 ) -> Series:
-    r"""Select `x` for true, `y` for false, and a missing value for a null condition.
+    r"""Select `yes` for true, `no` for false, and a missing value for a null condition.
 
-    Broadcasts `x` and `y` and `condition` to a shared index.
-    The result will carry over the name of `x` if `x` is a Series, else `y`, else None.
+    Broadcasts `yes` and `no` and `cond` to a shared index.
+    The result will carry over the name of `yes` if `yes` is a Series, else `no`, else None.
 
     Missing condition labels produce missing results.
     NumPy-backed integer and bool results use nullable pandas dtypes
     when the aligned condition contains missing values.
     """
-    replace_when = not isinstance(x, Series) and isinstance(y, Series)
-    base, other = (y, x) if replace_when else (x, y)
-    if not isinstance(base, Series):
-        base = Series(base, index=condition.index)
-    else:
-        condition = condition.reindex(base.index)
+    names = {s.name for s in (yes, no) if isinstance(s, Series)}
+    name = names.pop() if len(names) == 1 else None
 
-    missing = condition.isna()
-    result = base.mask(condition.eq(replace_when).fillna(False), other)
+    replace_when = not isinstance(yes, Series) and isinstance(no, Series)
+    base, other = (no, yes) if replace_when else (yes, no)
+    if not isinstance(base, Series):
+        base = Series(base, index=cond.index)
+    else:
+        cond = cond.reindex(base.index)
+
+    missing = cond.isna()
+    result = base.mask(cond.eq(replace_when).fillna(False), other)
     if (
         isinstance(result.dtype, np.dtype)
         and result.dtype.kind in "biu"  # TODO: get rid of magic condition
         and missing.any()
     ):
         result = result.convert_dtypes()
-    return result.mask(missing)
+    return result.mask(missing).rename(name)
 
 
 def supports_null(dtype: DType | str, /) -> bool:

@@ -259,18 +259,20 @@ def clip(
 
 def where(
     cond: Series,
-    x: Series | Scalar | None,
-    y: Series | Scalar | None,
+    yes: Series | Scalar | None,
+    no: Series | Scalar | None,
     /,
 ) -> Series:
-    r"""Select `x` for true, `y` for false, and null for a null condition.
+    r"""Select `yes` for true, `no` for false, and null for a null condition.
 
-    Take the result name from the first series among `x`, `y`, and `condition`.
+    Preserve the name if the series branches have exactly one distinct name.
+    Otherwise, return an unnamed series.
     """
-    name = next(s.name for s in (x, y, cond) if isinstance(s, Series))
+    names = {s.name for s in (yes, no) if isinstance(s, Series)}
+    name = names.pop() if len(names) == 1 else ""
 
     predicate = pl.lit(cond)
-    result = pl.when(predicate).then(pl.lit(x)).when(~predicate).then(pl.lit(y))
+    result = pl.when(predicate).then(pl.lit(yes)).when(~predicate).then(pl.lit(no))
     return pl.select(result.alias(name)).to_series()
 
 
