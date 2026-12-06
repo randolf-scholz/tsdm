@@ -123,7 +123,7 @@ def broadcast_to(x: Array, /, shape: tuple[int, ...]) -> Array:
         case [size] if len(x) == size:
             return x
 
-        case [size] if len(x) == 1:
+        case [size] if len(x) == 1 and size > 0:
             return pa.repeat(x[0], size)
 
         case [0] if len(x) == 1:

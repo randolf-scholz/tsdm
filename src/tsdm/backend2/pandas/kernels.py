@@ -119,7 +119,7 @@ def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
         case [size] if len(x) == size:
             return x
 
-        case [size] if len(x) == 1:
+        case [size] if len(x) == 1 and size > 0:
             return x.repeat(size)
 
         case [0] if len(x) == 1:
