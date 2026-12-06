@@ -265,8 +265,9 @@ class TestBetweenOutside:
 
     def test_pandas_bounds_are_by_index(self) -> None:
         x = pd.Series({"a": 1, "b": 3}, name="values")
+        expected_dtype = (x == x).dtype
         lower = pd.Series({"b": 2, "a": 2})
-        expected = pd.Series({"a": False, "b": True})
+        expected = pd.Series({"a": False, "b": True}, dtype=expected_dtype)
         xp = array_namespace(x)
         inside = xp.between(x, min=lower)
         pd.testing.assert_series_equal(inside, expected)
