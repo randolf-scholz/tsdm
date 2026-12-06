@@ -62,6 +62,8 @@ from tsdm.backend2.universal import (
     _validate_tabular_reduction,
 )
 
+from . import data_types_arrow
+
 type Scalar = PandasScalarType | NAType | NaTType
 type DType = PandasDtype
 type Device = Never
@@ -86,10 +88,16 @@ def asarray(
         raise NotImplementedError(
             "pandas asarray requires copy!=False and device=None."
         )
-    if (obj is None or obj is pd.NA or obj is pd.NaT) and dtype is None:
-        # pd.NA, None: pandas has no storage agnostic "null" dtype.
+
+    if obj is None or obj is pd.NA:
+        # None: pandas creates zero element series, wrap in list
+        obj = [obj]
+        # pd.NA: pandas has no storage agnostic "null" dtype.
+        dtype = dtype if dtype is not None else data_types_arrow.null
+    if obj is pd.NaT and dtype is None:
         # pd.NaT: used as NaN value for both datetime and timedelta.
         raise ValueError(f"Explicit dtype required for singleton '{obj}'.")
+
     return Series(obj, dtype=dtype, copy=copy)
 
 

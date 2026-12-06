@@ -453,10 +453,11 @@ class TestBroadcastArrays:
         series = xp.asarray(values, dtype=xp.data_types.int16)
         arrays = tuple(map(xp.asarray, (series, None, 1.5)))
 
-        result = array_namespace(series).broadcast_arrays(*arrays)
+        result = xp.broadcast_arrays(*arrays)
         expected = [values, [None] * size, [1.5] * size]
+        actual = [pa.array(a).to_pylist() for a in result]
         assert isinstance(result, tuple)
-        assert [pa.array(array).to_pylist() for array in result] == expected
+        assert actual == expected
         for array, expected in zip(result, arrays, strict=True):
             dtype = array.type if isinstance(array, pa.Array) else array.dtype
             original = (
