@@ -28,19 +28,26 @@ def test_self_comparison(backend: str, name: str) -> None:
     r"""Check the values and dtype pandas produces for Series self-comparison."""
     xp = PANDAS_BACKENDS[backend]
     dtype = getattr(xp.data_types, name)
-    value = EXAMPLE_VALUES.get(dtype.kind, 1)
-    if name.endswith("_utc"):
-        value = pd.Timestamp("2020-01-01", tz="UTC")
+    match name:
+        case "null":
+            value = None
+        case _ if name.endswith("_utc"):
+            value = pd.Timestamp("2020-01-01", tz="UTC")
+        case _:
+            value = EXAMPLE_VALUES.get(dtype.kind, 1)
 
     series = pd.Series([value, None], dtype=dtype)
     assert series.dtype == dtype
-    assert series.isna().tolist() == [False, True]
+    assert series.isna().tolist() == [value is None, True]
 
-    # NumPy-backed temporal comparisons represent NaT equality as false.
-    if backend == "numpy" and dtype.kind in "mM":
-        expected = pd.Series([True, False], dtype=np.dtype("bool"))
-    else:
-        expected = pd.Series([True, pd.NA], dtype=xp.bool)
+    match backend, name:
+        case "arrow", "null":
+            expected = pd.Series([False, False], dtype=xp.bool)
+        case "numpy", _ if dtype.kind in "mM":
+            # NumPy-backed temporal comparisons represent NaT equality as false.
+            expected = pd.Series([True, False], dtype=np.dtype("bool"))
+        case _:
+            expected = pd.Series([True, pd.NA], dtype=xp.bool)
 
     result = series == series
     assert result.dtype == expected.dtype
