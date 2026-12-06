@@ -101,8 +101,12 @@ def _interval_mask(
         if bound is None:
             continue
 
-        valid = valid & compare(x, bound)  # type: ignore
-        has_nan = has_nan | is_nan(torch.as_tensor(bound, device=x.device))
+        # Give both operands the same rank so scalar promotion cannot narrow a bound.
+        # for example, `tensor([1,2,255], dtype=torch.uint8) >= -1` actually returns [F,F,T]
+        bound_tensor = torch.as_tensor(bound, device=x.device)
+        values, limits = torch.broadcast_tensors(x, bound_tensor)
+        valid = valid & compare(values, limits)
+        has_nan = has_nan | is_nan(limits)
 
     return (valid if inside else ~valid) & ~has_nan
 
