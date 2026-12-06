@@ -65,6 +65,10 @@ class TestBetweenOutside:
         "open": ((), {"above": 0, "below": 1}, [False, False, False, False, False]),
         "unbounded": ((), {}, [True, True, True, True, False]),
     }
+    FRACTIONAL_BOUND_FACTORIES = {
+        **ARRAY_FACTORIES,
+        "pandas-arrow": partial(pd.Series, dtype="int64[pyarrow]"),
+    }
     BOUND_VALUES = {
         "omitted": (None, None),
         "null": (None, None),
@@ -157,6 +161,21 @@ class TestBetweenOutside:
         expected_outside = [*[not value for value in expected[:-1]], False]
         assert np.asarray(inside).tolist() == expected
         assert np.asarray(outside).tolist() == expected_outside
+
+    @pytest.mark.parametrize("backend", FRACTIONAL_BOUND_FACTORIES)
+    def test_fractional_bounds_on_integer_array(self, backend: str) -> None:
+        x = self.FRACTIONAL_BOUND_FACTORIES[backend]([1, 2, 3])
+        xp = array_namespace(x)
+        inside = xp.between(x, min=1.5, below=2.5)
+        outside = xp.outside(x, min=1.5, below=2.5)
+        assert np.asarray(inside).tolist() == [False, True, False]
+        assert np.asarray(outside).tolist() == [True, False, True]
+
+        lower = xp.asarray([0.7, 2.5, 1.2], dtype=xp.data_types.float64)
+        inside = xp.between(x, min=lower, below=4)
+        outside = xp.outside(x, min=lower, below=4)
+        assert np.asarray(inside).tolist() == [True, False, True]
+        assert np.asarray(outside).tolist() == [False, True, False]
 
     @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
     def test_conflicting_bounds(self, backend: str) -> None:
