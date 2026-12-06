@@ -403,15 +403,18 @@ def _interval_mask(
 ) -> Series:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
 
+    def _parse(arg):
+        return (
+            None if (arg is None or arg is pd.NA)
+            else arg if isinstance(arg, Series)
+            else asarray(arg, index=x.index)
+        )  # fmt: skip
+
+    # convert scalars to series aligned with x
+    parsed = tuple(_parse(z) for z in (x, min, max, above, below))
+
     # broadcast the bounds
-    values, lower, upper, above, below = map_optional(
-        broadcast_arrays,
-        x,
-        asarray(min) if (min is not None and min is not pd.NA) else None,
-        asarray(max) if (max is not None and max is not pd.NA) else None,
-        asarray(above) if (above is not None and above is not pd.NA) else None,
-        asarray(below) if (below is not None and below is not pd.NA) else None,
-    )
+    values, lower, upper, above, below = map_optional(broadcast_arrays, *parsed)
 
     has_nan = is_nan(values)
     valid = Series(True, index=values.index, dtype=(x[:0] == x[:0]).dtype)
