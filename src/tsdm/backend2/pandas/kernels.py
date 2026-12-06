@@ -1,4 +1,5 @@
 r"""Common numerical operations on pandas series."""
+# ruff: file-ignore[FBT003]
 
 __all__ = [
     # types
@@ -41,7 +42,7 @@ from collections.abc import Sequence
 from functools import reduce
 from itertools import pairwise
 from math import sqrt
-from operator import or_
+from operator import ge, gt, le, lt, or_
 from typing import Any, Never
 
 import numpy as np
@@ -69,7 +70,7 @@ type Namespace = ArrayAPI_Extension[
 abs = Series.abs  # ruff: ignore[A001]
 
 
-@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
+@pd.option_context("future.distinguish_nan_and_na", True)
 def asarray(
     obj: Any,
     /,
@@ -86,7 +87,7 @@ def asarray(
     return Series([None] if obj is None else obj, dtype=dtype, copy=copy)
 
 
-@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
+@pd.option_context("future.distinguish_nan_and_na", True)
 def astype(
     x: Series, dtype: DType, /, *, copy: bool = True, device: Device | None = None
 ) -> Series:
@@ -97,7 +98,7 @@ def astype(
     return x.astype(dtype)
 
 
-@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
+@pd.option_context("future.distinguish_nan_and_na", True)
 def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:
     r"""Concatenate series in order, preserving their index labels."""
     if axis != 0:
@@ -125,7 +126,7 @@ def split(
     return tuple(x[start:stop] for start, stop in pairwise(points))
 
 
-@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
+@pd.option_context("future.distinguish_nan_and_na", True)
 def full_like(
     x: Series,
     /,
@@ -178,32 +179,38 @@ def ones_like(
     return full_like(x, 1, dtype=dtype, device=device)
 
 
-def _broadcast_bounds(
+def _broadcast(
     x: Series, /, *bounds: Series | Scalar | None
-) -> tuple[Series, tuple[Series | Scalar | None, ...]]:
-    r"""Broadcast series by position and carry scalar bounds through."""
-    arrays = [array for array in (x, *bounds) if isinstance(array, Series)]
+) -> tuple[Series, *tuple[Series | None, ...]]:
+    r"""Broadcast all operands by position to the first full-length index."""
+
+    def as_limit(bound: Series | Scalar | None, /) -> Series | None:
+        if bound is None or isinstance(bound, Series):
+            return bound
+        if isinstance(x.dtype, pd.CategoricalDtype) and bound in x.cat.categories:
+            return asarray(bound, dtype=x.dtype)
+
+        limit = asarray(bound)
+        # Arrow can promote mixed signed and unsigned arrays to signed int64.
+        if x.dtype.kind == "u" and limit.dtype.kind == "i" and limit.item() >= 0:
+            return limit.astype("uint64")
+        return limit
+
+    limits = tuple(as_limit(bound) for bound in bounds)
+    arrays = [array for array in (x, *limits) if array is not None]
     (size,) = np.broadcast_shapes(*(array.shape for array in arrays))
     index = next(array.index for array in arrays if len(array) == size)
 
-    values = x
-    if len(x) != size:
-        values = Series(x.array.repeat(size), index=index, name=x.name, copy=False)
+    def align(array: Series, /) -> Series:
+        if array.index is index:
+            return array
+        data = array.array if len(array) == size else array.array.repeat(size)
+        return Series(data, index=index, name=array.name, copy=False)
 
-    limits = tuple(
-        Series(
-            bound.array if len(bound) == size else bound.array.repeat(size),
-            index=index,
-            copy=False,
-        )
-        if isinstance(bound, Series)
-        else bound
-        for bound in bounds
-    )
-    return values, limits
+    return align(x), *(align(limit) if limit is not None else None for limit in limits)
 
 
-@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
+@pd.option_context("future.distinguish_nan_and_na", True)
 def clip(
     x: Series,
     /,
@@ -218,17 +225,20 @@ def clip(
     if min is None and max is None:
         return x
 
-    values, bounds = _broadcast_bounds(x, min, max)
-    for bound, compare in zip(bounds, (Series.lt, Series.gt), strict=True):
-        if bound is None or bound is pd.NA:
+    bounds = (
+        bound
+        if isinstance(bound, Series)
+        else asarray(bound, dtype=x.dtype)
+        if bound is not None and bound is not pd.NA
+        else None
+        for bound in (min, max)
+    )
+    values, *limits = _broadcast(x, *bounds)
+    for limit, compare in zip(limits, (lt, gt), strict=True):
+        if limit is None:
             continue
-        limit = (
-            bound
-            if isinstance(bound, Series)
-            else Series(bound, index=values.index, dtype=x.dtype)
-        )
 
-        update = compare(values, limit).fillna(value=False)
+        update = compare(values, limit).fillna(False)
         if supports_nan(limit.dtype):
             update = update | is_nan(limit)
         values = values.mask(update & values.notna(), limit)
@@ -256,7 +266,7 @@ def where(
         condition = condition.reindex(base.index)
 
     missing = condition.isna()
-    result = base.mask(condition.eq(replace_when).fillna(value=False), other)
+    result = base.mask(condition.eq(replace_when).fillna(False), other)
     if (
         isinstance(result.dtype, np.dtype)
         and result.dtype.kind in "biu"
@@ -291,7 +301,7 @@ def supports_nan(dtype: DType | str, /) -> bool:
 def is_nan(x: Series, /) -> Series:
     r"""Detect floating-point NaNs and temporal NaTs, excluding stored nulls."""
     if x.dtype.kind in "fcmM":  # float, complex, duration, timestamp
-        return (x != x).fillna(value=False)
+        return (x != x).fillna(False)
     if is_object_dtype(x.dtype):
         raise NotImplementedError
     return Series(data=False, index=x.index, name=x.name)
@@ -302,33 +312,35 @@ def is_null(x: Series, /) -> Series:
     return x.isna() & ~is_nan(x)
 
 
+def _nan_mask(x: Series, /) -> Series:
+    return is_nan(x) if supports_nan(x.dtype) else Series(data=False, index=x.index)
+
+
 def _interval_mask(
     x: Series,
     /,
-    *,
     min: Series | Scalar | None,  # ruff: ignore[A002]
     max: Series | Scalar | None,  # ruff: ignore[A002]
+    *,
     above: Series | Scalar | None,
     below: Series | Scalar | None,
-    outside: bool,
+    inside: bool,
 ) -> Series:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
-    values, bounds = _broadcast_bounds(x, min, max, above, below)
-    present = values.notna()
-    if supports_nan(values.dtype):
-        present = present & ~is_nan(values)
+    bool_type = (x[:0] == x[:0]).dtype
+    values, *bounds = _broadcast(x, min, max, above, below)
+    has_nan = _nan_mask(values)
+    valid = Series(True, index=values.index, dtype=bool_type)
 
-    inside = present
-    comparisons = (Series.ge, Series.le, Series.gt, Series.lt)
-    for bound, compare in zip(bounds, comparisons, strict=True):
-        if bound is not None:
-            inside = inside & compare(values, bound).fillna(value=False)
+    for bound, compare in zip(bounds, (ge, le, gt, lt), strict=True):
+        if bound is None:
+            continue
+        # Null bounds leave that side unbounded. Restore input nulls below.
+        valid = valid & compare(values, bound).fillna(True)
+        has_nan = has_nan | _nan_mask(bound)
 
-    result = present & ~inside if outside else inside
-    dtype = (
-        "bool[pyarrow]" if getattr(x.dtype, "storage", None) == "pyarrow" else "boolean"
-    )
-    return result.astype(dtype).rename(x.name)
+    result = (valid if inside else ~valid) & ~has_nan
+    return result.mask(is_null(values))
 
 
 def between(
@@ -341,7 +353,7 @@ def between(
     below: Series | Scalar | None = None,
 ) -> Series:
     r"""Return a boolean mask of present values inside the interval."""
-    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=False)
+    return _interval_mask(x, min, max, above=above, below=below, inside=True)
 
 
 def outside(
@@ -354,7 +366,7 @@ def outside(
     below: Series | Scalar | None = None,
 ) -> Series:
     r"""Return a boolean mask of present values outside the interval."""
-    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=True)
+    return _interval_mask(x, min, max, above=above, below=below, inside=False)
 
 
 def drop_null(x: Series, /) -> Series:
@@ -392,7 +404,7 @@ def select_outliers(
         (upper_bound, Series.gt if upper_inclusive else Series.ge),
     )
     masks = (compare(x, bound) for bound, compare in comparisons if bound is not None)
-    return reduce(or_, masks).fillna(value=False)
+    return reduce(or_, masks).fillna(False)
 
 
 def remove_outliers(
