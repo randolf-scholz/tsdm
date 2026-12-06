@@ -1095,9 +1095,7 @@ class TestWhere:
         result = xp.where(condition, 1.0, 2.0)
 
         if isinstance(condition, pd.Series):
-            expected = pd.Series(
-                [1.0, 2.0, np.nan], index=condition.index, name=condition.name
-            )
+            expected = pd.Series([1.0, 2.0, np.nan], index=condition.index)
             pd.testing.assert_series_equal(result, expected)
         else:
             assert xp.array_equal(result, make_data([1.0, 2.0, None]))
