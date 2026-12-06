@@ -100,8 +100,9 @@ def asarray(
         )
     return (
         pa.array([obj], type=dtype, from_pandas=False)
-        if obj is None
+        if obj is None  # ruff: ignore[SIM101]
         or isinstance(obj, (int, float, complex, str, bytes, datetime, timedelta))
+        or isinstance(obj, pa.Scalar)
         else pa.array(obj, type=dtype, from_pandas=False)
     )
 

@@ -342,24 +342,44 @@ class TestAsarray:
         assert list(map(int, scalar)) == [3]
 
     @pytest.mark.parametrize("case", TABULAR_DTYPE_CASES)
-    @pytest.mark.parametrize("single", [True, False], ids=("scalar", "list"))
-    def test_asarray_round_trip(self, case: str, *, single: bool) -> None:
-        r"""Rebuild a typed array from its Python scalar or list representation."""
+    @pytest.mark.parametrize("conversion", ["item", "index", "list"])
+    def test_asarray_round_trip(self, case: str, *, conversion: str) -> None:
+        r"""Rebuild a typed array from an extracted scalar or list."""
         backend, name, (first, second) = TABULAR_DTYPE_CASES[case]
         xp = TABULAR_BACKENDS[backend]
         dtype = getattr(xp.data_types, name)
-        values = [first] if single else [first, second, None]
+        values = [first, second, None]
 
         match backend:
             case "pyarrow":
-                expected = pa.array(values, type=dtype)
-                obj = expected[0].as_py() if single else expected.to_pylist()
+                series = pa.array(values, type=dtype)
             case "polars":
-                expected = pl.Series(values, dtype=dtype)
-                obj = expected.item() if single else expected.to_list()
+                series = pl.Series(values, dtype=dtype)
+            case "pandas-numpy" | "pandas-arrow":
+                series = pd.Series(values, dtype=dtype)
             case _:
-                expected = pd.Series(values, dtype=dtype)
-                obj = expected.item() if single else expected.to_list()
+                raise AssertionError(f"Unsupported backend: {backend}")
+
+        match conversion:
+            case "list":
+                expected = series
+                obj = (
+                    series.to_pylist()
+                    if isinstance(series, pa.Array)
+                    else series.to_list()
+                )
+            case "index":
+                expected = series[:1]
+                obj = series[0]
+            case "item":
+                expected = series[:1]
+                obj = (
+                    expected[0].as_py()
+                    if isinstance(expected, pa.Array)
+                    else expected.item()
+                )
+            case _:
+                raise AssertionError(f"Unsupported conversion: {conversion}")
 
         result = xp.asarray(obj, dtype=dtype)
         actual_dtype = result.type if isinstance(result, pa.Array) else result.dtype
