@@ -23,8 +23,9 @@ The `where(condition, x, y)` kernel selects values from `x` at true
 positions and from `y` at false positions. A null condition produces a
 null result at that position, using the result dtype's missing-value
 representation. Branches may be native arrays or scalars supported by
-the backend. In pandas, a missing condition label after index alignment
-also produces a missing result.
+the backend. In pandas, the condition supplies the output index. Series
+branches are looked up by label, and a missing label in the selected branch
+produces a missing result.
 
 `clip(x, min, max)` clamps values to optional scalar or array bounds.
 Array bounds broadcast by position. The result preserves the input dtype
