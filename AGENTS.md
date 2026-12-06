@@ -114,3 +114,34 @@ terms whenever the preceding term ends in an uppercase letter.
 - Address problems at their source rather than compensating for their symptoms through workarounds.
 - Reduce complexity by eliminating unnecessary logic, state, and abstractions, rather than redistributing complexity
   across additional helpers or classes. Evaluate simplifications by their effect on total implementation complexity.
+
+## Python: Idiomatic validation
+
+Prefer Python constructs that simultaneously perform an operation
+and validate its preconditions, rather than separating validation
+from the operation.
+
+- Use iterable unpacking to enforce cardinality constraints.
+- Use `zip(..., strict=True)` to enforce equal lengths.
+- Use direct dictionary access when a key must exist.
+- Prefer naturally raised exceptions over redundant explicit checks
+  when the exception type is appropriate and a custom message is
+  unnecessary.
+
+For example, for singleton cardinality validation, prefer bracket-style unpacking
+
+```python
+[x] = sequence
+```
+
+over
+
+```python
+if len(sequence) > 1:
+    raise ValueError
+size = next(iter(sequence), 1)
+```
+
+Treat implicit validation through language semantics as intentional,
+idiomatic Python, not as missing error handling. Do not introduce
+redundant explicit validation when refactoring such code.
