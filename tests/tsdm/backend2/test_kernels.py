@@ -16,7 +16,7 @@ __all__ = [
     "TestWhere",
 ]
 
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from itertools import product
 from math import inf, nan
@@ -679,6 +679,29 @@ class TestFullLike:
 
 
 class TestItem:
+    @pytest.mark.parametrize("case", TABULAR_DTYPE_CASES)
+    def test_item_asarray_round_trip(self, case: str) -> None:
+        r"""Rebuild a singleton array from its extracted scalar."""
+        backend, name, (value, _) = TABULAR_DTYPE_CASES[case]
+        xp = TABULAR_BACKENDS[backend]
+        array = xp.asarray([value], dtype=getattr(xp.data_types, name))
+        dtype = array.type if isinstance(array, pa.Array) else array.dtype
+
+        result = xp.asarray(xp.item(array), dtype=dtype)
+        result_dtype = result.type if isinstance(result, pa.Array) else result.dtype
+
+        assert result_dtype == dtype
+        assert xp.array_equal(result, array)
+
+    def test_arrow_date_item_asarray_round_trip(self) -> None:
+        value = date(2025, 1, 1)
+        array = pa.array([value], type=pa.date32())
+        xp = array_namespace(array)
+
+        result = xp.asarray(xp.item(array), dtype=array.type)
+
+        assert result.equals(array)
+
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_item_requires_exactly_one_element(self, case: str) -> None:
         array = ARRAY_FACTORIES[case]([7, 8])

@@ -37,9 +37,8 @@ __all__ = [
     "zeros_like",
 ]
 
-
+import datetime as dt
 from collections.abc import Callable, Sequence
-from datetime import datetime, timedelta
 from itertools import pairwise
 from math import sqrt
 from typing import Any, Never, cast
@@ -103,7 +102,8 @@ def asarray(
     return (
         pa.array([obj], type=dtype, from_pandas=False)
         if obj is None  # ruff: ignore[SIM101]
-        or isinstance(obj, (int, float, complex, str, bytes, datetime, timedelta))
+        or isinstance(obj, (int, float, complex, str, bytes))
+        or isinstance(obj, (dt.date, dt.datetime, dt.time, dt.timedelta))
         or isinstance(obj, pa.Scalar)
         else pa.array(obj, type=dtype, from_pandas=False)
     )
