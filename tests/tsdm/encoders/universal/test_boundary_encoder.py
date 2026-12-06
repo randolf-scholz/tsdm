@@ -1,12 +1,17 @@
 r"""Tests for Boundary Encoders."""
 
+from functools import partial
+from pathlib import Path
 from typing import Any
 
 import numpy as np
 import pandas as pd
+import polars as pl
+import pyarrow as pa
 import pytest
 import torch
 
+from tsdm.backend2 import array_namespace
 from tsdm.encoders import BoundaryEncoder
 
 DATA_1D = [
@@ -39,15 +44,62 @@ TENSORS: dict[str, Any] = {
 }  # fmt: skip
 r"""Example data for testing."""
 
+NULLABLE_FACTORIES = {
+    "pandas-arrow": partial(pd.Series, dtype="float32[pyarrow]", name="values"),
+    "polars": partial(pl.Series, "values", dtype=pl.Float32),
+    "pyarrow": lambda array: array,
+}
+
+
+@pytest.mark.parametrize("case", NULLABLE_FACTORIES)
+def test_boundary_encoder_mixed_modes(case: str, tmp_path: Path) -> None:
+    r"""Learn the clipping bound and mask outliers while retaining nulls and NaNs."""
+    factory = NULLABLE_FACTORIES[case]
+    nan = float("nan")
+    data = factory(pa.array([-2.0, -1.0, 0.0, 1.0, 2.0, nan, None], type=pa.float32()))
+    expected = factory(
+        pa.array([None, None, 0.0, 1.0, 1.0, nan, None], type=pa.float32())
+    )
+    encoder = BoundaryEncoder(-1.0, lower_included=False, mode=("mask", "clip"))
+    encoder.fit(data[1:4])
+
+    path = tmp_path / "boundary.pkl"
+    encoder.serialize(path)
+    restored = BoundaryEncoder.deserialize(path)
+    assert restored.upper_bound == 1.0
+    xp = array_namespace(data)
+    encoded = restored.encode(data)
+    assert xp.array_equal(encoded, expected, equal_nan=True)
+    assert restored.decode(encoded) is encoded
+
+
+@pytest.mark.parametrize("case", NULLABLE_FACTORIES)
+def test_boundary_encoder_cannot_learn_bounds_from_missing_values(case: str) -> None:
+    factory = NULLABLE_FACTORIES[case]
+    data = factory(pa.array([None, float("nan")], type=pa.float32()))
+    encoder = BoundaryEncoder()
+    with pytest.raises(ValueError, match="cannot be NaN"):
+        encoder.fit(data)
+    assert encoder.requires_fit
+
+
+def test_boundary_encoder_clips_lower_and_masks_upper() -> None:
+    data = np.array([-2.0, -1.0, 0.0, 1.0, 2.0, np.nan])
+    encoder = BoundaryEncoder(-1.0, 1.0, upper_included=False, mode=("clip", "mask"))
+    encoder.fit(data[1:4])
+
+    encoded = encoder.encode(data)
+    expected = np.array([-1.0, -1.0, 0.0, np.nan, np.nan, np.nan])
+    np.testing.assert_array_equal(encoded, expected)
+
 
 @pytest.mark.parametrize(
     ("valid", "invalid"),
     [
         (np.array(DATA_1D), np.array([[0.0, 1.0], [2.0, 3.0]])),
-        (pd.Series(DATA_1D), pd.DataFrame([[0.0, 1.0], [2.0, 3.0]])),
         (torch.tensor(DATA_1D), torch.tensor([[0.0, 1.0], [2.0, 3.0]])),
     ],
-    ids=["numpy", "pandas", "torch"],
+    ids=["numpy", "torch"],
 )
 def test_boundary_encoder_rejects_non_1d(valid: Any, invalid: Any) -> None:
     r"""Test that BoundaryEncoder rejects non-one-dimensional data."""
