@@ -44,6 +44,7 @@ from itertools import pairwise
 from math import sqrt
 from operator import ge, gt, le, lt, or_
 from typing import Any, Never
+from warnings import deprecated
 
 import numpy as np
 import pandas as pd
@@ -192,6 +193,7 @@ def _broadcast(
 
         limit = asarray(bound)
         # Arrow can promote mixed signed and unsigned arrays to signed int64.
+        # TODO: get rid of magic condition.
         if x.dtype.kind == "u" and limit.dtype.kind == "i" and limit.item() >= 0:
             return limit.astype("uint64")
         return limit
@@ -225,12 +227,12 @@ def clip(
     if min is None and max is None:
         return x
 
-    bounds = (
+    bounds = (  # TODO: simplify away?
         bound
         if isinstance(bound, Series)
-        else asarray(bound, dtype=x.dtype)
-        if bound is not None and bound is not pd.NA
         else None
+        if bound is None or bound is pd.NA
+        else asarray(bound, dtype=x.dtype)
         for bound in (min, max)
     )
     values, *limits = _broadcast(x, *bounds)
@@ -269,7 +271,7 @@ def where(
     result = base.mask(condition.eq(replace_when).fillna(False), other)
     if (
         isinstance(result.dtype, np.dtype)
-        and result.dtype.kind in "biu"
+        and result.dtype.kind in "biu"  # TODO: get rid of magic condition
         and missing.any()
     ):
         result = result.convert_dtypes()
@@ -295,25 +297,21 @@ def supports_nan(dtype: DType | str, /) -> bool:
     dtype = pandas_dtype(dtype)
     if isinstance(dtype, pd.ArrowDtype):
         return dtype.kind == "f"
-    return dtype.kind in "fcmM"
+    return dtype.kind in "fcmM"  # float, complex, duration, timestamp
 
 
 def is_nan(x: Series, /) -> Series:
     r"""Detect floating-point NaNs and temporal NaTs, excluding stored nulls."""
-    if x.dtype.kind in "fcmM":  # float, complex, duration, timestamp
+    if supports_nan(x.dtype):
         return (x != x).fillna(False)
     if is_object_dtype(x.dtype):
         raise NotImplementedError
-    return Series(data=False, index=x.index, name=x.name)
+    return Series(data=False, index=x.index)
 
 
 def is_null(x: Series, /) -> Series:
     r"""Detect stored nulls while excluding NaNs and NaTs."""
     return x.isna() & ~is_nan(x)
-
-
-def _nan_mask(x: Series, /) -> Series:
-    return is_nan(x) if supports_nan(x.dtype) else Series(data=False, index=x.index)
 
 
 def _interval_mask(
@@ -329,7 +327,7 @@ def _interval_mask(
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
     bool_type = (x[:0] == x[:0]).dtype
     values, *bounds = _broadcast(x, min, max, above, below)
-    has_nan = _nan_mask(values)
+    has_nan = is_nan(values)
     valid = Series(True, index=values.index, dtype=bool_type)
 
     for bound, compare in zip(bounds, (ge, le, gt, lt), strict=True):
@@ -337,7 +335,7 @@ def _interval_mask(
             continue
         # Null bounds leave that side unbounded. Restore input nulls below.
         valid = valid & compare(values, bound).fillna(True)
-        has_nan = has_nan | _nan_mask(bound)
+        has_nan = has_nan | is_nan(bound)
 
     result = (valid if inside else ~valid) & ~has_nan
     return result.mask(is_null(values))
@@ -379,6 +377,7 @@ def drop_nan(x: Series, /) -> Series:
     return x[~is_nan(x)]
 
 
+@deprecated("use between instead")
 def select_outliers(
     x: Series,
     /,
@@ -407,6 +406,7 @@ def select_outliers(
     return reduce(or_, masks).fillna(False)
 
 
+@deprecated("use between instead")
 def remove_outliers(
     x: Series,
     /,
