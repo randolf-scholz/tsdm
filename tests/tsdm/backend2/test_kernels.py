@@ -267,7 +267,7 @@ class TestBetweenOutside:
         lower = pd.Series([2, 1], index=["b", "a"])
         xp = array_namespace(x)
         inside = xp.between(x, lower)
-        expected = pd.Series([False, True], index=x.index, name=x.name, dtype=xp.bool)
+        expected = pd.Series([False, True], index=x.index)
         pd.testing.assert_series_equal(inside, expected)
 
     def test_arrow_unsigned_scalar_bound_preserves_precision(self) -> None:
