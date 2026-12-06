@@ -118,7 +118,7 @@ def _assert_broadcastable(x: Series, index: Index):
         raise ValueError(msg)
 
 
-def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
+def broadcast_to(x: Series, /, shape: tuple[int, ...] | Index) -> Series:
     r"""Broadcast a series to a target index or one-dimensional shape.
 
     An explicit index aligns every series by label, including singletons.
@@ -131,7 +131,7 @@ def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
     A singleton broadcast to `(0,)` becomes empty.
     """
     match shape:
-        case pd.Index() as index:
+        case Index() as index:
             pass
 
         case [size] if len(x) == size:
