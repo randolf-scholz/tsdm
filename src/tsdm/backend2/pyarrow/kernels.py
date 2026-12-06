@@ -14,6 +14,7 @@ __all__ = [
     "astype",
     "between",
     "broadcast_arrays",
+    "broadcast_to",
     "clip",
     "concat",
     "drop_nan",
@@ -113,10 +114,25 @@ def asarray(
 def broadcast_arrays(*arrays: Array) -> tuple[Array, ...]:
     r"""Broadcast arrays to a common length, preserving each Arrow type."""
     [size] = ({len(a) for a in arrays} - {1}) or {1}
-    return tuple(
-        a if len(a) == size else (pa.repeat(a[0], size) if size else a[:0])
-        for a in arrays
-    )
+    return tuple(broadcast_to(array, (size,)) for array in arrays)
+
+
+def broadcast_to(x: Array, /, shape: tuple[int, ...]) -> Array:
+    r"""Broadcast an Arrow array to a one-dimensional shape, preserving its type."""
+    match shape:
+        case [size] if len(x) == size:
+            return x
+
+        case [size] if len(x) == 1:
+            return pa.repeat(x[0], size)
+
+        case [0] if len(x) == 1:
+            return x[:0]
+
+        case _:
+            raise ValueError(
+                f"Cannot broadcast an array of shape {(len(x),)} to {shape}."
+            )
 
 
 def astype(

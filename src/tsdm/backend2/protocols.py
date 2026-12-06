@@ -138,6 +138,23 @@ class ArrayAPI_Overrides[
             - [Array API `broadcast_arrays`][array_api.broadcast_arrays]
         """
 
+    def broadcast_to(self, x: A, /, shape: tuple[int, ...]) -> A:
+        r"""Broadcast an array to the requested shape.
+
+        Tabular backends accept one-dimensional shapes. Only empty arrays
+        and singletons broadcast to length zero. pandas also accepts an index.
+
+        Invariants:
+            - The output has the requested shape.
+            - The output has the same dtype as the input.
+
+        Raises:
+            ValueError: If a tabular input cannot broadcast to the target.
+
+        References:
+            - [Array API `broadcast_to`][array_api.broadcast_to]
+        """
+
     def full_like(
         self,
         x: A,

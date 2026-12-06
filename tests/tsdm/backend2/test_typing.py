@@ -51,6 +51,7 @@ class TestAPI_Compatible:
         checker("asarray", xps.asarray)(api.asarray)
         checker("astype", xps.astype)(api.astype)
         checker("broadcast_arrays", xps.broadcast_arrays)(api.broadcast_arrays)
+        checker("broadcast_to", xps.broadcast_to)(api.broadcast_to)
         checker("clip", xps.clip)(api.clip)
         checker("concat", xps.concat)(api.concat)
         checker("full_like", xps.full_like)(api.full_like)

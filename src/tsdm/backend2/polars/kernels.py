@@ -18,6 +18,7 @@ __all__ = [
     "astype",
     "between",
     "broadcast_arrays",
+    "broadcast_to",
     "clip",
     "concat",
     "drop_nan",
@@ -113,10 +114,25 @@ def asarray(
 def broadcast_arrays(*arrays: Series) -> tuple[Series, ...]:
     r"""Broadcast series to a common length, preserving each name and dtype."""
     [size] = ({len(a) for a in arrays} - {1}) or {1}
-    return tuple(
-        array if len(array) == size else array.new_from_index(0, size)
-        for array in arrays
-    )
+    return tuple(broadcast_to(array, (size,)) for array in arrays)
+
+
+def broadcast_to(x: Series, /, shape: tuple[int, ...]) -> Series:
+    r"""Broadcast a series to a one-dimensional shape, preserving its name and dtype."""
+    match shape:
+        case [size] if len(x) == size:
+            return x
+
+        case [size] if len(x) == 1:
+            return x.new_from_index(0, size)
+
+        case [0] if len(x) == 1:
+            return x[:0]
+
+        case _:
+            raise ValueError(
+                f"Cannot broadcast a series of shape {x.shape} to {shape}."
+            )
 
 
 def astype(

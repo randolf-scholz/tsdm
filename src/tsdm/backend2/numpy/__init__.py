@@ -13,6 +13,7 @@ if TYPE_CHECKING:
         abs as abs,  # ruff: ignore[A004]]
         array_equal as array_equal,
         broadcast_arrays as broadcast_arrays,
+        broadcast_to as broadcast_to,
         shape as shape,
         where as where,
     )

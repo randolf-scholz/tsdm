@@ -14,6 +14,7 @@ __all__ = [
     "astype",
     "between",
     "broadcast_arrays",
+    "broadcast_to",
     "clip",
     "concat",
     "drop_nan",
@@ -102,44 +103,69 @@ def asarray(
     return Series(obj, dtype=dtype, copy=copy)
 
 
-def _broadcast_to(s: Series, index: pd.Index, /) -> Series:
-    r"""Broadcast a series to a validated shared index."""
-    match s:
-        # indices identical
-        case expanded if s.index is index:
+def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
+    r"""Broadcast a series to a length or align it to a target index.
+
+    A tuple must describe a one-dimensional shape. An unchanged shape keeps
+    the original index. A singleton broadcast to `(0,)` becomes empty, and a
+    singleton broadcast to a larger length repeats its index label. An explicit
+    index aligns non-singletons by label and fills gaps if the dtype supports
+    nulls.
+    """
+    match shape:
+        case pd.Index() as index:
             pass
 
-        # index are already equal by value, fix name and dtype.
-        case _ if s.index.equals(index):
-            expanded = s.set_axis(index)
+        case [size] if len(x) == size:
+            return x
+
+        case [size] if len(x) == 1:
+            return x.repeat(size)
+
+        case [0] if len(x) == 1:
+            return x.iloc[:0]
+
+        case _:
+            raise ValueError(
+                f"Cannot broadcast a series of shape {x.shape} to {shape}."
+            )
+
+    match x:
+        # indices identical
+        case expanded if x.index is index:
+            pass
+
+        # Replace equivalent indexes and preserve the type of an empty target.
+        case _ if x.index.equals(index) or (x.empty and index.empty):
+            expanded = x.set_axis(index)
 
         # expand singleton
-        case _ if len(s) == 1:
+        case _ if len(x) == 1:
             expanded = Series(
-                s.array.repeat(len(index)),
+                x.array.repeat(len(index)),
                 index=index,
-                dtype=s.dtype,
-                name=s.name,
+                dtype=x.dtype,
+                name=x.name,
                 copy=False,
             )
 
         # reindex to target index, inserting nulls as needed
         case _:
-            if not s.index.is_unique:
+            if not x.index.is_unique:
                 raise ValueError(
                     "Cannot broadcast a series with ambiguous duplicate labels."
                 )
             # Every source row must be represented, even if the target repeats some labels.
-            positions = set(s.index.get_indexer(index))
-            if len(positions - {-1}) != len(s):
+            positions = set(x.index.get_indexer(index))
+            if len(positions - {-1}) != len(x):
                 raise ValueError(
                     "Cannot broadcast a series with labels outside the shared index."
                 )
-            if -1 in positions and not supports_null(s.dtype):
+            if -1 in positions and not supports_null(x.dtype):
                 raise ValueError(
-                    f"Cannot broadcast {s.dtype}: dtype does not support nulls."
+                    f"Cannot broadcast {x.dtype}: dtype does not support nulls."
                 )
-            expanded = s.reindex(index)
+            expanded = x.reindex(index)
 
     return expanded
 
@@ -161,8 +187,8 @@ def broadcast_arrays[*Ts](*series: *Ts) -> tuple[*Ts]:
     series = cast("tuple[Series, ...]", series)  # TODO: upper bound on TypeVarTuple
     [has_empty] = {a.empty for a in series if len(a) != 1} or {False}
     select = min if has_empty else max
-    index = select((a.index for a in series), key=len, default=0)
-    return tuple(_broadcast_to(a, index) for a in series)
+    index = select((a.index for a in series), key=len, default=())
+    return tuple(broadcast_to(a, index) for a in series)
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)

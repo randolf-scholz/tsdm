@@ -3,6 +3,7 @@ __all__ = [
     "TestAsarray",
     "TestAstype",
     "TestBroadcastArrays",
+    "TestBroadcastTo",
     "TestClip",
     "TestConcat",
     "TestDropMissing",
@@ -566,6 +567,88 @@ class TestBroadcastArrays:
         expanded, _ = xp.broadcast_arrays(nested, empty)
 
         assert expanded.equals(nested[:0])
+
+
+class TestBroadcastTo:
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize(
+        ("values", "size", "expected"),
+        [
+            ((), 0, ()),
+            ((2,), 0, ()),
+            ((2,), 3, (2, 2, 2)),
+            ((None,), 3, (None, None, None)),
+            ((2, 4), 2, (2, 4)),
+        ],
+    )
+    def test_shape(
+        self,
+        backend: str,
+        *,
+        values: tuple[int | None, ...],
+        size: int,
+        expected: tuple[int | None, ...],
+    ) -> None:
+        xp = TABULAR_BACKENDS[backend]
+        dtype = xp.data_types.int16
+        array = xp.asarray(list(values), dtype=dtype)
+        expected_array = xp.asarray(list(expected), dtype=dtype)
+        if isinstance(expected_array, pd.Series) and len(values) == 1:
+            expected_array = expected_array.set_axis([0] * size)
+
+        result = xp.broadcast_to(array, shape=(size,))
+
+        assert xp.array_equal(result, expected_array)
+
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize(
+        ("size", "shape"), [(1, ()), (1, (2, 3)), (1, (-1,)), (0, (2,)), (2, (3,))]
+    )
+    def test_incompatible_shape(
+        self, backend: str, *, size: int, shape: tuple[int, ...]
+    ) -> None:
+        xp = TABULAR_BACKENDS[backend]
+        array = xp.asarray(range(size))
+
+        with pytest.raises(ValueError, match="Cannot broadcast"):
+            xp.broadcast_to(array, shape)
+
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    def test_non_singleton_cannot_broadcast_to_empty(self, backend: str) -> None:
+        xp = TABULAR_BACKENDS[backend]
+        array = xp.asarray([1, 2])
+
+        with pytest.raises(ValueError, match="Cannot broadcast"):
+            xp.broadcast_to(array, (0,))
+
+    def test_pandas_index(self) -> None:
+        series = pd.Series({"a": 1, "c": 2}, name="values", dtype="Int64")
+        index = pd.Index(["c", "b", "a"], name="labels")
+        xp = array_namespace(series)
+        expected = pd.Series(
+            [2, None, 1], index=index, dtype=series.dtype, name=series.name
+        )
+
+        result = xp.broadcast_to(series, shape=index)
+
+        pd.testing.assert_series_equal(result, expected)
+
+    @pytest.mark.parametrize("dtype", ["Int16", "int16[pyarrow]"])
+    def test_pandas_singleton_repeats_index(self, dtype: str) -> None:
+        series = pd.Series(
+            [7], index=pd.Index(["a"], name="row"), name="value", dtype=dtype
+        )
+        xp = array_namespace(series)
+        expected = pd.Series(
+            [7, 7, 7],
+            index=pd.Index(["a", "a", "a"], name="row"),
+            name="value",
+            dtype=dtype,
+        )
+
+        result = xp.broadcast_to(series, (3,))
+
+        pd.testing.assert_series_equal(result, expected)
 
 
 class TestClip:
