@@ -148,12 +148,10 @@ def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
             # Every source row must be represented, even if the target repeats some labels.
             positions = set(x.index.get_indexer(index))
             if len(positions - {-1}) != len(x):
-                raise ValueError(
-                    "Cannot broadcast a series with labels outside the shared index."
-                )
+                raise ValueError("Cannot broadcast to series with missing indices.")
             if -1 in positions and not supports_null(x.dtype):
                 raise ValueError(
-                    f"Cannot broadcast {x.dtype}: dtype does not support nulls."
+                    f"Cannot broadcast Series[{x.dtype}]: dtype does not support nulls."
                 )
             expanded = x.reindex(index)
 
