@@ -135,8 +135,9 @@ def full_like(
     *,
     dtype: DType | None = None,
     device: Device | None = None,
+    name: str | None = None,
 ) -> Series:
-    r"""Fill a series with a scalar, preserving its index, name, and default dtype.
+    r"""Fill a series with a scalar, preserving its index and default dtype.
 
     An explicit `dtype` overrides the input dtype. Reject incompatible fill values.
     """
@@ -163,21 +164,31 @@ def full_like(
     ):
         raise ValueError(f"Cannot represent {fill_value!r} as {dtype}")
 
-    return Series(s.array.repeat(len(x)), index=x.index, copy=False)
+    return Series(s.array.repeat(len(x)), index=x.index, copy=False, name=name)
 
 
 def zeros_like(
-    x: Series, /, *, dtype: DType | None = None, device: Device | None = None
+    x: Series,
+    /,
+    *,
+    dtype: DType | None = None,
+    device: Device | None = None,
+    name: str | None = None,
 ) -> Series:
-    r"""Create a series of zeros with the original index and name."""
-    return full_like(x, 0, dtype=dtype, device=device)
+    r"""Create a series of zeros with the original index."""
+    return full_like(x, 0, dtype=dtype, device=device, name=name)
 
 
 def ones_like(
-    x: Series, /, *, dtype: DType | None = None, device: Device | None = None
+    x: Series,
+    /,
+    *,
+    dtype: DType | None = None,
+    device: Device | None = None,
+    name: str | None = None,
 ) -> Series:
-    r"""Create a series of ones with the original index and name."""
-    return full_like(x, 1, dtype=dtype, device=device)
+    r"""Create a series of ones with the original index."""
+    return full_like(x, 1, dtype=dtype, device=device, name=name)
 
 
 def _broadcast(
