@@ -44,7 +44,7 @@ from functools import reduce
 from itertools import pairwise
 from math import sqrt
 from operator import ge, gt, le, lt, or_
-from typing import Any, Never
+from typing import Any, Never, cast
 from warnings import deprecated
 
 import numpy as np
@@ -60,6 +60,7 @@ from tsdm.backend2.universal import (
     _validate_interval_bounds,
     _validate_outlier_bounds,
     _validate_tabular_reduction,
+    map_optional,
 )
 
 from . import data_types_arrow
@@ -143,7 +144,7 @@ def _broadcast_to(s: Series, index: pd.Index, /) -> Series:
     return expanded
 
 
-def broadcast_arrays(*series: Series) -> tuple[Series, ...]:
+def broadcast_arrays[*Ts](*series: *Ts) -> tuple[*Ts]:
     r"""Broadcast series to the index of the first longest series.
 
     Repeat singleton values and align other nonempty series by label while
@@ -157,6 +158,7 @@ def broadcast_arrays(*series: Series) -> tuple[Series, ...]:
             labels requires an unsupported null, or an empty series is paired
             with a series longer than one.
     """
+    series = cast("tuple[Series, ...]", series)  # TODO: upper bound on TypeVarTuple
     [has_empty] = {a.empty for a in series if len(a) != 1} or {False}
     select = min if has_empty else max
     index = select((a.index for a in series), key=len, default=0)
@@ -278,17 +280,10 @@ def clip(
     Preserve the input name and use the index of the first series with the
     broadcast length, considering `x` first, then `min`, then `max`.
     """
-    if min is None and max is None:
-        return x
-
     # Note: Series([pd.Na]) gets object dtype for some reason.
-    min = None if (min is None or min is pd.NA) else asarray(min)
-    max = None if (max is None or max is pd.NA) else asarray(max)
-
-    # I wish python had proper maybe monad support.
-    arrays = (x, min, max)
-    result = iter(broadcast_arrays(*(a for a in arrays if a is not None)))
-    values, *limits = (None if a is None else next(result) for a in arrays)
+    lower = asarray(min) if (min is not None and min is not pd.NA) else None
+    upper = asarray(max) if (max is not None and max is not pd.NA) else None
+    values, *limits = map_optional(broadcast_arrays, x, lower, upper)
 
     for limit, compare in zip(limits, (lt, gt), strict=True):
         if limit is None:
@@ -384,13 +379,11 @@ def _interval_mask(
     bool_type = (x[:0] == x[:0]).dtype
 
     # I wish python had proper maybe monad support.
-    min = None if (min is None or min is pd.NA) else asarray(min)
-    max = None if (max is None or max is pd.NA) else asarray(max)
-    above = None if (above is None or above is pd.NA) else asarray(above)
-    below = None if (below is None or below is pd.NA) else asarray(below)
-    arrays = (x, min, max, above, below)
-    result = iter(broadcast_arrays(*(a for a in arrays if a is not None)))
-    values, *bounds = (None if a is None else next(result) for a in arrays)
+    lower = asarray(min) if (min is not None and min is not pd.NA) else None
+    upper = asarray(max) if (max is not None and max is not pd.NA) else None
+    above = asarray(above) if (above is not None and above is not pd.NA) else None
+    below = asarray(below) if (below is not None and below is not pd.NA) else None
+    values, *bounds = map_optional(broadcast_arrays, x, lower, upper, above, below)
 
     has_nan = is_nan(values)
     valid = Series(True, index=values.index, dtype=bool_type)
