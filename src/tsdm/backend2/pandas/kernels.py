@@ -104,6 +104,20 @@ def asarray(
     return Series(obj, dtype=dtype, copy=copy, index=index)
 
 
+def _assert_broadcastable(x: Series, index: Index):
+    if not x.index.is_unique:
+        raise ValueError("Cannot broadcast a series with ambiguous duplicate labels.")
+    # Every source row must be represented, even if the target repeats some labels.
+    positions = set(x.index.get_indexer(index))
+    if len(positions - {-1}) != len(x):
+        raise ValueError("Cannot broadcast to series with missing indices.")
+    if -1 in positions and not supports_null(x.dtype):
+        msg = f"Cannot broadcast Series[{x.dtype}]: dtype does not support nulls."
+        if supports_nan(x.dtype):
+            msg += f"\nNote: {x.dtype} supports NaN / NaT, but not nulls."
+        raise ValueError(msg)
+
+
 def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
     r"""Broadcast a series to a target index or one-dimensional shape.
 
@@ -130,9 +144,7 @@ def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
             return x.iloc[:0]
 
         case _:
-            raise ValueError(
-                f"Cannot broadcast a series of shape {x.shape} to {shape}."
-            )
+            raise ValueError(f"Cannot broadcast a series<{x.shape}> to {shape}.")
 
     match x:
         # indices identical
@@ -145,18 +157,7 @@ def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
 
         # reindex to target index, inserting nulls as needed
         case _:
-            if not x.index.is_unique:
-                raise ValueError(
-                    "Cannot broadcast a series with ambiguous duplicate labels."
-                )
-            # Every source row must be represented, even if the target repeats some labels.
-            positions = set(x.index.get_indexer(index))
-            if len(positions - {-1}) != len(x):
-                raise ValueError("Cannot broadcast to series with missing indices.")
-            if -1 in positions and not supports_null(x.dtype):
-                raise ValueError(
-                    f"Cannot broadcast Series[{x.dtype}]: dtype does not support nulls."
-                )
+            _assert_broadcastable(x, index)
             expanded = x.reindex(index)
 
     return expanded
