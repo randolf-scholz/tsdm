@@ -76,6 +76,19 @@ type Namespace = ArrayAPI_Extension[
 abs = Series.abs  # ruff: ignore[A001]
 
 
+def _is_nullable(dtype: DType, /) -> bool:
+    r"""Check if the given dtype is nullable."""
+    dtype = pandas_dtype(dtype)
+    return getattr(dtype, "na_value", None) is pd.NA
+
+
+def _to_nullable(s: Series, /) -> Series:
+    r"""Convert a Series to nullable."""
+    if _is_nullable(s.dtype):
+        return s
+    return s if _is_nullable(s.dtype) else s.convert_dtypes(dtype_backend="pyarrow")
+
+
 @pd.option_context("future.distinguish_nan_and_na", True)
 def asarray(
     obj: Any,
@@ -299,7 +312,7 @@ def clip(
     unbounded.
     """
 
-    def _parse(arg):
+    def _parse(arg: Series | Scalar | None) -> Series | None:
         return (
             None if (arg is None or arg is pd.NA)
             else arg if isinstance(arg, Series)
@@ -327,32 +340,37 @@ def where(
 ) -> Series:
     r"""Select `yes` for true, `no` for false, and a missing value for a null condition.
 
-    Broadcasts `yes` and `no` and `cond` to a shared index.
-    The result will carry over the name of `yes` if `yes` is a Series, else `no`, else None.
-
-    Missing condition labels produce missing results.
-    NumPy-backed integer and bool results use nullable pandas dtypes
-    when the aligned condition contains missing values.
+    The result takes its index and order from `cond`. Look up Series branches
+    by label and broadcast scalar branches. A missing label in the selected
+    branch produces a missing value. Use the common name of the Series
+    branches, or `None` if their names differ or both branches are scalars.
     """
-    names = {s.name for s in (yes, no) if isinstance(s, Series)}
-    name = names.pop() if len(names) == 1 else None
+    match yes, no:
+        case Series(), Series():
+            left = _to_nullable(yes).reindex(cond.index)
+            right = _to_nullable(no).reindex(cond.index)
+            values = pd.concat([left, right])
 
-    replace_when = not isinstance(yes, Series) and isinstance(no, Series)
-    base, other = (no, yes) if replace_when else (yes, no)
-    if not isinstance(base, Series):
-        base = Series(base, index=cond.index)
-    else:
-        cond = cond.reindex(base.index)
+            # select from the second half where cond is False
+            n = len(cond)
+            offsets = n * (~cond).fillna(False).astype(int)
+            indices = np.arange(n) + offsets
 
-    missing = cond.isna()
-    result = base.mask(cond.eq(replace_when).fillna(False), other)
-    if (
-        isinstance(result.dtype, np.dtype)
-        and result.dtype.kind in "biu"  # TODO: get rid of magic condition
-        and missing.any()
-    ):
-        result = result.convert_dtypes()
-    return result.mask(missing).rename(name)
+            # Propagate missing conditions.
+            return values.iloc[indices].mask(cond.isna())
+
+        case Series(), scalar:
+            left = _to_nullable(yes).reindex(cond.index)
+            return left.where(cond, scalar).mask(cond.isna())
+
+        case scalar, Series():
+            right = _to_nullable(no).reindex(cond.index)
+            return right.where(~cond, scalar).mask(cond.isna())
+
+        case _:  # all Null
+            left = asarray(yes, index=cond.index)
+            right = asarray(no, index=cond.index)
+            return where(cond, left, right)
 
 
 def supports_null(dtype: DType | str, /) -> bool:
@@ -403,7 +421,7 @@ def _interval_mask(
 ) -> Series:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
 
-    def _parse(arg):
+    def _parse(arg: Series | Scalar | None) -> Series | None:
         return (
             None if (arg is None or arg is pd.NA)
             else arg if isinstance(arg, Series)
@@ -415,13 +433,14 @@ def _interval_mask(
 
     # broadcast the bounds
     values, lower, upper, above, below = map_optional(broadcast_arrays, *parsed)
-
+    assert values is not None  # for type checking
     has_nan = is_nan(values)
     valid = Series(True, index=values.index, dtype=(x[:0] == x[:0]).dtype)
 
     for bound, compare in [(lower, ge), (upper, le), (above, gt), (below, lt)]:
         if bound is None:
             continue
+
         # Null bounds leave that side unbounded. Restore input nulls below.
         valid = valid & compare(values, bound).fillna(True)
         has_nan = has_nan | is_nan(bound)
