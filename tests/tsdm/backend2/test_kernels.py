@@ -1239,18 +1239,13 @@ class TestWhere:
 
     def test_pandas_aligns_to_series_branch(self) -> None:
         r"""Propagate missing conditions after alignment and retain branch metadata."""
-        condition = pd.Series(
-            [True, False, pd.NA], index=["c", "d", "a"], dtype="boolean"
-        )
-        y = pd.Series(
-            [1, 2, 3, 4], index=["a", "b", "c", "d"], name="right", dtype="Int16"
-        )
+        cond = pd.Series({"c": True, "d": False, "a": pd.NA}, dtype="boolean")
+        y = pd.Series({"a": 1, "b": 2, "c": 3, "d": 4}, name="right", dtype="Int16")
         expected = pd.Series(
-            [pd.NA, pd.NA, 0, 4], index=y.index, name=y.name, dtype=y.dtype
+            {"a": pd.NA, "b": pd.NA, "c": 7, "d": 4}, name=y.name, dtype=y.dtype
         )
         xp = array_namespace(y)
-
-        pd.testing.assert_series_equal(xp.where(condition, 0, y), expected)
+        pd.testing.assert_series_equal(xp.where(cond, 7, y), expected)
 
     def test_pandas_preserves_large_integers(self) -> None:
         r"""Represent a null condition without rounding large integer values."""
