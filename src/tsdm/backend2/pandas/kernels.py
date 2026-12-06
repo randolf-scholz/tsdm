@@ -50,7 +50,7 @@ from warnings import deprecated
 
 import numpy as np
 import pandas as pd
-from pandas import Series
+from pandas import Index, Series
 from pandas.api.extensions import ExtensionDtype
 from pandas.api.types import is_object_dtype, pandas_dtype
 from pandas.api.typing import NaTType, NAType
@@ -81,6 +81,7 @@ def asarray(
     obj: Any,
     /,
     *,
+    index: Index | None = None,
     dtype: DType | None = None,
     device: Device | None = None,
     copy: bool | None = None,
@@ -92,15 +93,15 @@ def asarray(
         )
 
     if obj is None or obj is pd.NA:
-        # None: pandas creates zero element series, wrap in list
-        obj = [obj]
+        # None: pandas creates zero element series
+        obj = pd.NA
         # pd.NA: pandas has no storage agnostic "null" dtype.
         dtype = dtype if dtype is not None else data_types_arrow.null
     if obj is pd.NaT and dtype is None:
         # pd.NaT: used as NaN value for both datetime and timedelta.
         raise ValueError(f"Explicit dtype required for singleton '{obj}'.")
 
-    return Series(obj, dtype=dtype, copy=copy)
+    return Series(obj, dtype=dtype, copy=copy, index=index)
 
 
 def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
