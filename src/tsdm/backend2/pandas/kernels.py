@@ -292,17 +292,21 @@ def clip(
     min: Series | Scalar | None = None,  # ruff: ignore[A002]
     max: Series | Scalar | None = None,  # ruff: ignore[A002]
 ) -> Series:
-    r"""Clamp a series to broadcastable bounds by position.
+    r"""Clamp a series using scalar bounds or bounds aligned by index.
 
-    Preserve the input name and use the index of the first series with the
-    broadcast length, considering `x` first, then `min`, then `max`.
+    Preserve the input name and use the shared index from `broadcast_arrays`.
+    A scalar bound applies to every row. `None` and `pd.NA` leave that side
+    unbounded.
     """
-    values, lower, upper = map_optional(
-        broadcast_arrays,
-        x,
-        asarray(min) if (min is not None and min is not pd.NA) else None,
-        asarray(max) if (max is not None and max is not pd.NA) else None,
-    )
+
+    def _parse(arg):
+        return (
+            None if (arg is None or arg is pd.NA)
+            else arg if isinstance(arg, Series)
+            else asarray(arg, index=x.index)
+        )  # fmt: skip
+
+    values, lower, upper = map_optional(broadcast_arrays, x, _parse(min), _parse(max))
 
     for limit, compare in [(lower, lt), (upper, gt)]:
         if limit is None:

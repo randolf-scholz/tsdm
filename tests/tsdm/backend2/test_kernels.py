@@ -743,15 +743,22 @@ class TestClip:
 
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_clip_bounds(self, case: str) -> None:
-        r"""Clip with scalar bounds and broadcast length-one arrays in either role."""
+        r"""Clip with scalar bounds."""
         array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)[:3]
         xp = array_namespace(array)
 
         assert xp.array_equal(xp.clip(array), array)
         result = xp.clip(array, 1, max=3)
         assert list(map(float, result)) == [1, 2, 3]
+
+    @pytest.mark.parametrize("case", ["numpy", "torch", "polars", "pyarrow"])
+    def test_clip_broadcast_bounds(self, case: str) -> None:
+        r"""Broadcast length-one arrays in either role."""
+        array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)[:3]
+        xp = array_namespace(array)
+        expected = xp.clip(array, 1, max=3)
         upper = xp.full_like(array[:1], 3)
-        assert xp.array_equal(xp.clip(array, 1, upper), result)
+        assert xp.array_equal(xp.clip(array, 1, upper), expected)
         assert xp.array_equal(xp.clip(array[:1], min=array), array)
         result = xp.clip(array[:1], 1, max=array[1:])
         assert xp.array_equal(result, xp.full_like(array[1:], 1))
@@ -770,14 +777,13 @@ class TestClip:
         assert xp.array_equal(result, expected, equal_nan=True)
 
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_clip_null_bounds_equal_omitted_bounds(self, case: str) -> None:
+    def test_clip_none_bounds_equal_omitted_bounds(self, case: str) -> None:
         factory = NULLABLE_FLOAT_FACTORIES[case]
         array = factory(NULLABLE_FLOAT_DATA)
-        null_bound = factory(pa.array([None], type=pa.float64()))
         xp = array_namespace(array)
-        lower = xp.clip(array, null_bound, 1.0)
-        upper = xp.clip(array, -1.0, null_bound)
-        unbounded = xp.clip(array, null_bound, null_bound)
+        lower = xp.clip(array, None, 1.0)
+        upper = xp.clip(array, -1.0, None)
+        unbounded = xp.clip(array, None, None)
         assert xp.array_equal(lower, xp.clip(array, max=1.0), equal_nan=True)
         assert xp.array_equal(upper, xp.clip(array, min=-1.0), equal_nan=True)
         assert xp.array_equal(unbounded, xp.clip(array), equal_nan=True)
@@ -811,13 +817,15 @@ class TestClip:
 
     def test_clip_matches_bounds_by_index(self) -> None:
         r"""Match by index and preserve the index and name of the result."""
-        series = pd.Series({"a": 1, "b": 9}, name="values", dtype="Int16")
+        s = pd.Series({"a": 1, "b": 9}, name="values", dtype="Int16")
         lower = pd.Series({"b": 3, "a": 5}, dtype="Int16")
+        upper = 8
+        xp = array_namespace(s)
         expected = pd.Series(
-            {"a": 5, "b": 9}, index=series.index, name=series.name, dtype=series.dtype
+            {"a": 5, "b": 8}, index=s.index, name=s.name, dtype=s.dtype
         )
-        xp = array_namespace(series)
-        pd.testing.assert_series_equal(xp.clip(series, min=lower), expected)
+        actual = xp.clip(s, min=lower, max=upper)
+        pd.testing.assert_series_equal(actual, expected)
 
 
 class TestConcat:
