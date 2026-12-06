@@ -136,18 +136,8 @@ def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
             pass
 
         # Replace equivalent indexes and preserve the type of an empty target.
-        case _ if x.index.equals(index) or (x.empty and index.empty):
+        case _ if x.index.equals(index):
             expanded = x.set_axis(index)
-
-        # expand singleton
-        case _ if len(x) == 1:
-            expanded = Series(
-                x.array.repeat(len(index)),
-                index=index,
-                dtype=x.dtype,
-                name=x.name,
-                copy=False,
-            )
 
         # reindex to target index, inserting nulls as needed
         case _:
