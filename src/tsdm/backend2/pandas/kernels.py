@@ -280,12 +280,14 @@ def clip(
     Preserve the input name and use the index of the first series with the
     broadcast length, considering `x` first, then `min`, then `max`.
     """
-    # Note: Series([pd.Na]) gets object dtype for some reason.
-    lower = asarray(min) if (min is not None and min is not pd.NA) else None
-    upper = asarray(max) if (max is not None and max is not pd.NA) else None
-    values, *limits = map_optional(broadcast_arrays, x, lower, upper)
+    values, lower, upper = map_optional(
+        broadcast_arrays,
+        x,
+        asarray(min) if (min is not None and min is not pd.NA) else None,
+        asarray(max) if (max is not None and max is not pd.NA) else None,
+    )
 
-    for limit, compare in zip(limits, (lt, gt), strict=True):
+    for limit, compare in [(lower, lt), (upper, gt)]:
         if limit is None:
             continue
 
@@ -376,19 +378,21 @@ def _interval_mask(
     inside: bool,
 ) -> Series:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
-    bool_type = (x[:0] == x[:0]).dtype
 
-    # I wish python had proper maybe monad support.
-    lower = asarray(min) if (min is not None and min is not pd.NA) else None
-    upper = asarray(max) if (max is not None and max is not pd.NA) else None
-    above = asarray(above) if (above is not None and above is not pd.NA) else None
-    below = asarray(below) if (below is not None and below is not pd.NA) else None
-    values, *bounds = map_optional(broadcast_arrays, x, lower, upper, above, below)
+    # broadcast the bounds
+    values, lower, upper, above, below = map_optional(
+        broadcast_arrays,
+        x,
+        asarray(min) if (min is not None and min is not pd.NA) else None,
+        asarray(max) if (max is not None and max is not pd.NA) else None,
+        asarray(above) if (above is not None and above is not pd.NA) else None,
+        asarray(below) if (below is not None and below is not pd.NA) else None,
+    )
 
     has_nan = is_nan(values)
-    valid = Series(True, index=values.index, dtype=bool_type)
+    valid = Series(True, index=values.index, dtype=(x[:0] == x[:0]).dtype)
 
-    for bound, compare in zip(bounds, (ge, le, gt, lt), strict=True):
+    for bound, compare in [(lower, ge), (upper, le), (above, gt), (below, lt)]:
         if bound is None:
             continue
         # Null bounds leave that side unbounded. Restore input nulls below.
