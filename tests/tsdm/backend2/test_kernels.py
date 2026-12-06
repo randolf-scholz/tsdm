@@ -362,8 +362,8 @@ class TestAsarray:
         scalar = xp.asarray(3)
         assert list(map(int, scalar)) == [3]
 
-    @pytest.mark.parametrize("case", TABULAR_DTYPE_CASES)
     @pytest.mark.parametrize("conversion", ["item", "index", "list"])
+    @pytest.mark.parametrize("case", TABULAR_DTYPE_CASES)
     def test_asarray_round_trip(self, case: str, *, conversion: str) -> None:
         r"""Rebuild a typed array from an extracted scalar or list."""
         backend, name, (first, second) = TABULAR_DTYPE_CASES[case]
@@ -434,8 +434,8 @@ class TestBroadcastArrays:
         xp = TABULAR_BACKENDS[backend]
         assert xp.broadcast_arrays() == ()
 
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
     @pytest.mark.parametrize("size", [0, 1, 3])
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
     def test_single_array(self, backend: str, size: int) -> None:
         xp = TABULAR_BACKENDS[backend]
         array = xp.asarray(range(size), dtype=xp.data_types.int16)
@@ -444,8 +444,8 @@ class TestBroadcastArrays:
 
         assert result is array
 
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
     @pytest.mark.parametrize("size", [0, 1, 3])
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
     def test_asarray_scalars(self, backend: str, size: int) -> None:
         r"""Broadcast a native array, None, and a float after conversion."""
         xp = TABULAR_BACKENDS[backend]
@@ -464,8 +464,8 @@ class TestBroadcastArrays:
             )
             assert dtype == original
 
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
     @pytest.mark.parametrize("lengths", [(0, 0), (0, 1), (1, 0)])
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
     def test_broadcast_to_empty(self, backend: str, lengths: tuple[int, int]) -> None:
         r"""Broadcast an empty array with an empty array or a singleton to length zero."""
         xp = TABULAR_BACKENDS[backend]
@@ -478,8 +478,8 @@ class TestBroadcastArrays:
         assert xp.array_equal(first, left[:0])
         assert xp.array_equal(second, right[:0])
 
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
     @pytest.mark.parametrize("lengths", [(0, 2), (2, 0)])
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
     def test_incompatible_empty(self, backend: str, lengths: tuple[int, int]) -> None:
         xp = TABULAR_BACKENDS[backend]
         arrays = tuple(xp.asarray(range(size)) for size in lengths)
@@ -953,8 +953,8 @@ class TestNanReductions:
             assert actual.shape == np.shape(expected)
             np.testing.assert_allclose(np.asarray(actual), expected)
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
     @pytest.mark.parametrize("axis", [None, (), 0, (0,)])
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
     def test_nan_reductions(self, case: str, *, axis: Axis) -> None:
         r"""Return native scalars for all supported tabular axes."""
         array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_REDUCTION_DATA)
@@ -980,8 +980,8 @@ class TestNanReductions:
             with pytest.raises(ValueError, match="keepdims=False"):
                 reduce(array, keepdims=True)
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
     @pytest.mark.parametrize("axis", [1, -1, (0, 0), (1,), (-1,)])
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
     def test_nan_reductions_reject_invalid_axes(self, case: str, *, axis: Axis) -> None:
         array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_REDUCTION_DATA)
         xp = array_namespace(array)
