@@ -276,6 +276,7 @@ ignore-overlong-task-comments = true
 
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "numbers".msg = "Avoid using the numbers module."
+"decimal".msg = "Avoid using the decimal module."
 
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false
