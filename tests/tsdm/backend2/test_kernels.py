@@ -120,8 +120,16 @@ class TestBetweenOutside:
         names, membership, nat_positions = self.TEMPORAL_BOUNDS[case]
         bounds = {key: limits[name] for key, name in names.items()}
         native_nat = backend == "pandas-numpy"
-        # NumPy-backed temporal Series encode missing values as NaT. The
-        # other backends store them as nulls, which leave a bound unbounded.
+        xp = array_namespace(x)
+
+        if native_nat and "missing" in names.values():
+            # Aligning the singleton bound requires inserting nulls at absent labels.
+            for predicate in (xp.between, xp.outside):
+                with pytest.raises(ValueError, match="dtype does not support nulls"):
+                    predicate(x, **bounds)
+            return
+
+        # Native NaT invalidates both masks. A stored null bound leaves its side unbounded.
         valid = [
             index not in nat_positions or not native_nat
             for index in range(len(membership))
@@ -136,7 +144,6 @@ class TestBetweenOutside:
             input_missing,
         ]
 
-        xp = array_namespace(x)
         inside = pa.array(xp.between(x, **bounds)).to_pylist()
         outside = pa.array(xp.outside(x, **bounds)).to_pylist()
         assert (inside, outside) == (expected_inside, expected_outside)
@@ -197,6 +204,14 @@ class TestBetweenOutside:
         xp = array_namespace(x)
         lower = factory([0, 1, 2])
         upper = factory([1])
+
+        if backend == "pandas":
+            # Aligning the singletons to labels 1 and 2 would require integer nulls.
+            for predicate in (xp.between, xp.outside):
+                with pytest.raises(ValueError, match="dtype does not support nulls"):
+                    predicate(x, lower, upper)
+            return
+
         inside = xp.between(x, lower, upper)
         outside = xp.outside(x, lower, upper)
         assert np.asarray(inside).tolist() == [True, True, False]
