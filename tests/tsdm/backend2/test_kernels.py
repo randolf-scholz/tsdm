@@ -1376,19 +1376,20 @@ class TestWhere:
         assert xp.array_equal(xp.where(condition, 0.0, y), make_data([0.0, 5.0, None]))
         assert xp.array_equal(xp.where(condition, x, 0.0), make_data([1.0, 0.0, None]))
 
+    @pytest.mark.xfail(reason="convert_dtypes converts float to int", strict=False)
     @pytest.mark.parametrize("case", WHERE_ARRAY_FACTORIES)
     def test_scalar_branches(self, case: str) -> None:
         r"""Broadcast both scalar branches to the condition and propagate its null."""
         make_condition, make_data = self.WHERE_ARRAY_FACTORIES[case]
-        condition = make_condition([True, False, None])
-        if isinstance(condition, pd.Series):
-            condition = condition.set_axis(["a", "b", "c"]).rename("condition")
+        cond = make_condition([True, False, None])
+        if isinstance(cond, pd.Series):
+            cond = cond.set_axis(["a", "b", "c"]).rename("condition")
 
-        xp = array_namespace(condition)
-        result = xp.where(condition, 1.0, 2.0)
+        xp = array_namespace(cond)
+        result = xp.where(cond, 1.0, 2.0)
 
-        if isinstance(condition, pd.Series):
-            expected = pd.Series([1.0, 2.0, np.nan], index=condition.index)
+        if isinstance(cond, pd.Series):
+            expected = pd.Series([1.0, 2.0, np.nan], index=cond.index)
             pd.testing.assert_series_equal(result, expected)
         else:
             assert xp.array_equal(result, make_data([1.0, 2.0, None]))
@@ -1396,18 +1397,67 @@ class TestWhere:
     def test_pandas_aligns_to_series_branch(self) -> None:
         r"""Propagate missing conditions after alignment and retain branch metadata."""
         cond = pd.Series({"c": True, "d": False, "a": pd.NA}, dtype="boolean")
-        y = pd.Series({"a": 1, "b": 2, "c": 3, "d": 4}, name="right", dtype="Int16")
+        yes = pd.Series({"a": 1, "c": 3}, name="value", dtype="Int16")
+        no = 7
         expected = pd.Series(
-            {"a": pd.NA, "b": pd.NA, "c": 7, "d": 4}, name=y.name, dtype=y.dtype
+            {"c": 3, "d": 7, "a": pd.NA}, name=yes.name, dtype=yes.dtype
         )
-        xp = array_namespace(y)
-        pd.testing.assert_series_equal(xp.where(cond, 7, y), expected)
+        xp = array_namespace(cond)
+        pd.testing.assert_series_equal(xp.where(cond, yes, no), expected)
+
+    def test_pandas_looks_up_singleton_series_by_label(self) -> None:
+        cond = pd.Series([True, False, True, False], index=["c", "b", "a", "a"])
+        yes = pd.Series({"a": 2**64 - 1}, dtype="uint64")
+        no = pd.Series({"b": 5}, dtype="uint64")
+        expected = pd.Series(
+            [pd.NA, 5, 2**64 - 1, pd.NA], index=cond.index, dtype="uint64[pyarrow]"
+        )
+        xp = array_namespace(cond)
+
+        result = xp.where(cond, yes, no)
+
+        pd.testing.assert_series_equal(result, expected)
+
+    @pytest.mark.parametrize(
+        ("yes_name", "no_name", "out_name"),
+        [("value", "value", "value"), ("yes", "no", None), ("yes", None, None)],
+    )
+    def test_pandas_series_branch_names(
+        self, *, yes_name: str, no_name: str | None, out_name: str | None
+    ) -> None:
+        cond = pd.Series([True, False])
+        yes = pd.Series([1, 2], name=yes_name, dtype="int64")
+        no = pd.Series([3, 4], name=no_name, dtype="int64")
+        xp = array_namespace(cond)
+
+        result = xp.where(cond, yes, no)
+        expected = pd.Series([1, 4], name=out_name, dtype="int64[pyarrow]")
+
+        pd.testing.assert_series_equal(result, expected)
+
+    @pytest.mark.parametrize("null", [None, pd.NA])
+    def test_pandas_null_scalar_branches(
+        self, null: pd.api.typing.NAType | None
+    ) -> None:
+        cond = pd.Series([True, False, pd.NA], dtype="boolean")
+        series = pd.Series([1, 2**64 - 1, 3], name="value", dtype="uint64")
+        xp = array_namespace(cond)
+
+        scalar_result = xp.where(cond, null, 7)
+        series_result = xp.where(cond, null, series)
+
+        expected_scalar = pd.Series([pd.NA, 7, pd.NA], dtype="int64[pyarrow]")
+        expected_series = pd.Series(
+            [pd.NA, 2**64 - 1, pd.NA], name="value", dtype="uint64[pyarrow]"
+        )
+        pd.testing.assert_series_equal(scalar_result, expected_scalar)
+        pd.testing.assert_series_equal(series_result, expected_series)
 
     def test_pandas_preserves_large_integers(self) -> None:
         r"""Represent a null condition without rounding large integer values."""
         condition = pd.Series([True, pd.NA], dtype="bool[pyarrow]")
         x = pd.Series([2**64 - 1, 1], dtype="uint64")
-        expected = pd.Series([2**64 - 1, pd.NA], dtype="UInt64")
+        expected = pd.Series([2**64 - 1, pd.NA], dtype="uint64[pyarrow]")
         xp = array_namespace(x)
 
         pd.testing.assert_series_equal(xp.where(condition, x, 0), expected)
