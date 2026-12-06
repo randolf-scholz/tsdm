@@ -263,12 +263,12 @@ class TestBetweenOutside:
         }
         assert actual == expected
 
-    def test_pandas_bounds_are_positional(self) -> None:
-        x = pd.Series([1, 2], index=["a", "b"], name="values")
-        lower = pd.Series([2, 1], index=["b", "a"])
+    def test_pandas_bounds_are_by_index(self) -> None:
+        x = pd.Series({"a": 1, "b": 3}, name="values")
+        lower = pd.Series({"b": 2, "a": 2})
+        expected = pd.Series({"a": False, "b": True})
         xp = array_namespace(x)
-        inside = xp.between(x, lower)
-        expected = pd.Series([False, True], index=x.index)
+        inside = xp.between(x, min=lower)
         pd.testing.assert_series_equal(inside, expected)
 
     def test_arrow_unsigned_scalar_bound_preserves_precision(self) -> None:

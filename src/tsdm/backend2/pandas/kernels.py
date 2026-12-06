@@ -266,45 +266,6 @@ def ones_like(
     return full_like(x, 1, dtype=dtype, device=device, name=name)
 
 
-def _broadcast(
-    x: Series, /, *bounds: Series | Scalar | None
-) -> tuple[Series, *tuple[Series | None, ...]]:
-    r"""Broadcast all operands by position to the first full-length index.
-
-    Preserves the name and dtype of all Series arguments exactly.
-    After broadcasting, all Series have identical index.
-
-    Raises:
-        ValueError: if the the arguments are not broadcastable.
-    """
-
-    def as_limit(bound: Series | Scalar | None, /) -> Series | None:
-        if bound is None or isinstance(bound, Series):
-            return bound
-        if isinstance(x.dtype, pd.CategoricalDtype) and bound in x.cat.categories:
-            return asarray(bound, dtype=x.dtype)
-
-        limit = asarray(bound)
-        # Arrow can promote mixed signed and unsigned arrays to signed int64.
-        # TODO: get rid of magic condition.
-        if x.dtype.kind == "u" and limit.dtype.kind == "i" and limit.item() >= 0:
-            return limit.astype("uint64")
-        return limit
-
-    limits = tuple(as_limit(bound) for bound in bounds)
-    arrays = [array for array in (x, *limits) if array is not None]
-    (size,) = np.broadcast_shapes(*(array.shape for array in arrays))
-    index = next(array.index for array in arrays if len(array) == size)
-
-    def align(array: Series, /) -> Series:
-        if array.index is index:
-            return array
-        data = array.array if len(array) == size else array.array.repeat(size)
-        return Series(data, index=index, name=array.name, copy=False)
-
-    return align(x), *(align(limit) if limit is not None else None for limit in limits)
-
-
 @pd.option_context("future.distinguish_nan_and_na", True)
 def clip(
     x: Series,
@@ -327,7 +288,7 @@ def clip(
     # I wish python had proper maybe monad support.
     arrays = (x, min, max)
     result = iter(broadcast_arrays(*(a for a in arrays if a is not None)))
-    values, *limits = [None if a is None else next(result) for a in arrays]
+    values, *limits = (None if a is None else next(result) for a in arrays)
 
     for limit, compare in zip(limits, (lt, gt), strict=True):
         if limit is None:
@@ -421,7 +382,16 @@ def _interval_mask(
 ) -> Series:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
     bool_type = (x[:0] == x[:0]).dtype
-    values, *bounds = _broadcast(x, min, max, above, below)
+
+    # I wish python had proper maybe monad support.
+    min = None if (min is None or min is pd.NA) else asarray(min)
+    max = None if (max is None or max is pd.NA) else asarray(max)
+    above = None if (above is None or above is pd.NA) else asarray(above)
+    below = None if (below is None or below is pd.NA) else asarray(below)
+    arrays = (x, min, max, above, below)
+    result = iter(broadcast_arrays(*(a for a in arrays if a is not None)))
+    values, *bounds = (None if a is None else next(result) for a in arrays)
+
     has_nan = is_nan(values)
     valid = Series(True, index=values.index, dtype=bool_type)
 
