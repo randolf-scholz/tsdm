@@ -3,6 +3,7 @@ r"""Common numerical operations on Polars series.
 The `data_types` namespace groups native Polars dtypes, such as
 `data_types.float32` and `data_types.timestamp_ms_utc`.
 """
+# ruff: file-ignore[FBT003]
 
 __all__ = [
     # types
@@ -234,10 +235,11 @@ def where(
     return pl.select(result.alias(name)).to_series()
 
 
-def _nan_mask(s: Series, /) -> pl.Expr:
-    if supports_nan(s.dtype):
-        return pl.lit(s).is_nan().fill_null(value=False)
-    return pl.lit(value=False)
+def _nan_mask(s: Series | Scalar, /) -> pl.Expr:
+    ser = s if isinstance(s, Series) else Series([s])
+    if supports_nan(ser.dtype):
+        return pl.lit(s).is_nan().fill_null(False)
+    return pl.lit(False)
 
 
 def _interval_mask(
@@ -253,7 +255,7 @@ def _interval_mask(
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
 
     values = pl.lit(x)
-    valid = pl.lit(value=True)
+    valid = pl.lit(True)
     has_nan = _nan_mask(x)
 
     for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
@@ -261,11 +263,8 @@ def _interval_mask(
             continue
         # NOTE: polars uses Kleene logic (null | True = True)
         # Null bounds leave that side unbounded. Input nulls are restored below.
-        mask = compare(values, pl.lit(bound)).fill_null(value=True)
-        valid = valid & mask
-
-        limit = bound if isinstance(bound, Series) else Series([bound])
-        has_nan = has_nan | _nan_mask(limit)
+        valid = valid & compare(values, pl.lit(bound)).fill_null(True)
+        has_nan = has_nan | _nan_mask(bound)
 
     result = (valid if inside else ~valid) & ~has_nan
     mask = pl.when(values.is_not_null()).then(result)
@@ -325,7 +324,7 @@ def select_outliers(
     if x.dtype.is_float():
         # Polars orders NaN above finite bounds.
         outliers = outliers & ~x.is_nan()
-    return outliers.fill_null(value=False)
+    return outliers.fill_null(False)
 
 
 def remove_outliers(
@@ -366,7 +365,7 @@ def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
         return x.equals(y, null_equal=True)
 
     x_mask, y_mask = (
-        s.is_not_nan().fill_null(value=True)
+        s.is_not_nan().fill_null(True)
         if s.dtype.is_float()
         else ones_like(s, dtype=pl.Boolean)
         for s in (x, y)
