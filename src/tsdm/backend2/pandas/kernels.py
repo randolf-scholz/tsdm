@@ -163,7 +163,7 @@ def full_like(
     ):
         raise ValueError(f"Cannot represent {fill_value!r} as {dtype}")
 
-    return Series(s.array.repeat(len(x)), index=x.index, name=x.name, copy=False)
+    return Series(s.array.repeat(len(x)), index=x.index, copy=False)
 
 
 def zeros_like(

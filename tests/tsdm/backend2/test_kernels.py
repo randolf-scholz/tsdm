@@ -680,9 +680,7 @@ class TestFullLike:
         xp = array_namespace(series)
 
         assert xp.full_like(series, 2).dtype == series.dtype
-        expected = pd.Series(
-            [1.5, 1.5], index=series.index, name=series.name, dtype="Float32"
-        )
+        expected = pd.Series([1.5, 1.5], index=series.index, dtype="Float32")
         actual = xp.full_like(series, 1.5, dtype=pd.Float32Dtype())
         pd.testing.assert_series_equal(actual, expected)
 
