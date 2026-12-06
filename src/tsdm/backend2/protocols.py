@@ -114,7 +114,28 @@ class ArrayAPI_Overrides[
         `copy=None` or `copy=True`.
 
         References:
-            - [Array API `asarray`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.asarray.html)
+            - [Array API `asarray`][array_api.asarray]
+        """
+
+    def broadcast_arrays(self, *arrays: A) -> tuple[A, ...]:
+        r"""Broadcast arrays and return them in input order.
+
+        Tabular backends broadcast length-one arrays to the output length,
+        which may be zero. Convert scalars with `asarray` before broadcasting.
+        pandas aligns Series longer than one to the first longest Series by
+        label and fills gaps with nulls when the dtype supports them.
+
+        Invariants:
+            - All outputs have the same shape.
+            - Each output has the dtype of its corresponding input.
+            - All pandas outputs share an index.
+
+        Raises:
+            ValueError: If tabular lengths are incompatible or pandas cannot
+                align the indexes while preserving the input dtypes.
+
+        References:
+            - [Array API `broadcast_arrays`][array_api.broadcast_arrays]
         """
 
     def full_like(

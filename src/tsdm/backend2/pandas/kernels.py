@@ -13,6 +13,7 @@ __all__ = [
     "asarray",
     "astype",
     "between",
+    "broadcast_arrays",
     "clip",
     "concat",
     "drop_nan",
@@ -86,6 +87,68 @@ def asarray(
             "pandas asarray requires copy!=False and device=None."
         )
     return Series([None] if obj is None else obj, dtype=dtype, copy=copy)
+
+
+def _broadcast_to(s: Series, index: pd.Index, /) -> Series:
+    r"""Broadcast a series to a validated shared index."""
+    match s:
+        # indices identical
+        case expanded if s.index is index:
+            pass
+
+        # index are already equal by value, fix name and dtype.
+        case _ if s.index.equals(index):
+            expanded = s.set_axis(index)
+
+        # expand singleton
+        case _ if len(s) == 1:
+            expanded = Series(
+                s.array.repeat(len(index)),
+                index=index,
+                dtype=s.dtype,
+                name=s.name,
+                copy=False,
+            )
+
+        # reindex to target index, inserting nulls as needed
+        case _:
+            if not s.index.is_unique:
+                raise ValueError(
+                    "Cannot broadcast a series with ambiguous duplicate labels."
+                )
+            # Every source row must be represented, even if the target repeats some labels.
+            positions = set(s.index.get_indexer(index))
+            if len(positions - {-1}) != len(s):
+                raise ValueError(
+                    "Cannot broadcast a series with labels outside the shared index."
+                )
+            if -1 in positions and not supports_null(s.dtype):
+                raise ValueError(
+                    f"Cannot broadcast {s.dtype}: dtype does not support nulls."
+                )
+            expanded = s.reindex(index)
+
+    return expanded
+
+
+def broadcast_arrays(*series: Series) -> tuple[Series, ...]:
+    r"""Broadcast series to the index of the first longest series.
+
+    Repeat singleton values and align other nonempty series by label while
+    preserving each dtype. Fill absent labels with nulls when the dtype
+    supports them. Empty series broadcast with empty series and singletons
+    to length zero.
+
+    Raises:
+        ValueError: If a non-singleton has labels outside the shared index,
+            a series with duplicate labels needs reindexing, filling absent
+            labels requires an unsupported null, or an empty series is paired
+            with a series longer than one.
+    """
+    [has_empty] = {a.empty for a in series if len(a) != 1} or {False}
+    select = min if has_empty else max
+    index = select((a.index for a in series), key=len, default=0)
+    return tuple(_broadcast_to(a, index) for a in series)
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)
@@ -194,7 +257,14 @@ def ones_like(
 def _broadcast(
     x: Series, /, *bounds: Series | Scalar | None
 ) -> tuple[Series, *tuple[Series | None, ...]]:
-    r"""Broadcast all operands by position to the first full-length index."""
+    r"""Broadcast all operands by position to the first full-length index.
+
+    Preserves the name and dtype of all Series arguments exactly.
+    After broadcasting, all Series have identical index.
+
+    Raises:
+        ValueError: if the the arguments are not broadcastable.
+    """
 
     def as_limit(bound: Series | Scalar | None, /) -> Series | None:
         if bound is None or isinstance(bound, Series):
@@ -266,15 +336,17 @@ def where(
 ) -> Series:
     r"""Select `x` for true, `y` for false, and a missing value for a null condition.
 
-    Align by index and take the result index and name from the first series
-    among `x`, `y`, and `condition`. Missing condition labels also produce missing
-    results. NumPy-backed integer and bool results use nullable pandas dtypes
+    Broadcasts `x` and `y` and `condition` to a shared index.
+    The result will carry over the name of `x` if `x` is a Series, else `y`, else None.
+
+    Missing condition labels produce missing results.
+    NumPy-backed integer and bool results use nullable pandas dtypes
     when the aligned condition contains missing values.
     """
     replace_when = not isinstance(x, Series) and isinstance(y, Series)
     base, other = (y, x) if replace_when else (x, y)
     if not isinstance(base, Series):
-        base = Series(base, index=condition.index, name=condition.name)
+        base = Series(base, index=condition.index)
     else:
         condition = condition.reindex(base.index)
 

@@ -17,6 +17,7 @@ __all__ = [
     "asarray",
     "astype",
     "between",
+    "broadcast_arrays",
     "clip",
     "concat",
     "drop_nan",
@@ -106,6 +107,15 @@ def asarray(
         if obj is None
         or isinstance(obj, (int, float, complex, str, bytes, datetime, timedelta))
         else Series(obj, dtype=dtype)
+    )
+
+
+def broadcast_arrays(*arrays: Series) -> tuple[Series, ...]:
+    r"""Broadcast series to a common length, preserving each name and dtype."""
+    [size] = ({len(a) for a in arrays} - {1}) or {1}
+    return tuple(
+        array if len(array) == size else array.new_from_index(0, size)
+        for array in arrays
     )
 
 

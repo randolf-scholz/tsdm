@@ -2,6 +2,7 @@ __all__ = [
     "TestArrayEqual",
     "TestAsarray",
     "TestAstype",
+    "TestBroadcastArrays",
     "TestClip",
     "TestConcat",
     "TestDropMissing",
@@ -425,6 +426,144 @@ class TestAstype:
         assert dtype == xp.float32
         assert list(map(bool, xp.is_null(result))) == [False, True, False]
         assert list(map(bool, xp.is_nan(result))) == [False, False, True]
+
+
+class TestBroadcastArrays:
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    def test_no_arrays(self, backend: str) -> None:
+        xp = TABULAR_BACKENDS[backend]
+        assert xp.broadcast_arrays() == ()
+
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("size", [0, 1, 3])
+    def test_single_array(self, backend: str, size: int) -> None:
+        xp = TABULAR_BACKENDS[backend]
+        array = xp.asarray(range(size), dtype=xp.data_types.int16)
+
+        (result,) = xp.broadcast_arrays(array)
+
+        assert result is array
+
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("size", [0, 1, 3])
+    def test_asarray_scalars(self, backend: str, size: int) -> None:
+        r"""Broadcast a native array, None, and a float after conversion."""
+        xp = TABULAR_BACKENDS[backend]
+        values = [1, 2, 3][:size]
+        series = xp.asarray(values, dtype=xp.data_types.int16)
+        arrays = tuple(map(xp.asarray, (series, None, 1.5)))
+
+        result = array_namespace(series).broadcast_arrays(*arrays)
+        expected = [values, [None] * size, [1.5] * size]
+        assert isinstance(result, tuple)
+        assert [pa.array(array).to_pylist() for array in result] == expected
+        for array, expected in zip(result, arrays, strict=True):
+            dtype = array.type if isinstance(array, pa.Array) else array.dtype
+            original = (
+                expected.type if isinstance(expected, pa.Array) else expected.dtype
+            )
+            assert dtype == original
+
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("lengths", [(0, 0), (0, 1), (1, 0)])
+    def test_broadcast_to_empty(self, backend: str, lengths: tuple[int, int]) -> None:
+        r"""Broadcast an empty array with an empty array or a singleton to length zero."""
+        xp = TABULAR_BACKENDS[backend]
+        left_size, right_size = lengths
+        left = xp.asarray(range(left_size), dtype=xp.data_types.int16)
+        right = xp.asarray(range(right_size), dtype=xp.data_types.float64)
+
+        first, second = xp.broadcast_arrays(left, right)
+
+        assert xp.array_equal(first, left[:0])
+        assert xp.array_equal(second, right[:0])
+
+    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("lengths", [(0, 2), (2, 0)])
+    def test_incompatible_empty(self, backend: str, lengths: tuple[int, int]) -> None:
+        xp = TABULAR_BACKENDS[backend]
+        arrays = tuple(xp.asarray(range(size)) for size in lengths)
+        with pytest.raises(
+            ValueError, match=r"Cannot broadcast|too many values to unpack"
+        ):
+            xp.broadcast_arrays(*arrays)
+
+    @pytest.mark.parametrize("backend", ["polars", "pyarrow"])
+    def test_incompatible_lengths(self, backend: str) -> None:
+        xp = TABULAR_BACKENDS[backend]
+        left, right = xp.asarray([1, 2]), xp.asarray([1, 2, 3])
+        with pytest.raises(ValueError, match="too many values to unpack"):
+            xp.broadcast_arrays(left, right)
+
+    def test_pandas_index_and_names(self) -> None:
+        scalar = pd.Series(["x"], index=["z"], name="scalar", dtype=object)
+        anchor = pd.Series([1, 2, 3], index=["b", "a", "c"], name="anchor")
+        other = pd.Series([4, 5, 6], index=["a", "b", "c"], name="other")
+        xp = array_namespace(anchor)
+
+        expanded, first, aligned = xp.broadcast_arrays(scalar, anchor, other)
+
+        expected = pd.Series(
+            ["x"] * 3, index=anchor.index, name=scalar.name, dtype=object
+        )
+        pd.testing.assert_series_equal(expanded, expected)
+        pd.testing.assert_series_equal(first, anchor)
+        expected = pd.Series([5, 4, 6], index=anchor.index, name=other.name)
+        pd.testing.assert_series_equal(aligned, expected)
+
+    @pytest.mark.parametrize(
+        ("dtype", "value"),
+        [
+            ("Int64", 7),
+            ("int64[pyarrow]", 7),
+            ("UInt64", 2**63 + 5),
+            ("Float64", 7),
+            ("float64[pyarrow]", 7),
+        ],
+    )
+    def test_pandas_index_subset(self, dtype: str, value: int) -> None:
+        anchor = pd.Series({"a": 0, "b": 1, "c": 2, "d": 3, "e": 4})
+        subset = pd.Series({"a": value, "c": value, "e": value}, dtype=dtype)
+        xp = array_namespace(anchor)
+
+        first, aligned = xp.broadcast_arrays(anchor, subset)
+
+        pd.testing.assert_series_equal(first, anchor)
+        expected = pd.Series(
+            [value, None, value, None, value], index=anchor.index, dtype=subset.dtype
+        )
+        pd.testing.assert_series_equal(aligned, expected)
+        assert aligned.dtype == subset.dtype
+        assert xp.is_null(aligned).tolist() == [False, True, False, True, False]
+
+    @pytest.mark.parametrize("dtype", ["int64", "uint64", "bool", "float64"])
+    def test_pandas_index_subset_requires_nullable_dtype(self, dtype: str) -> None:
+        anchor = pd.Series({"a": 0, "b": 1, "c": 2})
+        subset = pd.Series([1, 0], index=["a", "c"], dtype=dtype)
+        xp = array_namespace(anchor)
+
+        with pytest.raises(ValueError, match="does not support nulls"):
+            xp.broadcast_arrays(anchor, subset)
+
+    @pytest.mark.parametrize("labels", [("x", "y", "z"), ("a", "c", "z")])
+    def test_pandas_rejects_labels_outside_shared_index(
+        self, labels: tuple[str, ...]
+    ) -> None:
+        anchor = pd.Series({"a": 0, "b": 1, "c": 2, "d": 3, "e": 4})
+        other = pd.Series([7, 7, 7], index=list(labels))
+        xp = array_namespace(anchor)
+
+        with pytest.raises(ValueError, match="labels outside the shared index"):
+            xp.broadcast_arrays(anchor, other)
+
+    def test_pyarrow_nested_to_empty(self) -> None:
+        nested = pa.array([[1, 2]])
+        empty = pa.array([], type=pa.int64())
+        xp = array_namespace(nested)
+
+        expanded, _ = xp.broadcast_arrays(nested, empty)
+
+        assert expanded.equals(nested[:0])
 
 
 class TestClip:

@@ -13,6 +13,7 @@ __all__ = [
     "asarray",
     "astype",
     "between",
+    "broadcast_arrays",
     "clip",
     "concat",
     "drop_nan",
@@ -106,6 +107,15 @@ def asarray(
         or isinstance(obj, (dt.date, dt.datetime, dt.time, dt.timedelta))
         or isinstance(obj, pa.Scalar)
         else pa.array(obj, type=dtype, from_pandas=False)
+    )
+
+
+def broadcast_arrays(*arrays: Array) -> tuple[Array, ...]:
+    r"""Broadcast arrays to a common length, preserving each Arrow type."""
+    [size] = ({len(a) for a in arrays} - {1}) or {1}
+    return tuple(
+        a if len(a) == size else (pa.repeat(a[0], size) if size else a[:0])
+        for a in arrays
     )
 
 
