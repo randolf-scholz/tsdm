@@ -86,7 +86,11 @@ def asarray(
         raise NotImplementedError(
             "pandas asarray requires copy!=False and device=None."
         )
-    return Series([None] if obj is None else obj, dtype=dtype, copy=copy)
+    if (obj is None or obj is pd.NA or obj is pd.NaT) and dtype is None:
+        # pd.NA, None: pandas has no storage agnostic "null" dtype.
+        # pd.NaT: used as NaN value for both datetime and timedelta.
+        raise ValueError(f"Explicit dtype required for singleton '{obj}'.")
+    return Series(obj, dtype=dtype, copy=copy)
 
 
 def _broadcast_to(s: Series, index: pd.Index, /) -> Series:
@@ -308,15 +312,15 @@ def clip(
     if min is None and max is None:
         return x
 
-    bounds = (  # TODO: simplify away?
-        bound
-        if isinstance(bound, Series)
-        else None
-        if bound is None or bound is pd.NA
-        else asarray(bound, dtype=x.dtype)
-        for bound in (min, max)
-    )
-    values, *limits = _broadcast(x, *bounds)
+    # Note: Series([pd.Na]) gets object dtype for some reason.
+    min = None if (min is None or min is pd.NA) else asarray(min)
+    max = None if (max is None or max is pd.NA) else asarray(max)
+
+    # I wish python had proper maybe monad support.
+    arrays = (x, min, max)
+    result = iter(broadcast_arrays(*(a for a in arrays if a is not None)))
+    values, *limits = [None if a is None else next(result) for a in arrays]
+
     for limit, compare in zip(limits, (lt, gt), strict=True):
         if limit is None:
             continue
