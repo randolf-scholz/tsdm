@@ -498,20 +498,17 @@ class TestBroadcastArrays:
         with pytest.raises(ValueError, match="too many values to unpack"):
             xp.broadcast_arrays(left, right)
 
-    def test_pandas_index_and_names(self) -> None:
-        scalar = pd.Series(["x"], index=["z"], name="scalar", dtype=object)
-        anchor = pd.Series([1, 2, 3], index=["b", "a", "c"], name="anchor")
-        other = pd.Series([4, 5, 6], index=["a", "b", "c"], name="other")
+    def test_pandas_broadcast_index_and_names(self) -> None:
+        scalar = pd.Series({"a": "x"}, name="scalar")
+        anchor = pd.Series({"b": 1, "a": 2, "c": 3}, name="anchor")
+        other = pd.Series({"a": 4, "b": 5, "c": 6}, name="other")
         xp = array_namespace(anchor)
 
         expanded, first, aligned = xp.broadcast_arrays(scalar, anchor, other)
-
-        expected = pd.Series(
-            ["x"] * 3, index=anchor.index, name=scalar.name, dtype=object
-        )
+        expected = pd.Series({"b": None, "a": "x", "c": None}, name=scalar.name)
         pd.testing.assert_series_equal(expanded, expected)
         pd.testing.assert_series_equal(first, anchor)
-        expected = pd.Series([5, 4, 6], index=anchor.index, name=other.name)
+        expected = pd.Series({"b": 5, "a": 4, "c": 6}, name=other.name)
         pd.testing.assert_series_equal(aligned, expected)
 
     @pytest.mark.parametrize(

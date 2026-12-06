@@ -14,6 +14,7 @@ if TYPE_CHECKING:
         array_equal as array_equal,
         broadcast_arrays as broadcast_arrays,
         broadcast_to as broadcast_to,
+        result_type as result_type,
         shape as shape,
         where as where,
     )
