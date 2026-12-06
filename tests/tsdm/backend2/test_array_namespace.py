@@ -99,6 +99,15 @@ class TestArrayNamespace:
         series = pd.Series([1, 2], dtype=dtype, index=index)
         assert array_namespace(series) is self.PANDAS_NAMESPACES[dtype]
 
+    def test_rejects_object_dtype_pandas_series(self) -> None:
+        series = pd.Series([1], dtype=object)
+        with pytest.raises(TypeError, match="pandas Series with object dtype"):
+            array_namespace(series)
+
+        data = {"series": (pd.Series([2], dtype="int64"), series)}
+        with pytest.raises(TypeError, match="pandas Series with object dtype"):
+            array_namespace(data)
+
     def test_mixed_pandas_namespaces(self) -> None:
         numpy = pd.Series([1], dtype="int32")
         nullable = pd.Series([2], dtype="Int32")
