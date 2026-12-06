@@ -72,6 +72,14 @@ class TestBetweenOutside:
         **ARRAY_FACTORIES,
         "pandas-arrow": partial(pd.Series, dtype="int64[pyarrow]"),
     }
+    UINT8_FACTORIES = {
+        "numpy": partial(np.array, dtype=np.uint8),
+        "pandas-numpy": partial(pd.Series, dtype="uint8"),
+        "pandas-arrow": partial(pd.Series, dtype="uint8[pyarrow]"),
+        "torch": partial(torch.tensor, dtype=torch.uint8),
+        "polars": partial(pl.Series, dtype=pl.UInt8),
+        "pyarrow": partial(pa.array, type=pa.uint8()),
+    }
     BOUND_VALUES = {
         "omitted": (None, None),
         "null": (None, None),
@@ -187,6 +195,33 @@ class TestBetweenOutside:
         assert np.asarray(inside).tolist() == [True, False, True]
         assert np.asarray(outside).tolist() == [False, True, False]
 
+    @pytest.mark.parametrize("backend", UINT8_FACTORIES)
+    def test_non_uint8_bounds_on_uint8_array(self, backend: str) -> None:
+        r"""Compare uint8 values against negative, oversized, and fractional bounds."""
+        x = self.UINT8_FACTORIES[backend]([0, 1, 2, 255])
+        xp = array_namespace(x)
+
+        inside = xp.between(x, -1, 1)
+        outside = xp.outside(x, -1, 1)
+        actual_inside = np.asarray(inside).tolist()
+        actual_outside = np.asarray(outside).tolist()
+        assert actual_inside == [True, True, False, False]
+        assert actual_outside == [False, False, True, True]
+
+        inside = xp.between(x, 254, 256)
+        outside = xp.outside(x, 254, 256)
+        actual_inside = np.asarray(inside).tolist()
+        actual_outside = np.asarray(outside).tolist()
+        assert actual_inside == [False, False, False, True]
+        assert actual_outside == [True, True, True, False]
+
+        inside = xp.between(x, 0.5, 254.5)
+        outside = xp.outside(x, 0.5, 254.5)
+        actual_inside = np.asarray(inside).tolist()
+        actual_outside = np.asarray(outside).tolist()
+        assert actual_inside == [False, True, True, False]
+        assert actual_outside == [True, False, False, True]
+
     @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
     def test_conflicting_bounds(self, backend: str) -> None:
         x = ARRAY_FACTORIES[backend]([0, 1, 2])
@@ -292,7 +327,9 @@ class TestBetweenOutside:
     def test_arrow_unsigned_scalar_bound_preserves_precision(self) -> None:
         x = pa.array([0, 2**64 - 2, 2**64 - 1], type=pa.uint64())
         xp = array_namespace(x)
-        inside = xp.between(x, 0, below=2**64 - 1)
+        lower = pa.scalar(0, type=x.type)
+        upper = pa.scalar(2**64 - 1, type=x.type)
+        inside = xp.between(x, lower, below=upper)
         assert inside.to_pylist() == [True, True, False]
 
 

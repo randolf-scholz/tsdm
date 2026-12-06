@@ -287,9 +287,6 @@ def _interval_mask(
 ) -> pa.BooleanArray:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
 
-    dtype = x.type
-    integer_dtype = dtype if pa.types.is_integer(dtype) else None
-
     # Arrow broadcasts scalars, so unbox singleton arrays before comparing.
     values = x[0] if len(x) == 1 else x
     has_nan = _nan_mask(values)
@@ -304,8 +301,7 @@ def _interval_mask(
         if bound is None:
             continue
 
-        # Construct Python integers at the target width to support full uint64.
-        limits = asarray(bound, dtype=integer_dtype if isinstance(bound, int) else None)
+        limits = asarray(bound)
         limit = limits[0] if len(limits) == 1 else limits
         has_nan = pc.or_(has_nan, _nan_mask(limit))
 
