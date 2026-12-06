@@ -9,6 +9,7 @@ __all__ = [
     # kernels
     "abs",
     "array_equal",
+    "asarray",
     "astype",
     "between",
     "clip",
@@ -40,7 +41,7 @@ from functools import reduce
 from itertools import pairwise
 from math import sqrt
 from operator import or_
-from typing import Never
+from typing import Any, Never
 
 import numpy as np
 import pandas as pd
@@ -65,6 +66,23 @@ type Namespace = ArrayAPI_Extension[
 ]
 
 abs = Series.abs  # ruff: ignore[A001]
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
+def asarray(
+    obj: Any,
+    /,
+    *,
+    dtype: DType | None = None,
+    device: Device | None = None,
+    copy: bool | None = None,
+) -> Series:
+    r"""Convert input to a series, preserving series index labels and name."""
+    if device is not None:
+        raise NotImplementedError(
+            "pandas asarray requires copy!=False and device=None."
+        )
+    return Series([None] if obj is None else obj, dtype=dtype, copy=copy)
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]

@@ -37,7 +37,7 @@ class Checker:
 
 
 class TestAPI_Compatible:
-    """Test that the backend API is compatible with the array API."""
+    r"""Test that the backend API is compatible with the array API."""
 
     def test_api(self) -> None:
         r"""Test that our API is compatible with the array API."""
@@ -48,6 +48,7 @@ class TestAPI_Compatible:
 
         # static typing checks that check that our api is compatible with the array api
         checker("abs", xps.abs)(api.abs)
+        checker("asarray", xps.asarray)(api.asarray)
         checker("astype", xps.astype)(api.astype)
         checker("clip", xps.clip)(api.clip)
         checker("concat", xps.concat)(api.concat)

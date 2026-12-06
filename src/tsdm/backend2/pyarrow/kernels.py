@@ -9,6 +9,7 @@ __all__ = [
     # kernels
     "abs",
     "array_equal",
+    "asarray",
     "astype",
     "between",
     "clip",
@@ -36,6 +37,7 @@ __all__ = [
 
 
 from collections.abc import Callable, Sequence
+from datetime import datetime, timedelta
 from itertools import pairwise
 from math import sqrt
 from typing import Any, Never, cast
@@ -81,6 +83,27 @@ def supports_nan(dtype: DType, /) -> bool:
     if isinstance(dtype, str):
         dtype = pa.type_for_alias(dtype)
     return pa.types.is_floating(dtype)
+
+
+def asarray(
+    obj: Any,
+    /,
+    *,
+    dtype: DType | None = None,
+    device: Device | None = None,
+    copy: bool | None = None,
+) -> Array:
+    r"""Convert input to an Arrow array, combining any chunks."""
+    if copy is not None or device is not None:
+        raise NotImplementedError(
+            "PyArrow asarray requires copy!=False and device=None."
+        )
+    return (
+        pa.array([obj], type=dtype, from_pandas=False)
+        if obj is None
+        or isinstance(obj, (int, float, complex, str, bytes, datetime, timedelta))
+        else pa.array(obj, type=dtype, from_pandas=False)
+    )
 
 
 def astype(

@@ -99,6 +99,25 @@ class ArrayAPI_Overrides[
     def abs(self) -> Callable[[A], A]:
         r"""Kernel that returns the absolute value of each element in the array."""
 
+    def asarray(
+        self,
+        obj: Any,
+        /,
+        *,
+        dtype: DataType | None = None,
+        device: Device | None = None,
+        copy: bool | None = None,
+    ) -> A:
+        r"""Convert an array-like object to a native array, inferring its dtype by default.
+
+        Tabular backends represent scalars as length-one arrays and use their
+        native dtype inference. They require `device=None` and support
+        `copy=None` or `copy=True`.
+
+        References:
+            - [Array API `asarray`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.asarray.html)
+        """
+
     def full_like(
         self,
         x: A,

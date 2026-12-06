@@ -1,5 +1,6 @@
 __all__ = [
     "TestArrayEqual",
+    "TestAsarray",
     "TestAstype",
     "TestClip",
     "TestConcat",
@@ -38,6 +39,8 @@ from .fixtures import (
     NULLABLE_REDUCTION_DATA,
     PANDAS_NULLABLE_FLOAT_FACTORIES,
     STANDARD_FLOAT_DATA,
+    TABULAR_BACKENDS,
+    TABULAR_DTYPE_CASES,
 )
 
 _DATETIME = np.array(["NaT", "2025-01-01"], dtype="datetime64[ns]")
@@ -316,6 +319,52 @@ class TestArrayEqual:
         floats = np.array([1, 2, 3], dtype=np.float64)
         xp = array_namespace(integers)
         assert xp.array_equal(integers, floats)
+
+
+class TestAsarray:
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
+    def test_tabular_asarray(self, case: str) -> None:
+        r"""Convert native arrays, scalars, and sequences to native arrays."""
+        factory = NULLABLE_FLOAT_FACTORIES[case]
+        array = factory(NULLABLE_FLOAT_DATA)
+        xp = array_namespace(array)
+
+        result = xp.asarray(array)
+        assert xp.array_equal(result, array, equal_nan=True)
+
+        result = xp.asarray([0.0, None, nan], dtype=xp.float32)
+        dtype = result.type if isinstance(result, pa.Array) else result.dtype
+        assert dtype == xp.float32
+        assert list(map(bool, xp.is_null(result))) == [False, True, False]
+        assert list(map(bool, xp.is_nan(result))) == [False, False, True]
+
+        scalar = xp.asarray(3)
+        assert list(map(int, scalar)) == [3]
+
+    @pytest.mark.parametrize("case", TABULAR_DTYPE_CASES)
+    @pytest.mark.parametrize("single", [True, False], ids=("scalar", "list"))
+    def test_asarray_round_trip(self, case: str, *, single: bool) -> None:
+        r"""Rebuild a typed array from its Python scalar or list representation."""
+        backend, name, (first, second) = TABULAR_DTYPE_CASES[case]
+        xp = TABULAR_BACKENDS[backend]
+        dtype = getattr(xp.data_types, name)
+        values = [first] if single else [first, second, None]
+
+        match backend:
+            case "pyarrow":
+                expected = pa.array(values, type=dtype)
+                obj = expected[0].as_py() if single else expected.to_pylist()
+            case "polars":
+                expected = pl.Series(values, dtype=dtype)
+                obj = expected.item() if single else expected.to_list()
+            case _:
+                expected = pd.Series(values, dtype=dtype)
+                obj = expected.item() if single else expected.to_list()
+
+        result = xp.asarray(obj, dtype=dtype)
+        actual_dtype = result.type if isinstance(result, pa.Array) else result.dtype
+        assert actual_dtype == dtype
+        assert xp.array_equal(result, expected, equal_nan=True)
 
 
 class TestAstype:

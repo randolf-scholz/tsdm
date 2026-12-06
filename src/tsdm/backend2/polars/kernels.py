@@ -14,6 +14,7 @@ __all__ = [
     # kernels
     "abs",
     "array_equal",
+    "asarray",
     "astype",
     "between",
     "clip",
@@ -40,6 +41,7 @@ __all__ = [
 ]
 
 from collections.abc import Sequence
+from datetime import datetime, timedelta
 from itertools import pairwise
 from math import sqrt
 from operator import ge, gt, le, lt
@@ -83,6 +85,27 @@ def is_nan(x: Series, /) -> Series:
     if supports_nan(x.dtype):
         return x.is_nan()
     return zeros_like(x, dtype=pl.Boolean)
+
+
+def asarray(
+    obj: Any,
+    /,
+    *,
+    dtype: DType | None = None,
+    device: Device | None = None,
+    copy: bool | None = None,
+) -> Series:
+    r"""Convert input to a series using Polars' copy-on-write semantics."""
+    if copy is not None or device is not None:
+        raise NotImplementedError(
+            "Polars asarray requires copy!=False and device=None."
+        )
+    return (
+        Series([obj], dtype=dtype)
+        if obj is None
+        or isinstance(obj, (int, float, complex, str, bytes, datetime, timedelta))
+        else Series(obj, dtype=dtype)
+    )
 
 
 def astype(

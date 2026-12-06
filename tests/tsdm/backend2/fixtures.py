@@ -1,5 +1,6 @@
 r"""Shared array factories and input data for backend tests."""
 
+from datetime import UTC, datetime, timedelta
 from functools import partial
 
 import numpy as np
@@ -7,6 +8,9 @@ import pandas as pd
 import polars as pl
 import pyarrow as pa
 import torch
+
+from tsdm.backend2 import polars as pl_backend, pyarrow as pa_backend
+from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
 
 ARRAY_FACTORIES = {
     "numpy": np.array,
@@ -38,3 +42,58 @@ NULLABLE_FLOAT_FACTORIES = {
 
 NULLABLE_FLOAT_DATA = pa.array([0.0, None, float("nan")], type=pa.float64())
 NULLABLE_REDUCTION_DATA = pa.array([*STANDARD_FLOAT_DATA, None], type=pa.float64())
+
+TABULAR_BACKENDS = {
+    "pandas-numpy": pd_numpy_backend,
+    "pandas-arrow": pd_arrow_backend,
+    "polars": pl_backend,
+    "pyarrow": pa_backend,
+}
+
+_EPOCH = datetime(1970, 1, 1)
+_EPOCH_UTC = _EPOCH.replace(tzinfo=UTC)
+_TEMPORAL_OFFSETS = {
+    "ms": timedelta(milliseconds=1),
+    "us": timedelta(microseconds=1),
+    # Polars converts temporal values to Python's microsecond resolution.
+    "ns": timedelta(microseconds=1),
+}
+_TABULAR_DTYPE_VALUES = {
+    "bool": (True, False),
+    "string": ("é", ""),
+    **{f"int{bits}": (-(2 ** (bits - 1)), 1) for bits in (8, 16, 32, 64, 128)},
+    **{f"uint{bits}": (2 ** (bits - 1), 1) for bits in (8, 16, 32, 64, 128)},
+    **{f"float{bits}": (-1.25, 2.5) for bits in (16, 32, 64)},
+    **{
+        f"duration_{unit}": (-offset, offset)
+        for unit, offset in _TEMPORAL_OFFSETS.items()
+    },
+    **{
+        f"timestamp_{unit}": (_EPOCH - offset, _EPOCH + offset)
+        for unit, offset in _TEMPORAL_OFFSETS.items()
+    },
+    **{
+        f"timestamp_{unit}_utc": (_EPOCH_UTC - offset, _EPOCH_UTC + offset)
+        for unit, offset in _TEMPORAL_OFFSETS.items()
+    },
+}
+_NANOSECOND_VALUES = {
+    "duration_ns": (pd.Timedelta(-1, unit="ns"), pd.Timedelta(1, unit="ns")),
+    "timestamp_ns": (pd.Timestamp(-1, unit="ns"), pd.Timestamp(1, unit="ns")),
+    "timestamp_ns_utc": (
+        pd.Timestamp(-1, unit="ns", tz=UTC),
+        pd.Timestamp(1, unit="ns", tz=UTC),
+    ),
+}
+
+TABULAR_DTYPE_CASES = {
+    f"{backend}-{name}": (
+        backend,
+        name,
+        _NANOSECOND_VALUES[name]
+        if backend != "polars" and name in _NANOSECOND_VALUES
+        else _TABULAR_DTYPE_VALUES[name],
+    )
+    for backend, xp in TABULAR_BACKENDS.items()
+    for name in xp.data_types.__all__
+}
