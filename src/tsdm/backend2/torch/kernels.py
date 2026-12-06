@@ -78,9 +78,9 @@ def is_nan(x: Tensor, /) -> Tensor:
 
 def _interval_mask(
     x: Tensor,
+    /,
     min: Tensor | Scalar | None,  # ruff: ignore[A002]
     max: Tensor | Scalar | None,  # ruff: ignore[A002]
-    /,
     *,
     above: Tensor | Scalar | None,
     below: Tensor | Scalar | None,

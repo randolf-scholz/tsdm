@@ -244,9 +244,9 @@ def _nan_mask(s: Series | Scalar, /) -> pl.Expr:
 
 def _interval_mask(
     x: Series,
+    /,
     min: Series | Scalar | None,  # ruff: ignore[A002]
     max: Series | Scalar | None,  # ruff: ignore[A002]
-    /,
     *,
     above: Series | Scalar | None,
     below: Series | Scalar | None,
