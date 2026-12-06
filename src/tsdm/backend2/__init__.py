@@ -61,7 +61,7 @@ arrays. With `drop=False`, it replaces those values with missing values.
 compare equal. Set `equal_nan=True` to also match NaNs and temporal NaTs.
 NumPy uses its native `array_equal` dtype rules. Series and Arrow arrays
 apply their native metadata rules. See the
-[equality table][tsdm.backend2.protocols.ArrayEqualityProto].
+[equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
 The `nanmax`, `nanmean`, `nanmin`, and `nanstd` extensions skip NaNs and
 accept the keyword arguments `axis` and `keepdims`. NumPy and PyTorch reduce
 all axes by default. An empty axis tuple reduces over each element independently,

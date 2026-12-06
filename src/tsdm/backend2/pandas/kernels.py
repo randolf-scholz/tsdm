@@ -457,7 +457,7 @@ def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
     Compare NaN and NaT positions separately, then compare the remaining values
     with pandas' native null-aware equality.
 
-    See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
+    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
     """
     if x.dtype != y.dtype or not x.index.equals(y.index):
         return False

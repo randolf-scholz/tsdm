@@ -150,7 +150,7 @@ def drop_nan(x: Tensor, /) -> Tensor:
 def array_equal(x: Tensor, y: Tensor, /, *, equal_nan: bool = False) -> bool:
     r"""Compare tensor shapes and values, optionally matching NaNs.
 
-    See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
+    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
     """
     if x.shape != y.shape:
         return False

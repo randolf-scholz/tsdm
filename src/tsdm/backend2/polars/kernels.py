@@ -388,7 +388,7 @@ def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
     Compare NaN positions separately, then compare the remaining values with
     native null-aware equality.
 
-    See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
+    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
     """
     if not (x.dtype.is_float() or y.dtype.is_float()):
         return x.equals(y, null_equal=True)

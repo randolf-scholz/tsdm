@@ -380,7 +380,7 @@ def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
     Compare null positions separately from NaN positions. Other Arrow types
     use the native equality rules.
 
-    See the [equality table][tsdm.backend2.protocols.ArrayEqualityProto].
+    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
     """
     if x.equals(y):
         return True

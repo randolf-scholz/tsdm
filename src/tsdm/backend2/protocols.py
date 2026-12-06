@@ -75,7 +75,6 @@ class UTC_DataTypes[DataType](Protocol):
     def timestamp_ns_utc(self) -> DataType: ...
 
 
-# TODO: add xref to https://data-apis.org/array-api/latest/API_specification/generated/array_api.full_like.html
 class ArrayAPI_Overrides[
     A,
     DataType = Any,
@@ -126,7 +125,13 @@ class ArrayAPI_Overrides[
         *,
         dtype: DataType | None = None,
         device: Device | None = None,
-    ) -> A: ...
+    ) -> A:
+        r"""Create an array with the shape of `x`, filled with `fill_value`.
+
+        References:
+            - [Array API `full_like`][array_api.full_like]
+        """
+
     def ones_like(
         self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
     ) -> A: ...
@@ -157,7 +162,7 @@ class ArrayAPI_Overrides[
                 `copy=False` or a device other than `None`.
 
         References:
-            - [Array API `astype`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.astype.html)
+            - [Array API `astype`][array_api.astype]
         """
 
     def concat(self, arrays: list[A] | tuple[A, ...], /, *, axis: int | None = 0) -> A:
@@ -170,7 +175,7 @@ class ArrayAPI_Overrides[
             ValueError: If a tabular backend receives an axis other than zero.
 
         References:
-            - [Array API `concat`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.concat.html)
+            - [Array API `concat`][array_api.concat]
         """
 
     def clip(
@@ -203,7 +208,7 @@ class ArrayAPI_Overrides[
         satisfy `minᵢ > maxᵢ`.
 
         References:
-            - [Array API `clip`](https://data-apis.org/array-api/2025.12/API_specification/generated/array_api.clip.html)
+            - [Array API `clip`][array_api.clip]
         """
 
     def where(self, condition: A, x: A | Scalar, y: A | Scalar, /) -> A:
