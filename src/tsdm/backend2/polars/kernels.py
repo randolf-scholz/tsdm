@@ -284,20 +284,20 @@ def _interval_mask(
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
 
     values = pl.lit(x)
-    valid = pl.lit(True)
     has_nan = _nan_mask(x)
+    valid = pl.lit(True)
 
     for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
         if bound is None:
             continue
         # NOTE: polars uses Kleene logic (null | True = True)
         # Null bounds leave that side unbounded. Input nulls are restored below.
-        valid = valid & compare(values, pl.lit(bound)).fill_null(True)
+        valid = valid & compare(values, bound).fill_null(True)
         has_nan = has_nan | _nan_mask(bound)
 
     result = (valid if inside else ~valid) & ~has_nan
     mask = pl.when(values.is_not_null()).then(result)
-    return pl.select(mask.alias(x.name)).to_series()
+    return pl.select(mask).to_series()
 
 
 def between(
