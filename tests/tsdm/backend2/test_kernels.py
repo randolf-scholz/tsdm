@@ -7,6 +7,7 @@ __all__ = [
     "TestDropMissing",
     "TestFullLike",
     "TestBetweenOutside",
+    "TestItem",
     "TestLikeCreation",
     "TestMissingPredicates",
     "TestNanReductions",
@@ -373,11 +374,7 @@ class TestAsarray:
                 obj = series[0]
             case "item":
                 expected = series[:1]
-                obj = (
-                    expected[0].as_py()
-                    if isinstance(expected, pa.Array)
-                    else expected.item()
-                )
+                obj = xp.item(expected)
             case _:
                 raise AssertionError(f"Unsupported conversion: {conversion}")
 
@@ -679,6 +676,38 @@ class TestFullLike:
 
         with pytest.raises((TypeError, ValueError)):
             xp.full_like(series, value)
+
+
+class TestItem:
+    @pytest.mark.parametrize("case", ARRAY_FACTORIES)
+    def test_item_requires_exactly_one_element(self, case: str) -> None:
+        array = ARRAY_FACTORIES[case]([7, 8])
+        xp = array_namespace(array)
+        value = xp.item(array[:1])
+        assert type(value) is int
+        assert value == 7
+
+        error = RuntimeError if case == "torch" else ValueError
+        message = r"size 1|length 1|single array element|converted to Scalar"
+        for invalid in (array[:0], array):
+            with pytest.raises(error, match=message):
+                xp.item(invalid)
+
+    @pytest.mark.parametrize("case", ["numpy", "torch"])
+    @pytest.mark.parametrize("data", [7, [[7]]], ids=("zero-dimensional", "matrix"))
+    def test_item_accepts_any_rank(
+        self, case: str, *, data: int | list[list[int]]
+    ) -> None:
+        array = np.array(data) if case == "numpy" else torch.tensor(data)
+        xp = array_namespace(array)
+        assert xp.item(array) == 7
+
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
+    def test_item_preserves_native_null(self, case: str) -> None:
+        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_FLOAT_DATA)[1:2]
+        xp = array_namespace(array)
+        expected = pd.NA if case in PANDAS_NULLABLE_FLOAT_FACTORIES else None
+        assert xp.item(array) is expected
 
 
 class TestLikeCreation:

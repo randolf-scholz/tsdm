@@ -12,6 +12,7 @@ __all__ = [
     "drop_null",
     "is_null",
     "is_nan",
+    "item",
     "nanmax",  # thin wrapper that always returns NDArray
     "nanmean",  # thin wrapper that always returns NDArray
     "nanmin",  # thin wrapper that always returns NDArray
@@ -40,6 +41,11 @@ type Device = Literal["cpu"]
 type Namespace = ArrayAPI_Extension[
     NDArray[Any], NDArray[Any], DType, Scalar, Device, ExtendedDataTypes[DType]
 ]
+
+
+def item(x: NDArray, /) -> Scalar:
+    r"""Return the only element of the array."""
+    return x.item()
 
 
 def split[S: np.generic](

@@ -24,6 +24,7 @@ __all__ = [
     "full_like",
     "is_nan",
     "is_null",
+    "item",
     "nanmax",
     "nanmean",
     "nanmin",
@@ -128,6 +129,11 @@ def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:
     if axis != 0:
         raise ValueError(f"Polars concat requires axis=0, got {axis!r}.")
     return pl.concat(arrays)
+
+
+def item(x: Series, /) -> Scalar:
+    r"""Return the only element of the series."""
+    return x.item()
 
 
 def shape(x: Series, /) -> tuple[int]:

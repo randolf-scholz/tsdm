@@ -220,8 +220,9 @@ class ArrayAPI_Extension[
 ](ArrayAPI_Overrides[A, DataType, Device, Scalar], Protocol):
     r"""Common computational API supported by all backends.
 
-    `Scalar` describes scalar inputs. `ReductionResult` describes the backend's
-    return type for NaN-skipping reductions, including any array or scalar results.
+    `Scalar` describes scalar inputs and the result of `item`.
+    `ReductionResult` describes the backend's return type for NaN-skipping
+    reductions, including any array or scalar results.
     `DTypes` describes the dtype names supplied by the backend. The methods
     cover a subset of the Array API and TSDM extensions.
 
@@ -349,6 +350,15 @@ class ArrayAPI_Extension[
         correction: float = 0,
         keepdims: bool = False,
     ) -> ReductionResult: ...
+
+    def item(self, x: A, /) -> Scalar:
+        r"""Return the only element using the backend's scalar representation.
+
+        PyArrow converts its scalar with `as_py()`.
+
+        Raises:
+            ValueError: If the array has zero elements or more than one element.
+        """
 
     def shape(self, x: A, /) -> tuple[int, ...]:
         r"""Return the length of each dimension as a tuple.

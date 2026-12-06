@@ -13,6 +13,7 @@ __all__ = [
     "drop_null",
     "is_null",
     "is_nan",
+    "item",
     "nanmax",
     "nanmean",  # thin wrapper of nanmean
     "nanmin",
@@ -40,6 +41,11 @@ type Scalar = bool | int | float | complex
 type DType = torch.dtype
 type Device = torch.device
 type Namespace = ArrayAPI_Extension[Tensor, Tensor, DType, Scalar, Device]
+
+
+def item(x: Tensor, /) -> Scalar:
+    r"""Return the only element of the tensor."""
+    return x.item()
 
 
 def shape(x: Tensor, /) -> torch.Size:

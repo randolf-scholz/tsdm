@@ -1,4 +1,5 @@
 r"""Common numerical operations on PyArrow arrays."""
+# ruff: file-ignore[FBT003]
 
 __all__ = [
     # types
@@ -19,6 +20,7 @@ __all__ = [
     "full_like",
     "is_nan",
     "is_null",
+    "item",
     "nanmax",
     "nanmean",
     "nanmin",
@@ -133,6 +135,13 @@ def concat(arrays: Sequence[Array], /, *, axis: int | None = 0) -> Array:
     if axis != 0:
         raise ValueError(f"PyArrow concat requires axis=0, got {axis!r}.")
     return pa.concat_arrays(arrays)
+
+
+def item(x: Array, /) -> Scalar:
+    r"""Return the only element of the array as a Python value."""
+    if (size := len(x)) != 1:
+        raise ValueError(f"Expected a single array element, got {size}.")
+    return x[0].as_py()
 
 
 def shape(x: Array, /) -> tuple[int]:
