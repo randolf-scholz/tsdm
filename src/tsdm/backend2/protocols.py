@@ -277,24 +277,24 @@ class ArrayAPI_Extension[
     def data_types(self) -> DTypes:
         r"""Native dtypes grouped by name."""
 
-    def masked_fill(self, x: A, mask: A, replacement: A | Scalar | None, /) -> A:
-        r"""Fill selected elements with a scalar, preserving the dtype of `x`.
+    def masked_replace(self, x: A, mask: A, replacement: A | Scalar | None, /) -> A:
+        r"""Replace selected elements, preserving the shape and dtype of `x`.
 
-        The boolean `mask` must broadcast to the shape of `x`, which is also the
-        result shape. The operation raises if the replacement cannot be
-        represented in the dtype of `x`. A null replacement requires a dtype
-        that supports nulls.
+        The boolean `mask` and `replacement` must broadcast to the shape of `x`.
+        At each true mask position, use the corresponding broadcast replacement
+        value. A replacement that cannot be represented in the dtype of `x`
+        raises an error. A null replacement requires a dtype that supports nulls.
 
         [`where`][tsdm.backend2.protocols.ArrayAPI_Overrides.where] may promote
         its value arguments and returns null for a null condition. With
-        `masked_fill`, a null mask entry keeps the original element.
+        `masked_replace`, a null mask entry keeps the original element.
 
-        | `maskᵢ` | `xᵢ` | `value` | Result  |
-        |---------|------|---------|---------|
-        | `True`  | any  | present | `value` |
-        | `True`  | any  | null    | null    |
-        | `False` | any  | any     | `xᵢ`    |
-        | null    | any  | any     | `xᵢ`    |
+        | `maskᵢ` | `xᵢ` | `replacementᵢ` | Result         |
+        |---------|------|----------------|----------------|
+        | `True`  | any  | present        | `replacementᵢ` |
+        | `True`  | any  | null           | null           |
+        | `False` | any  | any            | `xᵢ`           |
+        | null    | any  | any            | `xᵢ`           |
 
         References:
             - [Polars `Series.set`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.set.html)
