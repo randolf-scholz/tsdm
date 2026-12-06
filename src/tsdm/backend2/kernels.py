@@ -131,7 +131,7 @@ else:
 
         - `numpy.ndarray`
         - `torch.Tensor`
-        - `pandas.Series`
+        - `pandas.Series` with a non-object value dtype
         - `polars.Series`
         - `pyarrow.Array`
 
@@ -150,8 +150,8 @@ else:
         annotations accept any array dtype or shape supported by the backend.
 
         Raises:
-            TypeError: If no supported arrays are found or the arrays use multiple
-                backends.
+            TypeError: If any pandas series has object dtype, no supported arrays
+                are found, or the arrays use multiple backends.
 
         References:
             - <https://data-apis.org/array-api/latest/API_specification/index.html>
@@ -172,6 +172,8 @@ def _get_namespaces(arg: object) -> set:
     if is_torch_array(arg):
         return {pt_backend}
     if is_pandas_series(arg):
+        if pd.api.types.is_object_dtype(arg.dtype):
+            raise TypeError("pandas Series with object dtype are unsupported.")
         if getattr(arg.dtype, "storage", None) == "pyarrow":
             return {pd_backend.arrow}
         return {pd_backend.numpy}
