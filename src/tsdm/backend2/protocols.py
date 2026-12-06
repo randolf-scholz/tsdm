@@ -277,6 +277,31 @@ class ArrayAPI_Extension[
     def data_types(self) -> DTypes:
         r"""Native dtypes grouped by name."""
 
+    def masked_fill(self, x: A, mask: A, replacement: A | Scalar | None, /) -> A:
+        r"""Fill selected elements with a scalar, preserving the dtype of `x`.
+
+        The boolean `mask` must broadcast to the shape of `x`, which is also the
+        result shape. The operation raises if the replacement cannot be
+        represented in the dtype of `x`. A null replacement requires a dtype
+        that supports nulls.
+
+        [`where`][tsdm.backend2.protocols.ArrayAPI_Overrides.where] may promote
+        its value arguments and returns null for a null condition. With
+        `masked_fill`, a null mask entry keeps the original element.
+
+        | `maskᵢ` | `xᵢ` | `value` | Result  |
+        |---------|------|---------|---------|
+        | `True`  | any  | present | `value` |
+        | `True`  | any  | null    | null    |
+        | `False` | any  | any     | `xᵢ`    |
+        | null    | any  | any     | `xᵢ`    |
+
+        References:
+            - [Polars `Series.set`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.set.html)
+            - [PyArrow `compute.replace_with_mask`](https://arrow.apache.org/docs/python/generated/pyarrow.compute.replace_with_mask.html)
+            - [PyTorch `Tensor.masked_fill`](https://docs.pytorch.org/docs/main/generated/torch.Tensor.masked_fill.html)
+        """
+
     def supports_null(self, dtype: DataType, /) -> bool:
         r"""Return whether the dtype can store a null without changing dtype.
 
