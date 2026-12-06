@@ -105,13 +105,16 @@ def asarray(
 
 
 def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
-    r"""Broadcast a series to a length or align it to a target index.
+    r"""Broadcast a series to a target index or one-dimensional shape.
 
-    A tuple must describe a one-dimensional shape. An unchanged shape keeps
-    the original index. A singleton broadcast to `(0,)` becomes empty, and a
-    singleton broadcast to a larger length repeats its index label. An explicit
-    index aligns non-singletons by label and fills gaps if the dtype supports
-    nulls.
+    An explicit index aligns every series by label, including singletons.
+    The target must include every source label and may repeat labels. New
+    labels receive nulls if the dtype supports them. Reindexing requires a
+    unique source index.
+
+    A shape tuple with the current length preserves the original index. A
+    singleton broadcast to a larger length repeats its value and index label.
+    A singleton broadcast to `(0,)` becomes empty.
     """
     match shape:
         case pd.Index() as index:
@@ -162,16 +165,14 @@ def broadcast_to(x: Series, /, shape: tuple[int, ...] | pd.Index) -> Series:
 def broadcast_arrays[*Ts](*series: *Ts) -> tuple[*Ts]:
     r"""Broadcast series to the index of the first longest series.
 
-    Repeat singleton values and align other nonempty series by label while
-    preserving each dtype. Fill absent labels with nulls when the dtype
-    supports them. Empty series broadcast with empty series and singletons
-    to length zero.
+    Align all series by label, including singletons, while preserving each
+    dtype. Fill absent labels with nulls when the dtype supports them.
 
     Raises:
-        ValueError: If a non-singleton has labels outside the shared index,
+        ValueError: If a series has labels outside the shared index,
             a series with duplicate labels needs reindexing, filling absent
             labels requires an unsupported null, or an empty series is paired
-            with a series longer than one.
+            with a nonempty series.
     """
     series = cast("tuple[Series, ...]", series)  # TODO: upper bound on TypeVarTuple
     [has_empty] = {a.empty for a in series if len(a) != 1} or {False}

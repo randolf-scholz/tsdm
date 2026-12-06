@@ -32,6 +32,7 @@ import pyarrow.compute as pc
 import pytest
 import torch
 
+import tsdm.backend2 as B
 from tsdm.backend2 import array_namespace
 from tsdm.types.aliases import Axis
 
@@ -447,7 +448,7 @@ class TestBroadcastArrays:
         assert result is array
 
     @pytest.mark.parametrize("size", [0, 1, 3])
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("backend", ["polars", "pyarrow"])
     def test_asarray_scalars(self, backend: str, size: int) -> None:
         r"""Broadcast a native array, None, and a float after conversion."""
         xp = TABULAR_BACKENDS[backend]
@@ -467,19 +468,44 @@ class TestBroadcastArrays:
             )
             assert dtype == original
 
+    @pytest.mark.parametrize("size", [1, 3])
+    @pytest.mark.parametrize("backend", ["pandas-numpy", "pandas-arrow"])
+    def test_pandas_asarray_scalars(self, backend: str, size: int) -> None:
+        r"""Align scalar conversions as singleton series with label zero."""
+        xp = TABULAR_BACKENDS[backend]
+        series = xp.asarray(range(1, size + 1), dtype=xp.data_types.int16)
+        null = xp.asarray(None)
+        scalar = xp.asarray(1.5, dtype=xp.data_types.float64)
+
+        first, missing, aligned = xp.broadcast_arrays(series, null, scalar)
+
+        index = pd.RangeIndex(size)
+        expected_null = pd.Series(pd.NA, index=index, dtype=null.dtype)
+        expected_scalar = pd.Series(
+            [1.5, None, None][:size], index=index, dtype=scalar.dtype
+        )
+        assert first is series
+        pd.testing.assert_series_equal(missing, expected_null)
+        pd.testing.assert_series_equal(aligned, expected_scalar)
+
     @pytest.mark.parametrize("lengths", [(0, 0), (0, 1), (1, 0)])
     @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
     def test_broadcast_to_empty(self, backend: str, lengths: tuple[int, int]) -> None:
-        r"""Broadcast an empty array with an empty array or a singleton to length zero."""
+        r"""Check whether broadcasting to length zero can drop a singleton."""
         xp = TABULAR_BACKENDS[backend]
         left_size, right_size = lengths
         left = xp.asarray(range(left_size), dtype=xp.data_types.int16)
         right = xp.asarray(range(right_size), dtype=xp.data_types.float64)
 
-        first, second = xp.broadcast_arrays(left, right)
+        match backend:
+            case "pandas-numpy" | "pandas-arrow" if left_size != right_size:
+                with pytest.raises(ValueError, match="missing indices"):
+                    xp.broadcast_arrays(left, right)
+            case _:
+                first, second = xp.broadcast_arrays(left, right)
 
-        assert xp.array_equal(first, left[:0])
-        assert xp.array_equal(second, right[:0])
+                assert xp.array_equal(first, left[:0])
+                assert xp.array_equal(second, right[:0])
 
     @pytest.mark.parametrize("lengths", [(0, 2), (2, 0)])
     @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
@@ -545,15 +571,15 @@ class TestBroadcastArrays:
         with pytest.raises(ValueError, match="does not support nulls"):
             xp.broadcast_arrays(anchor, subset)
 
-    @pytest.mark.parametrize("labels", [("x", "y", "z"), ("a", "c", "z")])
+    @pytest.mark.parametrize("labels", [("z",), ("x", "y", "z"), ("a", "c", "z")])
     def test_pandas_rejects_labels_outside_shared_index(
         self, labels: tuple[str, ...]
     ) -> None:
         anchor = pd.Series({"a": 0, "b": 1, "c": 2, "d": 3, "e": 4})
-        other = pd.Series([7, 7, 7], index=list(labels))
+        other = pd.Series(7, index=list(labels))
         xp = array_namespace(anchor)
 
-        with pytest.raises(ValueError, match="labels outside the shared index"):
+        with pytest.raises(ValueError, match="missing indices"):
             xp.broadcast_arrays(anchor, other)
 
     def test_pyarrow_nested_to_empty(self) -> None:
@@ -564,6 +590,33 @@ class TestBroadcastArrays:
         expanded, _ = xp.broadcast_arrays(nested, empty)
 
         assert expanded.equals(nested[:0])
+
+    def test_pandas(self):
+        xp = B.pandas.arrow
+        # check if array holds only a subset of records
+        target = pd.Index(["a", "b", "c"])
+        array = pd.Series({"a": 1, "b": 2}, dtype="int8[pyarrow]")
+        expected = array.reindex(target)
+        expanded = xp.broadcast_to(array, target)
+        assert xp.array_equal(expanded, expected)
+
+        # check if array holds more records than target
+        target = pd.Index(["a", "b", "c"])
+        array = pd.Series({"a": 1, "b": 2, "c": 3, "d": 4}, dtype="int8[pyarrow]")
+        xp = array_namespace(array)
+        with pytest.raises(ValueError, match="Cannot broadcast"):
+            # not allowed, as it would drop records
+            xp.broadcast_to(array, target)
+
+        # test ambiguous records
+        target = pd.Index(["a", "b", "c"])
+        array = pd.Series([1, 2], index=["a", "a"], dtype="int8[pyarrow]")
+        xp = array_namespace(array)
+        with pytest.raises(ValueError, match="Cannot broadcast"):
+            xp.broadcast_to(array, target)
+        msg = "cannot reindex on an axis with duplicate labels"
+        with pytest.raises(ValueError, match=msg):
+            array.reindex(target)
 
 
 class TestBroadcastTo:
