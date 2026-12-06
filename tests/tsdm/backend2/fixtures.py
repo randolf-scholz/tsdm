@@ -59,6 +59,7 @@ _TEMPORAL_OFFSETS = {
     "ns": timedelta(microseconds=1),
 }
 _TABULAR_DTYPE_VALUES = {
+    "null": (None, None),
     "bool": (True, False),
     "string": ("é", ""),
     **{f"int{bits}": (-(2 ** (bits - 1)), 1) for bits in (8, 16, 32, 64, 128)},

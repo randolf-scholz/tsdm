@@ -10,7 +10,7 @@ __all__ = [
     "timestamp_ms", "timestamp_us", "timestamp_ns",
     "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc",
     # extra types
-    "float16", "string"
+    "null", "string", "float16",
 ]  # fmt: skip
 
 import pyarrow as pa
@@ -40,5 +40,6 @@ timestamp_us_utc = pa.timestamp("us", tz="UTC")
 timestamp_ns_utc = pa.timestamp("ns", tz="UTC")
 
 # extra types
-float16 = pa.float16()
+null = pa.null()
 string = pa.string()
+float16 = pa.float16()
