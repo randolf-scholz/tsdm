@@ -74,9 +74,76 @@ class TestBetweenOutside:
         )
         if backend in NULLABLE_FLOAT_FACTORIES or "null" not in (lower, upper)
     }
+    TEMPORAL_FACTORIES = {
+        "pandas-numpy": lambda data: pd.Series(data.to_numpy(zero_copy_only=False)),
+        "pandas-arrow": lambda data: pd.Series(data, dtype=pd.ArrowDtype(data.type)),
+        "polars": pl.Series,
+        "pyarrow": lambda data: data,
+    }
+    TEMPORAL_BOUNDS = {
+        # Bound names, expected membership with null bounds, positions with NaT bounds.
+        "unbounded": ({}, [True, True, True, True, True], ()),
+        "closed": ({"min": "lower", "max": "upper"}, [False, True, True, True, False], ()),
+        "open": ({"above": "lower", "below": "upper"}, [False, False, True, False, False], ()),
+        "left-closed": ({"min": "lower", "below": "upper"}, [False, True, True, False, False], ()),
+        "right-closed": ({"above": "lower", "max": "upper"}, [False, False, True, True, False], ()),
+        "lower-only": ({"min": "lower"}, [False, True, True, True, True], ()),
+        "upper-only": ({"below": "upper"}, [True, True, True, False, False], ()),
+        "missing-min": ({"min": "missing", "max": "upper"}, [True, True, True, True, False], (0, 1, 2, 3, 4)),
+        "missing-max": ({"min": "lower", "max": "missing"}, [False, True, True, True, True], (0, 1, 2, 3, 4)),
+        "elementwise": ({"min": "min_array", "max": "max_array"}, [True, True, False, True, False], (0, 1, 2, 4)),
+    }  # fmt: skip
 
-    @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
+    def _check_temporal_bounds(
+        self, backend: str, case: str, *, dtype: pa.DataType
+    ) -> None:
+        factory = self.TEMPORAL_FACTORIES[backend]
+        x = factory(pa.array([-1, 0, 1, 2, 3, None], type=dtype))
+        limits = {
+            "lower": x[1],
+            "upper": x[3],
+            "missing": x[-1:],
+            "min_array": factory(pa.array([None, 0, None, 2, None, 0], type=dtype)),
+            "max_array": factory(pa.array([2, None, 0, 2, 2, 2], type=dtype)),
+        }
+        names, membership, nat_positions = self.TEMPORAL_BOUNDS[case]
+        bounds = {key: limits[name] for key, name in names.items()}
+        native_nat = backend == "pandas-numpy"
+        # NumPy-backed temporal Series encode missing values as NaT. The
+        # other backends store them as nulls, which leave a bound unbounded.
+        valid = [
+            index not in nat_positions or not native_nat
+            for index in range(len(membership))
+        ]
+        input_missing = False if native_nat else None
+        expected_inside = [
+            *[ok and match for ok, match in zip(valid, membership, strict=True)],
+            input_missing,
+        ]
+        expected_outside = [
+            *[ok and not match for ok, match in zip(valid, membership, strict=True)],
+            input_missing,
+        ]
+
+        xp = array_namespace(x)
+        inside = pa.array(xp.between(x, **bounds)).to_pylist()
+        outside = pa.array(xp.outside(x, **bounds)).to_pylist()
+        assert (inside, outside) == (expected_inside, expected_outside)
+
+    @pytest.mark.parametrize("case", TEMPORAL_BOUNDS)
+    @pytest.mark.parametrize("backend", TEMPORAL_FACTORIES)
+    def test_timedelta(self, backend: str, case: str) -> None:
+        r"""Apply interval predicates to durations with native missing values."""
+        self._check_temporal_bounds(backend, case, dtype=pa.duration("us"))
+
+    @pytest.mark.parametrize("case", TEMPORAL_BOUNDS)
+    @pytest.mark.parametrize("backend", TEMPORAL_FACTORIES)
+    def test_datetime(self, backend: str, case: str) -> None:
+        r"""Apply interval predicates to timestamps with native missing values."""
+        self._check_temporal_bounds(backend, case, dtype=pa.timestamp("us"))
+
     @pytest.mark.parametrize("case", BOUNDS)
+    @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
     def test_endpoints(self, backend: str, case: str) -> None:
         x = ARRAY_FACTORIES[backend]([-1.0, 0.0, 1.0, 2.0, nan])
         xp = array_namespace(x)
