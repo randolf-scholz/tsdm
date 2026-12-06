@@ -245,48 +245,51 @@ def clip(
     return cast("Array", values)
 
 
+def _nan_mask(x: Array | pa.Scalar, /) -> pa.BooleanArray | pa.BooleanScalar:
+    return pc.and_not(pc.is_null(x, nan_is_null=True), pc.is_null(x))
+
+
 def _interval_mask(
     x: Array,
     /,
-    *,
     min: Array | Scalar | None,  # ruff: ignore[A002]
     max: Array | Scalar | None,  # ruff: ignore[A002]
+    *,
     above: Array | Scalar | None,
     below: Array | Scalar | None,
-    outside: bool,
+    inside: bool,
 ) -> pa.BooleanArray:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
-    bounds = (
+
+    dtype = x.type
+    integer_dtype = dtype if pa.types.is_integer(dtype) else None
+
+    # Arrow broadcasts scalars, so unbox singleton arrays before comparing.
+    values = x[0] if len(x) == 1 else x
+    has_nan = _nan_mask(values)
+    valid = pa.scalar(True, type=pa.bool_())
+
+    for bound, compare in (
         (min, pc.greater_equal),
         (max, pc.less_equal),
         (above, pc.greater),
         (below, pc.less),
-    )
-    # Arrow broadcasts scalars. Unbox singleton arrays only when lengths differ.
-    broadcast_x = len(x) == 1 and any(
-        isinstance(bound, Array) and len(bound) != 1 for bound, _ in bounds
-    )
-    values = x[0] if broadcast_x else x
-    inside = pa.scalar(value=True)
-    for bound, compare in bounds:
-        if bound is not None:
-            limit = bound[0] if isinstance(bound, Array) and len(bound) == 1 else bound
-            # Keep large unsigned values from being coerced to signed integers.
-            if (
-                isinstance(limit, int)
-                and limit >= 0
-                and pa.types.is_unsigned_integer(x.type)
-            ):
-                limit = pa.scalar(limit, type=pa.uint64())
-            inside = pc.and_(
-                inside, pc.fill_null(compare(values, limit), fill_value=False)
-            )
+    ):
+        if bound is None:
+            continue
 
-    present = pc.is_valid(values)
-    if supports_nan(x.type):
-        present = pc.and_(present, pc.invert(pc.is_nan(values)))
-    result = pc.invert(inside) if outside else inside
-    return pc.fill_null(pc.and_(result, present), fill_value=False)
+        # Construct Python integers at the target width to support full uint64.
+        limits = asarray(bound, dtype=integer_dtype if isinstance(bound, int) else None)
+        limit = limits[0] if len(limits) == 1 else limits
+        has_nan = pc.or_(has_nan, _nan_mask(limit))
+
+        # Null bounds leave that side unbounded. Restore input nulls below.
+        matches = compare(values, limit)
+        valid = pc.and_(valid, pc.fill_null(matches, fill_value=True))
+
+    result = pc.and_not(valid if inside else pc.invert(valid), has_nan)
+    mask = pc.if_else(pc.is_valid(values), result, None)
+    return cast("pa.BooleanArray", asarray(mask))
 
 
 def between(
@@ -299,7 +302,7 @@ def between(
     below: Array | Scalar | None = None,
 ) -> pa.BooleanArray:
     r"""Return a boolean mask of present values inside the interval."""
-    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=False)
+    return _interval_mask(x, min, max, above=above, below=below, inside=True)
 
 
 def outside(
@@ -312,7 +315,7 @@ def outside(
     below: Array | Scalar | None = None,
 ) -> pa.BooleanArray:
     r"""Return a boolean mask of present values outside the interval."""
-    return _interval_mask(x, min=min, max=max, above=above, below=below, outside=True)
+    return _interval_mask(x, min, max, above=above, below=below, inside=False)
 
 
 def select_outliers(
