@@ -17,7 +17,14 @@ class VariadicMap[T](Protocol):
 
 
 def map_optional[*Ts](fn: VariadicMap, /, *args: *Ts) -> tuple[*Ts]:
-    r"""Apply a type- and cardinality-preserving function, retaining None."""
+    r"""Apply a type- and cardinality-preserving function, retaining None.
+
+    Examples:
+        >>> def increment(*xs):
+        ...     return tuple(x + 1 for x in xs)
+        >>> map_optional(increment, 1, None, 3)
+        (2, None, 4)
+    """
     result = iter(fn(*(x for x in args if x is not None)))
     return tuple(None if x is None else next(result) for x in args)  # type: ignore
 
