@@ -417,8 +417,6 @@ class TestArrayEqual:
 
 class CastingOption(Flag):
     # switches
-    NONE = 0
-    BOOL_NON_BINARY = auto()  # flags i8(2) -> b1(True)
     UNSIGNED_OVERFLOW = auto()  # flags u16(100) -> u8(232)
     UNSIGNED_UNDERFLOW = auto()  # flags i8(-1) -> u8(255)
     INTEGER_OVERFLOW = auto()  # flags i32(1000) -> i8(-24)
@@ -428,9 +426,30 @@ class CastingOption(Flag):
     FLOAT_UNDERFLOW = auto()  # flags f64(1e-50) -> f32(0)
     FLOAT_ROUNDING = auto()  # flags f64(1.1) -> f32(1.1)
     COMPLEX_TRUNCATION = auto()  # flags c64(1.0j) -> f32(0.0)
+    BOOL_NON_BINARY = auto()  # flags i8(2) -> b1(True)
 
     SAME_KIND = auto()  # flags x.dtype.kind != y.dtype.kind
     SAME_VALUE = auto()  # flags any(x != y) (up to null/NaN)
+
+    NEVER = 0  # flags nothing
+
+
+C = CastingOption
+
+ASTYPE_OPTIONS = (
+    C.UNSIGNED_OVERFLOW
+    | C.UNSIGNED_UNDERFLOW
+    | C.INTEGER_OVERFLOW
+    | C.INTEGER_UNDERFLOW
+    | C.FLOAT_TRUNCATION
+    | C.FLOAT_OVERFLOW
+    | C.FLOAT_UNDERFLOW
+    # | C.FLOAT_ROUNDING
+    | C.COMPLEX_TRUNCATION
+    # | C.BOOL_NON_BINARY
+)
+ASARRAY_OPTIONS = ASTYPE_OPTIONS
+SAFE_CAST_OPTIONS = ASTYPE_OPTIONS | C.SAME_VALUE
 
 
 class Case(NamedTuple):
