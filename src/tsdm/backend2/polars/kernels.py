@@ -58,6 +58,7 @@ from polars import Series
 
 from tsdm.backend2.common import (
     BroadcastError,
+    DTypeError,
     _validate_interval_bounds,
     _validate_outlier_bounds,
     _validate_tabular_reduction,
@@ -121,7 +122,7 @@ def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
         case _:
             pass
 
-    raise ValueError(f"Could not resolve dtype from {arg!r}.")
+    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
 def supports_null(_dtype: DType, /) -> bool:

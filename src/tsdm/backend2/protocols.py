@@ -354,7 +354,7 @@ class ArrayAPI_Extension[
         For a string, look up its name in `data_types`, then try native dtype names.
 
         Raises:
-            ValueError: If a string does not identify a dtype in this backend.
+            TypeError: If the dtype cannot be resolved by this backend.
         """
 
     def masked_replace(self, x: A, mask: A, replacement: A | Scalar, /) -> A:

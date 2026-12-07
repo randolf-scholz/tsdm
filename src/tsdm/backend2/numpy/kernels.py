@@ -36,6 +36,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from tsdm.backend2.common import (
+    DTypeError,
     ShapeError,
     UnsafeCastError,
     _validate_interval_bounds,
@@ -105,7 +106,7 @@ def get_dtype(arg: NDArray | DTypeArg | str | None, /) -> DType | None:
                 return np.dtype(name)
             except TypeError, ValueError:
                 pass
-    raise ValueError(f"Could not resolve dtype from {arg!r}.")
+    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
 def supports_null(_dtype: DType, /) -> bool:

@@ -38,6 +38,7 @@ import torch
 from torch import Tensor
 
 from tsdm.backend2.common import (
+    DTypeError,
     ShapeError,
     _validate_interval_bounds,
     _validate_outlier_bounds,
@@ -100,7 +101,7 @@ def get_dtype(arg: Tensor | DTypeArg | str | None, /) -> DType | None:
                 return dtype
         case _:
             pass
-    raise ValueError(f"Could not resolve dtype from {arg!r}.")
+    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
 def supports_null(_dtype: DType, /) -> bool:
@@ -324,7 +325,7 @@ def nanstd(
     dim = axis if axis is not None else tuple(range(x.ndim))
     assert correction >= 0
     if not (x.is_floating_point() or x.is_complex()):
-        raise TypeError("Expected a floating-point or complex tensor.")
+        raise DTypeError("Expected a floating-point or complex tensor.")
     if dim == ():
         x, dim, keepdims = x.unsqueeze(-1), -1, False
 

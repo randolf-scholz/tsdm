@@ -65,6 +65,7 @@ from pandas.api.typing.aliases import (
 
 from tsdm.backend2.common import (
     BroadcastError,
+    DTypeError,
     MissingValueError,
     UnsafeCastError,
     _validate_interval_bounds,
@@ -115,7 +116,7 @@ def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
             try:
                 return pandas_dtype(arg)
             except (TypeError, ValueError) as exc:
-                raise ValueError(f"Could not resolve dtype from {arg!r}.") from exc
+                raise DTypeError(f"Could not resolve dtype from {arg!r}.") from exc
 
 
 def _is_nullable(dtype: DType, /) -> bool:
@@ -154,7 +155,7 @@ def asarray(
         dtype = dtype if dtype is not None else data_types_arrow.null
     if obj is pd.NaT and dtype is None:
         # pd.NaT: used as NaN value for both datetime and timedelta.
-        raise ValueError(f"Explicit dtype required for singleton '{obj}'.")
+        raise DTypeError(f"Explicit dtype required for singleton '{obj}'.")
     if isinstance(obj, Series) and index is not None:
         obj = Series(obj, dtype=dtype, copy=copy)
         return broadcast_to(obj, index)
@@ -457,7 +458,7 @@ def is_nan(x: Series, /) -> Series:
     if supports_nan(x.dtype):
         return (x != x).fillna(False)
     if is_object_dtype(x.dtype):
-        raise NotImplementedError
+        raise DTypeError("is_nan requires a non-object dtype.")
     return Series(data=False, index=x.index)
 
 
@@ -586,7 +587,7 @@ def remove_outliers(
     if not isinstance(x, Series):
         raise TypeError(f"Expected a pandas Series, got {type(x)}.")
     if is_object_dtype(x.dtype):
-        raise NotImplementedError("remove_outliers requires a non-object dtype.")
+        raise DTypeError("remove_outliers requires a non-object dtype.")
     if lower_bound is None and upper_bound is None:
         return x
 

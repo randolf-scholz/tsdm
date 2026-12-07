@@ -54,6 +54,7 @@ from pyarrow import Array
 
 from tsdm.backend2.common import (
     BroadcastError,
+    DTypeError,
     ShapeError,
     _validate_interval_bounds,
     _validate_outlier_bounds,
@@ -111,7 +112,7 @@ def get_dtype(arg: Array | DTypeArg | str | None, /) -> DType | None:
                 pass
         case _:
             pass
-    raise ValueError(f"Could not resolve dtype from {arg!r}.")
+    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
 def supports_null(_dtype: DType, /) -> bool:

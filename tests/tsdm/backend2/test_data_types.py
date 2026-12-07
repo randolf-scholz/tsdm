@@ -20,6 +20,7 @@ from tsdm.backend2 import (
     pyarrow as pa_backend,
     torch as torch_backend,
 )
+from tsdm.backend2.common import DTypeError
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
 from tsdm.backend2.protocols import ArrayAPI_Extension
 
@@ -57,7 +58,7 @@ class TestGetDType:
         assert actual == dtype
 
         with pytest.raises(
-            ValueError, match=r"^Could not resolve dtype from 'not_a_dtype'\.$"
+            DTypeError, match=r"^Could not resolve dtype from 'not_a_dtype'\.$"
         ):
             xp.get_dtype("not_a_dtype")
 

@@ -2,6 +2,7 @@ r"""Shared helpers for backend kernels."""
 
 __all__ = [
     "BroadcastError",
+    "DTypeError",
     "ShapeError",
     "MissingValueError",
     "UnsafeCastError",
@@ -17,6 +18,10 @@ from .protocols import Axis
 
 class BroadcastError(ValueError):
     r"""An array cannot broadcast to the required shape or index."""
+
+
+class DTypeError(TypeError):
+    r"""A dtype cannot be resolved or is unsupported by the operation."""
 
 
 class ShapeError(ValueError):

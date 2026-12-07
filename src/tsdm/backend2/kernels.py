@@ -24,6 +24,7 @@ lazy import pyarrow as pa
 lazy import torch as pt
 lazy from numpy.typing import NDArray
 
+from .common import DTypeError
 from .protocols import ArrayAPI_Extension
 lazy from . import (
     numpy as np_backend,
@@ -150,8 +151,8 @@ else:
         annotations accept any array dtype or shape supported by the backend.
 
         Raises:
-            TypeError: If any pandas series has object dtype, no supported arrays
-                are found, or the arrays use multiple backends.
+            DTypeError: If any pandas series has object dtype.
+            TypeError: If no supported arrays are found or the arrays use multiple backends.
 
         References:
             - <https://data-apis.org/array-api/latest/API_specification/index.html>
@@ -173,7 +174,7 @@ def _get_namespaces(arg: object) -> set:
         return {pt_backend}
     if is_pandas_series(arg):
         if pd.api.types.is_object_dtype(arg.dtype):
-            raise TypeError("pandas Series with object dtype are unsupported.")
+            raise DTypeError("pandas Series with object dtype are unsupported.")
         if getattr(arg.dtype, "storage", None) == "pyarrow":
             return {pd_backend.arrow}
         return {pd_backend.numpy}
