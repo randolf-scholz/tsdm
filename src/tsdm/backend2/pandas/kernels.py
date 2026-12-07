@@ -37,6 +37,7 @@ __all__ = [
     "split",
     "supports_nan",
     "supports_null",
+    "to_list",
     "where",
     "zeros_like",
 ]
@@ -62,7 +63,12 @@ from pandas.api.typing.aliases import (
     Scalar as PandasScalarType,
 )
 
-from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
+from tsdm.backend2.protocols import (
+    ArrayAPI_Extension,
+    Axis,
+    ExtendedDataTypes,
+    PyScalar,
+)
 from tsdm.backend2.universal import (
     _validate_interval_bounds,
     _validate_outlier_bounds,
@@ -248,9 +254,14 @@ def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:
     return pd.concat(arrays)
 
 
-def item(x: Series, /) -> Scalar:
-    r"""Return the only element of the series."""
+def item(x: Series, /) -> PyScalar:
+    r"""Return the only element of the series as a python scalar."""
     return x.item()
+
+
+def to_list(x: Series, /) -> list[PyScalar]:
+    r"""Return the series values as a python list."""
+    return x.to_list()
 
 
 def shape(x: Series, /) -> tuple[int, ...]:

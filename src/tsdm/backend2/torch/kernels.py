@@ -27,16 +27,17 @@ __all__ = [
     "split",  # thin wrapper of tensor_split
     "supports_nan",
     "supports_null",
+    "to_list",
 ]
 
 from collections.abc import Callable
 from operator import ge, gt, le, lt
-from typing import cast, overload
+from typing import Any, cast, overload
 
 import torch
 from torch import Tensor
 
-from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, DataTypes
+from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, DataTypes, PyScalar
 from tsdm.backend2.universal import _validate_interval_bounds, _validate_outlier_bounds
 
 type Scalar = bool | int | float | complex
@@ -53,9 +54,14 @@ type Namespace = ArrayAPI_Extension[
 type DTypeArg = DType
 
 
-def item(x: Tensor, /) -> Scalar:
+def item(x: Tensor, /) -> PyScalar:
     r"""Return the only element of the tensor."""
     return x.item()
+
+
+def to_list(x: Tensor, /) -> PyScalar | list[PyScalar] | list[list[Any]]:
+    r"""Return a scalar for shape `()` or a possibly nested Python list."""
+    return x.tolist()
 
 
 def shape(x: Tensor, /) -> torch.Size:

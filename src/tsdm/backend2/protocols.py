@@ -30,6 +30,7 @@ from collections.abc import Callable
 from typing import Any, Protocol, overload
 
 type Axis = tuple[int, ...] | int | None
+type PyScalar = Any  # AnyOf[int, float, bool, str, bytes, datetime, timedelta]
 
 
 class DataTypes[DataType](Protocol):
@@ -508,13 +509,39 @@ class ArrayAPI_Extension[
         keepdims: bool = False,
     ) -> A | Scalar: ...
 
-    def item(self, x: A, /) -> Scalar:
-        r"""Return the only element using the backend's scalar representation.
+    def item(self, x: A, /) -> PyScalar:
+        r"""Return the only element as a python scalar.
 
         PyArrow converts its scalar with `as_py()`.
 
         Raises:
             ValueError: If the array has zero elements or more than one element.
+        """
+
+    def to_list(self, x: A, /) -> PyScalar | list[PyScalar] | list[list[Any]]:
+        r"""Return a python scalar for shape `()` or a possibly nested list of values.
+
+        Functionally, these expressions give the same result as `xp.to_list(x)`:
+
+        | Rank | Equivalent expression                            |
+        |------|--------------------------------------------------|
+        | 0    | `x.item()`                                       |
+        | 1    | `[xp.item(x[i : i + 1]) for i in range(len(x))]` |
+        | 2    | `[[value.item() for value in row] for row in x]` |
+
+        The rank-1 expression applies to every backend. `pandas`, `polars`,
+        and `pyarrow` arrays are one-dimensional. For `numpy` and `torch`,
+        higher ranks repeat the same nesting pattern.
+
+        Scalar and missing values follow the backend's native conversion,
+        which can return backend-specific scalars such as pandas timestamps.
+
+        References:
+            - [`numpy.ndarray.tolist`](https://numpy.org/doc/stable/reference/generated/numpy.ndarray.tolist.html)
+            - [`torch.Tensor.tolist`](https://docs.pytorch.org/docs/stable/generated/torch.Tensor.tolist.html)
+            - [`pandas.Series.to_list`](https://pandas.pydata.org/docs/reference/api/pandas.Series.to_list.html)
+            - [`polars.Series.to_list`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.to_list.html)
+            - [`pyarrow.Array.to_pylist`](https://arrow.apache.org/docs/python/generated/pyarrow.Array.html#pyarrow.Array.to_pylist)
         """
 
     def shape(self, x: A, /) -> tuple[int, ...]:

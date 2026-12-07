@@ -15,6 +15,7 @@ __all__ = [
     "TestNanReductions",
     "TestRemoveOutliers",
     "TestSplit",
+    "TestToList",
     "TestWhere",
 ]
 
@@ -1187,6 +1188,27 @@ class TestItem:
         xp = array_namespace(array)
         expected = pd.NA if case in PANDAS_NULLABLE_FLOAT_FACTORIES else None
         assert xp.item(array) is expected
+
+
+class TestToList:
+    RANK_ONE_CASES = {
+        "empty": ("int64", []),
+        "singleton": ("int64", [7]),
+        "signed-integers": ("int64", [7, -3, 0, 2**53 + 1, 7]),
+        "floats": ("float64", [2.5, -1.25, 0.0]),
+        "booleans": ("bool", [False, True, False]),
+    }
+
+    @pytest.mark.parametrize("backend", BACKENDS)
+    @pytest.mark.parametrize("case", RANK_ONE_CASES)
+    def test_rank_one_matches_item(self, backend: str, case: str) -> None:
+        r"""Convert rank-one arrays like extracting the item from each singleton."""
+        xp = BACKENDS[backend]
+        dtype, values = self.RANK_ONE_CASES[case]
+        x = xp.asarray(values, dtype=xp.get_dtype(dtype))
+        expected = [xp.item(x[i : i + 1]) for i in range(len(x))]
+
+        assert xp.to_list(x) == expected
 
 
 class TestLikeCreation:

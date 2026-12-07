@@ -14,6 +14,7 @@ __all__ = [
     "is_null",
     "is_nan",
     "item",
+    "masked_replace",
     "nanmax",  # thin wrapper that always returns NDArray
     "nanmean",  # thin wrapper that always returns NDArray
     "nanmin",  # thin wrapper that always returns NDArray
@@ -24,6 +25,7 @@ __all__ = [
     "split",
     "supports_nan",
     "supports_null",
+    "to_list",
 ]
 
 from collections.abc import Sequence
@@ -33,7 +35,12 @@ from typing import Any, Literal, SupportsIndex, overload
 import numpy as np
 from numpy.typing import NDArray
 
-from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
+from tsdm.backend2.protocols import (
+    ArrayAPI_Extension,
+    Axis,
+    ExtendedDataTypes,
+    PyScalar,
+)
 from tsdm.backend2.universal import _validate_interval_bounds, _validate_outlier_bounds
 
 from . import data_types
@@ -54,9 +61,14 @@ type Namespace = ArrayAPI_Extension[
 type DTypeArg = DType
 
 
-def item(x: NDArray, /) -> Scalar:
-    r"""Return the only element of the array."""
+def item(x: NDArray, /) -> PyScalar:
+    r"""Return the only element of the array as a python scalar."""
     return x.item()
+
+
+def to_list(x: NDArray, /) -> PyScalar | list[PyScalar] | list[list[Any]]:
+    r"""Return a scalar for shape `()` or a possibly nested python list."""
+    return x.tolist()
 
 
 def split[S: np.generic](
@@ -110,6 +122,28 @@ def is_nan(x: NDArray, /) -> NDArray[np.bool_]:
 
 def is_null(x: NDArray, /) -> NDArray[np.bool_]:
     return np.zeros_like(x, dtype=np.bool_)
+
+
+def masked_replace[T: np.generic](
+    x: NDArray[T], mask: NDArray[np.bool_], replacement: NDArray | Scalar, /
+) -> NDArray[T]:
+    r"""Replace masked elements with values that can be cast losslessly."""
+    values = np.asarray(replacement)
+    converted = values.astype(x.dtype, casting="same_value", copy=False)
+    # NumPy's same-value casting still permits ordinary truth-value conversion.
+    if x.dtype == np.bool_ and not np.array_equal(
+        values, converted.astype(values.dtype)
+    ):
+        raise ValueError(f"Cannot represent the replacement as {x.dtype}.")
+
+    result = x.copy()
+    np.copyto(
+        result,
+        np.broadcast_to(converted, x.shape),
+        where=np.broadcast_to(mask, x.shape),
+        casting="no",
+    )
+    return result
 
 
 def _interval_mask(

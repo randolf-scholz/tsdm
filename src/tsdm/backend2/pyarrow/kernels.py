@@ -37,6 +37,7 @@ __all__ = [
     "split",
     "supports_nan",
     "supports_null",
+    "to_list",
     "where",
     "zeros_like",
 ]
@@ -51,7 +52,12 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import Array
 
-from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
+from tsdm.backend2.protocols import (
+    ArrayAPI_Extension,
+    Axis,
+    ExtendedDataTypes,
+    PyScalar,
+)
 from tsdm.backend2.universal import (
     _validate_interval_bounds,
     _validate_outlier_bounds,
@@ -196,11 +202,16 @@ def concat(arrays: Sequence[Array], /, *, axis: int | None = 0) -> Array:
     return pa.concat_arrays(arrays)
 
 
-def item(x: Array, /) -> Scalar:
-    r"""Return the only element of the array as a Python value."""
+def item(x: Array, /) -> PyScalar:
+    r"""Return the only element of the array as a python scalar."""
     if (size := len(x)) != 1:
         raise ValueError(f"Expected a single array element, got {size}.")
     return x[0].as_py()
+
+
+def to_list(x: Array, /) -> list[PyScalar]:
+    r"""Return the array values as a python list."""
+    return x.to_pylist()
 
 
 def shape(x: Array, /) -> tuple[int]:
