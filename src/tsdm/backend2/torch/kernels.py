@@ -61,7 +61,12 @@ type DTypeArg = DType
 
 def item(x: Tensor, /) -> PyScalar:
     r"""Return the only element of the tensor."""
-    return x.item()
+    try:
+        return x.item()
+    except RuntimeError:
+        if (size := x.numel()) != 1:
+            raise ShapeError(f"Expected a single array element, got {size}.") from None
+        raise
 
 
 def to_list(x: Tensor, /) -> PyScalar | list[PyScalar] | list[list[Any]]:

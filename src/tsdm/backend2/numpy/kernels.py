@@ -69,7 +69,12 @@ type DTypeArg = DType
 
 def item(x: NDArray, /) -> PyScalar:
     r"""Return the only element of the array as a python scalar."""
-    return x.item()
+    try:
+        return x.item()
+    except ValueError:
+        if (size := x.size) != 1:
+            raise ShapeError(f"Expected a single array element, got {size}.") from None
+        raise
 
 
 def to_list(x: NDArray, /) -> PyScalar | list[PyScalar] | list[list[Any]]:

@@ -59,6 +59,7 @@ from polars import Series
 from tsdm.backend2.common import (
     BroadcastError,
     DTypeError,
+    ShapeError,
     _broadcast_length,
     _validate_interval_bounds,
     _validate_outlier_bounds,
@@ -215,7 +216,12 @@ def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:
 
 def item(x: Series, /) -> PyScalar:
     r"""Return the only element of the series as a python scalar."""
-    return x.item()
+    try:
+        return x.item()
+    except ValueError:
+        if (size := len(x)) != 1:
+            raise ShapeError(f"Expected a single array element, got {size}.") from None
+        raise
 
 
 def to_list(x: Series, /) -> list[PyScalar]:

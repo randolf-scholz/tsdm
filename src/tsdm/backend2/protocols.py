@@ -512,12 +512,13 @@ class ArrayAPI_Extension[
     ) -> A | Scalar: ...
 
     def item(self, x: A, /) -> PyScalar:
-        r"""Return the only element as a python scalar.
+        r"""Return the array's sole element as a Python scalar.
 
+        Accept arrays of any rank with exactly one element.
         PyArrow converts its scalar with `as_py()`.
 
         Raises:
-            ValueError: If the array has zero elements or more than one element.
+            ValueError: If the array does not contain exactly one element.
         """
 
     def to_list(self, x: A, /) -> PyScalar | list[PyScalar] | list[list[Any]]:
