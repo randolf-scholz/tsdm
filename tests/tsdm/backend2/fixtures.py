@@ -4,6 +4,7 @@ __all__ = [
     "ARRAY_FACTORIES",
     "NULLABLE_FLOAT_FACTORIES",
     "FLOAT_FACTORIES",
+    "INT_FACTORIES",
     "FLOAT_DATA",
     "NULLABLE_FLOAT_DATA",
     "BACKENDS_WITH_NULL",
@@ -53,6 +54,15 @@ FLOAT_FACTORIES: Final = {
     "numpy": partial(np.array, dtype=np.float64),
     "torch": partial(torch.tensor, dtype=torch.float64),
     **NULLABLE_FLOAT_FACTORIES,
+}
+
+INT_FACTORIES: Final = {
+    "numpy": partial(np.array, dtype=np.int64),
+    "torch": partial(torch.tensor, dtype=torch.int64),
+    "pandas-numpy": partial(pd.Series, dtype="Int64"),
+    "pandas-arrow": partial(pd.Series, dtype="int64[pyarrow]"),
+    "polars": partial(pl.Series, dtype=pl.Int64),
+    "pyarrow": partial(pa.array, type=pa.int64()),
 }
 
 

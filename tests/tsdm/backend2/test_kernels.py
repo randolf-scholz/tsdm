@@ -48,7 +48,7 @@ from .fixtures import (
     BACKENDS,
     BACKENDS_WITH_NULL,
     FLOAT_DATA,
-    FLOAT_FACTORIES,
+    INT_FACTORIES,
     NULLABLE_DATA_TYPES,
     NULLABLE_FLOAT_DATA,
     NULLABLE_FLOAT_FACTORIES,
@@ -977,11 +977,6 @@ class TestClip:
 
 
 class TestConcat:
-    CONCAT_SCHEMA_ERRORS = {
-        "polars": pl.exceptions.SchemaError,
-        "pyarrow": pa.ArrowInvalid,
-    }
-
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
     def test_concat_preserves_nullable_values(self, case: str) -> None:
         r"""Preserve dtype, nulls, and NaNs when joining arrays in order."""
@@ -995,15 +990,15 @@ class TestConcat:
             with pytest.raises(ValueError, match="axis=0"):
                 xp.concat(parts, axis=axis)
 
-    @pytest.mark.parametrize("case", FLOAT_FACTORIES)
+    @pytest.mark.parametrize("case", INT_FACTORIES)
     def test_concat_promotes(self, case: str) -> None:
-        r"""Use the native schema check for incompatible input dtypes."""
-        array = FLOAT_FACTORIES[case](FLOAT_DATA)
+        r"""Promote mixed signed and unsigned integers to their common dtype."""
+        array = INT_FACTORIES[case]([0, 1])
         xp = array_namespace(array)
         signed = xp.full_like(array[:1], -1, dtype=xp.int8)
         unsigned = xp.full_like(array[1:2], 255, dtype=xp.uint8)
         result = xp.concat([signed, unsigned], axis=0)
-        assert result.dtype == xp.int16
+        assert xp.get_dtype(result) == xp.int16
 
     def test_concat_preserves_index_labels(self) -> None:
         r"""Append series without resetting or aligning their indexes."""
