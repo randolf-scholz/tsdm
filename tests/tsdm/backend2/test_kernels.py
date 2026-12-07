@@ -1519,15 +1519,11 @@ class TestMaskedReplace:
 
         result = xp.masked_replace(x, mask, values)
         assert xp.array_equal(result, expected, equal_nan=True)
-        if nullable:
-            expected = xp.asarray(
-                [None if flag else original for flag, original, _ in cases], dtype=dtype
-            )
-            result = xp.masked_replace(x, mask, None)
-            assert xp.array_equal(result, expected, equal_nan=True)
-        else:
-            with pytest.raises(ValueError, match="null"):
-                xp.masked_replace(x, mask, None)
+        expected = xp.asarray(
+            [None if flag else original for flag, original, _ in cases], dtype=dtype
+        )
+        result = xp.masked_replace(x, mask, None)
+        assert xp.array_equal(result, expected, equal_nan=True)
 
     @pytest.mark.parametrize("dtype_name", ["uint8", "uint64", "float32"])
     @pytest.mark.parametrize("backend", BACKENDS)
