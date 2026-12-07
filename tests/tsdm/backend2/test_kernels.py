@@ -713,14 +713,14 @@ class TestBroadcastArrays:
     def test_pandas_index_subset(self, dtype: str, value: int) -> None:
         anchor = pd.Series({"a": 0, "b": 1, "c": 2, "d": 3, "e": 4})
         subset = pd.Series({"a": value, "c": value, "e": value}, dtype=dtype)
-        xp = array_namespace(anchor)
-
-        first, aligned = xp.broadcast_arrays(anchor, subset)
-
-        pd.testing.assert_series_equal(first, anchor)
         expected = pd.Series(
-            [value, None, value, None, value], index=anchor.index, dtype=subset.dtype
+            {"a": value, "b": None, "c": value, "d": None, "e": value},
+            dtype=subset.dtype,
         )
+
+        xp = array_namespace(anchor)
+        first, aligned = xp.broadcast_arrays(anchor, subset)
+        pd.testing.assert_series_equal(first, anchor)
         pd.testing.assert_series_equal(aligned, expected)
         assert aligned.dtype == subset.dtype
         assert xp.is_null(aligned).tolist() == [False, True, False, True, False]
@@ -728,7 +728,7 @@ class TestBroadcastArrays:
     @pytest.mark.parametrize("dtype", ["int64", "uint64", "bool", "float64"])
     def test_pandas_index_subset_requires_nullable_dtype(self, dtype: str) -> None:
         anchor = pd.Series({"a": 0, "b": 1, "c": 2})
-        subset = pd.Series([1, 0], index=["a", "c"], dtype=dtype)
+        subset = pd.Series({"a": 1, "c": 0}, dtype=dtype)
         xp = array_namespace(anchor)
 
         with pytest.raises(DTypeError, match="does not support nulls"):
@@ -837,20 +837,17 @@ class TestBroadcastTo:
     def test_pandas_index(self) -> None:
         series = pd.Series({"a": 1, "c": 2}, name="values", dtype="Int64")
         index = pd.Index(["c", "b", "a"], name="labels")
-        xp = array_namespace(series)
         expected = pd.Series(
-            [2, None, 1], index=index, dtype=series.dtype, name=series.name
-        )
+            {"c": 2, "b": None, "a": 1}, dtype=series.dtype, name=series.name
+        ).rename_axis(index=index.name)
 
+        xp = array_namespace(series)
         result = xp.broadcast_to(series, shape=index)
-
         pd.testing.assert_series_equal(result, expected)
 
     @pytest.mark.parametrize("dtype", ["Int16", "int16[pyarrow]"])
     def test_pandas_singleton_repeats_index(self, dtype: str) -> None:
-        series = pd.Series(
-            [7], index=pd.Index(["a"], name="row"), name="value", dtype=dtype
-        )
+        series = pd.Series({"a": 7}, name="value", dtype=dtype).rename_axis("row")
         xp = array_namespace(series)
         expected = pd.Series(
             [7, 7, 7],
@@ -1002,8 +999,8 @@ class TestConcat:
 
     def test_concat_preserves_index_labels(self) -> None:
         r"""Append series without resetting or aligning their indexes."""
-        left = pd.Series([1], index=["b"], name="values", dtype="Int16")
-        right = pd.Series([2, pd.NA], index=["b", "a"], name="values", dtype="Int16")
+        left = pd.Series({"b": 1}, name="values", dtype="Int16")
+        right = pd.Series({"b": 2, "a": pd.NA}, name="values", dtype="Int16")
         expected = pd.Series(
             [1, 2, pd.NA], index=["b", "b", "a"], name="values", dtype="Int16"
         )
@@ -1110,11 +1107,11 @@ class TestFullLike:
 
     def test_pandas_full_like_dtype_override(self) -> None:
         r"""Use the input dtype by default and honor an explicit dtype."""
-        series = pd.Series([1, 2], index=["a", "b"], name="values", dtype="int8")
+        series = pd.Series({"a": 1, "b": 2}, name="values", dtype="int8")
         xp = array_namespace(series)
 
         assert xp.full_like(series, 2).dtype == series.dtype
-        expected = pd.Series([1.5, 1.5], index=series.index, dtype="Float32")
+        expected = pd.Series({"a": 1.5, "b": 1.5}, dtype="Float32")
         actual = xp.full_like(series, 1.5, dtype=pd.Float32Dtype())
         pd.testing.assert_series_equal(actual, expected)
 
@@ -1471,10 +1468,10 @@ class TestRemoveOutliers:
 
     def test_remove_outliers_preserves_large_integers_when_masking(self) -> None:
         series = pd.Series(
-            [2**64 - 1, 0], index=["keep", "outlier"], name="values", dtype="uint64"
+            {"keep": 2**64 - 1, "outlier": 0}, name="values", dtype="uint64"
         )
         expected = pd.Series(
-            [2**64 - 1, pd.NA], index=series.index, name=series.name, dtype="UInt64"
+            {"keep": 2**64 - 1, "outlier": pd.NA}, name=series.name, dtype="UInt64"
         )
         xp = array_namespace(series)
 
@@ -1692,10 +1689,11 @@ class TestWhere:
         result = xp.where(cond, 1.0, 2.0)
 
         if isinstance(cond, pd.Series):
-            expected = pd.Series([1.0, 2.0, np.nan], index=cond.index)
+            expected = pd.Series({"a": 1.0, "b": 2.0, "c": np.nan})
             pd.testing.assert_series_equal(result, expected)
         else:
-            assert xp.array_equal(result, make_data([1.0, 2.0, None]))
+            expected = make_data([1.0, 2.0, None])
+            assert xp.array_equal(result, expected)
 
     def test_pandas_aligns_to_series_branch(self) -> None:
         r"""Propagate missing conditions after alignment and retain branch metadata."""
