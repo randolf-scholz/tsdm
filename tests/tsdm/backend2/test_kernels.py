@@ -422,7 +422,7 @@ class TestAsarray:
         r"""Rebuild a typed array from an extracted scalar or list."""
         backend, name, (first, second) = TABULAR_DTYPE_CASES[case]
         xp = TABULAR_BACKENDS[backend]
-        dtype = getattr(xp.data_types, name)
+        dtype = xp.get_dtype(name)
         values = [first, second, None]
 
         match backend:
@@ -1023,7 +1023,7 @@ class TestItem:
         r"""Rebuild a singleton array from its extracted scalar."""
         backend, name, (value, _) = TABULAR_DTYPE_CASES[case]
         xp = TABULAR_BACKENDS[backend]
-        array = xp.asarray([value], dtype=getattr(xp.data_types, name))
+        array = xp.asarray([value], dtype=xp.get_dtype(name))
         dtype = xp.get_dtype(array)
 
         result = xp.asarray(xp.item(array), dtype=dtype)

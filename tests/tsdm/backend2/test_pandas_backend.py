@@ -27,7 +27,7 @@ EXAMPLE_VALUES = {
 def test_self_comparison(backend: str, name: str) -> None:
     r"""Check the values and dtype pandas produces for Series self-comparison."""
     xp = PANDAS_BACKENDS[backend]
-    dtype = getattr(xp.data_types, name)
+    dtype = xp.get_dtype(name)
     match name:
         case "null":
             value = None
