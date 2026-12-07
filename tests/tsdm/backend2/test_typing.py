@@ -96,6 +96,8 @@ def test_numpy_dispatch() -> None:
     assert_type(xp.isdtype(array.dtype, "integral"), bool)
     assert_type(array.device, np_backend.Device)
     assert_type(xp.data_types.float32, np.dtype[np.float32])
+    assert_type(xp.get_dtype(array), np.dtype)
+    assert_type(xp.get_dtype(None), None)
 
 
 def test_torch_dispatch() -> None:
@@ -104,6 +106,8 @@ def test_torch_dispatch() -> None:
     assert_type(xp.unique_values(tensor), torch.Tensor)
     assert_type(xp.data_types.float32, torch.dtype)
     assert_type(tensor.device, pt_backend.Device)
+    assert_type(xp.get_dtype("float32"), torch.dtype)
+    assert_type(xp.get_dtype(None), None)
 
 
 def test_pandas_dispatch() -> None:
