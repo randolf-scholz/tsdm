@@ -442,8 +442,8 @@ ASTYPE_OPTIONS = (
     | C.INTEGER_OVERFLOW
     | C.INTEGER_UNDERFLOW
     | C.FLOAT_TRUNCATION
-    | C.FLOAT_OVERFLOW
-    | C.FLOAT_UNDERFLOW
+    # | C.FLOAT_OVERFLOW
+    # | C.FLOAT_UNDERFLOW
     # | C.FLOAT_ROUNDING
     | C.COMPLEX_TRUNCATION
     # | C.BOOL_NON_BINARY
@@ -453,47 +453,37 @@ SAFE_CAST_OPTIONS = ASTYPE_OPTIONS | C.SAME_VALUE
 
 
 class Case(NamedTuple):
-    r"""Typed cast input and its expected rejection.
+    r"""Typed cast input and the single rule it exercises.
 
-    An expectation of `None` allows either outcome for a regular cast.
+    `NEVER` marks a cast that violates none of the rules.
     """
 
     value: PyScalar | list[PyScalar]
     source_dtype: str
     target_type: str
-    expected: bool | None
+    expected: CastingOption
 
 
 CAST_CASES: dict[str, Case] = {
-    "int32-to-int8-overflow": Case(128, "int32", "int8", expected=True),
-    "int32-to-int8-underflow": Case(-129, "int32", "int8", expected=True),
-    "uint32-to-int32-overflow": Case(2**31, "uint32", "int32", expected=True),
-    "int32-to-uint32-negative": Case(-1, "int32", "uint32", expected=True),
-    "float32-to-int32-truncation": Case(1.5, "float32", "int32", expected=True),
-    "complex64-to-float32-truncation": Case(
-        1 + 2j, "complex64", "float32", expected=True
-    ),
-    "float64-to-float32-overflow": Case(1e40, "float64", "float32", expected=None),
-    "float64-to-float32-underflow": Case(1e-50, "float64", "float32", expected=None),
-    "float64-to-float32-rounding": Case(1.1, "float64", "float32", expected=False),
-    "int8-to-bool-nonbinary": Case(2, "int8", "bool", expected=False),
-    "uint8-to-bool-nonbinary": Case(2, "uint8", "bool", expected=False),
-    "float32-to-bool-nonbinary": Case(-0.5, "float32", "bool", expected=False),
-    "complex64-to-bool-nonbinary": Case(2j, "complex64", "bool", expected=False),
-    "bool-to-int8": Case(
-        value=True, source_dtype="bool", target_type="int8", expected=False
-    ),
-    "bool-to-uint8": Case(
-        value=True, source_dtype="bool", target_type="uint8", expected=False
-    ),
-    "bool-to-float32": Case(
-        value=True, source_dtype="bool", target_type="float32", expected=False
-    ),
-    "bool-to-complex64": Case(
-        value=True, source_dtype="bool", target_type="complex64", expected=False
-    ),
-    "float32-to-float64-nan": Case(nan, "float32", "float64", expected=False),
-    "float64-to-float32-nan": Case(nan, "float64", "float32", expected=False),
+    "i32-to-i8-overflow": Case(128, "int32", "int8", C.INTEGER_OVERFLOW),
+    "i32-to-i8-underflow": Case(-129, "int32", "int8", C.INTEGER_UNDERFLOW),
+    "u32-to-i32-overflow": Case(2**31, "uint32", "int32", C.INTEGER_OVERFLOW),
+    "i32-to-u32-negative": Case(-1, "int32", "uint32", C.UNSIGNED_UNDERFLOW),
+    "f32-to-i32-truncation": Case(1.5, "float32", "int32", C.FLOAT_TRUNCATION),
+    "c64-to-f32-truncation": Case(1 + 2j, "complex64", "float32", C.COMPLEX_TRUNCATION),
+    "f64-to-f32-overflow": Case(1e40, "float64", "float32", C.FLOAT_OVERFLOW),
+    "f64-to-f32-underflow": Case(1e-50, "float64", "float32", C.FLOAT_UNDERFLOW),
+    "f64-to-f32-rounding": Case(1.1, "float64", "float32", C.FLOAT_ROUNDING),
+    "i8-to-bool-nonbinary": Case(2, "int8", "bool", C.BOOL_NON_BINARY),
+    "u8-to-bool-nonbinary": Case(2, "uint8", "bool", C.BOOL_NON_BINARY),
+    "f32-to-bool-nonbinary": Case(-0.5, "float32", "bool", C.BOOL_NON_BINARY),
+    "c64-to-bool-nonbinary": Case(2j, "complex64", "bool", C.BOOL_NON_BINARY),
+    "bool-to-i8": Case(True, "bool", "int8", C.SAME_KIND),  # ruff: ignore[FBT003]
+    "bool-to-u8": Case(True, "bool", "uint8", C.SAME_KIND),  # ruff: ignore[FBT003]
+    "bool-to-f32": Case(True, "bool", "float32", C.SAME_KIND),  # ruff: ignore[FBT003]
+    "bool-to-c64": Case(True, "bool", "complex64", C.SAME_KIND),  # ruff: ignore[FBT003]
+    "f32-to-f64-nan": Case(nan, "float32", "float64", C.NEVER),
+    "f64-to-f32-nan": Case(nan, "float64", "float32", C.NEVER),
 }
 
 
@@ -526,16 +516,12 @@ def _make_cast_array(
 
 
 @contextmanager
-def _check_cast_rejection(raises: bool | None, /, *, backend: str) -> Generator[None]:
+def _check_cast_rejection(raises: bool, /, *, backend: str) -> Generator[None]:
     r"""Check cast rejection and xfail if the cast only warns about data loss."""
     COMPLEX_CAST_WARNING = "Casting complex values to real discards the imaginary part"
 
-    if raises is not True:
-        try:
-            yield
-        except Exception:
-            if raises is False:
-                raise
+    if not raises:
+        yield
         return
 
     with ExitStack() as stack, catch_warnings(record=True) as caught:
@@ -582,7 +568,8 @@ class TestAsarray:
             case _:
                 raise AssertionError(f"Unsupported input form: {input_form}")
 
-        with _check_cast_rejection(cast_case.expected, backend=backend):
+        raises = bool(cast_case.expected & ASARRAY_OPTIONS)
+        with _check_cast_rejection(raises, backend=backend):
             xp.asarray(obj, dtype=dtype)
 
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
@@ -651,7 +638,8 @@ class TestAstype:
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
 
-        with _check_cast_rejection(cast_case.expected, backend=backend):
+        raises = bool(cast_case.expected & ASTYPE_OPTIONS)
+        with _check_cast_rejection(raises, backend=backend):
             xp.astype(array, dtype)
 
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
@@ -1576,15 +1564,15 @@ class TestSafeCast:
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
 
-        # These fixture cases retain the value of True when converted to 1.
-        if case.startswith("bool-to-"):
+        changes_value = cast_case.expected not in {C.NEVER, C.SAME_KIND}
+        rejects_value_change = C.SAME_VALUE in SAFE_CAST_OPTIONS and changes_value
+        if cast_case.expected & SAFE_CAST_OPTIONS or rejects_value_change:
+            with pytest.raises(UnsafeCastError):
+                xp.safe_cast(array, dtype)
+        else:
             result = xp.safe_cast(array, dtype)
             assert xp.get_dtype(result) == dtype
-            assert xp.to_list(result) == values
-            return
-
-        with pytest.raises(UnsafeCastError):
-            xp.safe_cast(array, dtype)
+            np.testing.assert_equal(xp.to_list(result), values)
 
 
 class TestResultType:
