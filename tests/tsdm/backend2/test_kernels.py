@@ -11,6 +11,7 @@ __all__ = [
     "TestBetweenOutside",
     "TestItem",
     "TestLikeCreation",
+    "TestMaskedReplace",
     "TestMissingPredicates",
     "TestNanReductions",
     "TestRemoveOutliers",
@@ -37,6 +38,7 @@ import pytest
 import torch
 
 import tsdm.backend2 as B
+from tests.test_utils import pytest_xfail
 from tsdm.backend2 import array_namespace
 from tsdm.backend2.protocols import ArrayAPI_Extension
 from tsdm.types.aliases import Axis
@@ -408,7 +410,7 @@ CAST_CASES = {
     "int32-to-int8-underflow": (np.array([-129], dtype=np.int32), "int8", True),
     "uint32-to-int32-overflow": (np.array([2**31], dtype=np.uint32), "int32", True),
     "int32-to-uint32-negative": (np.array([-1], dtype=np.int32), "uint32", True),
-    "float32-to-int32-fractional": (np.array([1.5], dtype=np.float32), "int32", True),
+    "float32-to-int32-truncation": (np.array([1.5], dtype=np.float32), "int32", True),
     "float64-to-float32-overflow": (
         np.array([1e40], dtype=np.float64),
         "float32",
@@ -545,11 +547,7 @@ class TestAsarray:
         match conversion:
             case "list":
                 expected = series
-                obj = (
-                    series.to_pylist()
-                    if isinstance(series, pa.Array)
-                    else series.to_list()
-                )
+                obj = xp.to_list(series)
             case "index":
                 expected = series[:1]
                 obj = series[0]
@@ -1505,6 +1503,151 @@ class TestSplit:
         for axis in (-1, 1, None):
             with pytest.raises(ValueError, match="axis=0"):
                 xp.split(array, [1], axis=axis)
+
+
+class TestMaskedReplace:
+    @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
+    def test_null_behavior(self, backend: str) -> None:
+        r"""Check every combination of mask, input, and replacement states."""
+        xp = BACKENDS[backend]
+        dtype = xp.data_types.float64
+        nullable = xp.supports_null(dtype)
+        conditions = [True, False, None] if nullable else [True, False]
+        data = [1.0, nan, None] if nullable else [1.0, nan]
+        replacements = [2.0, nan, None] if nullable else [2.0, nan]
+
+        cases = list(product(conditions, data, replacements))
+        flags, inputs, fills = zip(*cases, strict=True)
+        mask = xp.asarray(flags, dtype=xp.data_types.bool)
+        x = xp.asarray(inputs, dtype=dtype)
+        values = xp.asarray(fills, dtype=dtype)
+        expected = xp.asarray(
+            [fill if flag else original for flag, original, fill in cases], dtype=dtype
+        )
+
+        result = xp.masked_replace(x, mask, values)
+        assert xp.array_equal(result, expected, equal_nan=True)
+        if nullable:
+            expected = xp.asarray(
+                [None if flag else original for flag, original, _ in cases], dtype=dtype
+            )
+            result = xp.masked_replace(x, mask, None)
+            assert xp.array_equal(result, expected, equal_nan=True)
+        else:
+            with pytest.raises(ValueError, match="null"):
+                xp.masked_replace(x, mask, None)
+
+    @pytest.mark.parametrize("dtype_name", ["uint8", "uint64", "float32"])
+    @pytest.mark.parametrize("backend", BACKENDS)
+    def test_dtype_preservation(self, backend: str, dtype_name: str) -> None:
+        r"""Preserve dtype when broadcasting a scalar, a singleton array, or a mask."""
+        xp = BACKENDS[backend]
+        # Exercise plain NumPy-backed Series alongside the nullable pandas dtypes.
+        dtype = (
+            np.dtype(dtype_name)
+            if backend == "pandas-numpy"
+            else xp.get_dtype(dtype_name)
+        )
+        x = xp.asarray([1, 2, 3], dtype=dtype)
+        first = None if backend in BACKENDS_WITH_NULL else False
+        mask = xp.asarray([first, True, False], dtype=xp.data_types.bool)
+        singleton = xp.asarray([9.0], dtype=xp.data_types.float64)
+        expected = xp.asarray([1, 9, 3], dtype=dtype)
+        for value in (9.0, singleton):
+            # we allow two behaviors: either Exception, or the result must
+            # evaluate equal
+            try:
+                result = xp.masked_replace(x, mask, value)
+            except TypeError:
+                pass
+            else:
+                assert xp.array_equal(result, expected)
+                assert xp.get_dtype(result) == dtype
+
+        mask = xp.asarray([True], dtype=xp.data_types.bool)
+        values = xp.asarray([7, 8, 9], dtype=xp.data_types.int64)
+        result = xp.masked_replace(x, mask, values)
+        expected = xp.asarray([7, 8, 9], dtype=dtype)
+        assert xp.array_equal(result, expected)
+        assert xp.get_dtype(result) == dtype
+
+        if dtype_name == "uint64":
+            result = xp.masked_replace(x, mask, 2**64 - 1)
+            expected = xp.asarray([2**64 - 1] * 3, dtype=dtype)
+            assert xp.array_equal(result, expected)
+
+    LOSSY_CASTS = {
+        "fractional-to-int": ("float64", 1.5, "int32"),
+        "negative-to-unsigned": ("int64", -1, "uint64"),
+        "unsigned-to-signed": ("uint64", 2**64 - 1, "int64"),
+        "integer-overflow": ("int64", 256, "uint8"),
+        "nonfinite-to-int": ("float64", -inf, "int64"),
+        # "rounded-float": ("float64", 1.1, "float32"),  OK
+        # "rounded-integer": ("int64", 2**53 + 1, "float64"),
+        # "rounded-complex-component": ("complex128", complex(nan, 1.1), "complex64"),
+        "nonbinary-to-bool": ("int64", 2, "bool"),
+    }
+    XFAIL_CASTS = {
+        ("torch", "scalar"): {"fractional-to-int", "nonbinary-to-bool"},
+        ("torch", "array"): {
+            "fractional-to-int",
+            "negative-to-unsigned",
+            "unsigned-to-signed",
+            "integer-overflow",
+            "nonfinite-to-int",
+            "nonbinary-to-bool",
+        },
+        ("pandas-numpy", "array"): {
+            "fractional-to-int",
+            "negative-to-unsigned",
+            "unsigned-to-signed",
+            "integer-overflow",
+            "nonfinite-to-int",
+            "nonbinary-to-bool",
+        },
+        ("pandas-arrow", "scalar"): {"fractional-to-int", "nonbinary-to-bool"},
+        ("pandas-arrow", "array"): {"nonbinary-to-bool"},
+        # https://github.com/apache/arrow/issues/36202 tracks scalar truncation.
+        ("pyarrow", "scalar"): {"fractional-to-int"},
+        ("pyarrow", "array"): {"nonbinary-to-bool"},
+    }
+
+    @pytest.mark.parametrize("replacement_form", ["scalar", "array"])
+    @pytest.mark.parametrize("case", LOSSY_CASTS)
+    @pytest.mark.parametrize("backend", BACKENDS)
+    def test_rejects_lossy_casts(
+        self, backend: str, case: str, *, replacement_form: str
+    ) -> None:
+        r"""Reject replacements that would wrap, overflow, round, or truncate."""
+        xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
+        source, value, target = self.LOSSY_CASTS[case]
+        x = xp.asarray(
+            [False, False] if target == "bool" else [0, 0],
+            dtype=xp.get_dtype(target),
+        )
+        mask = xp.asarray([True, False], dtype=xp.data_types.bool)
+        replacement = (
+            xp.asarray([value, value], dtype=xp.get_dtype(source))
+            if replacement_form == "array"
+            else value
+        )
+        with (
+            pytest_xfail(
+                f"{backend} accepts this lossy {replacement_form} replacement",
+                condition=case in self.XFAIL_CASTS.get((backend, replacement_form), ()),
+                raises=pytest.fail.Exception,
+            ),
+            pytest.raises(
+                (
+                    TypeError,
+                    RuntimeError,
+                    ValueError,
+                    OverflowError,
+                    pl.exceptions.InvalidOperationError,
+                )
+            ),
+        ):
+            xp.masked_replace(x, mask, replacement)
 
 
 class TestWhere:
