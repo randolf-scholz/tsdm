@@ -1126,15 +1126,13 @@ class TestNanReductions:
         array = torch.from_numpy(data) if case == "torch" else data
         xp = array_namespace(array)
         for name in ("nanmax", "nanmin", "nanmean", "nanstd"):
+            op = getattr(xp, name)
+            ref = getattr(np, name)
             kwargs = {"correction": 0.5} if name == "nanstd" else {}
             with catch_warnings():
                 simplefilter("ignore", RuntimeWarning)
-                expected = getattr(np, name)(
-                    data, axis=axis, keepdims=keepdims, **kwargs
-                )
-                actual = getattr(xp, name)(
-                    array, axis=axis, keepdims=keepdims, **kwargs
-                )
+                actual = op(array, axis=axis, keepdims=keepdims, **kwargs)
+                expected = ref(data, axis=axis, keepdims=keepdims, **kwargs)
             assert actual.shape == np.shape(expected)
             np.testing.assert_allclose(np.asarray(actual), expected)
 
