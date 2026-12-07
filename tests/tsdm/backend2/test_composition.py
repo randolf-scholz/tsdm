@@ -9,7 +9,7 @@ import pytest
 
 from tsdm.backend2 import array_namespace
 
-from .fixtures import ARRAY_FACTORIES, STANDARD_FLOAT_DATA
+from .fixtures import ARRAY_FACTORIES, FLOAT_DATA
 
 
 class TestNormalization:
@@ -24,7 +24,7 @@ class TestNormalization:
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_normalize(self, case: str) -> None:
         r"""Exercise standard operations, extensions, and native division."""
-        array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)
+        array = ARRAY_FACTORIES[case](FLOAT_DATA)
         expected = ARRAY_FACTORIES[case](self.EXPECTED)
         xp = array_namespace(array)
         result = self.normalize(array)
@@ -36,7 +36,7 @@ class TestSplitConcat:
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_split_after_concat(self, case: str) -> None:
         r"""Recover all original pieces, including empty ones, after concatenation."""
-        array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)
+        array = ARRAY_FACTORIES[case](FLOAT_DATA)
         xp = array_namespace(array)
         parts = [array[:0], array[:2], array[2:2], array[2:4], array[4:]]
         indices = list(accumulate(len(part) for part in parts))[:-1]
@@ -49,7 +49,7 @@ class TestSplitConcat:
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_concat_after_split(self, case: str) -> None:
         r"""Recover the input from splits at endpoints, repeats, and negative positions."""
-        array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)
+        array = ARRAY_FACTORIES[case](FLOAT_DATA)
         xp = array_namespace(array)
         native_indices = xp.astype(array[:2], xp.int64)
 

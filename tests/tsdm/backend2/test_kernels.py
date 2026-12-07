@@ -38,13 +38,14 @@ from tsdm.types.aliases import Axis
 
 from .fixtures import (
     ARRAY_FACTORIES,
+    BACKENDS,
+    BACKENDS_WITH_NULL,
+    FLOAT_DATA,
+    NULLABLE_DATA_TYPES,
     NULLABLE_FLOAT_DATA,
     NULLABLE_FLOAT_FACTORIES,
     NULLABLE_REDUCTION_DATA,
     PANDAS_NULLABLE_FLOAT_FACTORIES,
-    STANDARD_FLOAT_DATA,
-    TABULAR_BACKENDS,
-    TABULAR_DTYPE_CASES,
 )
 
 _DATETIME = np.array(["NaT", "2025-01-01"], dtype="datetime64[ns]")
@@ -337,7 +338,7 @@ class TestArrayEqual:
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_array_equal_mismatch(self, case: str) -> None:
         r"""Reject differently shaped arrays and a NaN paired with a finite value."""
-        array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)
+        array = ARRAY_FACTORIES[case](FLOAT_DATA)
         xp = array_namespace(array)
         finite = array[:1]
         missing = array[2:3]
@@ -417,11 +418,11 @@ class TestAsarray:
         assert list(map(int, scalar)) == [3]
 
     @pytest.mark.parametrize("conversion", ["item", "index", "list"])
-    @pytest.mark.parametrize("case", TABULAR_DTYPE_CASES)
+    @pytest.mark.parametrize("case", NULLABLE_DATA_TYPES)
     def test_asarray_round_trip(self, case: str, *, conversion: str) -> None:
         r"""Rebuild a typed array from an extracted scalar or list."""
-        backend, name, (first, second) = TABULAR_DTYPE_CASES[case]
-        xp = TABULAR_BACKENDS[backend]
+        backend, name, (first, second) = NULLABLE_DATA_TYPES[case]
+        xp = BACKENDS_WITH_NULL[backend]
         dtype = xp.get_dtype(name)
         values = [first, second, None]
 
@@ -481,15 +482,15 @@ class TestAstype:
 
 
 class TestBroadcastArrays:
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
     def test_no_arrays(self, backend: str) -> None:
-        xp = TABULAR_BACKENDS[backend]
+        xp = BACKENDS_WITH_NULL[backend]
         assert xp.broadcast_arrays() == ()
 
     @pytest.mark.parametrize("size", [0, 1, 3])
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
     def test_single_array(self, backend: str, size: int) -> None:
-        xp = TABULAR_BACKENDS[backend]
+        xp = BACKENDS_WITH_NULL[backend]
         array = xp.asarray(range(size), dtype=xp.data_types.int16)
 
         (result,) = xp.broadcast_arrays(array)
@@ -500,7 +501,7 @@ class TestBroadcastArrays:
     @pytest.mark.parametrize("backend", ["polars", "pyarrow"])
     def test_asarray_scalars(self, backend: str, size: int) -> None:
         r"""Broadcast a native array, None, and a float after conversion."""
-        xp = TABULAR_BACKENDS[backend]
+        xp = BACKENDS_WITH_NULL[backend]
         values = [1, 2, 3][:size]
         series = xp.asarray(values, dtype=xp.data_types.int16)
         arrays = tuple(map(xp.asarray, (series, None, 1.5)))
@@ -517,7 +518,7 @@ class TestBroadcastArrays:
     @pytest.mark.parametrize("backend", ["pandas-numpy", "pandas-arrow"])
     def test_pandas_asarray_scalars(self, backend: str, size: int) -> None:
         r"""Align scalar conversions as singleton series with label zero."""
-        xp = TABULAR_BACKENDS[backend]
+        xp = BACKENDS_WITH_NULL[backend]
         series = xp.asarray(range(1, size + 1), dtype=xp.data_types.int16)
         null = xp.asarray(None)
         scalar = xp.asarray(1.5, dtype=xp.data_types.float64)
@@ -534,10 +535,10 @@ class TestBroadcastArrays:
         pd.testing.assert_series_equal(aligned, expected_scalar)
 
     @pytest.mark.parametrize("lengths", [(0, 0), (0, 1), (1, 0)])
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
     def test_broadcast_to_empty(self, backend: str, lengths: tuple[int, int]) -> None:
         r"""Check whether broadcasting to length zero can drop a singleton."""
-        xp = TABULAR_BACKENDS[backend]
+        xp = BACKENDS_WITH_NULL[backend]
         left_size, right_size = lengths
         left = xp.asarray(range(left_size), dtype=xp.data_types.int16)
         right = xp.asarray(range(right_size), dtype=xp.data_types.float64)
@@ -553,9 +554,9 @@ class TestBroadcastArrays:
                 assert xp.array_equal(second, right[:0])
 
     @pytest.mark.parametrize("lengths", [(0, 2), (2, 0)])
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
     def test_incompatible_empty(self, backend: str, lengths: tuple[int, int]) -> None:
-        xp = TABULAR_BACKENDS[backend]
+        xp = BACKENDS_WITH_NULL[backend]
         arrays = tuple(xp.asarray(range(size)) for size in lengths)
         with pytest.raises(
             ValueError, match=r"Cannot broadcast|too many values to unpack"
@@ -564,7 +565,7 @@ class TestBroadcastArrays:
 
     @pytest.mark.parametrize("backend", ["polars", "pyarrow"])
     def test_incompatible_lengths(self, backend: str) -> None:
-        xp = TABULAR_BACKENDS[backend]
+        xp = BACKENDS_WITH_NULL[backend]
         left, right = xp.asarray([1, 2]), xp.asarray([1, 2, 3])
         with pytest.raises(ValueError, match="too many values to unpack"):
             xp.broadcast_arrays(left, right)
@@ -665,7 +666,7 @@ class TestBroadcastArrays:
 
 
 class TestBroadcastTo:
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
     @pytest.mark.parametrize(
         ("values", "size", "expected"),
         [
@@ -684,7 +685,7 @@ class TestBroadcastTo:
         size: int,
         expected: tuple[int | None, ...],
     ) -> None:
-        xp = TABULAR_BACKENDS[backend]
+        xp = BACKENDS_WITH_NULL[backend]
         dtype = xp.data_types.int16
         array = xp.asarray(list(values), dtype=dtype)
         expected_array = xp.asarray(list(expected), dtype=dtype)
@@ -695,22 +696,22 @@ class TestBroadcastTo:
 
         assert xp.array_equal(result, expected_array)
 
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
     @pytest.mark.parametrize(
         ("size", "shape"), [(1, ()), (1, (2, 3)), (1, (-1,)), (0, (2,)), (2, (3,))]
     )
     def test_incompatible_shape(
         self, backend: str, *, size: int, shape: tuple[int, ...]
     ) -> None:
-        xp = TABULAR_BACKENDS[backend]
+        xp = BACKENDS_WITH_NULL[backend]
         array = xp.asarray(range(size))
 
         with pytest.raises(ValueError, match="Cannot broadcast"):
             xp.broadcast_to(array, shape)
 
-    @pytest.mark.parametrize("backend", TABULAR_BACKENDS)
+    @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
     def test_non_singleton_cannot_broadcast_to_empty(self, backend: str) -> None:
-        xp = TABULAR_BACKENDS[backend]
+        xp = BACKENDS_WITH_NULL[backend]
         array = xp.asarray([1, 2])
 
         with pytest.raises(ValueError, match="Cannot broadcast"):
@@ -774,7 +775,7 @@ class TestClip:
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_clip_bounds(self, case: str) -> None:
         r"""Clip with scalar bounds."""
-        array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)[:3]
+        array = ARRAY_FACTORIES[case](FLOAT_DATA)[:3]
         xp = array_namespace(array)
 
         assert xp.array_equal(xp.clip(array), array)
@@ -784,7 +785,7 @@ class TestClip:
     @pytest.mark.parametrize("case", ["numpy", "torch", "polars", "pyarrow"])
     def test_clip_broadcast_bounds(self, case: str) -> None:
         r"""Broadcast length-one arrays in either role."""
-        array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)[:3]
+        array = ARRAY_FACTORIES[case](FLOAT_DATA)[:3]
         xp = array_namespace(array)
         expected = xp.clip(array, 1, max=3)
         upper = xp.full_like(array[:1], 3)
@@ -910,7 +911,7 @@ class TestDropMissing:
 
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_drop_nan_preserves_non_nan_values(self, case: str) -> None:
-        array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)
+        array = ARRAY_FACTORIES[case](FLOAT_DATA)
         xp = array_namespace(array)
         expected = xp.concat([array[:3], array[4:]])
         assert xp.array_equal(xp.drop_nan(array), expected)
@@ -979,7 +980,7 @@ class TestFullLike:
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_full_like(self, case: str) -> None:
         r"""Fill a native array with a scalar and the requested dtype."""
-        array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)
+        array = ARRAY_FACTORIES[case](FLOAT_DATA)
         xp = array_namespace(array)
         assert xp.data_types.int16 == xp.int16
         result = xp.full_like(array, 7, dtype=xp.data_types.int16)
@@ -1018,11 +1019,11 @@ class TestFullLike:
 
 
 class TestItem:
-    @pytest.mark.parametrize("case", TABULAR_DTYPE_CASES)
+    @pytest.mark.parametrize("case", NULLABLE_DATA_TYPES)
     def test_item_asarray_round_trip(self, case: str) -> None:
         r"""Rebuild a singleton array from its extracted scalar."""
-        backend, name, (value, _) = TABULAR_DTYPE_CASES[case]
-        xp = TABULAR_BACKENDS[backend]
+        backend, name, (value, _) = NULLABLE_DATA_TYPES[case]
+        xp = BACKENDS_WITH_NULL[backend]
         array = xp.asarray([value], dtype=xp.get_dtype(name))
         dtype = xp.get_dtype(array)
 
@@ -1075,7 +1076,7 @@ class TestLikeCreation:
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_boolean_creation(self, case: str) -> None:
         r"""Create boolean fills and distinguish input NaNs from nulls."""
-        array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)
+        array = ARRAY_FACTORIES[case](FLOAT_DATA)
         xp = array_namespace(array)
         zeros = xp.zeros_like(array, dtype=xp.bool)
         ones = xp.ones_like(array, dtype=xp.bool)

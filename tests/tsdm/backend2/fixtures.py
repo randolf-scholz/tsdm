@@ -1,7 +1,18 @@
 r"""Shared array factories and input data for backend tests."""
 
+__all__ = [
+    "ARRAY_FACTORIES",
+    "NULLABLE_FLOAT_FACTORIES",
+    "FLOAT_DATA",
+    "NULLABLE_FLOAT_DATA",
+    "BACKENDS_WITH_NULL",
+    "BACKENDS",
+]
+
+
 from datetime import UTC, datetime, timedelta
 from functools import partial
+from typing import Final
 
 import numpy as np
 import pandas as pd
@@ -9,18 +20,13 @@ import polars as pl
 import pyarrow as pa
 import torch
 
-from tsdm.backend2 import polars as pl_backend, pyarrow as pa_backend
+from tsdm.backend2 import (
+    numpy as np_backend,
+    polars as pl_backend,
+    pyarrow as pa_backend,
+    torch as torch_backend,
+)
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
-
-ARRAY_FACTORIES = {
-    "numpy": np.array,
-    "pandas": pd.Series,
-    "torch": torch.tensor,
-    "polars": pl.Series,
-    "pyarrow": pa.array,
-}
-
-STANDARD_FLOAT_DATA = (0.0, 2.0, 8.0, float("nan"), -6.0)
 
 
 def _numpy_nullable_float(data: pa.Array, /) -> pd.Series:
@@ -30,25 +36,33 @@ def _numpy_nullable_float(data: pa.Array, /) -> pd.Series:
     return pd.Series(pd.arrays.FloatingArray(values, mask))
 
 
-PANDAS_NULLABLE_FLOAT_FACTORIES = {
+PANDAS_NULLABLE_FLOAT_FACTORIES: Final = {
     "pandas-numpy": _numpy_nullable_float,
     "pandas-arrow": partial(pd.Series, dtype="float64[pyarrow]"),
 }
-NULLABLE_FLOAT_FACTORIES = {
+NULLABLE_FLOAT_FACTORIES: Final = {
     **PANDAS_NULLABLE_FLOAT_FACTORIES,
     "polars": partial(pl.Series, dtype=pl.Float64),
     "pyarrow": partial(pa.array, type=pa.float64()),
 }
 
-NULLABLE_FLOAT_DATA = pa.array([0.0, None, float("nan")], type=pa.float64())
-NULLABLE_REDUCTION_DATA = pa.array([*STANDARD_FLOAT_DATA, None], type=pa.float64())
+FLOAT_DATA: Final = (0.0, 2.0, 8.0, float("nan"), -6.0)
+NULLABLE_FLOAT_DATA: Final = pa.array([0.0, None, float("nan")], type=pa.float64())
+NULLABLE_REDUCTION_DATA: Final = pa.array([*FLOAT_DATA, None], type=pa.float64())
 
-TABULAR_BACKENDS = {
+BACKENDS_WITH_NULL: Final = {
     "pandas-numpy": pd_numpy_backend,
     "pandas-arrow": pd_arrow_backend,
     "polars": pl_backend,
     "pyarrow": pa_backend,
 }
+
+BACKENDS: Final = {
+    "numpy": np_backend,
+    "torch": torch_backend,
+    **BACKENDS_WITH_NULL,
+}
+
 
 _EPOCH = datetime(1970, 1, 1)
 _EPOCH_UTC = _EPOCH.replace(tzinfo=UTC)
@@ -87,7 +101,7 @@ _NANOSECOND_VALUES = {
     ),
 }
 
-TABULAR_DTYPE_CASES = {
+NULLABLE_DATA_TYPES: Final = {
     f"{backend}-{name}": (
         backend,
         name,
@@ -95,6 +109,15 @@ TABULAR_DTYPE_CASES = {
         if backend != "polars" and name in _NANOSECOND_VALUES
         else _TABULAR_DTYPE_VALUES[name],
     )
-    for backend, xp in TABULAR_BACKENDS.items()
+    for backend, xp in BACKENDS_WITH_NULL.items()
     for name in xp.data_types.__all__
+}
+
+
+ARRAY_FACTORIES = {
+    "numpy": np.array,
+    "pandas": pd.Series,
+    "torch": torch.tensor,
+    "polars": pl.Series,
+    "pyarrow": pa.array,
 }

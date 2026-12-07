@@ -19,7 +19,7 @@ import torch
 import tsdm.backend2 as B
 from tsdm.backend2 import array_namespace
 
-from .fixtures import ARRAY_FACTORIES, STANDARD_FLOAT_DATA
+from .fixtures import ARRAY_FACTORIES, FLOAT_DATA
 
 PICKLE_FACTORIES = ARRAY_FACTORIES | {
     "pandas-arrow": partial(pd.Series, dtype="int64[pyarrow]")
@@ -74,7 +74,7 @@ class TestArrayNamespace:
 
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_homogeneous_nested_arrays(self, case: str) -> None:
-        array = ARRAY_FACTORIES[case](STANDARD_FLOAT_DATA)
+        array = ARRAY_FACTORIES[case](FLOAT_DATA)
         data = {"chunks": frozendict(parts=[(array[:2], array[2:])])}
         expected = array_namespace(array)
         assert array_namespace(data) is expected
