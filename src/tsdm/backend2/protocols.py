@@ -354,7 +354,7 @@ class ArrayAPI_Extension[
             ValueError: If a string does not identify a dtype in this backend.
         """
 
-    def masked_replace(self, x: A, mask: A, replacement: A | Scalar | None, /) -> A:
+    def masked_replace(self, x: A, mask: A, replacement: A | Scalar, /) -> A:
         r"""Replace elements selected by a boolean mask.
 
         Args:

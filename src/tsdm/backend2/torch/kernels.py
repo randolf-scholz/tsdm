@@ -15,6 +15,7 @@ __all__ = [
     "is_null",
     "is_nan",
     "item",
+    "masked_replace",
     "nanmax",
     "nanmean",  # thin wrapper of nanmean
     "nanmin",
@@ -109,6 +110,13 @@ def is_nan(x: Tensor, /) -> Tensor:
     if supports_nan(x.dtype):
         return torch.isnan(x)
     return torch.zeros_like(x, dtype=torch.bool)
+
+
+def masked_replace(x: Tensor, mask: Tensor, replacement: Tensor | Scalar, /) -> Tensor:
+    r"""Replace masked elements with values that can be cast losslessly."""
+    other = torch.as_tensor(replacement, dtype=x.dtype, device=x.device)
+    other = torch.broadcast_to(other, x.shape)
+    return x.where(~mask, other)
 
 
 def _interval_mask(

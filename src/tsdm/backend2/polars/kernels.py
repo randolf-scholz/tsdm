@@ -322,8 +322,8 @@ def clip(
 
 def where(
     cond: Series,
-    yes: Series | Scalar | None,
-    no: Series | Scalar | None,
+    yes: Series | Scalar,
+    no: Series | Scalar,
     /,
 ) -> Series:
     r"""Select `yes` for true, `no` for false, and null for a null condition.
@@ -339,9 +339,7 @@ def where(
     return pl.select(result.alias(name)).to_series()
 
 
-def masked_replace(
-    x: Series, mask: Series, replacement: Series | Scalar | None, /
-) -> Series:
+def masked_replace(x: Series, mask: Series, replacement: Series | Scalar, /) -> Series:
     r"""Replace true mask positions using a lossless cast to the input dtype."""
     other = asarray(replacement, dtype=x.dtype)
     other = broadcast_to(other, x.shape)

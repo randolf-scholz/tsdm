@@ -24,6 +24,7 @@ __all__ = [
     "is_nan",
     "is_null",
     "item",
+    "masked_replace",
     "nanmax",
     "nanmean",
     "nanmin",
@@ -71,7 +72,7 @@ from tsdm.backend2.universal import (
 
 from . import data_types_arrow
 
-type Scalar = PandasScalarType | NAType | NaTType
+type Scalar = PandasScalarType | NAType | NaTType | None
 type DType = PandasDtype
 type Device = Never
 type Namespace = ArrayAPI_Extension[
@@ -145,7 +146,8 @@ def asarray(
     if obj is pd.NaT and dtype is None:
         # pd.NaT: used as NaN value for both datetime and timedelta.
         raise ValueError(f"Explicit dtype required for singleton '{obj}'.")
-
+    if isinstance(obj, Series) and index is not None:
+        obj = broadcast_to(obj, index)
     return Series(obj, dtype=dtype, copy=copy, index=index)
 
 
@@ -364,12 +366,7 @@ def clip(
     return values
 
 
-def where(
-    cond: Series,
-    yes: Series | Scalar | None,
-    no: Series | Scalar | None,
-    /,
-) -> Series:
+def where(cond: Series, yes: Series | Scalar, no: Series | Scalar, /) -> Series:
     r"""Select `yes` for true, `no` for false, and a missing value for a null condition.
 
     The result takes its index and order from `cond`. Look up Series branches
@@ -403,6 +400,17 @@ def where(
             left = asarray(yes, index=cond.index)
             right = asarray(no, index=cond.index)
             return where(cond, left, right)
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)
+def masked_replace(x: Series, mask: Series, replacement: Series | Scalar, /) -> Series:
+    r"""Replace masked elements by position, preserving the index and dtype."""
+    other = asarray(replacement, index=x.index, dtype=x.dtype)
+    other = broadcast_to(other, x.index)
+    # mask: null=keep, true=replace, false=keep
+    # where:           true=keep, false=replace
+    keep = broadcast_to(~mask.fillna(False), x.index)
+    return x.where(keep, other)
 
 
 def supports_null(dtype: DType | str, /) -> bool:

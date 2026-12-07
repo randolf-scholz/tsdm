@@ -61,7 +61,7 @@ from tsdm.backend2.universal import (
 from . import data_types
 
 # Arrow converts Python values, including nested values, to scalars of the target dtype.
-type Scalar = Any
+type Scalar = Any | None
 type DType = pa.DataType
 type Device = Never
 type Namespace = ArrayAPI_Extension[
@@ -77,9 +77,7 @@ type DTypeArg = pa.DataType | str
 
 
 abs: Callable[[Array], Array] = pc.abs  # ruff: ignore[A001]
-where: Callable[[Array, Array | Scalar | None, Array | Scalar | None], Array] = (
-    pc.if_else
-)
+where: Callable[[Array, Array | Scalar, Array | Scalar], Array] = pc.if_else
 is_nan: Callable[[Array], pa.BooleanArray] = pc.is_nan
 is_null: Callable[[Array], pa.BooleanArray] = pc.is_null
 drop_null = Array.drop_null
@@ -220,16 +218,14 @@ def split(
     return tuple(x[start:stop] for start, stop in pairwise(points))
 
 
-def masked_replace(
-    x: Array, mask: Array, replacement: Array | Scalar | None, /
-) -> Array:
+def masked_replace(x: Array, mask: Array, replacement: Array | Scalar, /) -> Array:
     r"""Replace true mask positions using a lossless cast to the input type."""
-    replacement = asarray(replacement, dtype=x.type)
-    replacement = broadcast_to(replacement, (len(x),))
+    other = asarray(replacement, dtype=x.type)
+    other = broadcast_to(other, (len(x),))
     # Note: replace with mask replaces x with null when mask is null
     mask = mask.fill_null(False)
     mask = broadcast_to(mask, (len(x),))
-    return pc.replace_with_mask(x, mask, replacement)
+    return pc.replace_with_mask(x, mask, other)
 
 
 def drop_nan(x: Array, /) -> Array:
