@@ -24,6 +24,7 @@ __all__ = [
     "is_nan",
     "is_null",
     "item",
+    "masked_replace",
     "nanmax",
     "nanmean",
     "nanmin",
@@ -134,6 +135,7 @@ def asarray(
         )
     return (
         # FIXME: https://github.com/apache/arrow/issues/55985
+        # FIXME: https://github.com/apache/arrow/issues/36202
         #   pa.array can silenty truncate data.
         pa.array([obj], type=dtype, from_pandas=False, safe=True)
         if obj is None  # ruff: ignore[SIM101]
@@ -216,6 +218,18 @@ def split(
         raise ValueError(f"PyArrow split requires axis=0, got {axis!r}.")
     points = (None, *indices, None)
     return tuple(x[start:stop] for start, stop in pairwise(points))
+
+
+def masked_replace(
+    x: Array, mask: Array, replacement: Array | Scalar | None, /
+) -> Array:
+    r"""Replace true mask positions using a lossless cast to the input type."""
+    replacement = asarray(replacement, dtype=x.type)
+    replacement = broadcast_to(replacement, (len(x),))
+    # Note: replace with mask replaces x with null when mask is null
+    mask = mask.fill_null(False)
+    mask = broadcast_to(mask, (len(x),))
+    return pc.replace_with_mask(x, mask, replacement)
 
 
 def drop_nan(x: Array, /) -> Array:

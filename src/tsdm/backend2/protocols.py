@@ -297,6 +297,11 @@ class ArrayAPI_Extension[
     def masked_replace(self, x: A, mask: A, replacement: A | Scalar | None, /) -> A:
         r"""Replace selected elements, preserving the shape and dtype of `x`.
 
+        Args:
+            x: Array to replace elements in.
+            mask: Boolean mask to select elements to replace. Must be broadcastable to x.
+            replacement: Value to replace with. Must be broadcastable to `x`.
+
         The boolean `mask` and `replacement` must broadcast to the shape of `x`.
         At each true mask position, use the corresponding broadcast replacement
         value. A replacement that cannot be represented in the dtype of `x`

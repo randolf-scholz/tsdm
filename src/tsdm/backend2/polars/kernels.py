@@ -28,6 +28,7 @@ __all__ = [
     "is_nan",
     "is_null",
     "item",
+    "masked_replace",
     "nanmax",
     "nanmean",
     "nanmin",
@@ -336,6 +337,16 @@ def where(
     predicate = pl.lit(cond)
     result = pl.when(predicate).then(pl.lit(yes)).when(~predicate).then(pl.lit(no))
     return pl.select(result.alias(name)).to_series()
+
+
+def masked_replace(
+    x: Series, mask: Series, replacement: Series | Scalar | None, /
+) -> Series:
+    r"""Replace true mask positions using a lossless cast to the input dtype."""
+    other = asarray(replacement, dtype=x.dtype)
+    other = broadcast_to(other, x.shape)
+    keep = broadcast_to(~mask.fill_null(False), x.shape)
+    return x.zip_with(keep, other)
 
 
 def _nan_mask(s: Series | Scalar, /) -> pl.Expr:
