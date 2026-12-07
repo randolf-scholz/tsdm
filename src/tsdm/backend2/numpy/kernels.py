@@ -35,17 +35,17 @@ from typing import Any, Literal, SupportsIndex, overload
 import numpy as np
 from numpy.typing import NDArray
 
+from tsdm.backend2.common import (
+    ShapeError,
+    UnsafeCastError,
+    _validate_interval_bounds,
+    _validate_outlier_bounds,
+)
 from tsdm.backend2.protocols import (
     ArrayAPI_Extension,
     Axis,
     ExtendedDataTypes,
     PyScalar,
-)
-from tsdm.backend2.universal import (
-    ShapeError,
-    UnsafeCastError,
-    _validate_interval_bounds,
-    _validate_outlier_bounds,
 )
 
 from . import data_types

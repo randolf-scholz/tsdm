@@ -52,18 +52,18 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import Array
 
-from tsdm.backend2.protocols import (
-    ArrayAPI_Extension,
-    Axis,
-    ExtendedDataTypes,
-    PyScalar,
-)
-from tsdm.backend2.universal import (
+from tsdm.backend2.common import (
     BroadcastError,
     ShapeError,
     _validate_interval_bounds,
     _validate_outlier_bounds,
     _validate_tabular_reduction,
+)
+from tsdm.backend2.protocols import (
+    ArrayAPI_Extension,
+    Axis,
+    ExtendedDataTypes,
+    PyScalar,
 )
 
 from . import data_types

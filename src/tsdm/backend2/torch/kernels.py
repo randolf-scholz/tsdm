@@ -37,12 +37,12 @@ from typing import Any, cast, overload
 import torch
 from torch import Tensor
 
-from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, DataTypes, PyScalar
-from tsdm.backend2.universal import (
+from tsdm.backend2.common import (
     ShapeError,
     _validate_interval_bounds,
     _validate_outlier_bounds,
 )
+from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, DataTypes, PyScalar
 
 type Scalar = bool | int | float | complex
 type DType = torch.dtype

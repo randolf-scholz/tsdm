@@ -56,17 +56,17 @@ from typing import Any, Never, overload
 import polars as pl
 from polars import Series
 
+from tsdm.backend2.common import (
+    BroadcastError,
+    _validate_interval_bounds,
+    _validate_outlier_bounds,
+    _validate_tabular_reduction,
+)
 from tsdm.backend2.protocols import (
     ArrayAPI_Extension,
     Axis,
     ExtendedDataTypes,
     PyScalar,
-)
-from tsdm.backend2.universal import (
-    BroadcastError,
-    _validate_interval_bounds,
-    _validate_outlier_bounds,
-    _validate_tabular_reduction,
 )
 
 from . import data_types

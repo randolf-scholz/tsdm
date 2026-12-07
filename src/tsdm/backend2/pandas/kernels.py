@@ -63,13 +63,7 @@ from pandas.api.typing.aliases import (
     Scalar as PandasScalarType,
 )
 
-from tsdm.backend2.protocols import (
-    ArrayAPI_Extension,
-    Axis,
-    ExtendedDataTypes,
-    PyScalar,
-)
-from tsdm.backend2.universal import (
+from tsdm.backend2.common import (
     BroadcastError,
     MissingValueError,
     UnsafeCastError,
@@ -77,6 +71,12 @@ from tsdm.backend2.universal import (
     _validate_outlier_bounds,
     _validate_tabular_reduction,
     map_optional,
+)
+from tsdm.backend2.protocols import (
+    ArrayAPI_Extension,
+    Axis,
+    ExtendedDataTypes,
+    PyScalar,
 )
 
 from . import data_types_arrow
