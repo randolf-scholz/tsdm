@@ -417,7 +417,7 @@ class TestArrayEqual:
 
 class CastingOption(Flag):
     # switches
-    UNSIGNED_OVERFLOW = auto()  # flags u16(100) -> u8(232)
+    UNSIGNED_OVERFLOW = auto()  # flags u16(1000) -> u8(232)
     UNSIGNED_UNDERFLOW = auto()  # flags i8(-1) -> u8(255)
     INTEGER_OVERFLOW = auto()  # flags i32(1000) -> i8(-24)
     INTEGER_UNDERFLOW = auto()  # flags i32(-1000) -> i8(24)
@@ -433,6 +433,36 @@ class CastingOption(Flag):
 
     NEVER = 0  # flags nothing
 
+    def resolve(self) -> CastingOption:
+        r"""Include the specific rejection rules implied by the generic checks.
+
+        `SAME_KIND` includes losses that always cross dtype kinds. For
+        losses that can also occur within one kind, the source and target
+        dtypes determine whether that rule applies.
+        """
+        resolved = self
+        if self.SAME_KIND in self:
+            resolved = resolved | (
+                self.UNSIGNED_UNDERFLOW
+                | self.FLOAT_TRUNCATION
+                | self.COMPLEX_TRUNCATION
+                | self.BOOL_NON_BINARY
+            )
+        if self.SAME_VALUE in self:
+            resolved = resolved | (
+                self.UNSIGNED_UNDERFLOW
+                | self.FLOAT_TRUNCATION
+                | self.COMPLEX_TRUNCATION
+                | self.BOOL_NON_BINARY
+                | self.UNSIGNED_OVERFLOW
+                | self.INTEGER_OVERFLOW
+                | self.INTEGER_UNDERFLOW
+                | self.FLOAT_OVERFLOW
+                | self.FLOAT_UNDERFLOW
+                | self.FLOAT_ROUNDING
+            )
+        return resolved
+
 
 C = CastingOption
 
@@ -447,9 +477,10 @@ ASTYPE_OPTIONS = (
     # | C.FLOAT_ROUNDING
     | C.COMPLEX_TRUNCATION
     # | C.BOOL_NON_BINARY
-)
-ASARRAY_OPTIONS = ASTYPE_OPTIONS
-SAFE_CAST_OPTIONS = ASTYPE_OPTIONS | C.SAME_VALUE
+).resolve()
+
+ASARRAY_OPTIONS = ASTYPE_OPTIONS.resolve()
+SAFE_CAST_OPTIONS = (ASTYPE_OPTIONS | C.SAME_VALUE).resolve()
 
 
 class Case(NamedTuple):
@@ -465,10 +496,14 @@ class Case(NamedTuple):
 
 
 CAST_CASES: dict[str, Case] = {
+    "u16-to-u8-overflow": Case(1000, "uint16", "uint8", C.UNSIGNED_OVERFLOW),
     "i32-to-i8-overflow": Case(128, "int32", "int8", C.INTEGER_OVERFLOW),
     "i32-to-i8-underflow": Case(-129, "int32", "int8", C.INTEGER_UNDERFLOW),
     "u32-to-i32-overflow": Case(2**31, "uint32", "int32", C.INTEGER_OVERFLOW),
     "i32-to-u32-negative": Case(-1, "int32", "uint32", C.UNSIGNED_UNDERFLOW),
+    "i8-to-i16-widening": Case(7, "int8", "int16", C.NEVER),
+    "i64-to-f64-exact": Case(2**53, "int64", "float64", C.SAME_KIND),
+    "i64-to-f64-rounding": Case(2**53 + 1, "int64", "float64", C.FLOAT_ROUNDING),
     "f32-to-i32-truncation": Case(1.5, "float32", "int32", C.FLOAT_TRUNCATION),
     "c64-to-f32-truncation": Case(1 + 2j, "complex64", "float32", C.COMPLEX_TRUNCATION),
     "f64-to-f32-overflow": Case(1e40, "float64", "float32", C.FLOAT_OVERFLOW),
@@ -1564,15 +1599,20 @@ class TestSafeCast:
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
 
-        changes_value = cast_case.expected not in {C.NEVER, C.SAME_KIND}
-        rejects_value_change = C.SAME_VALUE in SAFE_CAST_OPTIONS and changes_value
-        if cast_case.expected & SAFE_CAST_OPTIONS or rejects_value_change:
+        if cast_case.expected & SAFE_CAST_OPTIONS:
             with pytest.raises(UnsafeCastError):
                 xp.safe_cast(array, dtype)
         else:
             result = xp.safe_cast(array, dtype)
             assert xp.get_dtype(result) == dtype
             np.testing.assert_equal(xp.to_list(result), values)
+
+    def test_polars_rejects_timestamp_precision_loss(self) -> None:
+        r"""Reject a nanosecond timestamp that rounds down to zero microseconds."""
+        array = pl.Series([1], dtype=pl.Datetime("ns"))
+        xp = array_namespace(array)
+        with pytest.raises(UnsafeCastError):
+            xp.safe_cast(array, xp.data_types.timestamp_us)
 
 
 class TestResultType:
