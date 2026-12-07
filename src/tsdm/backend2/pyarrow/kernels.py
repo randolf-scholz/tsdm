@@ -102,12 +102,14 @@ def asarray(
             "PyArrow asarray requires copy!=False and device=None."
         )
     return (
-        pa.array([obj], type=dtype, from_pandas=False)
+        # FIXME: https://github.com/apache/arrow/issues/55985
+        #   pa.array can silenty truncate data.
+        pa.array([obj], type=dtype, from_pandas=False, safe=True)
         if obj is None  # ruff: ignore[SIM101]
         or isinstance(obj, (int, float, complex, str, bytes))
         or isinstance(obj, (dt.date, dt.datetime, dt.time, dt.timedelta))
         or isinstance(obj, pa.Scalar)
-        else pa.array(obj, type=dtype, from_pandas=False)
+        else pa.array(obj, type=dtype, from_pandas=False, safe=True)
     )
 
 
