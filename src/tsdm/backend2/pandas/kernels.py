@@ -153,7 +153,8 @@ def asarray(
         # pd.NaT: used as NaN value for both datetime and timedelta.
         raise ValueError(f"Explicit dtype required for singleton '{obj}'.")
     if isinstance(obj, Series) and index is not None:
-        obj = broadcast_to(obj, index)
+        obj = Series(obj, dtype=dtype, copy=copy)
+        return broadcast_to(obj, index)
     return Series(obj, dtype=dtype, copy=copy, index=index)
 
 
