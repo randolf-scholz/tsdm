@@ -15,6 +15,7 @@ __all__ = [
     "TestMissingPredicates",
     "TestNanReductions",
     "TestRemoveOutliers",
+    "TestResultType",
     "TestSplit",
     "TestToList",
     "TestWhere",
@@ -1488,6 +1489,34 @@ class TestRemoveOutliers:
             upper_inclusive=None,
         )
         pd.testing.assert_series_equal(result, expected)
+
+
+class TestResultType:
+    PROMOTION_CASES = {
+        "same-dtype": (("int8", "int8"), "int8"),
+        "signed-and-unsigned": (("int8", "uint8"), "int16"),
+        "wider-integer": (("int8", "int32"), "int32"),
+        "integer-and-float": (("int8", "float32"), "float32"),
+        "wide-integer-and-float": (("int32", "float32"), "float64"),
+        "wider-float": (("float32", "float64"), "float64"),
+        "three-operands": (("int8", "uint8", "int32"), "int32"),
+    }
+    BACKEND_EXPECTATIONS = {("torch", "wide-integer-and-float"): "float32"}
+
+    @pytest.mark.parametrize("case", PROMOTION_CASES)
+    @pytest.mark.parametrize("backend", BACKENDS)
+    def test_promotion(self, backend: str, case: str) -> None:
+        r"""Promote array and dtype operands to the expected common dtype."""
+        xp = BACKENDS[backend]
+        names, default = self.PROMOTION_CASES[case]
+        expected_name = self.BACKEND_EXPECTATIONS.get((backend, case), default)
+        expected = getattr(xp.data_types, expected_name)
+        dtypes = [getattr(xp.data_types, name) for name in names]
+        arrays = [xp.asarray([1], dtype=dtype) for dtype in dtypes]
+
+        assert xp.result_type(*dtypes) == expected
+        assert xp.result_type(*arrays) == expected
+        assert xp.result_type(arrays[0], *dtypes[1:]) == expected
 
 
 class TestSplit:

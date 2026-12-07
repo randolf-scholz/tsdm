@@ -36,6 +36,7 @@ __all__ = [
     "ones_like",
     "outside",
     "remove_outliers",
+    "result_type",
     "select_outliers",
     "shape",
     "split",
@@ -205,6 +206,13 @@ def astype(
         raise NotImplementedError("Polars astype requires copy=True and device=None.")
 
     return x.cast(dtype)
+
+
+def result_type(*arrays_and_dtypes: Series | DType) -> DType:
+    r"""Returns the dtype that results from applying type promotion rules."""
+    frames = [pl.LazyFrame(schema={"x": get_dtype(dt)}) for dt in arrays_and_dtypes]
+    frame = pl.concat(frames, how="vertical_relaxed")
+    return frame.collect_schema()["x"]
 
 
 def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:

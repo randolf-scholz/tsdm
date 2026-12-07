@@ -32,6 +32,7 @@ __all__ = [
     "ones_like",
     "outside",
     "remove_outliers",
+    "result_type",
     "select_outliers",
     "shape",
     "split",
@@ -50,7 +51,7 @@ from typing import Any, Never, cast, overload
 
 import pyarrow as pa
 import pyarrow.compute as pc
-from pyarrow import Array
+from pyarrow import Array, ChunkedArray
 
 from tsdm.backend2.common import (
     BroadcastError,
@@ -102,8 +103,8 @@ def get_dtype(arg: Array | DTypeArg | str | None, /) -> DType | None:
     match arg:
         case None | pa.DataType():
             return arg
-        case Array():
-            return arg.type
+        case Array(type=dtype) | ChunkedArray(type=dtype):
+            return dtype
         case str(name):
             if name in data_types.__all__:
                 return getattr(data_types, name)
@@ -197,6 +198,13 @@ def astype(
     if x.type == dtype:
         return x.copy_to(pa.default_cpu_memory_manager())
     return x.cast(dtype)
+
+
+def result_type(*arrays_and_dtypes: Array | DType) -> DType:
+    r"""Returns the dtype that results from applying type promotion rules."""
+    schemas = [pa.schema({"x": get_dtype(arg)}) for arg in arrays_and_dtypes]
+    schema = pa.unify_schemas(schemas, promote_options="permissive")
+    return schema[0].type
 
 
 def concat(arrays: Sequence[Array], /, *, axis: int | None = 0) -> Array:

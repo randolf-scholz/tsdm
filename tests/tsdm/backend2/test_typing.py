@@ -56,6 +56,7 @@ class TestAPI_Compatible:
         checker("concat", xps.concat)(api.concat)
         checker("full_like", xps.full_like)(api.full_like)
         checker("ones_like", xps.ones_like)(api.ones_like)
+        checker("result_type", xps.result_type)(api.result_type)
         checker("where", xps.where)(api.where)
         checker("zeros_like", xps.zeros_like)(api.zeros_like)
         assert not checker.overrides, f"forgot to check {checker.overrides}"

@@ -251,6 +251,16 @@ class ArrayAPI_Overrides[
             - [Array API `astype`][array_api.astype]
         """
 
+    def result_type(self, *arrays_and_dtypes: A | DataType) -> DataType:
+        r"""Return the common dtype for one or more arrays or dtype objects.
+
+        The [type promotion rules][tsdm.backend2.protocols--type-promotion-rules]
+        determine the result. Promotion across dtype families can vary by backend.
+
+        References:
+            - [Array API `result_type`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.result_type.html#array_api.result_type)
+        """
+
     def concat(self, arrays: list[A] | tuple[A, ...], /, *, axis: int | None = 0) -> A:
         r"""Join a nonempty sequence of arrays along an existing axis.
 

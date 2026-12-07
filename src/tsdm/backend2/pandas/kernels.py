@@ -32,6 +32,7 @@ __all__ = [
     "ones_like",
     "outside",
     "remove_outliers",
+    "result_type",
     "select_outliers",
     "shape",
     "split",
@@ -62,6 +63,7 @@ from pandas.api.typing.aliases import (
     DtypeObj as PandasDtype,
     Scalar as PandasScalarType,
 )
+from pandas.core.dtypes.cast import find_common_type
 
 from tsdm.backend2.common import (
     BroadcastError,
@@ -256,6 +258,11 @@ def astype(
         raise NotImplementedError("pandas astype requires copy=True and device=None.")
 
     return x.astype(dtype)
+
+
+def result_type(*arrays_and_dtypes: Series | DType) -> DType:
+    r"""Returns the dtype that results from applying type promotion rules."""
+    return find_common_type([get_dtype(dt) for dt in arrays_and_dtypes])
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)
