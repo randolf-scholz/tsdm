@@ -93,9 +93,9 @@ class UTC_DataTypes[DataType](Protocol):
 
 class ArrayAPI_Overrides[
     A,
+    Scalar = Any,
     DataType = Any,
     Device = Any,
-    Scalar = Any,
 ](Protocol):
     r"""Array API operations shared by all TSDM backends.
 
@@ -315,12 +315,11 @@ class ArrayAPI_Overrides[
 
 class ArrayAPI_Extension[
     A,
-    ReductionResult = A,
-    DataType = Any,
     Scalar = Any,
+    DataType = Any,
     Device = Any,
     DTypes: DataTypes[Any] = DataTypes[DataType],
-](ArrayAPI_Overrides[A, DataType, Device, Scalar], Protocol):
+](ArrayAPI_Overrides[A, Scalar, DataType, Device], Protocol):
     r"""Common computational API supported by all backends.
 
     `Scalar` describes scalar inputs and the result of `item`.
@@ -489,13 +488,13 @@ class ArrayAPI_Extension[
     # reductions
     def nanmax(
         self, x: A, /, *, axis: Axis = None, keepdims: bool = False
-    ) -> ReductionResult: ...
+    ) -> A | Scalar: ...
     def nanmean(
         self, x: A, /, *, axis: Axis = None, keepdims: bool = False
-    ) -> ReductionResult: ...
+    ) -> A | Scalar: ...
     def nanmin(
         self, x: A, /, *, axis: Axis = None, keepdims: bool = False
-    ) -> ReductionResult: ...
+    ) -> A | Scalar: ...
     def nanstd(
         self,
         x: A,
@@ -504,7 +503,7 @@ class ArrayAPI_Extension[
         axis: Axis = None,
         correction: float = 0,
         keepdims: bool = False,
-    ) -> ReductionResult: ...
+    ) -> A | Scalar: ...
 
     def item(self, x: A, /) -> Scalar:
         r"""Return the only element using the backend's scalar representation.

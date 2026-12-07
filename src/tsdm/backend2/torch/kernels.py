@@ -36,7 +36,7 @@ from typing import cast, overload
 import torch
 from torch import Tensor
 
-from tsdm.backend2.protocols import ArrayAPI_Extension, Axis
+from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, DataTypes
 from tsdm.backend2.universal import _validate_interval_bounds, _validate_outlier_bounds
 
 type Scalar = bool | int | float | complex
@@ -44,10 +44,10 @@ type DType = torch.dtype
 type Device = torch.device
 type Namespace = ArrayAPI_Extension[
     Tensor,
-    Tensor,
-    DType,
     Scalar,
+    DType,
     Device,
+    DataTypes[DType],
 ]
 
 type DTypeArg = DType

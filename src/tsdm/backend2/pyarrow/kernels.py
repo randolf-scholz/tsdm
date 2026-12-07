@@ -61,14 +61,14 @@ from tsdm.backend2.universal import (
 from . import data_types
 
 # Arrow converts Python values, including nested values, to scalars of the target dtype.
-type Scalar = Any | None
+type Scalar = Any | pa.Scalar | None
 type DType = pa.DataType
 type Device = Never
+
 type Namespace = ArrayAPI_Extension[
     Array,
-    pa.Scalar,
-    DType,
     Scalar,
+    DType,
     Device,
     ExtendedDataTypes[pa.DataType],
 ]

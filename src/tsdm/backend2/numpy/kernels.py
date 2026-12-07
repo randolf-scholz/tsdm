@@ -38,14 +38,15 @@ from tsdm.backend2.universal import _validate_interval_bounds, _validate_outlier
 
 from . import data_types
 
+type Array[T: np.generic = Any] = NDArray[T]
 type Scalar = Any
 type DType = np.dtype
 type Device = Literal["cpu"]
+
 type Namespace = ArrayAPI_Extension[
-    NDArray[Any],
-    NDArray[Any],
-    DType,
+    Array,
     Scalar,
+    DType,
     Device,
     ExtendedDataTypes[DType],
 ]

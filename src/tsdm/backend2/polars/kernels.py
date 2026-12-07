@@ -67,11 +67,11 @@ from . import data_types
 type DType = pl.DataType
 type Device = Never
 type Scalar = Any | None
+
 type Namespace = ArrayAPI_Extension[
     Series,
     Scalar,
     DType,
-    Scalar,
     Device,
     ExtendedDataTypes[DType],
 ]

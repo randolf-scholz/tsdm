@@ -75,11 +75,11 @@ from . import data_types_arrow
 type Scalar = PandasScalarType | NAType | NaTType | None
 type DType = PandasDtype
 type Device = Never
+
 type Namespace = ArrayAPI_Extension[
     Series,
     Scalar,
     DType,
-    Scalar | None,
     Device,
     ExtendedDataTypes[DType],
 ]
