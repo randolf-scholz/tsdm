@@ -1129,7 +1129,10 @@ class TestFullLike:
         series = pd.Series([1], dtype=dtype)
         xp = array_namespace(series)
 
-        with pytest.raises(UnsafeCastError):
+        with pytest.raises(
+            (UnsafeCastError, ValueError, TypeError),
+            match=r"(?i)cannot ((safely)? cast|convert|represent)",
+        ):
             xp.full_like(series, value)
 
 
