@@ -1,4 +1,20 @@
-r"""Protocols for backend computational APIs."""
+r"""Protocols for backend computational APIs.
+
+## Broadcasting
+
+Positional broadcasting follows the
+[Python Array API standard 2025.12](https://data-apis.org/array-api/2025.12/API_specification/broadcasting.html).
+
+- **pandas** aligns Series by index label, including singletons. The target
+  index must contain every source label. Reindexing requires a unique source
+  index and fills new labels with nulls when the dtype supports them. Passing
+  a shape tuple to `broadcast_to` broadcasts by length and repeats both the
+  value and label of a singleton.
+- **Polars** broadcasts Series by position, expanding length-one Series to
+  the target length and preserving their names.
+- **PyArrow** broadcasts arrays by position, expanding length-one arrays
+  to the target length.
+"""
 
 __all__ = [
     # Protocols
@@ -120,10 +136,16 @@ class ArrayAPI_Overrides[
     def broadcast_arrays(self, *arrays: A) -> tuple[A, ...]:
         r"""Broadcast arrays and return them in input order.
 
-        Tabular backends broadcast length-one arrays to the output length,
-        which may be zero. Convert scalars with `asarray` before broadcasting.
-        pandas aligns Series longer than one to the first longest Series by
-        label and fills gaps with nulls when the dtype supports them.
+        Convert scalars with `asarray` before broadcasting.
+
+        Args:
+            *arrays: Input arrays to broadcast together.
+
+        Returns:
+            tuple[A, ...]: The broadcast form of each input.
+
+        Note:
+            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
 
         Invariants:
             - All outputs have the same shape.
@@ -141,15 +163,28 @@ class ArrayAPI_Overrides[
     def broadcast_to(self, x: A, /, shape: tuple[int, ...]) -> A:
         r"""Broadcast an array to the requested shape.
 
-        Tabular backends accept one-dimensional shapes. Only empty arrays
-        and singletons broadcast to length zero. pandas also accepts an index.
+        Tabular backends accept one-dimensional shape tuples. Only empty arrays
+        and singletons broadcast to length zero.
+
+        Args:
+            x: Input array.
+            shape: Target shape as a tuple of axis lengths.
+                pandas also accepts a target index.
+
+        Returns:
+            A: The broadcast array.
 
         Invariants:
             - The output has the requested shape.
             - The output has the same dtype as the input.
+            - When the target is an index, the output uses that index.
 
         Raises:
-            ValueError: If a tabular input cannot broadcast to the target.
+            ValueError: If a tabular input cannot broadcast to the target shape
+                or align to the target index while preserving its dtype.
+
+        Note:
+            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
 
         References:
             - [Array API `broadcast_to`][array_api.broadcast_to]
@@ -226,7 +261,7 @@ class ArrayAPI_Overrides[
         r"""Clamp real-valued elements to optional lower and upper bounds.
 
         A bound can be a compatible scalar or a broadcastable array of the
-        input dtype. The result retains the input dtype.
+        input dtype.
 
         An em dash marks a side left unbounded by `None` or a null bound.
         *Other* includes positive and negative infinity.
@@ -245,12 +280,37 @@ class ArrayAPI_Overrides[
         As in the Array API, behavior is unspecified if two present bounds
         satisfy `minᵢ > maxᵢ`.
 
+        Args:
+            x: Input array, must be of orderable dtype (e.g. real-valued or temporal).
+            min: lower bound, ignored if null. Must be broadcastable to `x`.
+            max: upper bound, ignored if null. Must be broadcastable to `x`.
+
+        Returns:
+            A: The clamped values with the same dtype as `x`.
+
+        Note:
+            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
+
         References:
             - [Array API `clip`][array_api.clip]
         """
 
-    def where(self, condition: A, yes: A | Scalar, no: A | Scalar, /) -> A:
-        r"""Select `yes` for true, `no` for false, and null for a null condition."""
+    def where(self, cond: A, yes: A | Scalar, no: A | Scalar, /) -> A:
+        r"""Select values from two branches using a boolean condition.
+
+        Args:
+            cond: Boolean array that selects the branch at each position.
+            yes: Scalar or array selected where `condition` is true.
+                 Must be broadcastable to `cond`.
+            no: Scalar or array selected where `condition` is false.
+                 Must be broadcastable to `cond`.
+
+        Returns:
+            A: The selected values, with null at positions where `condition` is null.
+
+        Note:
+            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
+        """
 
 
 class ArrayAPI_Extension[
@@ -295,14 +355,16 @@ class ArrayAPI_Extension[
         """
 
     def masked_replace(self, x: A, mask: A, replacement: A | Scalar | None, /) -> A:
-        r"""Replace selected elements, preserving the shape and dtype of `x`.
+        r"""Replace elements selected by a boolean mask.
 
         Args:
-            x: Array to replace elements in.
-            mask: Boolean mask to select elements to replace. Must be broadcastable to x.
-            replacement: Value to replace with. Must be broadcastable to `x`.
+            x: Input array.
+            mask: Boolean mask broadcastable to `x`.
+            replacement: Scalar, null, or array broadcastable to `x`.
 
-        The boolean `mask` and `replacement` must broadcast to the shape of `x`.
+        Returns:
+            A: The updated values with the same shape and dtype as `x`.
+
         At each true mask position, use the corresponding broadcast replacement
         value. A replacement that cannot be represented in the dtype of `x`
         raises an error. A null replacement requires a dtype that supports nulls.
@@ -317,6 +379,9 @@ class ArrayAPI_Extension[
         | `True`  | any  | null           | null           |
         | `False` | any  | any            | `xᵢ`           |
         | null    | any  | any            | `xᵢ`           |
+
+        Note:
+            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
 
         References:
             - [Polars `Series.set`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.set.html)
@@ -462,10 +527,17 @@ class ArrayAPI_Extension[
     def split(self, x: A, indices: A | list[int], /, *, axis: int = 0) -> tuple[A, ...]:
         r"""Split an array at the given positions along an existing axis.
 
-        Supply the positions as a list of integers or a one-dimensional integer
-        array accepted by the backend. Positions in nondecreasing order after
-        slice normalization partition the array. Repeated positions give empty
-        pieces. The tabular backends support only `axis=0`.
+        Positions in nondecreasing order after slice normalization partition
+        the array. Repeated positions give empty pieces.
+
+        Args:
+            x: Input array.
+            indices: Positions to split at, supplied as a list of integers or
+                a one-dimensional integer array accepted by the backend.
+            axis: Axis to split along. Tabular backends support only `0`.
+
+        Returns:
+            tuple[A, ...]: The pieces in split order.
 
         Raises:
             ValueError: If a tabular backend receives an axis other than zero.
@@ -489,7 +561,7 @@ class ArrayAPI_Extension[
 
         The table uses inclusive `min` and `max` bounds. The analogous cases
         for `above` and `below` use strict bounds. A bound can be a compatible
-        scalar or a broadcastable array. Series bounds are compared by position.
+        scalar or a broadcastable array.
 
         An em dash marks a side left unbounded by `None` or a null bound.
         *Other* includes positive and negative infinity. NaN also covers NaT
@@ -508,6 +580,16 @@ class ArrayAPI_Extension[
 
         [^1]: `null` if the boolean dtype supports nulls, otherwise `False`.
 
+        Args:
+            x: Input array to compare with the bounds.
+            min: Optional inclusive lower bound. Must be broadcastable to `x`.
+            max: Optional inclusive upper bound. Must be broadcastable to `x`.
+            above: Optional strict lower bound. Must be broadcastable to `x`.
+            below: Optional strict upper bound. Must be broadcastable to `x`.
+
+        Returns:
+            A: Boolean array marking present values inside the interval.
+
         Invariants:
             At each non-null input position, `(between ^ outside) == ~has_nan`.
             `has_nan` is the elementwise mask for NaN in `x` or any active
@@ -517,6 +599,9 @@ class ArrayAPI_Extension[
         Raises:
             ValueError: If both a strict and an inclusive bound are supplied
                 on the same side.
+
+        Note:
+            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
         """
 
     def outside(
@@ -531,7 +616,7 @@ class ArrayAPI_Extension[
     ) -> A:
         r"""Return a boolean mask of present values outside the interval.
 
-        Bounds, broadcasting, and table notation follow
+        Bounds and table notation follow
         [`between`][tsdm.backend2.protocols.ArrayAPI_Extension.between].
 
         | `xᵢ`  | `minᵢ`      | `maxᵢ`      | Result                     |
@@ -547,9 +632,22 @@ class ArrayAPI_Extension[
 
         [^2]: `null` if the boolean dtype supports nulls, otherwise `False`.
 
+        Args:
+            x: Input array to compare with the bounds.
+            min: Optional inclusive lower bound. Must be broadcastable to `x`.
+            max: Optional inclusive upper bound. Must be broadcastable to `x`.
+            above: Optional strict lower bound. Must be broadcastable to `x`.
+            below: Optional strict upper bound. Must be broadcastable to `x`.
+
+        Returns:
+            A: Boolean array marking present values outside the interval.
+
         Invariants:
             At each non-null input position, `(between ^ outside) == ~has_nan`.
             `has_nan` is the elementwise mask for NaN in `x` or any active
             bound. At such a position, both predicates are `False` when
             `has_nan` is true.
+
+        Note:
+            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
         """
