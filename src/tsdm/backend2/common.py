@@ -5,7 +5,6 @@ __all__ = [
     "ShapeError",
     "MissingValueError",
     "UnsafeCastError",
-    "VariadicMap",
     "map_optional",
 ]
 
@@ -32,14 +31,14 @@ class UnsafeCastError(ValueError):
     r"""A conversion would lose information required by the operation."""
 
 
-class VariadicMap[T](Protocol):
+class _VariadicMap[T](Protocol):
     r"""A callable that accepts a variable number of arguments of type T and returns a tuple of T."""
 
     # TODO: this should be def[*Ts: T](self, args: *Ts) -> tuple[*Ts]
     def __call__(self, *args: T) -> tuple[T, ...]: ...
 
 
-def map_optional[*Ts](fn: VariadicMap, /, *args: *Ts) -> tuple[*Ts]:
+def map_optional[*Ts](fn: _VariadicMap[Any], /, *args: *Ts) -> tuple[*Ts]:
     r"""Apply a type- and cardinality-preserving function, retaining None.
 
     Examples:
