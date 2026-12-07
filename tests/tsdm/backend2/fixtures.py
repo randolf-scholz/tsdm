@@ -12,7 +12,7 @@ __all__ = [
 
 from datetime import UTC, datetime, timedelta
 from functools import partial
-from typing import Final
+from typing import Any, Final
 
 import numpy as np
 import pandas as pd
@@ -27,6 +27,7 @@ from tsdm.backend2 import (
     torch as torch_backend,
 )
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
+from tsdm.backend2.protocols import ArrayAPI_Extension
 
 
 def _numpy_nullable_float(data: pa.Array, /) -> pd.Series:
@@ -50,14 +51,15 @@ FLOAT_DATA: Final = (0.0, 2.0, 8.0, float("nan"), -6.0)
 NULLABLE_FLOAT_DATA: Final = pa.array([0.0, None, float("nan")], type=pa.float64())
 NULLABLE_REDUCTION_DATA: Final = pa.array([*FLOAT_DATA, None], type=pa.float64())
 
-BACKENDS_WITH_NULL: Final = {
+
+BACKENDS_WITH_NULL: Final[dict[str, ArrayAPI_Extension[Any]]] = {
     "pandas-numpy": pd_numpy_backend,
     "pandas-arrow": pd_arrow_backend,
     "polars": pl_backend,
     "pyarrow": pa_backend,
 }
 
-BACKENDS: Final = {
+BACKENDS: Final[dict[str, ArrayAPI_Extension[Any]]] = {
     "numpy": np_backend,
     "torch": torch_backend,
     **BACKENDS_WITH_NULL,

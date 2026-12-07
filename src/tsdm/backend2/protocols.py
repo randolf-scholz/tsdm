@@ -36,6 +36,9 @@ class DataTypes[DataType](Protocol):
     r"""Native numeric and boolean dtypes."""
 
     @property
+    def __all__(self) -> list[str]: ...
+
+    @property
     def bool(self) -> DataType: ...
     @property
     def int8(self) -> DataType: ...
