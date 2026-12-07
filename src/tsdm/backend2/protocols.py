@@ -11,7 +11,7 @@ __all__ = [
 
 
 from collections.abc import Callable
-from typing import Any, Protocol
+from typing import Any, Protocol, overload
 
 type Axis = tuple[int, ...] | int | None
 
@@ -276,6 +276,23 @@ class ArrayAPI_Extension[
     @property
     def data_types(self) -> DTypes:
         r"""Native dtypes grouped by name."""
+
+    @overload
+    @staticmethod
+    def get_dtype(arg: None, /) -> None: ...
+    @overload
+    @staticmethod
+    def get_dtype(arg: A | DataType | str, /) -> DataType: ...
+    @staticmethod
+    def get_dtype(arg: A | DataType | str | None, /) -> DataType | None:
+        r"""Return the native dtype for an array or dtype specification.
+
+        Return `None` and dtype objects unchanged. For an array, return its dtype.
+        For a string, look up its name in `data_types`, then try native dtype names.
+
+        Raises:
+            ValueError: If a string does not identify a dtype in this backend.
+        """
 
     def masked_replace(self, x: A, mask: A, replacement: A | Scalar | None, /) -> A:
         r"""Replace selected elements, preserving the shape and dtype of `x`.

@@ -10,6 +10,7 @@ __all__ = [
     "between",
     "drop_nan",
     "drop_null",
+    "get_dtype",
     "is_null",
     "is_nan",
     "item",
@@ -27,7 +28,7 @@ __all__ = [
 
 from collections.abc import Sequence
 from operator import ge, gt, le, lt
-from typing import Any, Literal, SupportsIndex
+from typing import Any, Literal, SupportsIndex, overload
 
 import numpy as np
 from numpy.typing import NDArray
@@ -35,12 +36,21 @@ from numpy.typing import NDArray
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
 from tsdm.backend2.universal import _validate_interval_bounds, _validate_outlier_bounds
 
+from . import data_types
+
 type Scalar = Any
 type DType = np.dtype
 type Device = Literal["cpu"]
 type Namespace = ArrayAPI_Extension[
-    NDArray[Any], NDArray[Any], DType, Scalar, Device, ExtendedDataTypes[DType]
+    NDArray[Any],
+    NDArray[Any],
+    DType,
+    Scalar,
+    Device,
+    ExtendedDataTypes[DType],
 ]
+
+type DTypeArg = DType
 
 
 def item(x: NDArray, /) -> Scalar:
@@ -57,6 +67,27 @@ def split[S: np.generic](
 ) -> tuple[NDArray[S], ...]:
     r"""Split an array into a tuple of views along an axis."""
     return tuple(np.split(x, indices, axis=axis))
+
+
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: NDArray | DTypeArg | str, /) -> DType: ...
+def get_dtype(arg: NDArray | DTypeArg | str | None, /) -> DType | None:
+    r"""Resolve a NumPy dtype from an array, dtype, or name."""
+    match arg:
+        case None | np.dtype():
+            return arg
+        case np.ndarray():
+            return arg.dtype
+        case str(name):
+            if name in data_types.__all__:
+                return getattr(data_types, name)
+            try:
+                return np.dtype(name)
+            except TypeError, ValueError:
+                pass
+    raise ValueError(f"Could not resolve dtype from {arg!r}.")
 
 
 def supports_null(_dtype: DType, /) -> bool:

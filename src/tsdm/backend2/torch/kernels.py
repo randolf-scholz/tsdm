@@ -11,6 +11,7 @@ __all__ = [
     "between",
     "drop_nan",
     "drop_null",
+    "get_dtype",
     "is_null",
     "is_nan",
     "item",
@@ -29,7 +30,7 @@ __all__ = [
 
 from collections.abc import Callable
 from operator import ge, gt, le, lt
-from typing import cast
+from typing import cast, overload
 
 import torch
 from torch import Tensor
@@ -40,7 +41,15 @@ from tsdm.backend2.universal import _validate_interval_bounds, _validate_outlier
 type Scalar = bool | int | float | complex
 type DType = torch.dtype
 type Device = torch.device
-type Namespace = ArrayAPI_Extension[Tensor, Tensor, DType, Scalar, Device]
+type Namespace = ArrayAPI_Extension[
+    Tensor,
+    Tensor,
+    DType,
+    Scalar,
+    Device,
+]
+
+type DTypeArg = DType
 
 
 def item(x: Tensor, /) -> Scalar:
@@ -61,6 +70,26 @@ def split(
 
 def is_null(x: Tensor, /) -> Tensor:
     return torch.zeros_like(x, dtype=torch.bool)
+
+
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: Tensor | DTypeArg | str, /) -> DType: ...
+def get_dtype(arg: Tensor | DTypeArg | str | None, /) -> DType | None:
+    r"""Resolve a PyTorch dtype from a tensor, dtype, or name."""
+    match arg:
+        case None | torch.dtype():
+            return arg
+        case Tensor():
+            return arg.dtype
+        case str(name):
+            dtype = getattr(torch, name.removeprefix("torch."), None)
+            if isinstance(dtype, torch.dtype):
+                return dtype
+        case _:
+            pass
+    raise ValueError(f"Could not resolve dtype from {arg!r}.")
 
 
 def supports_null(_dtype: DType, /) -> bool:

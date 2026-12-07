@@ -24,6 +24,7 @@ __all__ = [
     "drop_nan",
     "drop_null",
     "full_like",
+    "get_dtype",
     "is_nan",
     "is_null",
     "item",
@@ -48,7 +49,7 @@ from datetime import datetime, timedelta
 from itertools import pairwise
 from math import sqrt
 from operator import ge, gt, le, lt
-from typing import Any, Never
+from typing import Any, Never, overload
 
 import polars as pl
 from polars import Series
@@ -60,17 +61,59 @@ from tsdm.backend2.universal import (
     _validate_tabular_reduction,
 )
 
-type Scalar = Any
-type DType = pl.DataType | type[pl.DataType]
+from . import data_types
+
+type DType = pl.DataType
 type Device = Never
+type Scalar = Any | None
 type Namespace = ArrayAPI_Extension[
-    Series, Scalar | None, DType, Scalar, Device, ExtendedDataTypes[DType]
+    Series,
+    Scalar,
+    DType,
+    Scalar,
+    Device,
+    ExtendedDataTypes[DType],
 ]
+
+type DTypeArg = pl.DataType | type[pl.DataType]
+
 
 abs = Series.abs  # ruff: ignore[A001]
 is_null = Series.is_null
 drop_null = Series.drop_nulls
 drop_nan = Series.drop_nans
+
+
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: Series | DTypeArg | str, /) -> DType: ...
+def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
+    r"""Resolve a Polars dtype from a series, dtype, or name."""
+    match arg:
+        case None:
+            return None
+        case Series(dtype=dtype):
+            return dtype
+        case str(name):
+            if name in data_types.__all__:
+                return getattr(data_types, name)
+            candidate = getattr(pl.datatypes, name, None)
+        case _:
+            candidate = arg
+
+    match candidate:
+        case pl.DataType():
+            return candidate
+        case type() as cls if issubclass(cls, pl.DataType):
+            try:
+                return cls()
+            except TypeError, ValueError:
+                pass
+        case _:
+            pass
+
+    raise ValueError(f"Could not resolve dtype from {arg!r}.")
 
 
 def supports_null(_dtype: DType, /) -> bool:
@@ -222,7 +265,7 @@ def full_like(
     /,
     fill_value: Scalar | None,
     *,
-    dtype: DType | None = None,
+    dtype: DTypeArg | None = None,
     device: Device | None = None,
 ) -> Series:
     r"""Fill a series with a scalar, retaining its length, name, and default dtype."""
@@ -235,14 +278,14 @@ def full_like(
 
 
 def zeros_like(
-    x: Series, /, *, dtype: DType | None = None, device: Device | None = None
+    x: Series, /, *, dtype: DTypeArg | None = None, device: Device | None = None
 ) -> Series:
     r"""Create a series of zeros with the original length and name."""
     return full_like(x, 0, dtype=dtype, device=device)
 
 
 def ones_like(
-    x: Series, /, *, dtype: DType | None = None, device: Device | None = None
+    x: Series, /, *, dtype: DTypeArg | None = None, device: Device | None = None
 ) -> Series:
     r"""Create a series of ones with the original length and name."""
     return full_like(x, 1, dtype=dtype, device=device)

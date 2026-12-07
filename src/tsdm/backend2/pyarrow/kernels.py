@@ -20,6 +20,7 @@ __all__ = [
     "drop_nan",
     "drop_null",
     "full_like",
+    "get_dtype",
     "is_nan",
     "is_null",
     "item",
@@ -43,7 +44,7 @@ import datetime as dt
 from collections.abc import Callable, Sequence
 from itertools import pairwise
 from math import sqrt
-from typing import Any, Never, cast
+from typing import Any, Never, cast, overload
 
 import pyarrow as pa
 import pyarrow.compute as pc
@@ -60,11 +61,18 @@ from . import data_types
 
 # Arrow converts Python values, including nested values, to scalars of the target dtype.
 type Scalar = Any
-type DType = pa.DataType | str
+type DType = pa.DataType
 type Device = Never
 type Namespace = ArrayAPI_Extension[
-    Array, pa.Scalar, DType, Scalar, Device, ExtendedDataTypes[pa.DataType]
+    Array,
+    pa.Scalar,
+    DType,
+    Scalar,
+    Device,
+    ExtendedDataTypes[pa.DataType],
 ]
+
+type DTypeArg = pa.DataType | str
 
 
 abs: Callable[[Array], Array] = pc.abs  # ruff: ignore[A001]
@@ -74,6 +82,29 @@ where: Callable[[Array, Array | Scalar | None, Array | Scalar | None], Array] = 
 is_nan: Callable[[Array], pa.BooleanArray] = pc.is_nan
 is_null: Callable[[Array], pa.BooleanArray] = pc.is_null
 drop_null = Array.drop_null
+
+
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: Array | DTypeArg | str, /) -> DType: ...
+def get_dtype(arg: Array | DTypeArg | str | None, /) -> DType | None:
+    r"""Resolve a PyArrow dtype from an array, dtype, or name."""
+    match arg:
+        case None | pa.DataType():
+            return arg
+        case Array():
+            return arg.type
+        case str(name):
+            if name in data_types.__all__:
+                return getattr(data_types, name)
+            try:
+                return pa.type_for_alias(name)
+            except ValueError:
+                pass
+        case _:
+            pass
+    raise ValueError(f"Could not resolve dtype from {arg!r}.")
 
 
 def supports_null(_dtype: DType, /) -> bool:

@@ -20,6 +20,7 @@ __all__ = [
     "drop_nan",
     "drop_null",
     "full_like",
+    "get_dtype",
     "is_nan",
     "is_null",
     "item",
@@ -45,7 +46,7 @@ from functools import reduce
 from itertools import pairwise
 from math import sqrt
 from operator import ge, gt, le, lt, or_
-from typing import Any, Never, cast
+from typing import Any, Never, cast, overload
 from warnings import deprecated
 
 import numpy as np
@@ -54,7 +55,11 @@ from pandas import Index, Series
 from pandas.api.extensions import ExtensionDtype
 from pandas.api.types import is_object_dtype, pandas_dtype
 from pandas.api.typing import NaTType, NAType
-from pandas.api.typing.aliases import Dtype as PandasDtype, Scalar as PandasScalarType
+from pandas.api.typing.aliases import (
+    Dtype as PandasDtypeArg,
+    DtypeObj as PandasDtype,
+    Scalar as PandasScalarType,
+)
 
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, ExtendedDataTypes
 from tsdm.backend2.universal import (
@@ -70,10 +75,37 @@ type Scalar = PandasScalarType | NAType | NaTType
 type DType = PandasDtype
 type Device = Never
 type Namespace = ArrayAPI_Extension[
-    Series, Scalar, DType, Scalar | None, Device, ExtendedDataTypes[DType]
+    Series,
+    Scalar,
+    DType,
+    Scalar | None,
+    Device,
+    ExtendedDataTypes[DType],
 ]
 
+
+type DTypeArg = PandasDtypeArg
+
+
 abs = Series.abs  # ruff: ignore[A001]
+
+
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: Series | DTypeArg | str, /) -> DType: ...
+def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
+    r"""Resolve a pandas dtype from a series, dtype specification, or native name."""
+    match arg:
+        case None:
+            return None
+        case Series():
+            return arg.dtype
+        case _:
+            try:
+                return pandas_dtype(arg)
+            except (TypeError, ValueError) as exc:
+                raise ValueError(f"Could not resolve dtype from {arg!r}.") from exc
 
 
 def _is_nullable(dtype: DType, /) -> bool:

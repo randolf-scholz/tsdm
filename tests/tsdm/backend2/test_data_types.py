@@ -1,4 +1,5 @@
 __all__ = [
+    "TestGetDType",
     "TestMissingValueSupport",
     "TestPandasDataTypes",
     "TestTemporalTypes",
@@ -21,6 +22,44 @@ from tsdm.backend2 import (
 )
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
 from tsdm.backend2.protocols import ArrayAPI_Extension
+
+
+class TestGetDType:
+    CASES = {
+        "numpy": (
+            np.array([], dtype="datetime64[ns]"),
+            "timestamp_ns",
+            "datetime64[ns]",
+        ),
+        "torch": (torch.empty(0, dtype=torch.float64), "float64", "torch.double"),
+        "polars": (pl.Series([], dtype=pl.Int16), "int16", "Int16"),
+        "pyarrow": (pa.array([], type=pa.float64()), "float64", "double"),
+        "pandas-numpy": (pd.Series([], dtype="Int16"), "int16", "Int16"),
+        "pandas-arrow": (
+            pd.Series([], dtype="int16[pyarrow]"),
+            "int16",
+            "int16[pyarrow]",
+        ),
+    }
+
+    @pytest.mark.parametrize("case", CASES)
+    def test_get_dtype(self, case: str) -> None:
+        r"""Resolve dtypes through the selected namespace."""
+        array, name, native_name = self.CASES[case]
+        xp = array_namespace(array)
+        dtype = array.type if isinstance(array, pa.Array) else array.dtype
+        assert xp.get_dtype(None) is None
+        assert xp.get_dtype(dtype) is dtype
+        assert xp.get_dtype(array) == dtype
+        assert xp.get_dtype(name) == dtype
+        actual = xp.get_dtype(native_name)
+        assert isinstance(actual, type(dtype))
+        assert actual == dtype
+
+        with pytest.raises(
+            ValueError, match=r"^Could not resolve dtype from 'not_a_dtype'\.$"
+        ):
+            xp.get_dtype("not_a_dtype")
 
 
 class TestMissingValueSupport:

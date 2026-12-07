@@ -2,7 +2,7 @@ r"""Numerical namespace for Arrow-backed pandas series."""
 
 __all__ = ["data_types", "kernels"]
 
-from pandas import Series
+from typing import overload
 
 from . import data_types_arrow as data_types, kernels
 from .data_types_arrow import *  # ruff: ignore[F403]
@@ -12,12 +12,25 @@ __all__ += kernels.__all__
 __all__ += data_types.__all__
 
 
-def is_nan(x: Series, /) -> Series:
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: kernels.Series | kernels.DTypeArg | str, /) -> kernels.DType: ...
+def get_dtype(
+    arg: kernels.Series | kernels.DTypeArg | str | None, /
+) -> kernels.DType | None:
+    r"""Resolve a dtype using the Arrow-backed pandas namespace's names."""
+    if isinstance(arg, str) and arg in data_types.__all__:
+        return getattr(data_types, arg)
+    return kernels.get_dtype(arg)
+
+
+def is_nan(x: kernels.Series, /) -> kernels.Series:
     r"""Detect NaNs and NaTs, returning an Arrow-backed boolean mask."""
     return kernels.is_nan(x).astype(data_types.bool)
 
 
-def is_null(x: Series, /) -> Series:
+def is_null(x: kernels.Series, /) -> kernels.Series:
     r"""Detect stored nulls, returning an Arrow-backed boolean mask."""
     return kernels.is_null(x).astype(data_types.bool)
 
