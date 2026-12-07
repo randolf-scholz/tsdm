@@ -211,7 +211,10 @@ def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:
     r"""Concatenate series in order, retaining the first series' name."""
     if axis != 0:
         raise ValueError(f"Polars concat requires axis=0, got {axis!r}.")
-    return pl.concat(arrays)
+    # NOTE: must convert to frame first because otherwise we run into
+    #   ValueError: Series only supports 'vertical' concat strategy
+    frames = [s.to_frame("x") for s in arrays]
+    return pl.concat(frames, how="vertical_relaxed").to_series()
 
 
 def item(x: Series, /) -> PyScalar:
