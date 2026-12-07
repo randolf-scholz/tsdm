@@ -158,7 +158,8 @@ class ArrayAPI_Overrides[
 
         Raises:
             ValueError: If tabular lengths are incompatible or pandas cannot
-                align the indexes while preserving the input dtypes.
+                align the indexes.
+            TypeError: If alignment requires nulls that an input dtype cannot represent.
 
         References:
             - [Array API `broadcast_arrays`][array_api.broadcast_arrays]
@@ -185,7 +186,8 @@ class ArrayAPI_Overrides[
 
         Raises:
             ValueError: If a tabular input cannot broadcast to the target shape
-                or align to the target index while preserving its dtype.
+                or align to the target index.
+            TypeError: If alignment requires nulls that the input dtype cannot represent.
 
         Note:
             Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.

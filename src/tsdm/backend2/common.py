@@ -4,7 +4,6 @@ __all__ = [
     "BroadcastError",
     "DTypeError",
     "ShapeError",
-    "MissingValueError",
     "UnsafeCastError",
     "map_optional",
 ]
@@ -26,10 +25,6 @@ class DTypeError(TypeError):
 
 class ShapeError(ValueError):
     r"""An array has an incompatible shape, rank, or number of elements."""
-
-
-class MissingValueError(ValueError):
-    r"""A dtype cannot represent a required missing value."""
 
 
 class UnsafeCastError(ValueError):

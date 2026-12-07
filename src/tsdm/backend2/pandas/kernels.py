@@ -66,7 +66,6 @@ from pandas.api.typing.aliases import (
 from tsdm.backend2.common import (
     BroadcastError,
     DTypeError,
-    MissingValueError,
     UnsafeCastError,
     _validate_interval_bounds,
     _validate_outlier_bounds,
@@ -175,7 +174,7 @@ def _assert_broadcastable(x: Series, index: Index):
         msg = f"Cannot broadcast Series[{x.dtype}]: dtype does not support nulls."
         if supports_nan(x.dtype):
             msg += f"\nNote: {x.dtype} supports NaN / NaT, but not nulls."
-        raise MissingValueError(msg)
+        raise DTypeError(msg)
 
 
 def broadcast_to(x: Series, /, shape: tuple[int, ...] | Index) -> Series:
