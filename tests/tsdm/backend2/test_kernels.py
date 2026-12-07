@@ -1561,7 +1561,7 @@ class TestMaskedReplace:
         result = xp.masked_replace(x, mask, None)
         assert xp.array_equal(result, expected, equal_nan=True)
 
-    @pytest.mark.parametrize("dtype_name", ["uint8", "uint64", "float32"])
+    @pytest.mark.parametrize("dtype_name", ["uint8", "uint32", "int64", "float32"])
     @pytest.mark.parametrize("backend", BACKENDS)
     def test_dtype_preservation(self, backend: str, dtype_name: str) -> None:
         r"""Preserve dtype when broadcasting a scalar, a singleton array, or a mask."""
@@ -1575,18 +1575,33 @@ class TestMaskedReplace:
         x = xp.asarray([1, 2, 3], dtype=dtype)
         first = None if backend in BACKENDS_WITH_NULL else False
         mask = xp.asarray([first, True, False], dtype=xp.data_types.bool)
-        singleton = xp.asarray([9.0], dtype=xp.data_types.float64)
         expected = xp.asarray([1, 9, 3], dtype=dtype)
-        for value in (9.0, singleton):
-            # we allow two behaviors: either Exception, or the result must
-            # evaluate equal
-            try:
-                result = xp.masked_replace(x, mask, value)
-            except TypeError:
-                pass
-            else:
-                assert xp.array_equal(result, expected)
-                assert xp.get_dtype(result) == dtype
+
+        try:
+            # Backends may reject float argument when x is integer
+            result = xp.masked_replace(x, mask, 9.0)
+        except TypeError:
+            pass
+        else:
+            assert xp.array_equal(result, expected)
+            assert xp.get_dtype(result) == dtype
+
+        # test singleton
+        singleton = xp.asarray([9.0], dtype=xp.data_types.float64)
+        try:
+            # Backends may reject float argument when x is integer
+            result = xp.masked_replace(x, mask, singleton)
+        except TypeError:
+            pass
+        else:
+            expected = (
+                expected
+                if backend not in {"pandas-numpy", "pandas-arrow"}
+                # The selected row has label 1, which is missing from the singleton.
+                else pd.Series([1, pd.NA, 3], index=[0, 1, 2], dtype=dtype)
+            )
+            assert xp.array_equal(result, expected)
+            assert xp.get_dtype(result) == dtype
 
         mask = xp.asarray([True], dtype=xp.data_types.bool)
         values = xp.asarray([7, 8, 9], dtype=xp.data_types.int64)
