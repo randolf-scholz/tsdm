@@ -14,6 +14,13 @@ Positional broadcasting follows the
   the target length and preserving their names.
 - **PyArrow** broadcasts arrays by position, expanding length-one arrays
   to the target length.
+
+## Type Promotion Rules
+
+Operations that determine a common dtype for multiple inputs follow the
+[Python Array API type promotion rules](https://data-apis.org/array-api/latest/API_specification/type_promotion.html#type-promotion)
+where specified. Backends define promotion between dtype families where the
+standard leaves it unspecified.
 """
 
 __all__ = [
@@ -247,8 +254,14 @@ class ArrayAPI_Overrides[
     def concat(self, arrays: list[A] | tuple[A, ...], /, *, axis: int | None = 0) -> A:
         r"""Join a nonempty sequence of arrays along an existing axis.
 
-        Equal input dtypes are preserved. For tabular backends, inputs must be
-        compatible with native concatenation and use `axis=0`.
+        Args:
+            arrays: Input arrays.
+            axis: Joining axis. Defaults to zero.
+
+        Returns:
+            Concatenated array. If the inputs have different dtypes, the
+            [type promotion rules][tsdm.backend2.protocols--type-promotion-rules] apply.
+            If all inputs share a dtype, the result must keep that dtype.
 
         Raises:
             ValueError: If a tabular backend receives an axis other than zero.
