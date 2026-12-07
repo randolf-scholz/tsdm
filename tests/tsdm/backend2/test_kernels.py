@@ -39,7 +39,7 @@ import torch
 
 import tsdm.backend2 as B
 from tests.test_utils import pytest_xfail
-from tsdm.backend2 import array_namespace
+from tsdm.backend2 import DTypeError, array_namespace
 from tsdm.backend2.protocols import ArrayAPI_Extension
 from tsdm.types.aliases import Axis
 
@@ -141,7 +141,7 @@ class TestBetweenOutside:
         if native_nat and "missing" in names.values():
             # Aligning the singleton bound requires inserting nulls at absent labels.
             for predicate in (xp.between, xp.outside):
-                with pytest.raises(ValueError, match="dtype does not support nulls"):
+                with pytest.raises(DTypeError, match="dtype does not support nulls"):
                     predicate(x, **bounds)
             return
 
@@ -251,7 +251,7 @@ class TestBetweenOutside:
         if backend == "pandas":
             # Aligning the singletons to labels 1 and 2 would require integer nulls.
             for predicate in (xp.between, xp.outside):
-                with pytest.raises(ValueError, match="dtype does not support nulls"):
+                with pytest.raises(DTypeError, match="dtype does not support nulls"):
                     predicate(x, lower, upper)
             return
 
@@ -730,7 +730,7 @@ class TestBroadcastArrays:
         subset = pd.Series([1, 0], index=["a", "c"], dtype=dtype)
         xp = array_namespace(anchor)
 
-        with pytest.raises(ValueError, match="does not support nulls"):
+        with pytest.raises(DTypeError, match="does not support nulls"):
             xp.broadcast_arrays(anchor, subset)
 
     @pytest.mark.parametrize("labels", [("z",), ("x", "y", "z"), ("a", "c", "z")])
