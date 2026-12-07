@@ -409,8 +409,7 @@ class TestAsarray:
         assert xp.array_equal(result, array, equal_nan=True)
 
         result = xp.asarray([0.0, None, nan], dtype=xp.float32)
-        dtype = result.type if isinstance(result, pa.Array) else result.dtype
-        assert dtype == xp.float32
+        assert xp.get_dtype(result) == xp.float32
         assert list(map(bool, xp.is_null(result))) == [False, True, False]
         assert list(map(bool, xp.is_nan(result))) == [False, False, True]
 
@@ -454,8 +453,7 @@ class TestAsarray:
                 raise AssertionError(f"Unsupported conversion: {conversion}")
 
         result = xp.asarray(obj, dtype=dtype)
-        actual_dtype = result.type if isinstance(result, pa.Array) else result.dtype
-        assert actual_dtype == dtype
+        assert xp.get_dtype(result) == dtype
         assert xp.array_equal(result, expected, equal_nan=True)
 
 
@@ -465,7 +463,7 @@ class TestAstype:
         r"""Require a copy and preserve nulls and NaNs when casting nullable floats."""
         array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_FLOAT_DATA)
         xp = array_namespace(array)
-        original_dtype = array.type if isinstance(array, pa.Array) else array.dtype
+        original_dtype = xp.get_dtype(array)
         for dtype in (original_dtype, xp.float32):
             with pytest.raises(NotImplementedError):
                 xp.astype(array, dtype, copy=False)
@@ -477,8 +475,7 @@ class TestAstype:
         assert xp.array_equal(copied, array, equal_nan=True)
 
         result = xp.astype(array, xp.float32, device=None)
-        dtype = result.type if isinstance(result, pa.Array) else result.dtype
-        assert dtype == xp.float32
+        assert xp.get_dtype(result) == xp.float32
         assert list(map(bool, xp.is_null(result))) == [False, True, False]
         assert list(map(bool, xp.is_nan(result))) == [False, False, True]
 
@@ -514,11 +511,7 @@ class TestBroadcastArrays:
         assert isinstance(result, tuple)
         assert actual == expected
         for array, expected in zip(result, arrays, strict=True):
-            dtype = array.type if isinstance(array, pa.Array) else array.dtype
-            original = (
-                expected.type if isinstance(expected, pa.Array) else expected.dtype
-            )
-            assert dtype == original
+            assert xp.get_dtype(array) == xp.get_dtype(expected)
 
     @pytest.mark.parametrize("size", [1, 3])
     @pytest.mark.parametrize("backend", ["pandas-numpy", "pandas-arrow"])
@@ -990,8 +983,7 @@ class TestFullLike:
         xp = array_namespace(array)
         assert xp.data_types.int16 == xp.int16
         result = xp.full_like(array, 7, dtype=xp.data_types.int16)
-        dtype = result.type if isinstance(result, pa.Array) else result.dtype
-        assert dtype == xp.int16
+        assert xp.get_dtype(result) == xp.int16
         assert list(map(int, result)) == [7] * len(array)
 
     @pytest.mark.parametrize("dtype", ["float64[pyarrow]", "Float64"])
@@ -1032,12 +1024,11 @@ class TestItem:
         backend, name, (value, _) = TABULAR_DTYPE_CASES[case]
         xp = TABULAR_BACKENDS[backend]
         array = xp.asarray([value], dtype=getattr(xp.data_types, name))
-        dtype = array.type if isinstance(array, pa.Array) else array.dtype
+        dtype = xp.get_dtype(array)
 
         result = xp.asarray(xp.item(array), dtype=dtype)
-        result_dtype = result.type if isinstance(result, pa.Array) else result.dtype
 
-        assert result_dtype == dtype
+        assert xp.get_dtype(result) == dtype
         assert xp.array_equal(result, array)
 
     def test_arrow_date_item_asarray_round_trip(self) -> None:
@@ -1089,8 +1080,7 @@ class TestLikeCreation:
         zeros = xp.zeros_like(array, dtype=xp.bool)
         ones = xp.ones_like(array, dtype=xp.bool)
         for result, value in ((zeros, False), (ones, True)):
-            dtype = result.type if isinstance(result, pa.Array) else result.dtype
-            assert dtype == xp.bool
+            assert xp.get_dtype(result) == xp.bool
             assert list(map(bool, result)) == [value] * len(array)
         assert xp.array_equal(xp.is_null(array), zeros)
 

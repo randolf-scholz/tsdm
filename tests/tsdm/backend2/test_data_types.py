@@ -47,7 +47,7 @@ class TestGetDType:
         r"""Resolve dtypes through the selected namespace."""
         array, name, native_name = self.CASES[case]
         xp = array_namespace(array)
-        dtype = array.type if isinstance(array, pa.Array) else array.dtype
+        dtype = getattr(xp.data_types, name)
         assert xp.get_dtype(None) is None
         assert xp.get_dtype(dtype) is dtype
         assert xp.get_dtype(array) == dtype
@@ -219,10 +219,7 @@ class TestTemporalTypes:
         xp = array_namespace(condition)
         dtype = getattr(xp.data_types, name)
         assert dtype is getattr(xp, name)
-        expected_dtype = (
-            expected.type if isinstance(expected, pa.Array) else expected.dtype
-        )
-        assert dtype == expected_dtype
+        assert dtype == xp.get_dtype(expected)
 
         zeros = xp.zeros_like(condition, dtype=dtype)
         ones = xp.ones_like(condition, dtype=dtype)
