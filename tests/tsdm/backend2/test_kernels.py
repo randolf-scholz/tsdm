@@ -22,6 +22,7 @@ from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from itertools import product
 from math import inf, nan
+from typing import Any
 from warnings import catch_warnings, simplefilter
 
 import numpy as np
@@ -34,6 +35,7 @@ import torch
 
 import tsdm.backend2 as B
 from tsdm.backend2 import array_namespace
+from tsdm.backend2.protocols import ArrayAPI_Extension
 from tsdm.types.aliases import Axis
 
 from .fixtures import (
@@ -399,6 +401,91 @@ class TestArrayEqual:
 
 
 class TestAsarray:
+    CAST_CASES = [
+        ("int32-to-int8-overflow", np.array([128], dtype=np.int32), "int8", True),
+        ("int32-to-int8-underflow", np.array([-129], dtype=np.int32), "int8", True),
+        ("uint32-to-int32-overflow", np.array([2**31], dtype=np.uint32), "int32", True),
+        ("int32-to-uint32-negative", np.array([-1], dtype=np.int32), "uint32", True),
+        (
+            "float32-to-int32-fractional",
+            np.array([1.5], dtype=np.float32),
+            "int32",
+            True,
+        ),
+        (
+            "float64-to-float32-overflow",
+            np.array([1e40], dtype=np.float64),
+            "float32",
+            None,
+        ),
+        (
+            "float64-to-float32-underflow",
+            np.array([1e-50], dtype=np.float64),
+            "float32",
+            None,
+        ),
+        (
+            "complex64-to-float32",
+            np.array([1 + 2j], dtype=np.complex64),
+            "float32",
+            True,
+        ),
+        (
+            "float64-to-float32-rounding",
+            np.array([1.1], dtype=np.float64),
+            "float32",
+            False,
+        ),
+        ("int8-to-bool-nonbinary", np.array([2], dtype=np.int8), "bool", True),
+    ]
+
+    @pytest.mark.parametrize("backend", BACKENDS)
+    @pytest.mark.parametrize("input_form", ["scalar", "list", "array"])
+    @pytest.mark.parametrize(
+        ("data", "target", "raises"),
+        [
+            pytest.param(data, target, raises, id=name)
+            for name, data, target, raises in CAST_CASES
+        ],
+    )
+    def test_asarray_cast_safety(
+        self,
+        *,
+        backend: str,
+        input_form: str,
+        data: np.ndarray,
+        target: str,
+        raises: bool | None,
+    ) -> None:
+        r"""Check which conversions raise for scalars, lists, and native arrays."""
+        xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
+        dtype = xp.get_dtype(target)
+
+        match input_form:
+            case "scalar":
+                obj = data.item()
+            case "list":
+                obj = data.tolist()
+            case "array":
+                source = data.dtype.name
+                if source == "complex64" and backend in {
+                    "polars",
+                    "pyarrow",
+                    "pandas-arrow",
+                }:
+                    pytest.skip(f"{backend} has no native complex64 dtype")
+                obj = xp.asarray(data.tolist(), dtype=xp.get_dtype(source))
+            case _:
+                raise AssertionError(f"Unsupported input form: {input_form}")
+
+        try:
+            xp.asarray(obj, dtype=dtype)
+        except Exception:
+            if raises is False:
+                raise
+        else:
+            assert raises is not True, "asarray accepted a lossy cast"
+
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
     def test_tabular_asarray(self, case: str) -> None:
         r"""Convert native arrays, scalars, and sequences to native arrays."""
