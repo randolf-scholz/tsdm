@@ -39,7 +39,13 @@ import torch
 
 import tsdm.backend2 as B
 from tests.test_utils import pytest_xfail
-from tsdm.backend2 import BroadcastError, DTypeError, array_namespace
+from tsdm.backend2 import (
+    BroadcastError,
+    DTypeError,
+    ShapeError,
+    UnsafeCastError,
+    array_namespace,
+)
 from tsdm.backend2.protocols import ArrayAPI_Extension
 from tsdm.types.aliases import Axis
 
@@ -1122,7 +1128,7 @@ class TestFullLike:
         series = pd.Series([1], dtype=dtype)
         xp = array_namespace(series)
 
-        with pytest.raises((TypeError, ValueError)):
+        with pytest.raises(UnsafeCastError):
             xp.full_like(series, value)
 
 
@@ -1157,10 +1163,8 @@ class TestItem:
         assert type(value) is int
         assert value == 7
 
-        error = RuntimeError if case == "torch" else ValueError
-        message = r"size 1|length 1|single array element|converted to Scalar"
         for invalid in (array[:0], array):
-            with pytest.raises(error, match=message):
+            with pytest.raises(ShapeError):
                 xp.item(invalid)
 
     @pytest.mark.parametrize("case", ["numpy", "torch"])
