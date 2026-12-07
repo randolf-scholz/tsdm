@@ -56,6 +56,7 @@ from tsdm.backend2.common import (
     BroadcastError,
     DTypeError,
     ShapeError,
+    _broadcast_length,
     _validate_interval_bounds,
     _validate_outlier_bounds,
     _validate_tabular_reduction,
@@ -155,7 +156,7 @@ def asarray(
 
 def broadcast_arrays(*arrays: Array) -> tuple[Array, ...]:
     r"""Broadcast arrays to a common length, preserving each Arrow type."""
-    [size] = ({len(a) for a in arrays} - {1}) or {1}
+    size = _broadcast_length(arrays)
     return tuple(broadcast_to(array, (size,)) for array in arrays)
 
 

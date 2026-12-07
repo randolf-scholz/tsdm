@@ -8,7 +8,7 @@ __all__ = [
     "map_optional",
 ]
 
-from collections.abc import Callable
+from collections.abc import Callable, Iterable, Sized
 from operator import gt
 from typing import Any, Protocol
 
@@ -49,6 +49,14 @@ def map_optional[*Ts](fn: _VariadicMap[Any], /, *args: *Ts) -> tuple[*Ts]:
     """
     result = iter(fn(*(x for x in args if x is not None)))
     return tuple(None if x is None else next(result) for x in args)  # type: ignore
+
+
+def _broadcast_length(arrays: Iterable[Sized], /) -> int:
+    r"""Resolve a common length for positional broadcasting of one-dimensional arrays."""
+    lengths = ({len(array) for array in arrays} - {1}) or {1}
+    if len(lengths) != 1:
+        raise BroadcastError(f"Cannot broadcast arrays with lengths {sorted(lengths)}.")
+    return lengths.pop()
 
 
 def _validate_interval_bounds(

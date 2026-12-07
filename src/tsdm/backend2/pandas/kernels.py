@@ -229,13 +229,18 @@ def broadcast_arrays[*Ts](*series: *Ts) -> tuple[*Ts]:
     dtype. Fill absent labels with nulls when the dtype supports them.
 
     Raises:
-        ValueError: If a series has labels outside the shared index,
-            a series with duplicate labels needs reindexing, filling absent
-            labels requires an unsupported null, or an empty series is paired
+        BroadcastError: If a series has labels outside the shared index, a series
+            with duplicate labels needs reindexing, or an empty series is paired
             with a nonempty series.
+        DTypeError: If filling absent labels requires an unsupported null.
     """
     series = cast("tuple[Series, ...]", series)  # TODO: upper bound on TypeVarTuple
-    [has_empty] = {a.empty for a in series if len(a) != 1} or {False}
+    empty_flags = {a.empty for a in series if len(a) != 1} or {False}
+    if len(empty_flags) != 1:
+        raise BroadcastError(
+            "Cannot broadcast an empty series with a series of length greater than one."
+        )
+    [has_empty] = empty_flags
     select = min if has_empty else max
     index = select((a.index for a in series), key=len, default=())
     return tuple(broadcast_to(a, index) for a in series)

@@ -39,7 +39,7 @@ import torch
 
 import tsdm.backend2 as B
 from tests.test_utils import pytest_xfail
-from tsdm.backend2 import DTypeError, array_namespace
+from tsdm.backend2 import BroadcastError, DTypeError, array_namespace
 from tsdm.backend2.protocols import ArrayAPI_Extension
 from tsdm.types.aliases import Axis
 
@@ -661,7 +661,7 @@ class TestBroadcastArrays:
 
         match backend:
             case "pandas-numpy" | "pandas-arrow" if left_size != right_size:
-                with pytest.raises(ValueError, match="missing indices"):
+                with pytest.raises(BroadcastError, match="missing indices"):
                     xp.broadcast_arrays(left, right)
             case _:
                 first, second = xp.broadcast_arrays(left, right)
@@ -674,16 +674,16 @@ class TestBroadcastArrays:
     def test_incompatible_empty(self, backend: str, lengths: tuple[int, int]) -> None:
         xp = BACKENDS_WITH_NULL[backend]
         arrays = tuple(xp.asarray(range(size)) for size in lengths)
-        with pytest.raises(
-            ValueError, match=r"Cannot broadcast|too many values to unpack"
-        ):
+        with pytest.raises(BroadcastError, match="Cannot broadcast"):
             xp.broadcast_arrays(*arrays)
 
     @pytest.mark.parametrize("backend", ["polars", "pyarrow"])
     def test_incompatible_lengths(self, backend: str) -> None:
         xp = BACKENDS_WITH_NULL[backend]
         left, right = xp.asarray([1, 2]), xp.asarray([1, 2, 3])
-        with pytest.raises(ValueError, match="too many values to unpack"):
+        with pytest.raises(
+            BroadcastError, match=r"Cannot broadcast arrays with lengths \[2, 3\]"
+        ):
             xp.broadcast_arrays(left, right)
 
     def test_pandas_broadcast_index_and_names(self) -> None:
@@ -741,7 +741,7 @@ class TestBroadcastArrays:
         other = pd.Series(7, index=list(labels))
         xp = array_namespace(anchor)
 
-        with pytest.raises(ValueError, match="missing indices"):
+        with pytest.raises(BroadcastError, match="missing indices"):
             xp.broadcast_arrays(anchor, other)
 
     def test_pyarrow_nested_to_empty(self) -> None:
@@ -766,7 +766,7 @@ class TestBroadcastArrays:
         target = pd.Index(["a", "b", "c"])
         array = pd.Series({"a": 1, "b": 2, "c": 3, "d": 4}, dtype="int8[pyarrow]")
         xp = array_namespace(array)
-        with pytest.raises(ValueError, match="Cannot broadcast"):
+        with pytest.raises(BroadcastError):
             # not allowed, as it would drop records
             xp.broadcast_to(array, target)
 
@@ -774,7 +774,7 @@ class TestBroadcastArrays:
         target = pd.Index(["a", "b", "c"])
         array = pd.Series([1, 2], index=["a", "a"], dtype="int8[pyarrow]")
         xp = array_namespace(array)
-        with pytest.raises(ValueError, match="Cannot broadcast"):
+        with pytest.raises(BroadcastError):
             xp.broadcast_to(array, target)
         msg = "cannot reindex on an axis with duplicate labels"
         with pytest.raises(ValueError, match=msg):
@@ -822,7 +822,7 @@ class TestBroadcastTo:
         xp = BACKENDS_WITH_NULL[backend]
         array = xp.asarray(range(size))
 
-        with pytest.raises(ValueError, match="Cannot broadcast"):
+        with pytest.raises(BroadcastError):
             xp.broadcast_to(array, shape)
 
     @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
@@ -830,7 +830,7 @@ class TestBroadcastTo:
         xp = BACKENDS_WITH_NULL[backend]
         array = xp.asarray([1, 2])
 
-        with pytest.raises(ValueError, match="Cannot broadcast"):
+        with pytest.raises(BroadcastError):
             xp.broadcast_to(array, (0,))
 
     def test_pandas_index(self) -> None:
