@@ -16,6 +16,7 @@ __all__ = [
     "TestNanReductions",
     "TestRemoveOutliers",
     "TestResultType",
+    "TestSafeCast",
     "TestSplit",
     "TestToList",
     "TestWhere",
@@ -24,10 +25,11 @@ __all__ = [
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, date, datetime, timedelta
+from enum import Flag, auto
 from functools import partial
 from itertools import product
 from math import inf, nan
-from typing import Any
+from typing import Any, NamedTuple
 from warnings import catch_warnings, filterwarnings, simplefilter
 
 import numpy as np
@@ -47,7 +49,7 @@ from tsdm.backend2 import (
     UnsafeCastError,
     array_namespace,
 )
-from tsdm.backend2.protocols import ArrayAPI_Extension
+from tsdm.backend2.protocols import ArrayAPI_Extension, PyScalar
 from tsdm.types.aliases import Axis
 
 from .fixtures import (
@@ -413,51 +415,95 @@ class TestArrayEqual:
         assert xp.array_equal(integers, floats)
 
 
-CAST_CASES = {
-    "int32-to-int8-overflow": (np.array([128], dtype=np.int32), "int8", True),
-    "int32-to-int8-underflow": (np.array([-129], dtype=np.int32), "int8", True),
-    "uint32-to-int32-overflow": (np.array([2**31], dtype=np.uint32), "int32", True),
-    "int32-to-uint32-negative": (np.array([-1], dtype=np.int32), "uint32", True),
-    "float32-to-int32-truncation": (np.array([1.5], dtype=np.float32), "int32", True),
-    "float64-to-float32-overflow": (
-        np.array([1e40], dtype=np.float64),
-        "float32",
-        None,
+class CastingOption(Flag):
+    # switches
+    NONE = 0
+    BOOL_NON_BINARY = auto()  # flags i8(2) -> b1(True)
+    UNSIGNED_OVERFLOW = auto()  # flags u16(100) -> u8(232)
+    UNSIGNED_UNDERFLOW = auto()  # flags i8(-1) -> u8(255)
+    INTEGER_OVERFLOW = auto()  # flags i32(1000) -> i8(-24)
+    INTEGER_UNDERFLOW = auto()  # flags i32(-1000) -> i8(24)
+    FLOAT_TRUNCATION = auto()  # flags f32(1.4) -> i32(1)
+    FLOAT_OVERFLOW = auto()  # flags f64(1e40) -> INF
+    FLOAT_UNDERFLOW = auto()  # flags f64(1e-50) -> f32(0)
+    FLOAT_ROUNDING = auto()  # flags f64(1.1) -> f32(1.1)
+    COMPLEX_TRUNCATION = auto()  # flags c64(1.0j) -> f32(0.0)
+
+    SAME_KIND = auto()  # flags x.dtype.kind != y.dtype.kind
+    SAME_VALUE = auto()  # flags any(x != y) (up to null/NaN)
+
+
+class Case(NamedTuple):
+    r"""Typed cast input and its expected rejection.
+
+    An expectation of `None` allows either outcome for a regular cast.
+    """
+
+    value: PyScalar | list[PyScalar]
+    source_dtype: str
+    target_type: str
+    expected: bool | None
+
+
+CAST_CASES: dict[str, Case] = {
+    "int32-to-int8-overflow": Case(128, "int32", "int8", expected=True),
+    "int32-to-int8-underflow": Case(-129, "int32", "int8", expected=True),
+    "uint32-to-int32-overflow": Case(2**31, "uint32", "int32", expected=True),
+    "int32-to-uint32-negative": Case(-1, "int32", "uint32", expected=True),
+    "float32-to-int32-truncation": Case(1.5, "float32", "int32", expected=True),
+    "complex64-to-float32-truncation": Case(
+        1 + 2j, "complex64", "float32", expected=True
     ),
-    "float64-to-float32-underflow": (
-        np.array([1e-50], dtype=np.float64),
-        "float32",
-        None,
+    "float64-to-float32-overflow": Case(1e40, "float64", "float32", expected=None),
+    "float64-to-float32-underflow": Case(1e-50, "float64", "float32", expected=None),
+    "float64-to-float32-rounding": Case(1.1, "float64", "float32", expected=False),
+    "int8-to-bool-nonbinary": Case(2, "int8", "bool", expected=False),
+    "uint8-to-bool-nonbinary": Case(2, "uint8", "bool", expected=False),
+    "float32-to-bool-nonbinary": Case(-0.5, "float32", "bool", expected=False),
+    "complex64-to-bool-nonbinary": Case(2j, "complex64", "bool", expected=False),
+    "bool-to-int8": Case(
+        value=True, source_dtype="bool", target_type="int8", expected=False
     ),
-    "complex64-to-float32": (np.array([1 + 2j], dtype=np.complex64), "float32", True),
-    "float64-to-float32-rounding": (
-        np.array([1.1], dtype=np.float64),
-        "float32",
-        False,
+    "bool-to-uint8": Case(
+        value=True, source_dtype="bool", target_type="uint8", expected=False
     ),
-    "int8-to-bool-nonbinary": (np.array([2], dtype=np.int8), "bool", False),
-    "uint8-to-bool-nonbinary": (np.array([2], dtype=np.uint8), "bool", False),
-    "float32-to-bool-nonbinary": (np.array([-0.5], dtype=np.float32), "bool", False),
-    "complex64-to-bool-nonbinary": (np.array([2j], dtype=np.complex64), "bool", False),
-    "bool-to-int8": (np.array([True], dtype=np.bool_), "int8", False),
-    "bool-to-uint8": (np.array([True], dtype=np.bool_), "uint8", False),
-    "bool-to-float32": (np.array([True], dtype=np.bool_), "float32", False),
-    "bool-to-complex64": (np.array([True], dtype=np.bool_), "complex64", False),
+    "bool-to-float32": Case(
+        value=True, source_dtype="bool", target_type="float32", expected=False
+    ),
+    "bool-to-complex64": Case(
+        value=True, source_dtype="bool", target_type="complex64", expected=False
+    ),
+    "float32-to-float64-nan": Case(nan, "float32", "float64", expected=False),
+    "float64-to-float32-nan": Case(nan, "float64", "float32", expected=False),
 }
 
 
-def _get_cast_dtype(backend: str, name: str, /) -> Any:
+def _make_cast_reference(case: Case, /) -> pa.Array | np.ndarray:
+    r"""Build a typed reference array, preserving Arrow nulls separately from NaNs."""
+    values = case.value if isinstance(case.value, list) else [case.value]
+    if case.source_dtype == "complex64":
+        # Arrow has no native complex64 dtype.
+        return np.array(values, dtype=np.complex64)
+    return pa.array(
+        values, type=pa.type_for_alias(case.source_dtype), from_pandas=False
+    )
+
+
+def _get_cast_dtype(backend: str, target_dtype: str, /) -> Any:
     r"""Resolve a dtype supported by the backend's native arrays."""
-    if name == "complex64" and backend in {"polars", "pyarrow", "pandas-arrow"}:
+    if target_dtype == "complex64" and backend in {"polars", "pyarrow", "pandas-arrow"}:
         pytest.skip(f"{backend} has no native complex64 dtype")
     xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
-    return xp.get_dtype(name)
+    return xp.get_dtype(target_dtype)
 
 
-def _make_cast_array(backend: str, data: np.ndarray, /) -> Any:
+def _make_cast_array(
+    backend: str, values: list[PyScalar], /, *, source_dtype: str
+) -> Any:
     r"""Build a native input while keeping the source dtype from the cast case."""
     xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
-    return xp.asarray(data.tolist(), dtype=_get_cast_dtype(backend, data.dtype.name))
+    dtype = _get_cast_dtype(backend, source_dtype)
+    return xp.asarray(values, dtype=dtype)
 
 
 @contextmanager
@@ -498,21 +544,26 @@ class TestAsarray:
         self, backend: str, case: str, *, input_form: str
     ) -> None:
         r"""Check which conversions raise for scalars, lists, and native arrays."""
-        data, target, raises = CAST_CASES[case]
+        cast_case = CAST_CASES[case]
+        values = _make_cast_reference(cast_case).tolist()
         xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
-        dtype = _get_cast_dtype(backend, target)
+        dtype = _get_cast_dtype(backend, cast_case.target_type)
 
         match input_form:
             case "scalar":
-                obj = data.item()
+                if len(values) != 1:
+                    pytest.skip("Only singleton inputs have a scalar form")
+                [obj] = values
             case "list":
-                obj = data.tolist()
+                obj = values
             case "array":
-                obj = _make_cast_array(backend, data)
+                obj = _make_cast_array(
+                    backend, values, source_dtype=cast_case.source_dtype
+                )
             case _:
                 raise AssertionError(f"Unsupported input form: {input_form}")
 
-        with _check_cast_rejection(raises, backend=backend):
+        with _check_cast_rejection(cast_case.expected, backend=backend):
             xp.asarray(obj, dtype=dtype)
 
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
@@ -575,12 +626,13 @@ class TestAstype:
     @pytest.mark.parametrize("case", CAST_CASES)
     def test_astype_cast_safety(self, backend: str, case: str) -> None:
         r"""Check which conversions raise when casting a native array."""
-        data, target, raises = CAST_CASES[case]
+        cast_case = CAST_CASES[case]
+        values = _make_cast_reference(cast_case).tolist()
         xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
-        array = _make_cast_array(backend, data)
-        dtype = _get_cast_dtype(backend, target)
+        array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
+        dtype = _get_cast_dtype(backend, cast_case.target_type)
 
-        with _check_cast_rejection(raises, backend=backend):
+        with _check_cast_rejection(cast_case.expected, backend=backend):
             xp.astype(array, dtype)
 
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
@@ -1492,6 +1544,28 @@ class TestRemoveOutliers:
             upper_inclusive=None,
         )
         pd.testing.assert_series_equal(result, expected)
+
+
+class TestSafeCast:
+    @pytest.mark.parametrize("case", CAST_CASES)
+    @pytest.mark.parametrize("backend", BACKENDS)
+    def test_safe_cast_safety(self, backend: str, case: str) -> None:
+        r"""Reject value changes and preserve the target dtype for exact casts."""
+        cast_case = CAST_CASES[case]
+        values = _make_cast_reference(cast_case).tolist()
+        xp = BACKENDS[backend]
+        array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
+        dtype = _get_cast_dtype(backend, cast_case.target_type)
+
+        # These fixture cases retain the value of True when converted to 1.
+        if case.startswith("bool-to-"):
+            result = xp.safe_cast(array, dtype)
+            assert xp.get_dtype(result) == dtype
+            assert xp.to_list(result) == values
+            return
+
+        with pytest.raises(UnsafeCastError):
+            xp.safe_cast(array, dtype)
 
 
 class TestResultType:
