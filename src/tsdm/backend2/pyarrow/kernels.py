@@ -203,7 +203,10 @@ def concat(arrays: Sequence[Array], /, *, axis: int | None = 0) -> Array:
     r"""Concatenate arrays of the same Arrow type in order."""
     if axis != 0:
         raise ValueError(f"PyArrow concat requires axis=0, got {axis!r}.")
-    return pa.concat_arrays(arrays)
+    # NOTE: pa.concat(arrays) does not support type promotion...
+    tables = [pa.table({"x": arr}) for arr in arrays]
+    table = pa.concat_tables(tables, promote_options="permissive")
+    return table["x"].combine_chunks()
 
 
 def item(x: Array, /) -> PyScalar:
