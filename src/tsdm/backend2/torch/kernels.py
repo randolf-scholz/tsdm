@@ -38,7 +38,11 @@ import torch
 from torch import Tensor
 
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, DataTypes, PyScalar
-from tsdm.backend2.universal import _validate_interval_bounds, _validate_outlier_bounds
+from tsdm.backend2.universal import (
+    ShapeError,
+    _validate_interval_bounds,
+    _validate_outlier_bounds,
+)
 
 type Scalar = bool | int | float | complex
 type DType = torch.dtype
@@ -183,14 +187,14 @@ def outside(
 def drop_null(x: Tensor, /) -> Tensor:
     r"""Return a one-dimensional tensor unchanged."""
     if x.ndim != 1:
-        raise ValueError("drop_null requires a one-dimensional tensor.")
+        raise ShapeError("drop_null requires a one-dimensional tensor.")
     return x
 
 
 def drop_nan(x: Tensor, /) -> Tensor:
     r"""Remove NaNs from a one-dimensional tensor."""
     if x.ndim != 1:
-        raise ValueError("drop_nan requires a one-dimensional tensor.")
+        raise ShapeError("drop_nan requires a one-dimensional tensor.")
     return x[~x.isnan()] if x.is_floating_point() or x.is_complex() else x
 
 
@@ -255,7 +259,7 @@ def remove_outliers(
 ) -> Tensor:
     r"""Filter outliers from a one-dimensional tensor or replace them with NaN."""
     if x.ndim != 1:
-        raise ValueError("remove_outliers requires a one-dimensional tensor.")
+        raise ShapeError("remove_outliers requires a one-dimensional tensor.")
     if lower_bound is None and upper_bound is None:
         return x
     outliers = select_outliers(

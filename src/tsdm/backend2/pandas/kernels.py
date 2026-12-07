@@ -70,6 +70,9 @@ from tsdm.backend2.protocols import (
     PyScalar,
 )
 from tsdm.backend2.universal import (
+    BroadcastError,
+    MissingValueError,
+    UnsafeCastError,
     _validate_interval_bounds,
     _validate_outlier_bounds,
     _validate_tabular_reduction,
@@ -160,16 +163,18 @@ def asarray(
 
 def _assert_broadcastable(x: Series, index: Index):
     if not x.index.is_unique:
-        raise ValueError("Cannot broadcast a series with ambiguous duplicate labels.")
+        raise BroadcastError(
+            "Cannot broadcast a series with ambiguous duplicate labels."
+        )
     # Every source row must be represented, even if the target repeats some labels.
     positions = set(x.index.get_indexer(index))
     if len(positions - {-1}) != len(x):
-        raise ValueError("Cannot broadcast to series with missing indices.")
+        raise BroadcastError("Cannot broadcast to series with missing indices.")
     if -1 in positions and not supports_null(x.dtype):
         msg = f"Cannot broadcast Series[{x.dtype}]: dtype does not support nulls."
         if supports_nan(x.dtype):
             msg += f"\nNote: {x.dtype} supports NaN / NaT, but not nulls."
-        raise ValueError(msg)
+        raise MissingValueError(msg)
 
 
 def broadcast_to(x: Series, /, shape: tuple[int, ...] | Index) -> Series:
@@ -198,7 +203,7 @@ def broadcast_to(x: Series, /, shape: tuple[int, ...] | Index) -> Series:
             return x.iloc[:0]
 
         case _:
-            raise ValueError(f"Cannot broadcast a series<{x.shape}> to {shape}.")
+            raise BroadcastError(f"Cannot broadcast a series<{x.shape}> to {shape}.")
 
     match x:
         # indices identical
@@ -315,7 +320,7 @@ def full_like(
         or pd.isna(fill_value) != pd.isna(s.item())
         or (not pd.isna(fill_value) and not is_exception and fill_value != s.item())
     ):
-        raise ValueError(f"Cannot represent {fill_value!r} as {dtype}")
+        raise UnsafeCastError(f"Cannot represent {fill_value!r} as {dtype}")
 
     return Series(s.array.repeat(len(x)), index=x.index, copy=False, name=name)
 

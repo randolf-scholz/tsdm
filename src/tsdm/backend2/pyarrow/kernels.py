@@ -59,6 +59,8 @@ from tsdm.backend2.protocols import (
     PyScalar,
 )
 from tsdm.backend2.universal import (
+    BroadcastError,
+    ShapeError,
     _validate_interval_bounds,
     _validate_outlier_bounds,
     _validate_tabular_reduction,
@@ -169,7 +171,7 @@ def broadcast_to(x: Array, /, shape: tuple[int, ...]) -> Array:
             return x[:0]
 
         case _:
-            raise ValueError(
+            raise BroadcastError(
                 f"Cannot broadcast an array of shape {(len(x),)} to {shape}."
             )
 
@@ -205,7 +207,7 @@ def concat(arrays: Sequence[Array], /, *, axis: int | None = 0) -> Array:
 def item(x: Array, /) -> PyScalar:
     r"""Return the only element of the array as a python scalar."""
     if (size := len(x)) != 1:
-        raise ValueError(f"Expected a single array element, got {size}.")
+        raise ShapeError(f"Expected a single array element, got {size}.")
     return x[0].as_py()
 
 

@@ -63,6 +63,7 @@ from tsdm.backend2.protocols import (
     PyScalar,
 )
 from tsdm.backend2.universal import (
+    BroadcastError,
     _validate_interval_bounds,
     _validate_outlier_bounds,
     _validate_tabular_reduction,
@@ -183,7 +184,7 @@ def broadcast_to(x: Series, /, shape: tuple[int, ...]) -> Series:
             return x[:0]
 
         case _:
-            raise ValueError(
+            raise BroadcastError(
                 f"Cannot broadcast a series of shape {x.shape} to {shape}."
             )
 

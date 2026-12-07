@@ -41,7 +41,12 @@ from tsdm.backend2.protocols import (
     ExtendedDataTypes,
     PyScalar,
 )
-from tsdm.backend2.universal import _validate_interval_bounds, _validate_outlier_bounds
+from tsdm.backend2.universal import (
+    ShapeError,
+    UnsafeCastError,
+    _validate_interval_bounds,
+    _validate_outlier_bounds,
+)
 
 from . import data_types
 
@@ -134,7 +139,7 @@ def masked_replace[T: np.generic](
     if x.dtype == np.bool_ and not np.array_equal(
         values, converted.astype(values.dtype)
     ):
-        raise ValueError(f"Cannot represent the replacement as {x.dtype}.")
+        raise UnsafeCastError(f"Cannot represent the replacement as {x.dtype}.")
 
     result = x.copy()
     np.copyto(
@@ -200,14 +205,14 @@ def outside(
 def drop_null[S: np.generic](x: NDArray[S], /) -> NDArray[S]:
     r"""Return a one-dimensional array unchanged."""
     if x.ndim != 1:
-        raise ValueError("drop_null requires a one-dimensional array.")
+        raise ShapeError("drop_null requires a one-dimensional array.")
     return x
 
 
 def drop_nan[S: np.generic](x: NDArray[S], /) -> NDArray[S]:
     r"""Remove floating-point NaNs and temporal NaTs."""
     if x.ndim != 1:
-        raise ValueError("drop_nan requires a one-dimensional array.")
+        raise ShapeError("drop_nan requires a one-dimensional array.")
     return x[~np.isnan(x)] if x.dtype.kind in "fcmM" else x
 
 
@@ -250,7 +255,7 @@ def remove_outliers(
 ) -> NDArray:
     r"""Filter outliers from a one-dimensional array or replace them with NaN or NaT."""
     if x.ndim != 1:
-        raise ValueError("remove_outliers requires a one-dimensional array.")
+        raise ShapeError("remove_outliers requires a one-dimensional array.")
     if lower_bound is None and upper_bound is None:
         return x
     outliers = select_outliers(

@@ -1,12 +1,35 @@
 r"""Shared helpers for backend kernels."""
 
-__all__ = ["VariadicMap", "map_optional"]
+__all__ = [
+    "BroadcastError",
+    "ShapeError",
+    "MissingValueError",
+    "UnsafeCastError",
+    "VariadicMap",
+    "map_optional",
+]
 
 from collections.abc import Callable
 from operator import gt
 from typing import Any, Protocol
 
 from .protocols import Axis
+
+
+class BroadcastError(ValueError):
+    r"""An array cannot broadcast to the required shape or index."""
+
+
+class ShapeError(ValueError):
+    r"""An array has an incompatible shape, rank, or number of elements."""
+
+
+class MissingValueError(ValueError):
+    r"""A dtype cannot represent a required missing value."""
+
+
+class UnsafeCastError(ValueError):
+    r"""A conversion would lose information required by the operation."""
 
 
 class VariadicMap[T](Protocol):
