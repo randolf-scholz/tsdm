@@ -3,6 +3,7 @@ r"""Shared array factories and input data for backend tests."""
 __all__ = [
     "ARRAY_FACTORIES",
     "NULLABLE_FLOAT_FACTORIES",
+    "FLOAT_FACTORIES",
     "FLOAT_DATA",
     "NULLABLE_FLOAT_DATA",
     "BACKENDS_WITH_NULL",
@@ -30,8 +31,9 @@ from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_ba
 from tsdm.backend2.protocols import ArrayAPI_Extension
 
 
-def _numpy_nullable_float(data: pa.Array, /) -> pd.Series:
+def _numpy_nullable_float(data, /) -> pd.Series:
     r"""Preserve the Arrow null mask and any unmasked NaNs."""
+    data = pa.array(data, type=pa.float64())
     values = data.to_numpy(zero_copy_only=False)
     mask = data.is_null().to_numpy(zero_copy_only=False)
     return pd.Series(pd.arrays.FloatingArray(values, mask))
@@ -46,6 +48,13 @@ NULLABLE_FLOAT_FACTORIES: Final = {
     "polars": partial(pl.Series, dtype=pl.Float64),
     "pyarrow": partial(pa.array, type=pa.float64()),
 }
+
+FLOAT_FACTORIES: Final = {
+    "numpy": partial(np.array, dtype=np.float64),
+    "torch": partial(torch.tensor, dtype=torch.float64),
+    **NULLABLE_FLOAT_FACTORIES,
+}
+
 
 FLOAT_DATA: Final = (0.0, 2.0, 8.0, float("nan"), -6.0)
 NULLABLE_FLOAT_DATA: Final = pa.array([0.0, None, float("nan")], type=pa.float64())

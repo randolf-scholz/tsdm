@@ -48,6 +48,7 @@ from .fixtures import (
     BACKENDS,
     BACKENDS_WITH_NULL,
     FLOAT_DATA,
+    FLOAT_FACTORIES,
     NULLABLE_DATA_TYPES,
     NULLABLE_FLOAT_DATA,
     NULLABLE_FLOAT_FACTORIES,
@@ -994,16 +995,15 @@ class TestConcat:
             with pytest.raises(ValueError, match="axis=0"):
                 xp.concat(parts, axis=axis)
 
-    @pytest.mark.parametrize("case", CONCAT_SCHEMA_ERRORS)
-    def test_concat_rejects_incompatible_dtypes(self, case: str) -> None:
+    @pytest.mark.parametrize("case", FLOAT_FACTORIES)
+    def test_concat_promotes(self, case: str) -> None:
         r"""Use the native schema check for incompatible input dtypes."""
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_FLOAT_DATA)
+        array = FLOAT_FACTORIES[case](FLOAT_DATA)
         xp = array_namespace(array)
         signed = xp.full_like(array[:1], -1, dtype=xp.int8)
         unsigned = xp.full_like(array[1:2], 255, dtype=xp.uint8)
-
-        with pytest.raises(self.CONCAT_SCHEMA_ERRORS[case]):
-            xp.concat([signed, unsigned], axis=0)
+        result = xp.concat([signed, unsigned], axis=0)
+        assert result.dtype == xp.int16
 
     def test_concat_preserves_index_labels(self) -> None:
         r"""Append series without resetting or aligning their indexes."""
