@@ -382,6 +382,37 @@ class ArrayAPI_Extension[
             TypeError: If the dtype cannot be resolved by this backend.
         """
 
+    def safe_cast(
+        self,
+        x: A,
+        dtype: DataType,
+        /,
+        *,
+        same_value: bool = True,
+        copy: bool = True,
+        device: Device | None = None,
+    ) -> A:
+        r"""Cast an array to a dtype and check that its values are preserved.
+
+        Use the backend's regular `astype` with the requested `copy` and
+        `device`. With `same_value=True`, compare the original and cast
+        values as returned by the backend's `to_list`, treating matching NaNs
+        as equal. The initial implementation delegates directly to `astype`
+        when `same_value=False`.
+
+        Raises:
+            UnsafeCastError(ValueError): If the checked cast fails, changes values,
+                or cannot be verified.
+
+        References:
+            - [Array API `astype`][array_api.astype]
+            - [`numpy.astype`](https://numpy.org/doc/stable/reference/generated/numpy.astype.html)
+            - [`torch.Tensor.to`](https://docs.pytorch.org/docs/stable/generated/torch.Tensor.to.html)
+            - [`pandas.Series.astype`](https://pandas.pydata.org/docs/reference/api/pandas.Series.astype.html)
+            - [`polars.Series.cast`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.cast.html)
+            - [`pyarrow.Array.cast`](https://arrow.apache.org/docs/python/generated/pyarrow.Array.html#pyarrow.Array.cast)
+        """
+
     def masked_replace(self, x: A, mask: A, replacement: A | Scalar, /) -> A:
         r"""Replace elements selected by a boolean mask.
 
@@ -502,8 +533,16 @@ class ArrayAPI_Extension[
     def array_equal(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool:
         r"""Compare whole arrays with matching nulls and optional matching NaNs.
 
-        With compatible shapes and metadata, the arrays compare equal when every
-        pair of corresponding values agrees. The NaN rules also apply to temporal NaTs.
+        Args:
+            x: The first array.
+            y: The second array.
+            equal_nan: Whether to consider NaNs equal.
+
+        Returns:
+            Whether the arrays are equal.
+            Arrays with different shapes are not equal.
+            Otherwise, returns `all(flatten(x) == flatten(y))`, up to null and NaN
+            comparison as detailed below.
 
         | Values at one position                     | Result            |
         |--------------------------------------------|-------------------|
@@ -512,6 +551,13 @@ class ArrayAPI_Extension[
         | `NaN`, `NaN`                               | `equal_nan`       |
         | `NaN`, any other present value             | `False`           |
         | Two other present values                   | Ordinary equality |
+
+        References:
+            - [`pandas.Series.equals`](https://pandas.pydata.org/docs/reference/api/pandas.Series.equals.html)
+            - [`polars.Series.equals`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.equals.html)
+            - [`pyarrow.Array.equals`](https://arrow.apache.org/docs/python/generated/pyarrow.Array.html#pyarrow.Array.equals)
+            - [`numpy.array_equal`](https://numpy.org/doc/stable/reference/generated/numpy.array_equal.html)
+            - [`torch.equal`](https://docs.pytorch.org/docs/stable/generated/torch.equal.html)
         """
 
     # reductions
