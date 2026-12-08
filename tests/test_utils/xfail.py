@@ -89,7 +89,10 @@ class pytest_xfail(AbstractContextManager):
         *,
         condition: Callable[..., bool] | bool | None = None,
         strict: bool = True,
-        raises: Sequence[type[BaseException]] | type[BaseException] = Exception,
+        raises: Sequence[type[BaseException]] | type[BaseException] = (
+            Exception,
+            pytest.fail.Exception,
+        ),
         defer: bool = False,
     ) -> None:
         self.strict: bool = strict
@@ -156,6 +159,12 @@ class pytest_xfail(AbstractContextManager):
                 item.stash.setdefault(_XPASS_REASON, self.reason)
             return True
 
+        # propagate pytest native exceptions
+        if issubclass(
+            exc_type,
+            (pytest.exit.Exception, pytest.skip.Exception, pytest.xfail.Exception),
+        ):
+            return False
         # caught expected exception
         if issubclass(exc_type, self.raises):
             self.triggered = True
@@ -165,16 +174,11 @@ class pytest_xfail(AbstractContextManager):
                 )
             return True
 
-        # caught unexpected exception, re-raise
+        # caught unexpected exception, re-raise by returning False
         assert exc_value is not None
-        raise exc_value
+        return False
 
     @staticmethod
     def any_failed(*cms: pytest_xfail) -> None:
-        r"""Check if any of the context managers in `it` are active."""
-        if not any(cms):
-            return
-
-        # at least one context manager xfailed
-        reason = "\n".join(f"{i}: {cm.reason}" for i, cm in enumerate(cms))
-        pytest.xfail(reason)
+        if r := "\n".join(f"{i}: {cm.reason}" for i, cm in enumerate(cms) if cm):
+            pytest.xfail(r)
