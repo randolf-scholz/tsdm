@@ -28,7 +28,7 @@ from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from itertools import product
 from math import inf, nan
-from typing import Any
+from typing import Any, Literal
 from warnings import catch_warnings, filterwarnings, simplefilter
 
 import numpy as np
@@ -59,6 +59,7 @@ from .fixtures import (
     BACKENDS_WITH_NULL,
     CAST_CASES,
     FLOAT_DATA,
+    FLOAT_FACTORIES,
     INT_FACTORIES,
     NULLABLE_DATA_TYPES,
     NULLABLE_FLOAT_DATA,
@@ -346,56 +347,94 @@ class TestBetweenOutside:
 
 
 class TestArrayEqual:
-    NULLABLE_TEST_CASES = {
-        "": ([None, nan], "float32", [nan, nan], "float32", False),
+    VALUE_PAIRS = [
+        (None, None, True),
+        (None, inf, False),
+        (None, nan, False),
+        (None, 1.0, False),
+        (nan, nan, "equal_nan"),
+        (nan, inf, False),
+        (nan, 1.0, False),
+        (inf, inf, True),
+        (inf, -inf, False),
+        (inf, 1.0, False),
+        (1.0, 1.0, True),
+        (1.0, 2.0, False),
+    ]
+    LOSSY_PAIRS = {
+        "int-to-float-rounding": (2**53 + 1, float(2**53 + 1)),
+        "float-to-int-truncation": (2, 2.5),
     }
 
-    @pytest.mark.parametrize("case", ARRAY_FACTORIES)
-    def test_array_equal_mismatch(self, case: str) -> None:
-        r"""Reject differently shaped arrays and a NaN paired with a finite value."""
-        array = ARRAY_FACTORIES[case](FLOAT_DATA)
-        xp = array_namespace(array)
-        finite = array[:1]
-        missing = array[2:3]
-        assert not xp.array_equal(array, finite)
-        assert not xp.array_equal(finite, missing)
-        assert not xp.array_equal(finite, missing, equal_nan=True)
+    @pytest.mark.parametrize(
+        "equal_nan", [False, True], ids=["unequal_nan", "equal_nan"]
+    )
+    @pytest.mark.parametrize(("x", "y", "expected"), VALUE_PAIRS, ids=str)
+    @pytest.mark.parametrize("backend", FLOAT_FACTORIES)
+    def test_value_pairs(
+        self,
+        backend: str,
+        *,
+        x: float | None,
+        y: float | None,
+        expected: bool | Literal["equal_nan"],
+        equal_nan: bool,
+    ) -> None:
+        nullable = backend in NULLABLE_FLOAT_FACTORIES
+        if not nullable and (x is None or y is None):
+            pytest.skip(f"{backend} does not support nulls.")
 
-    @pytest.mark.parametrize("case", PANDAS_NULLABLE_FLOAT_FACTORIES)
-    def test_pandas_array_equal_with_nulls_and_nans(self, case: str) -> None:
-        x = PANDAS_NULLABLE_FLOAT_FACTORIES[case](NULLABLE_FLOAT_DATA).set_axis(
-            ["a", "a", "b"]
+        factory = FLOAT_FACTORIES[backend]
+        xp = BACKENDS[backend]
+        values = [[0.0, x], [0.0, y]]
+        # Preserve separate nulls and NaNs when constructing nullable arrays.
+        inputs = (
+            [pa.array(v, type=pa.float64(), from_pandas=False) for v in values]
+            if nullable
+            else values
         )
-        y = x.rename("values")
-        swapped = x.iloc[[0, 2, 1]].set_axis(x.index)
-        relabeled = x.set_axis(["a", "a", "c"])
-        finite = x.iloc[:1]
-        cast = finite.astype("float64")
-        xp = array_namespace(x)
+        left, right = (factory(data) for data in inputs)
 
-        assert not xp.array_equal(x, y)
-        assert xp.array_equal(x, y, equal_nan=True)
-        assert not xp.array_equal(x, swapped, equal_nan=True)
-        assert not xp.array_equal(x, relabeled, equal_nan=True)
-        assert not xp.array_equal(finite, cast)
+        expected_result = equal_nan if expected == "equal_nan" else expected
+        forward = xp.array_equal(left, right, equal_nan=equal_nan)
+        reverse = xp.array_equal(right, left, equal_nan=equal_nan)
+        assert forward is expected_result
+        assert reverse is expected_result
 
-    def test_polars_array_equal_nulls_and_nans(self) -> None:
-        nan = float("nan")
-        x = pl.Series("x", [1.0, None, nan], dtype=pl.Float32)
-        y = pl.Series("y", [1.0, None, nan], dtype=pl.Float64)
-        swapped = pl.Series("y", [1.0, nan, None], dtype=pl.Float64)
-        different = pl.Series("y", [2.0, None, nan], dtype=pl.Float64)
-        integers = pl.Series("ints", [1, None, 2])
-        xp = array_namespace(x)
+    @pytest.mark.parametrize("backend", FLOAT_FACTORIES)
+    def test_different_shapes(self, backend: str) -> None:
+        xp = BACKENDS[backend]
+        array = FLOAT_FACTORIES[backend]([2.0, 2.0])
+        assert xp.array_equal(array, array[:1]) is False
 
-        assert xp.array_equal(x[:2], y[:2])
-        assert xp.array_equal(x[:2], integers[:2])
-        for a, b in ((x, y), (y, x)):
-            assert not xp.array_equal(a, b)
-            assert xp.array_equal(a, b, equal_nan=True)
-        assert not xp.array_equal(x, swapped, equal_nan=True)
-        assert not xp.array_equal(x, different, equal_nan=True)
-        assert not xp.array_equal(x, integers, equal_nan=True)
+    @pytest.mark.parametrize("backend", FLOAT_FACTORIES)
+    def test_equal_values_across_dtypes(self, backend: str) -> None:
+        xp = BACKENDS[backend]
+        integers = INT_FACTORIES[backend]([2])
+        floats = FLOAT_FACTORIES[backend]([2.0])
+        result = (xp.array_equal(integers, floats), xp.array_equal(floats, integers))
+        assert result == (True, True)
+
+    @pytest.mark.parametrize("case", LOSSY_PAIRS)
+    @pytest.mark.parametrize("backend", FLOAT_FACTORIES)
+    def test_unequal_values_across_dtypes(self, backend: str, *, case: str) -> None:
+        integer, floating = self.LOSSY_PAIRS[case]
+        xp = BACKENDS[backend]
+        integers = INT_FACTORIES[backend]([integer])
+        floats = FLOAT_FACTORIES[backend]([floating])
+        result = (xp.array_equal(integers, floats), xp.array_equal(floats, integers))
+        assert result == (False, False)
+
+    @pytest.mark.parametrize("backend", PANDAS_NULLABLE_FLOAT_FACTORIES)
+    def test_pandas_index_labels(self, backend: str) -> None:
+        xp = BACKENDS[backend]
+        array = PANDAS_NULLABLE_FLOAT_FACTORIES[backend]([1.0, 2.0]).set_axis(
+            ["a", "a"]
+        )
+        renamed = array.rename("values")
+        relabeled = array.set_axis(["a", "b"])
+        assert xp.array_equal(array, renamed) is True
+        assert xp.array_equal(array, relabeled) is False
 
     @pytest.mark.parametrize("case", NUMPY_TEMPORAL_ARRAYS)
     def test_array_equal_nat(self, case: str) -> None:
@@ -405,12 +444,6 @@ class TestArrayEqual:
         assert not xp.array_equal(array, copied)
         assert xp.array_equal(array, copied, equal_nan=True)
         assert not xp.array_equal(array[:1], array[1:], equal_nan=True)
-
-    def test_numpy_array_equal_across_dtypes(self) -> None:
-        integers = np.array([1, 2, 3], dtype=np.int64)
-        floats = np.array([1, 2, 3], dtype=np.float64)
-        xp = array_namespace(integers)
-        assert xp.array_equal(integers, floats)
 
 
 def _get_cast_dtype(backend: str, target_dtype: str, /) -> Any:
