@@ -13,10 +13,12 @@ DTYPE_CASES = [
     (backend, name)
     for backend, xp in PANDAS_BACKENDS.items()
     for name in xp.data_types.__all__
+    if getattr(xp.data_types, name) is not None
 ]
 
 EXAMPLE_VALUES = {
     "b": True,
+    "c": 1 + 2j,
     "m": pd.Timedelta(seconds=1),
     "M": pd.Timestamp("2020-01-01"),
     "O": "value",
@@ -43,8 +45,8 @@ def test_self_comparison(backend: str, name: str) -> None:
     match backend, name:
         case "arrow", "null":
             expected = pd.Series([False, False], dtype=xp.bool)
-        case "numpy", _ if dtype.kind in "mM":
-            # NumPy-backed temporal comparisons represent NaT equality as false.
+        case "numpy", _ if dtype.kind in "cmM":
+            # Missing complex and temporal values are NaN and NaT respectively.
             expected = pd.Series([True, False], dtype=np.dtype("bool"))
         case _:
             expected = pd.Series([True, pd.NA], dtype=xp.bool)

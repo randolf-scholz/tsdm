@@ -27,6 +27,8 @@ uint32 = pl.UInt32()
 uint64 = pl.UInt64()
 float32 = pl.Float32()
 float64 = pl.Float64()
+complex64 = None
+complex128 = None
 
 # temporal types
 duration_ms = pl.Duration("ms")
@@ -45,3 +47,5 @@ string = pl.String()
 float16 = pl.Float16()
 int128 = pl.Int128()
 uint128 = pl.UInt128()
+
+del pl

@@ -27,6 +27,8 @@ uint32 = pa.uint32()
 uint64 = pa.uint64()
 float32 = pa.float32()
 float64 = pa.float64()
+complex64 = None
+complex128 = None
 
 # temporal types
 duration_ms = pa.duration("ms")
@@ -43,3 +45,5 @@ timestamp_ns_utc = pa.timestamp("ns", tz="UTC")
 null = pa.null()
 string = pa.string()
 float16 = pa.float16()
+
+del pa

@@ -4,6 +4,8 @@ __all__ = ["data_types", "kernels"]
 
 from typing import overload
 
+from tsdm.backend2.common import _lookup_dtype
+
 from . import data_types_arrow as data_types, kernels
 from .data_types_arrow import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
@@ -20,8 +22,8 @@ def get_dtype(
     arg: kernels.Series | kernels.DTypeArg | str | None, /
 ) -> kernels.DType | None:
     r"""Resolve a dtype using the Arrow-backed pandas namespace's names."""
-    if isinstance(arg, str) and arg in data_types.__all__:
-        return getattr(data_types, arg)
+    if isinstance(arg, str) and (dtype := _lookup_dtype(data_types, arg)) is not None:
+        return dtype
     return kernels.get_dtype(arg)
 
 

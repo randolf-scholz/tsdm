@@ -1,5 +1,18 @@
 r"""Protocols for backend computational APIs.
 
+## Data Types
+
+[`DataTypes`][tsdm.backend2.protocols.DataTypes] uses the numeric and boolean
+dtype names from the [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
+TSDM relaxes the requirement for complex dtypes by allowing backends to expose
+`None` for `complex64` and `complex128` when they lack native support.
+
+TSDM adds Rust-style shorthand through
+[`RustAliases`][tsdm.backend2.protocols.RustAliases] and additional dtype
+families through [`ExtendedDataTypes`][tsdm.backend2.protocols.ExtendedDataTypes].
+[`StandardDataTypes`][tsdm.backend2.protocols.StandardDataTypes] combines the
+Array API names and the shorthand aliases.
+
 ## Broadcasting
 
 Positional broadcasting follows the
@@ -41,7 +54,15 @@ type PyScalar = Any  # AnyOf[int, float, bool, str, bytes, datetime, timedelta]
 
 
 class DataTypes[DataType](Protocol):
-    r"""Native numeric and boolean dtypes."""
+    r"""Native numeric and boolean dtypes under their Array API names.
+
+    The complex dtype attributes are `None` when the backend lacks a native
+    representation.
+
+    `__all__` lists the available dtype names.
+
+    See the module's [Data Types][tsdm.backend2.protocols--data-types] section.
+    """
 
     @property
     def __all__(self) -> list[str]: ...
@@ -68,10 +89,79 @@ class DataTypes[DataType](Protocol):
     def float32(self) -> DataType: ...
     @property
     def float64(self) -> DataType: ...
+    @property
+    def complex64(self) -> DataType | None: ...
+    @property
+    def complex128(self) -> DataType | None: ...
 
 
-class ExtendedDataTypes[DataType](DataTypes[DataType], Protocol):
-    r"""Native dtypes including durations and timezone-naive timestamps."""
+class RustAliases[DataType](Protocol):
+    r"""Rust-style shorthand aliases for native dtypes.
+
+    For example, `i8` aliases `int8`, `u8` aliases `uint8`, and `f32` aliases
+    `float32`. The complex aliases are `None` when the backend lacks the
+    corresponding native dtype.
+
+    `__all__` lists the available dtype names.
+
+    See the module's [Data Types][tsdm.backend2.protocols--data-types] section.
+    """
+
+    @property
+    def __all__(self) -> list[str]: ...
+
+    @property
+    def bool(self) -> DataType: ...
+    @property
+    def i8(self) -> DataType: ...
+    @property
+    def i16(self) -> DataType: ...
+    @property
+    def i32(self) -> DataType: ...
+    @property
+    def i64(self) -> DataType: ...
+    @property
+    def u8(self) -> DataType: ...
+    @property
+    def u16(self) -> DataType: ...
+    @property
+    def u32(self) -> DataType: ...
+    @property
+    def u64(self) -> DataType: ...
+    @property
+    def f32(self) -> DataType: ...
+    @property
+    def f64(self) -> DataType: ...
+
+    @property
+    def c32(self) -> DataType | None: ...
+    @property
+    def c64(self) -> DataType | None: ...
+
+
+class StandardDataTypes[DataType](RustAliases[DataType], DataTypes[DataType], Protocol):
+    r"""Native numeric and boolean dtypes with full names and shorthand aliases.
+
+    See the module's [Data Types][tsdm.backend2.protocols--data-types] section.
+    """
+
+
+class ExtendedDataTypes[DataType](StandardDataTypes[DataType], Protocol):
+    r"""Standard dtypes plus strings, durations, timestamps, and an optional null dtype.
+
+    Durations and timezone-naive timestamps are available in milliseconds,
+    microseconds, and nanoseconds. See the module's
+    [Data Types][tsdm.backend2.protocols--data-types] section.
+
+    Invariants:
+        If `null` holds a dtype, every available dtype in `__all__` must support
+        stored nulls and satisfy `result_type(dtype, null) == dtype`.
+    """
+
+    @property
+    def null(self) -> DataType | None: ...
+    @property
+    def string(self) -> DataType: ...
 
     @property
     def duration_ms(self) -> DataType: ...
@@ -85,9 +175,6 @@ class ExtendedDataTypes[DataType](DataTypes[DataType], Protocol):
     def timestamp_us(self) -> DataType: ...
     @property
     def timestamp_ns(self) -> DataType: ...
-
-    @property
-    def string(self) -> DataType: ...
 
 
 # experimental
@@ -366,20 +453,22 @@ class ArrayAPI_Extension[
         r"""Native dtypes grouped by name."""
 
     @overload
-    @staticmethod
-    def get_dtype(arg: None, /) -> None: ...
+    def get_dtype(self, arg: None, /) -> None: ...
     @overload
-    @staticmethod
-    def get_dtype(arg: A | DataType | str, /) -> DataType: ...
-    @staticmethod
-    def get_dtype(arg: A | DataType | str | None, /) -> DataType | None:
+    def get_dtype(self, arg: A | DataType | str, /) -> DataType: ...
+    def get_dtype(self, arg: A | DataType | str | None, /) -> DataType | None:
         r"""Return the native dtype for an array or dtype specification.
 
-        Return `None` and dtype objects unchanged. For an array, return its dtype.
-        For a string, look up its name in `data_types`, then try native dtype names.
+        Returns:
+            - None if the input is None.
+            - The dtype itself if the input is a dtype object.
+            - The array's dtype if the input is an array.
+            - For strings, the dtype from `data_types`, falling back to the
+              backend's native dtype lookup only if the name is absent.
 
         Raises:
-            TypeError: If the dtype cannot be resolved by this backend.
+            TypeError: If the name maps to None in `data_types` or
+                if the dtype cannot be resolved by the backend.
         """
 
     def safe_cast(

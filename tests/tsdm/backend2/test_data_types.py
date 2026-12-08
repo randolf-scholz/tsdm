@@ -24,8 +24,15 @@ from tsdm.backend2.common import DTypeError
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
 from tsdm.backend2.protocols import ArrayAPI_Extension
 
+from .fixtures import BACKENDS
+
 
 class TestGetDType:
+    UNAVAILABLE_DTYPES = {
+        "numpy-null": ("numpy", "null"),
+        "pandas-numpy-null": ("pandas-numpy", "null"),
+    }
+
     CASES = {
         "numpy": (
             np.array([], dtype="datetime64[ns]"),
@@ -61,6 +68,35 @@ class TestGetDType:
             DTypeError, match=r"^Could not resolve dtype from 'not_a_dtype'\.$"
         ):
             xp.get_dtype("not_a_dtype")
+
+    @pytest.mark.parametrize("case", UNAVAILABLE_DTYPES)
+    def test_explicitly_unavailable_dtype(self, case: str) -> None:
+        r"""Reject an explicit missing dtype even when its name is exported."""
+        backend, name = self.UNAVAILABLE_DTYPES[case]
+        xp = BACKENDS[backend]
+        assert getattr(xp.data_types, name) is None
+        with pytest.raises(DTypeError, match=name):
+            xp.get_dtype(name)
+
+    @pytest.mark.parametrize("backend", BACKENDS)
+    @pytest.mark.parametrize("name", ["complex64", "complex128"])
+    def test_complex_dtype(self, backend: str, name: str) -> None:
+        r"""Resolve native complex dtypes and reject explicitly unavailable ones."""
+        xp = BACKENDS[backend]
+        dtype = getattr(xp.data_types, name)
+
+        match backend:
+            case "polars" | "pyarrow" | "pandas-arrow":
+                assert dtype is None
+                assert name not in xp.data_types.__all__
+                with pytest.raises(DTypeError, match=name):
+                    xp.get_dtype(name)
+            case _:
+                assert dtype is not None
+                assert name in xp.data_types.__all__
+                assert xp.get_dtype(name) is dtype
+                array = xp.asarray([1 + 2j], dtype=dtype)
+                assert xp.get_dtype(array) == dtype
 
 
 class TestMissingValueSupport:
@@ -123,6 +159,24 @@ class TestMissingValueSupport:
         "pyarrow-float-alias": (pa_backend, "double", True, True),
         "pyarrow-timestamp": (pa_backend, pa.timestamp("ns"), True, False),
     }
+
+    NULL_DTYPE_CASES = {
+        f"{backend}-{name}": (backend, name)
+        for backend, xp in BACKENDS.items()
+        if getattr(xp.data_types, "null", None) is not None
+        for name in xp.data_types.__all__
+    }
+
+    @pytest.mark.parametrize("case", NULL_DTYPE_CASES)
+    def test_null_dtype_compatibility(self, case: str) -> None:
+        r"""Check that each dtype can store nulls and keeps its type in promotion."""
+        backend, name = self.NULL_DTYPE_CASES[case]
+        xp = BACKENDS[backend]
+        dtype = xp.get_dtype(name)
+        null = xp.get_dtype("null")
+        assert xp.supports_null(dtype)
+        actual = xp.result_type(dtype, null)
+        assert actual == dtype
 
     @pytest.mark.parametrize("case", CASES)
     def test_supports_null(self, case: str) -> None:

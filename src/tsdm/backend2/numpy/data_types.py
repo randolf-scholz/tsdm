@@ -10,7 +10,7 @@ __all__ = [
     "duration_ms", "duration_us", "duration_ns",
     "timestamp_ms", "timestamp_us", "timestamp_ns",
     # extra types
-    "string",
+    "null", "string",
 ]  # fmt: skip
 
 import numpy as np
@@ -40,4 +40,7 @@ timestamp_us = np.dtype("datetime64[us]")
 timestamp_ns = np.dtype("datetime64[ns]")
 
 # extra types
+null = None
 string = np.dtype(np.str_)
+
+del np

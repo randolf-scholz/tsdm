@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable, Sized
 from operator import gt
 from typing import Any, Protocol
 
-from .protocols import Axis
+from .protocols import Axis, DataTypes
 
 
 class BroadcastError(ValueError):
@@ -57,6 +57,17 @@ def _broadcast_length(arrays: Iterable[Sized], /) -> int:
     if len(lengths) != 1:
         raise BroadcastError(f"Cannot broadcast arrays with lengths {sorted(lengths)}.")
     return lengths.pop()
+
+
+def _lookup_dtype[DType](data_types: DataTypes[DType], name: str, /) -> DType | None:
+    r"""Resolve an exported dtype, raising for explicitly unsupported names."""
+    try:
+        dtype = getattr(data_types, name)
+    except AttributeError:
+        return None
+    if dtype is None or name not in data_types.__all__:
+        raise DTypeError(f"data type {name} is explicitly marked as unsupported.")
+    return dtype
 
 
 def _validate_interval_bounds(

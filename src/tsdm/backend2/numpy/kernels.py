@@ -40,6 +40,7 @@ from tsdm.backend2.common import (
     DTypeError,
     ShapeError,
     UnsafeCastError,
+    _lookup_dtype,
     _validate_interval_bounds,
     _validate_outlier_bounds,
 )
@@ -148,8 +149,8 @@ def get_dtype(arg: NDArray | DTypeArg | str | None, /) -> DType | None:
         case np.ndarray():
             return arg.dtype
         case str(name):
-            if name in data_types.__all__:
-                return getattr(data_types, name)
+            if (dtype := _lookup_dtype(data_types, name)) is not None:
+                return dtype
             try:
                 return np.dtype(name)
             except TypeError, ValueError:

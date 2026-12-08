@@ -100,6 +100,7 @@ _TABULAR_DTYPE_VALUES = {
     **{f"int{bits}": (-(2 ** (bits - 1)), 1) for bits in (8, 16, 32, 64, 128)},
     **{f"uint{bits}": (2 ** (bits - 1), 1) for bits in (8, 16, 32, 64, 128)},
     **{f"float{bits}": (-1.25, 2.5) for bits in (16, 32, 64)},
+    **{f"complex{bits}": (-1.25 + 2j, 2.5 - 1j) for bits in (64, 128)},
     **{
         f"duration_{unit}": (-offset, offset)
         for unit, offset in _TEMPORAL_OFFSETS.items()
@@ -132,6 +133,7 @@ NULLABLE_DATA_TYPES: Final = {
     )
     for backend, xp in BACKENDS_WITH_NULL.items()
     for name in xp.data_types.__all__
+    if getattr(xp.data_types, name) is not None
 }
 
 

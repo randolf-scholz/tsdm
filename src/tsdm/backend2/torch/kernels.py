@@ -43,10 +43,13 @@ from tsdm.backend2.common import (
     DTypeError,
     ShapeError,
     UnsafeCastError,
+    _lookup_dtype,
     _validate_interval_bounds,
     _validate_outlier_bounds,
 )
 from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, DataTypes, PyScalar
+
+from . import data_types
 
 type Scalar = bool | int | float | complex
 type DType = torch.dtype
@@ -172,6 +175,8 @@ def get_dtype(arg: Tensor | DTypeArg | str | None, /) -> DType | None:
         case Tensor():
             return arg.dtype
         case str(name):
+            if (dtype := _lookup_dtype(data_types, name)) is not None:
+                return dtype
             dtype = getattr(torch, name.removeprefix("torch."), None)
             if isinstance(dtype, torch.dtype):
                 return dtype

@@ -27,6 +27,8 @@ uint32 = pandas_dtype("uint32[pyarrow]")
 uint64 = pandas_dtype("uint64[pyarrow]")
 float32 = pandas_dtype("float32[pyarrow]")
 float64 = pandas_dtype("float64[pyarrow]")
+complex64 = None
+complex128 = None
 
 # temporal types
 duration_ms = pandas_dtype("duration[ms][pyarrow]")
@@ -42,3 +44,5 @@ timestamp_ns_utc = pandas_dtype("timestamp[ns, tz=UTC][pyarrow]")
 # extra types
 null = pandas_dtype("null[pyarrow]")
 string = pandas_dtype("large_string[pyarrow]")
+
+del pandas_dtype

@@ -60,6 +60,7 @@ from tsdm.backend2.common import (
     ShapeError,
     UnsafeCastError,
     _broadcast_length,
+    _lookup_dtype,
     _validate_interval_bounds,
     _validate_outlier_bounds,
     _validate_tabular_reduction,
@@ -108,8 +109,8 @@ def get_dtype(arg: Array | DTypeArg | str | None, /) -> DType | None:
         case Array(type=dtype) | ChunkedArray(type=dtype):
             return dtype
         case str(name):
-            if name in data_types.__all__:
-                return getattr(data_types, name)
+            if (dtype := _lookup_dtype(data_types, name)) is not None:
+                return dtype
             try:
                 return pa.type_for_alias(name)
             except ValueError:
