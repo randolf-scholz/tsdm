@@ -18,8 +18,7 @@ import torch
 import tsdm.backend2 as B
 from tsdm.backend2 import array_namespace
 
-from .fixtures import ARRAY_SAMPLES, FLOAT_SAMPLES
-from .namespaces import BACKENDS, Backend
+from .fixtures import ARRAY_SAMPLES, BACKENDS, FLOAT_SAMPLES, Backend
 
 
 class TestImport:

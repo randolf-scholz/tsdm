@@ -10,7 +10,7 @@ from array_api_strict import __all__ as array_api_strict_all
 
 import tsdm.backend2 as B
 
-from .namespaces import BACKENDS, Backend
+from .fixtures import BACKENDS, Backend
 
 ARRAY_API = frozenset(array_api_strict_all)
 EXTENSIONS = {Backend.numpy: B.numpy, Backend.torch: B.torch}

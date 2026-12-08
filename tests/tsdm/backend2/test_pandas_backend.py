@@ -8,7 +8,7 @@ import pytest
 
 from tsdm.backend2.pandas import arrow, numpy
 
-from .namespaces import Backend
+from .fixtures import Backend
 
 PANDAS_BACKENDS = {Backend.pandas_arrow: arrow, Backend.pandas_numpy: numpy}
 DTYPE_CASES = [

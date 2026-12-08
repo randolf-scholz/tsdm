@@ -24,8 +24,7 @@ from tsdm.backend2.common import DTypeError
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
 from tsdm.backend2.protocols import ArrayAPI_Extension
 
-from .fixtures import ARRAY_SAMPLES, NATIVE_DTYPES
-from .namespaces import BACKENDS, Backend
+from .fixtures import ARRAY_SAMPLES, BACKENDS, NATIVE_DTYPES, Backend
 
 
 class TestGetDType:

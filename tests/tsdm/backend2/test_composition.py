@@ -10,8 +10,7 @@ import pytest
 
 from tsdm.backend2 import array_namespace
 
-from .fixtures import ARRAY_FACTORIES, FLOAT_SAMPLES, make_array
-from .namespaces import Backend
+from .fixtures import ARRAY_FACTORIES, FLOAT_SAMPLES, Backend, make_array
 
 
 class TestNormalization:

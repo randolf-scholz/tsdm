@@ -54,23 +54,27 @@ from tsdm.types.aliases import Axis
 from .fixtures import (
     ARRAY_FACTORIES,
     ARRAY_SAMPLES,
-    ASARRAY_OPTIONS,
-    ASTYPE_OPTIONS,
-    CAST_CASES,
+    BACKENDS,
+    BACKENDS_WITH_NULL,
     FLOAT_SAMPLES,
     NATIVE_DTYPES,
     NULLABLE_FLOAT_SAMPLES,
     NUMPY_TEMPORAL_ARRAYS,
-    SAFE_CAST,
-    SAFE_CAST_SAME_VALUE,
     TABULAR_ROUND_TRIP_SAMPLES,
     TEMPORAL_ARRAYS,
     TO_LIST_FACTORIES,
+    Backend,
     compare_py_list,
     make_array,
     sample_values,
 )
-from .namespaces import BACKENDS, BACKENDS_WITH_NULL, Backend
+from .fixtures.casting import (
+    ASARRAY_OPTIONS,
+    ASTYPE_OPTIONS,
+    CAST_CASES,
+    SAFE_CAST,
+    SAFE_CAST_SAME_VALUE,
+)
 
 
 class TestBetweenOutside:
@@ -509,7 +513,7 @@ class TestAsarray:
     ) -> None:
         r"""Check which conversions raise for scalars, lists, and native arrays."""
         cast_case = CAST_CASES[case]
-        values = cast_case.materialize()
+        values = cast_case.materialize(backend)
         xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
         dtype = _get_cast_dtype(backend, cast_case.target_type)
 
@@ -580,7 +584,7 @@ class TestAstype:
     def test_astype_cast_safety(self, backend: Backend, case: str) -> None:
         r"""Check which conversions raise when casting a native array."""
         cast_case = CAST_CASES[case]
-        values = cast_case.materialize()
+        values = cast_case.materialize(backend)
         xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
@@ -620,7 +624,7 @@ class TestSafeCast:
     def test_safe_cast_same_value(self, backend: Backend, case: str) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
         cast_case = CAST_CASES[case]
-        values = cast_case.materialize()
+        values = cast_case.materialize(backend)
         xp = BACKENDS[backend]
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
@@ -638,7 +642,7 @@ class TestSafeCast:
     def test_safe_cast(self, backend: Backend, case: str) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
         cast_case = CAST_CASES[case]
-        values = cast_case.materialize()
+        values = cast_case.materialize(backend)
         xp = BACKENDS[backend]
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
@@ -984,7 +988,7 @@ class TestClip:
     def test_clip_missing_operands(self, case: Backend) -> None:
         r"""Retain input nulls, ignore null bounds, and propagate NaNs."""
         array, lower, upper, expected = (
-            make_array(case, values, dtype="f64")
+            make_array(case, list(values), dtype="f64")
             for values in zip(*self.MISSING_CASES, strict=True)
         )
         xp = array_namespace(array)
