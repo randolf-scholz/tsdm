@@ -62,6 +62,25 @@ type Namespace = ArrayAPI_Extension[
 type DTypeArg = DType
 
 
+def array_equal(x: Tensor, y: Tensor, /, *, equal_nan: bool = False) -> bool:
+    r"""Compare tensor shapes and values, optionally matching NaNs.
+
+    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
+    """
+    if x.shape != y.shape:
+        return False
+
+    # Preserve Array API dtype promotion for zero-dimensional tensors.
+    r = x == y
+    if (
+        equal_nan
+        and (x.dtype.is_floating_point or x.dtype.is_complex)
+        and (y.dtype.is_floating_point or y.dtype.is_complex)
+    ):
+        r = r | (x.isnan() & y.isnan())
+    return bool(r.all())
+
+
 def safe_cast(
     x: Tensor,
     dtype: DType,
@@ -234,25 +253,6 @@ def drop_nan(x: Tensor, /) -> Tensor:
     if x.ndim != 1:
         raise ShapeError("drop_nan requires a one-dimensional tensor.")
     return x[~x.isnan()] if x.is_floating_point() or x.is_complex() else x
-
-
-def array_equal(x: Tensor, y: Tensor, /, *, equal_nan: bool = False) -> bool:
-    r"""Compare tensor shapes and values, optionally matching NaNs.
-
-    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
-    """
-    if x.shape != y.shape:
-        return False
-
-    # Preserve Array API dtype promotion for zero-dimensional tensors.
-    r = x == y
-    if (
-        equal_nan
-        and (x.dtype.is_floating_point or x.dtype.is_complex)
-        and (y.dtype.is_floating_point or y.dtype.is_complex)
-    ):
-        r = r | (x.isnan() & y.isnan())
-    return bool(r.all())
 
 
 def select_outliers(
