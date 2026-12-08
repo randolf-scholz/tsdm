@@ -145,7 +145,6 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         if exc_type is None:
             if self.strict:
                 self.triggered = True
-                self.num_failures += 1
                 raise AssertionError(f"[XPASS(strict)] {self.reason}")
 
             warn(f"[XPASS] {self.reason}", pytest.PytestWarning, stacklevel=2)
