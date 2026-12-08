@@ -9,6 +9,7 @@ import pytest
 
 
 def _xfail_enabled() -> bool:
+    # Under --runxfail, pytest.xfail() returns normally.
     try:
         pytest.xfail("Checking whether xfail is enabled")
     except pytest.xfail.Exception:
@@ -89,6 +90,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
 
         @wraps(func)
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> None:
+            # A callable condition can enable xfail for individual test cases.
             if (
                 self.condition is None
                 or self.condition is True
@@ -97,6 +99,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
                 with self:
                     func(*args, **kwargs)
             else:
+                # This path bypasses __enter__, which normally clears the previous result.
                 self._reset()
                 func(*args, **kwargs)
 
@@ -114,13 +117,12 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         /,
     ) -> bool:
         if self.condition is False or not _xfail_enabled():
-            return False  # do nothing
+            return False
 
         self.exc_type = exc_type
         self.exc_value = exc_value
         self.traceback = traceback
 
-        # no exception raised
         if exc_type is None:
             if self.strict:
                 self.triggered = True
@@ -129,21 +131,21 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             warn(f"[XPASS] {self.reason}", pytest.PytestWarning, stacklevel=2)
             return False
 
-        # propagate pytest native exceptions
+        # Preserve pytest's own control flow before applying the raises filter.
         if issubclass(
             exc_type,
             (pytest.exit.Exception, pytest.skip.Exception, pytest.xfail.Exception),
         ):
             return False
-        # caught expected exception
+
         if issubclass(exc_type, self.raises):
             self.triggered = True
             if self.defer:
+                # Suppress the exception so any_failed() can report it later.
                 return True
 
             pytest.xfail(f"{self.reason}\n Due to: {exc_type.__name__}: {exc_value}")
 
-        # caught unexpected exception, re-raise by returning False
         assert exc_value is not None
         return False
 
