@@ -94,20 +94,40 @@ def safe_cast(
     error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
 
     try:
-        casted = xp.astype(x, dtype, copy=copy, device=device)
+        y = xp.astype(x, dtype, copy=copy, device=device)
     except Exception as exc:
         raise error from exc
 
-    if same_value:
+    if (
+        not same_value
+        and (dtype.is_floating_point or dtype.is_complex)
+        and (x.dtype.is_floating_point or x.dtype.is_complex)
+    ):
+        # check for overflow and underflow ( finite -> inf and finite -> 0 )
+        if not torch.all(
+            ((x.real == 0.0) == (y.real == 0.0))
+            & (x.real.isfinite() == y.real.isfinite())
+            & (
+                (x.imag == 0.0 if x.dtype.is_complex else True)
+                == (y.imag == 0.0 if y.dtype.is_complex else True)
+            )
+            & (
+                (x.imag.isfinite() if x.dtype.is_complex else True)
+                == (y.imag.isfinite() if y.dtype.is_complex else True)
+            )
+        ).item():
+            raise error
+
+    elif same_value or dtype != torch.bool:
         try:
-            restored = xp.astype(casted, x.dtype, copy=copy, device=device)
+            restored = xp.astype(y, x.dtype, copy=copy, device=device)
         except Exception as exc:
             raise error from exc
 
         if not array_equal(x, restored, equal_nan=True):
             raise error
 
-    return casted
+    return y
 
 
 def item(x: Tensor, /) -> PyScalar:

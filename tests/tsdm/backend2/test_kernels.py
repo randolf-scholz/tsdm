@@ -480,7 +480,10 @@ ASTYPE_OPTIONS = (
 ).resolve()
 
 ASARRAY_OPTIONS = ASTYPE_OPTIONS.resolve()
-SAFE_CAST_OPTIONS = (ASTYPE_OPTIONS | C.SAME_VALUE).resolve()
+
+
+SAFE_CAST = ASTYPE_OPTIONS | C.FLOAT_OVERFLOW | C.FLOAT_UNDERFLOW
+SAFE_CAST_SAME_VALUE = (ASTYPE_OPTIONS | C.SAME_VALUE).resolve()
 
 
 class Case(NamedTuple):
@@ -702,7 +705,7 @@ class TestAstype:
 class TestSafeCast:
     @pytest.mark.parametrize("case", CAST_CASES)
     @pytest.mark.parametrize("backend", BACKENDS)
-    def test_safe_cast_safety(self, backend: str, case: str) -> None:
+    def test_safe_cast_same_value(self, backend: str, case: str) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
         cast_case = CAST_CASES[case]
         values = _make_cast_reference(cast_case).tolist()
@@ -710,13 +713,32 @@ class TestSafeCast:
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
 
-        if cast_case.expected & SAFE_CAST_OPTIONS:
+        if cast_case.expected & SAFE_CAST_SAME_VALUE:
             with pytest.raises(UnsafeCastError):
-                xp.safe_cast(array, dtype)
+                xp.safe_cast(array, dtype, same_value=True)
         else:
-            result = xp.safe_cast(array, dtype)
+            result = xp.safe_cast(array, dtype, same_value=True)
             assert xp.get_dtype(result) == dtype
             np.testing.assert_equal(xp.to_list(result), values)
+
+    @pytest.mark.parametrize("case", CAST_CASES)
+    @pytest.mark.parametrize("backend", BACKENDS)
+    def test_safe_cast(self, backend: str, case: str) -> None:
+        r"""Reject value changes and preserve the target dtype for exact casts."""
+        cast_case = CAST_CASES[case]
+        values = _make_cast_reference(cast_case).tolist()
+        xp = BACKENDS[backend]
+        array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
+        dtype = _get_cast_dtype(backend, cast_case.target_type)
+
+        if cast_case.expected & SAFE_CAST:
+            with pytest.raises(UnsafeCastError):
+                xp.safe_cast(array, dtype, same_value=False)
+        else:
+            result = xp.safe_cast(array, dtype, same_value=False)
+            assert xp.get_dtype(result) == dtype
+            if cast_case.target_type != "bool":
+                np.testing.assert_allclose(xp.to_list(result), values)
 
     def test_polars_rejects_timestamp_precision_loss(self) -> None:
         r"""Reject a nanosecond timestamp that rounds down to zero microseconds."""
