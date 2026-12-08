@@ -88,7 +88,9 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         self.strict: bool = strict
         self.reason: str = reason
         self.raises: tuple[type[BaseException], ...] = (
-            (raises,) if isinstance(raises, type) else tuple(raises)
+            (raises,)
+            if isinstance(raises, type) and issubclass(raises, BaseException)
+            else tuple(raises)
         )
         self.defer: bool = defer
         self.condition: Callable[..., bool] | bool | None = condition
@@ -111,7 +113,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             condition = self.condition
             try:
                 if callable(condition):
-                    self.condition = bool(condition(*args, **kwargs))
+                    self.condition = condition(*args, **kwargs)
                 with self:
                     func(*args, **kwargs)
             finally:
