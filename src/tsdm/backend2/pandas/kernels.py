@@ -33,6 +33,7 @@ __all__ = [
     "outside",
     "remove_outliers",
     "result_type",
+    "safe_cast",
     "select_outliers",
     "shape",
     "split",
@@ -134,6 +135,25 @@ def _to_nullable(s: Series, /) -> Series:
     return s if _is_nullable(s.dtype) else s.convert_dtypes(dtype_backend="pyarrow")
 
 
+def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
+    r"""Compare series indexes, dtypes, and values, optionally matching NaNs and NaTs.
+
+    Compare NaN and NaT positions separately, then compare the remaining values
+    with pandas' native null-aware equality.
+
+    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
+    """
+    if x.dtype != y.dtype or not x.index.equals(y.index):
+        return False
+
+    x_mask, y_mask = ~is_nan(x), ~is_nan(y)
+    return (
+        x_mask.equals(y_mask)
+        and (equal_nan or bool(x_mask.all()))
+        and x[x_mask].equals(y[y_mask])
+    )
+
+
 @pd.option_context("future.distinguish_nan_and_na", True)
 def asarray(
     obj: Any,
@@ -162,6 +182,48 @@ def asarray(
         obj = Series(obj, dtype=dtype, copy=copy)
         return broadcast_to(obj, index)
     return Series(obj, dtype=dtype, copy=copy, index=index)
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)
+def astype(
+    x: Series, dtype: DType, /, *, copy: bool = True, device: Device | None = None
+) -> Series:
+    r"""Cast a series while preserving its index and name."""
+    if not copy or device is not None:
+        raise NotImplementedError("pandas astype requires copy=True and device=None.")
+
+    return x.astype(dtype)
+
+
+def safe_cast(
+    x: Series,
+    dtype: DType,
+    /,
+    *,
+    same_value: bool = True,
+    copy: bool = True,
+    device: Device | None = None,
+) -> Series:
+    r"""Cast to the requested dtype and check that values are preserved."""
+    if not copy or device is not None:
+        raise NotImplementedError("pandas astype requires copy=True and device=None.")
+
+    error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
+    try:
+        casted = x.astype(dtype)
+    except Exception as exc:
+        raise error from exc
+
+    if same_value:
+        try:
+            restored = casted.astype(x.dtype)
+        except Exception as exc:
+            raise error from exc
+
+        if not array_equal(x, restored, equal_nan=True):
+            raise error
+
+    return casted
 
 
 def _assert_broadcastable(x: Series, index: Index):
@@ -247,17 +309,6 @@ def broadcast_arrays[*Ts](*series: *Ts) -> tuple[*Ts]:
     select = min if has_empty else max
     index = select((a.index for a in series), key=len, default=())
     return tuple(broadcast_to(a, index) for a in series)
-
-
-@pd.option_context("future.distinguish_nan_and_na", True)
-def astype(
-    x: Series, dtype: DType, /, *, copy: bool = True, device: Device | None = None
-) -> Series:
-    r"""Cast a series while preserving its index and name."""
-    if not copy or device is not None:
-        raise NotImplementedError("pandas astype requires copy=True and device=None.")
-
-    return x.astype(dtype)
 
 
 def result_type(*arrays_and_dtypes: Series | DType) -> DType:
@@ -621,25 +672,6 @@ def remove_outliers(
         # Nullable integers can store the replacement without rounding other values.
         x = x.convert_dtypes()
     return x.mask(outliers)
-
-
-def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
-    r"""Compare series indexes, dtypes, and values, optionally matching NaNs and NaTs.
-
-    Compare NaN and NaT positions separately, then compare the remaining values
-    with pandas' native null-aware equality.
-
-    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
-    """
-    if x.dtype != y.dtype or not x.index.equals(y.index):
-        return False
-
-    x_mask, y_mask = ~is_nan(x), ~is_nan(y)
-    return (
-        x_mask.equals(y_mask)
-        and (equal_nan or bool(x_mask.all()))
-        and x[x_mask].equals(y[y_mask])
-    )
 
 
 def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar:
