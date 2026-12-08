@@ -711,33 +711,7 @@ class TestSafeCast:
         dtype = _get_cast_dtype(backend, cast_case.target_type)
 
         if cast_case.expected & SAFE_CAST_OPTIONS:
-            with (
-                pytest_xfail(
-                    "NumPy accepts nonbinary values in same-value casts to bool",
-                    condition=backend == "numpy"
-                    and cast_case.expected is C.BOOL_NON_BINARY,
-                    raises=pytest.fail.Exception,
-                    strict=True,
-                ),
-                pytest_xfail(
-                    "PyTorch cannot promote these unsigned dtype pairs for comparison",
-                    condition=backend == "torch"
-                    and case
-                    in {
-                        "u16-to-u8-overflow",
-                        "u32-to-i32-overflow",
-                        "i32-to-u32-negative",
-                    },
-                    raises=RuntimeError,
-                ),
-                pytest_xfail(
-                    "PyTorch comparison misses int64-to-float64 rounding",
-                    condition=backend == "torch" and case == "i64-to-f64-rounding",
-                    raises=pytest.fail.Exception,
-                    strict=True,
-                ),
-                pytest.raises(UnsafeCastError),
-            ):
+            with pytest.raises(UnsafeCastError):
                 xp.safe_cast(array, dtype)
         else:
             result = xp.safe_cast(array, dtype)
