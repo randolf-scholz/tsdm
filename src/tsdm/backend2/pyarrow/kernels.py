@@ -33,6 +33,7 @@ __all__ = [
     "outside",
     "remove_outliers",
     "result_type",
+    "safe_cast",
     "select_outliers",
     "shape",
     "split",
@@ -57,6 +58,7 @@ from tsdm.backend2.common import (
     BroadcastError,
     DTypeError,
     ShapeError,
+    UnsafeCastError,
     _broadcast_length,
     _validate_interval_bounds,
     _validate_outlier_bounds,
@@ -155,6 +157,60 @@ def asarray(
     )
 
 
+def astype(
+    x: Array,
+    dtype: DType,
+    /,
+    *,
+    copy: bool = True,
+    device: Device | None = None,
+) -> Array:
+    r"""Cast a CPU array to the requested Arrow type."""
+    if not copy or device is not None:
+        raise NotImplementedError("PyArrow astype requires copy=True and device=None.")
+    if not x.is_cpu:
+        raise ValueError("PyArrow casting requires a CPU array.")
+
+    if isinstance(dtype, str):
+        dtype = pa.type_for_alias(dtype)
+    if x.type == dtype:
+        return x.copy_to(pa.default_cpu_memory_manager())
+    return x.cast(dtype)
+
+
+def safe_cast(
+    x: Array,
+    dtype: DType,
+    /,
+    *,
+    same_value: bool = True,
+    copy: bool = True,
+    device: Device | None = None,
+) -> Array:
+    r"""Cast to the requested dtype and check that values are preserved."""
+    if device is not None:
+        raise NotImplementedError("PyArrow casting requires device=None.")
+    if not copy:
+        raise NotImplementedError("PyArrow casting requires copy=True.")
+
+    error = UnsafeCastError(f"Could not cast to {dtype} and verify the values.")
+    try:
+        casted = x.cast(dtype, safe=True)
+    except Exception as exc:
+        raise error from exc
+
+    if same_value:
+        try:
+            restored = casted.cast(x.type, safe=True)
+        except Exception as exc:
+            raise error from exc
+
+        if not array_equal(x, restored, equal_nan=True):
+            raise error
+
+    return casted
+
+
 def broadcast_arrays(*arrays: Array) -> tuple[Array, ...]:
     r"""Broadcast arrays to a common length, preserving each Arrow type."""
     size = _broadcast_length(arrays)
@@ -177,27 +233,6 @@ def broadcast_to(x: Array, /, shape: tuple[int, ...]) -> Array:
             raise BroadcastError(
                 f"Cannot broadcast an array of shape {(len(x),)} to {shape}."
             )
-
-
-def astype(
-    x: Array,
-    dtype: DType,
-    /,
-    *,
-    copy: bool = True,
-    device: Device | None = None,
-) -> Array:
-    r"""Cast a CPU array to the requested Arrow type."""
-    if not copy or device is not None:
-        raise NotImplementedError("PyArrow astype requires copy=True and device=None.")
-    if not x.is_cpu:
-        raise ValueError("PyArrow casting requires a CPU array.")
-
-    if isinstance(dtype, str):
-        dtype = pa.type_for_alias(dtype)
-    if x.type == dtype:
-        return x.copy_to(pa.default_cpu_memory_manager())
-    return x.cast(dtype)
 
 
 def result_type(*arrays_and_dtypes: Array | DType) -> DType:
@@ -473,14 +508,22 @@ def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
 
     See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
     """
-    if x.equals(y):
-        return True
-    if not equal_nan or x.type != y.type or not pa.types.is_floating(x.type):
+    if len(x) != len(y):
         return False
 
-    x_nan, y_nan = pc.is_nan(x), pc.is_nan(y)
-    x_val, y_val = pc.if_else(x_nan, None, x), pc.if_else(y_nan, None, y)
-    return x_val.equals(y_val) and x_nan.equals(y_nan)
+    if equal_nan:
+        # replace NaN with null
+        if pa.types.is_floating(x.type):
+            x = pc.if_else(x.is_nan(), None, x)
+        if pa.types.is_floating(y.type):
+            y = pc.if_else(y.is_nan(), None, y)
+
+    equal = pc.coalesce(
+        pc.equal(x, y),
+        pc.and_(pc.is_null(x), pc.is_null(y)),
+    )
+    assert equal.null_count == 0
+    return pc.all(equal, min_count=0).as_py()
 
 
 def nanmax(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
