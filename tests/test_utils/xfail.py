@@ -75,7 +75,7 @@ class pytest_xfail(AbstractContextManager):
 
         Defer reporting until after the block has exited.
 
-        >>> with pytest_xfail("Known bug", defer_xfail=True) as check:
+        >>> with pytest_xfail("Known bug", defer=True) as check:
         ...     raise AssertionError("wrong result")
         >>> pytest_xfail.any_failed(check)
         Traceback (most recent call last):
@@ -87,17 +87,17 @@ class pytest_xfail(AbstractContextManager):
         self,
         reason: str = "",
         *,
+        condition: Callable[..., bool] | bool | None = None,
         strict: bool = True,
         raises: Sequence[type[BaseException]] | type[BaseException] = Exception,
-        defer_xfail: bool = False,
-        condition: Callable[..., bool] | bool | None = None,
+        defer: bool = False,
     ) -> None:
         self.strict: bool = strict
         self.reason: str = reason
         self.raises: tuple[type[BaseException], ...] = (
             (raises,) if isinstance(raises, type) else tuple(raises)
         )
-        self.defer_xfail: bool = defer_xfail
+        self.defer: bool = defer
         self.condition: Callable[..., bool] | bool | None = condition
         self._reset()
 
@@ -159,7 +159,7 @@ class pytest_xfail(AbstractContextManager):
         # caught expected exception
         if issubclass(exc_type, self.raises):
             self.triggered = True
-            if not self.defer_xfail:
+            if not self.defer:
                 pytest.xfail(
                     f"{self.reason}\n Due to: {exc_type.__name__}: {exc_value}"
                 )

@@ -49,46 +49,48 @@ def test_xfail_raises_failed() -> None:
 
 
 def test_xfail_late_capture() -> None:
-    with pytest_xfail("lib/#1234", raises=AssertionError, defer_xfail=True) as check1:
+    with pytest_xfail("lib/#1234", raises=AssertionError, defer=True) as check1:
         raises_assertionerror()
 
-    with pytest_xfail("lib/#4567", raises=ValueError, defer_xfail=True) as check2:
+    with pytest_xfail("lib/#4567", raises=ValueError, defer=True) as check2:
         raises_valueerror()
 
     with pytest.raises(XFailed):
         pytest_xfail.any_failed(check1, check2)
 
 
+# language=python
+XPASS_SCRIPT = r"""
+from tests.test_utils import pytest_xfail
+
+@pytest_xfail("decorated test passed", strict=False)
+def test_decorator():
+    pass
+
+def test_context_manager():
+    with pytest_xfail("block passed", strict=False):
+        pass
+
+def test_deferred():
+    with pytest_xfail(
+        "deferred block passed", strict=False, defer=True
+    ) as check:
+        pass
+    pytest_xfail.any_failed(check)
+
+def test_disabled():
+    with pytest_xfail(condition=False, strict=False):
+        pass
+
+def test_later_failure():
+    with pytest_xfail(strict=False):
+        pass
+    raise AssertionError("unrelated failure")
+"""
+
+
 def test_xpass_reporting(pytester: pytest.Pytester) -> None:
-    pytester.makepyfile(
-        r"""
-        from tests.test_utils import pytest_xfail
-
-        @pytest_xfail("decorated test passed", strict=False)
-        def test_decorator():
-            pass
-
-        def test_context_manager():
-            with pytest_xfail("block passed", strict=False):
-                pass
-
-        def test_deferred():
-            with pytest_xfail(
-                "deferred block passed", strict=False, defer_xfail=True
-            ) as check:
-                pass
-            pytest_xfail.any_failed(check)
-
-        def test_disabled():
-            with pytest_xfail(condition=False, strict=False):
-                pass
-
-        def test_later_failure():
-            with pytest_xfail(strict=False):
-                pass
-            raise AssertionError("unrelated failure")
-        """
-    )
+    pytester.makepyfile(XPASS_SCRIPT)
     result = pytester.runpytest_inprocess("-p", "tests.test_utils.xfail", "-rX")
     result.assert_outcomes(passed=1, failed=1, xpassed=3)
     result.stdout.fnmatch_lines(
