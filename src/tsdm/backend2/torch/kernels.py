@@ -22,6 +22,7 @@ __all__ = [
     "nanstd",
     "outside",
     "remove_outliers",
+    "safe_cast",
     "select_outliers",
     "shape",
     "split",  # thin wrapper of tensor_split
@@ -34,12 +35,14 @@ from collections.abc import Callable
 from operator import ge, gt, le, lt
 from typing import Any, cast, overload
 
+import array_api_compat.torch as xp
 import torch
 from torch import Tensor
 
 from tsdm.backend2.common import (
     DTypeError,
     ShapeError,
+    UnsafeCastError,
     _validate_interval_bounds,
     _validate_outlier_bounds,
 )
@@ -57,6 +60,28 @@ type Namespace = ArrayAPI_Extension[
 ]
 
 type DTypeArg = DType
+
+
+def safe_cast(
+    x: Tensor,
+    dtype: DType,
+    /,
+    *,
+    same_value: bool = True,
+    copy: bool = True,
+    device: Device | None = None,
+) -> Tensor:
+    r"""Cast to the requested dtype and check that values are preserved."""
+    try:
+        casted = xp.astype(x, dtype, copy=copy, device=device)
+    except Exception as exc:
+        raise UnsafeCastError(
+            f"Could not cast to {dtype} and verify the values."
+        ) from exc
+
+    if same_value and not array_equal(x, casted, equal_nan=True):
+        raise UnsafeCastError(f"Casting to {dtype} changes values.")
+    return casted
 
 
 def item(x: Tensor, /) -> PyScalar:

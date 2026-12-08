@@ -21,6 +21,7 @@ __all__ = [
     "nanstd",  # thin wrapper that always returns NDArray
     "outside",
     "remove_outliers",
+    "safe_cast",
     "select_outliers",
     "split",
     "supports_nan",
@@ -65,6 +66,28 @@ type Namespace = ArrayAPI_Extension[
 ]
 
 type DTypeArg = DType
+
+
+def safe_cast(
+    x: NDArray,
+    dtype: DType,
+    /,
+    *,
+    same_value: bool = True,
+    copy: bool = True,
+    device: Device | None = None,
+) -> NDArray:
+    r"""Cast to the requested dtype and check that values are preserved."""
+    if device is not None:
+        raise NotImplementedError("Device casting is not supported.")
+    casting = "same_value" if same_value else "safe"
+    try:
+        casted = x.astype(dtype, copy=copy, casting=casting)
+    except Exception as exc:
+        raise UnsafeCastError(
+            f"Could not cast to {dtype} and verify the values."
+        ) from exc
+    return casted
 
 
 def item(x: NDArray, /) -> PyScalar:
