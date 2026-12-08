@@ -18,21 +18,21 @@ from tsdm.backend2.protocols import ArrayAPI_Extension
 class Backend(StrEnum):
     numpy = "numpy"
     torch = "torch"
-    pandas_numpy = "pandas-numpy"
-    pandas_arrow = "pandas-arrow"
+    pandas_numpy = "pandas[numpy]"
+    pandas_arrow = "pandas[arrow]"
     polars = "polars"
     pyarrow = "pyarrow"
 
 
-BACKENDS_WITH_NULL: Final[dict[str, ArrayAPI_Extension[Any]]] = {
-    "pandas-numpy": pd_numpy_backend,
-    "pandas-arrow": pd_arrow_backend,
-    "polars": pl_backend,
-    "pyarrow": pa_backend,
+BACKENDS_WITH_NULL: Final[dict[Backend, ArrayAPI_Extension[Any]]] = {
+    Backend.pandas_numpy: pd_numpy_backend,
+    Backend.pandas_arrow: pd_arrow_backend,
+    Backend.polars: pl_backend,
+    Backend.pyarrow: pa_backend,
 }
 
-BACKENDS: Final[dict[str, ArrayAPI_Extension[Any]]] = {
-    "numpy": np_backend,
-    "torch": torch_backend,
+BACKENDS: Final[dict[Backend, ArrayAPI_Extension[Any]]] = {
+    Backend.numpy: np_backend,
+    Backend.torch: torch_backend,
     **BACKENDS_WITH_NULL,
 }
