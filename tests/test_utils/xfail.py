@@ -20,11 +20,23 @@ def _xfail_enabled() -> bool:
 class pytest_xfail(AbstractContextManager["pytest_xfail"]):
     r"""Mark a test function or a block of code as expected to fail.
 
-    `raises` accepts an exception class or a sequence of exception classes and
-    defaults to `(Exception, pytest.fail.Exception)`.
-    With `strict=True` (the default), an unexpected pass raises `AssertionError`.
-    With `strict=False`, an unexpected pass emits a `pytest.PytestWarning` with
-    an `[XPASS]` prefix and execution continues.
+    Instances support repeated sequential use, but not nested, recursive,
+    or concurrent use of the same instance.
+
+    Args:
+        reason: Explanation included in XFAIL and XPASS messages. Defaults to
+            an empty string.
+        condition: `None` (the default) or `True` enables xfail handling.
+            `False` disables it. In decorator mode, a callable can determine
+            whether to enable it using the wrapped function's arguments.
+        strict: If `True` (the default), an unexpected pass raises
+            `AssertionError`. If `False`, it emits an `[XPASS]` warning of
+            type `pytest.PytestWarning` and execution continues.
+        raises: Exception class or sequence of exception classes that count as
+            expected failures. Defaults to `(Exception, pytest.fail.Exception)`.
+        defer: Whether to record expected failures for later reporting via
+            `any_failed()`. Defaults to `False`. Deferred reporting requires
+            context-manager mode.
 
     Examples:
         Decorate a test function that is expected to fail.
@@ -87,25 +99,26 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
 
     def __call__[**P](self, func: Callable[P, None], /) -> Callable[P, None]:
         r"""Decorator version of the context manager."""
+        if self.defer:
+            raise ValueError("Deferred xfail only supported in context-manager mode.")
 
         @wraps(func)
         def wrapper(*args: P.args, **kwargs: P.kwargs) -> None:
-            # A callable condition can enable xfail for individual test cases.
-            if (
-                self.condition is None
-                or self.condition is True
-                or (callable(self.condition) and self.condition(*args, **kwargs))
-            ):
+            condition = self.condition
+            try:
+                if callable(condition):
+                    self.condition = bool(condition(*args, **kwargs))
                 with self:
                     func(*args, **kwargs)
-            else:
-                # This path bypasses __enter__, which normally clears the previous result.
-                self._reset()
-                func(*args, **kwargs)
+            finally:
+                self.condition = condition
 
         return wrapper
 
     def __enter__(self) -> Self:
+        if callable(self.condition):
+            raise TypeError("Callable conditions are only supported in decorator mode.")
+
         self._reset()
         return self
 
@@ -149,9 +162,8 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         assert exc_value is not None
         return False
 
-    @staticmethod
-    def any_failed(*cms: pytest_xfail) -> None:
+    def any_failed(self, /, *cms: pytest_xfail) -> None:
         if r := "\n".join(
-            f"{i}: {cm.reason}" for i, cm in enumerate(cms) if cm.triggered
+            f"{i}: {cm.reason}" for i, cm in enumerate((self, *cms)) if cm.triggered
         ):
             pytest.xfail(r)

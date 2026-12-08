@@ -93,6 +93,34 @@ def test_boundary_encoder_clips_lower_and_masks_upper() -> None:
     np.testing.assert_array_equal(encoded, expected)
 
 
+def test_boundary_encoder_masks_pandas_integers_without_rounding() -> None:
+    data = pd.Series(
+        [0, 2**64 - 1, 2], index=["b", "a", "b"], name="values", dtype="uint64"
+    )
+    fit_data = data.iloc[1:]
+    encoder = BoundaryEncoder(upper_bound=None)
+    encoder.fit(fit_data)
+
+    pd.testing.assert_series_equal(encoder.encode(fit_data), fit_data)
+    expected = pd.Series(
+        [pd.NA, 2**64 - 1, 2], index=data.index, name=data.name, dtype="UInt64"
+    )
+    pd.testing.assert_series_equal(encoder.encode(data), expected)
+
+
+@pytest.mark.parametrize(
+    ("lower", "upper", "expected"), [(-1, 1, [0, 1, None]), (1, 256, [None, 1, 2])]
+)
+def test_boundary_encoder_masks_arrow_integers_with_wider_bounds(
+    lower: int, upper: int, expected: list[int | None]
+) -> None:
+    data = pa.array([0, 1, 2], type=pa.uint8())
+    encoder = BoundaryEncoder(lower, upper)
+    encoder.fit(data)
+
+    assert encoder.encode(data).equals(pa.array(expected, type=data.type))
+
+
 @pytest.mark.parametrize(
     ("valid", "invalid"),
     [

@@ -74,6 +74,19 @@ def test_disabled_xfail_does_not_warn(recwarn: pytest.WarningsRecorder) -> None:
     assert not recwarn
 
 
+def test_context_manager_rejects_callable_condition() -> None:
+    with (
+        pytest.raises(TypeError, match="Callable conditions"),
+        pytest_xfail(condition=lambda: False),
+    ):
+        pass
+
+
+def test_decorator_rejects_deferred_xfail() -> None:
+    with pytest.raises(ValueError, match="Deferred xfail"):
+        pytest_xfail(defer=True)(raises_assertionerror)
+
+
 def test_xpass_warning_before_later_failure() -> None:
     def run() -> None:
         with pytest_xfail("block passed", strict=False):
@@ -102,3 +115,18 @@ def test_decorator_usage() -> None:
 
     with pytest.raises(RuntimeError):
         test_func2()
+
+
+def test_decorator_with_callable_condition() -> None:
+    @pytest_xfail("known negative input bug", condition=lambda value: value < 0)
+    def check(*, value: int) -> None:
+        if value <= 0:
+            raise ValueError(f"invalid value {value}")
+
+    with pytest.raises(pytest.xfail.Exception, match=r"invalid value -1$"):
+        check(value=-1)
+
+    with pytest.raises(ValueError, match=r"^invalid value 0$"):
+        check(value=0)
+
+    check(value=1)
