@@ -1,3 +1,7 @@
+r"""Decorator and context manager for expected pytest failures."""
+
+__all__ = ["pytest_xfail"]
+
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from functools import wraps
