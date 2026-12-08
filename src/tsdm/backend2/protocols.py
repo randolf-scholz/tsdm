@@ -64,7 +64,9 @@ class ArrayAPI_Aliases[DataType](Protocol):
 
     `__all__` lists the available dtype names.
 
-    See the module's [Data Types][tsdm.backend2.protocols--data-types] section.
+    See Also:
+        [Data Types][tsdm.backend2.protocols--data-types] section.
+        [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
     """
 
     @property
@@ -94,11 +96,14 @@ class ArrayAPI_Aliases[DataType](Protocol):
     def float64(self) -> DataType: ...
 
     @property
-    def float16(self) -> DataType | None: ...
-    @property
     def complex64(self) -> DataType | None: ...
     @property
     def complex128(self) -> DataType | None: ...
+
+    @property
+    def float16(self) -> DataType | None: ...
+    @property
+    def complex32(self) -> DataType | None: ...
 
 
 class RustAliases[DataType](Protocol):
@@ -110,7 +115,9 @@ class RustAliases[DataType](Protocol):
 
     `__all__` lists the available dtype names.
 
-    See the module's [Data Types][tsdm.backend2.protocols--data-types] section.
+    See Also:
+        [Data Types][tsdm.backend2.protocols--data-types] section.
+        [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
     """
 
     @property
@@ -140,11 +147,14 @@ class RustAliases[DataType](Protocol):
     def f64(self) -> DataType: ...
 
     @property
+    def c64(self) -> DataType | None: ...
+    @property
+    def c128(self) -> DataType | None: ...
+
+    @property
     def f16(self) -> DataType | None: ...
     @property
     def c32(self) -> DataType | None: ...
-    @property
-    def c64(self) -> DataType | None: ...
 
 
 class StandardDataTypes[DataType](
@@ -152,7 +162,9 @@ class StandardDataTypes[DataType](
 ):
     r"""Native numeric and boolean dtypes with full names and shorthand aliases.
 
-    See the module's [Data Types][tsdm.backend2.protocols--data-types] section.
+    See Also:
+        [Data Types][tsdm.backend2.protocols--data-types] section.
+        [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
     """
 
 
@@ -166,6 +178,10 @@ class ExtendedDataTypes[DataType](StandardDataTypes[DataType], Protocol):
     Invariants:
         If `null` holds a dtype, every available dtype in `__all__` must support
         stored nulls and satisfy `result_type(dtype, null) == dtype`.
+
+    See Also:
+        [Data Types][tsdm.backend2.protocols--data-types] section.
+        [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
     """
 
     @property
