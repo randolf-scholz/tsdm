@@ -1000,12 +1000,10 @@ def test_pandas_timestamps() -> None:
     rng = np.random.default_rng()
     timedeltas = pd.Series(pd.to_timedelta(rng.uniform(size=200), "m"))
     tmin = pd.Timestamp(0)
-    time = pd.concat(
-        [
-            pd.Series([tmin]),
-            tmin + timedeltas.cumsum(),
-        ]
-    ).reset_index(drop=True)
+    time = pd.concat([
+        pd.Series([tmin]),
+        tmin + timedeltas.cumsum(),
+    ]).reset_index(drop=True)
     sampler = SlidingWindowSampler(
         time,
         stride="5m",

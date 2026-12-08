@@ -76,23 +76,19 @@ def test_timeseries_collection_getitem(
     assert isinstance(actual, expected_type)
     assert_frame_equal(
         actual.timeseries,
-        pl.DataFrame(
-            {
-                "series": [series for series in expected_series for _ in range(2)],
-                "time": [1, 2] * len(expected_series),
-                "value": expected_values,
-            }
-        ),
+        pl.DataFrame({
+            "series": [series for series in expected_series for _ in range(2)],
+            "time": [1, 2] * len(expected_series),
+            "value": expected_values,
+        }),
     )
     assert actual.static_covariates is not None
     assert_frame_equal(
         actual.static_covariates,
-        pl.DataFrame(
-            {
-                "series": expected_series,
-                "offset": [100 if series == "a" else 200 for series in expected_series],
-            }
-        ),
+        pl.DataFrame({
+            "series": expected_series,
+            "offset": [100 if series == "a" else 200 for series in expected_series],
+        }),
     )
     assert_series_equal(
         actual.timeindex,
@@ -110,23 +106,19 @@ def test_timeseries_collection_getitem(
 
 def test_timeseries_collection_getitem_with_multicolumn_metaindex() -> None:
     collection = TimeSeriesCollection(
-        timeseries=pl.DataFrame(
-            {
-                "batch": [1, 1, 1, 1, 2, 2],
-                "series": [1, 1, 2, 2, 1, 1],
-                "time": [1, 2, 1, 2, 1, 2],
-                "value": [10, 20, 30, 40, 50, 60],
-            }
-        ),
+        timeseries=pl.DataFrame({
+            "batch": [1, 1, 1, 1, 2, 2],
+            "series": [1, 1, 2, 2, 1, 1],
+            "time": [1, 2, 1, 2, 1, 2],
+            "value": [10, 20, 30, 40, 50, 60],
+        }),
         time_column="time",
         meta_columns=["batch", "series"],
-        static_covariates=pl.DataFrame(
-            {
-                "batch": [1, 1, 2],
-                "series": [1, 2, 1],
-                "offset": [100, 200, 300],
-            }
-        ),
+        static_covariates=pl.DataFrame({
+            "batch": [1, 1, 2],
+            "series": [1, 2, 1],
+            "offset": [100, 200, 300],
+        }),
     )
 
     assert list(collection) == [(1, 1), (1, 2), (2, 1)]
@@ -142,14 +134,12 @@ def test_timeseries_collection_getitem_with_multicolumn_metaindex() -> None:
     assert isinstance(actual, TimeSeries)
     assert_frame_equal(
         actual.timeseries,
-        pl.DataFrame(
-            {
-                "batch": [1, 1],
-                "series": [2, 2],
-                "time": [1, 2],
-                "value": [30, 40],
-            }
-        ),
+        pl.DataFrame({
+            "batch": [1, 1],
+            "series": [2, 2],
+            "time": [1, 2],
+            "value": [30, 40],
+        }),
     )
     assert actual.static_covariates is not None
     assert_frame_equal(
@@ -180,13 +170,11 @@ def test_timeseries_collection_getitem_with_multicolumn_metaindex() -> None:
 def test_timeseries_collection_requires_static_covariate_meta_columns() -> None:
     with pytest.raises(ValueError, match="contain all meta_columns"):
         TimeSeriesCollection(
-            timeseries=pl.DataFrame(
-                {
-                    "series": ["a", "a", "b", "b"],
-                    "time": [1, 2, 1, 2],
-                    "value": [10, 20, 30, 40],
-                }
-            ),
+            timeseries=pl.DataFrame({
+                "series": ["a", "a", "b", "b"],
+                "time": [1, 2, 1, 2],
+                "value": [10, 20, 30, 40],
+            }),
             time_column="time",
             meta_columns=["series"],
             static_covariates=pl.DataFrame({"offset": [100, 200]}),

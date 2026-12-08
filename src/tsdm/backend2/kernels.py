@@ -103,6 +103,7 @@ if TYPE_CHECKING:
         pyarrow=lambda: pa_backend,
     )
     def array_namespace(x: object, /) -> ModuleType: ...
+
 else:
     # Display-only signatures collected by Griffe.
     type Module[T] = ModuleType

@@ -237,18 +237,16 @@ def _select_outliers_table(
     if missing_bounds := set(df.column_names) - given_bounds:
         raise ValueError(f"Columns {missing_bounds} do not have bounds!")
 
-    return pa.table(
-        {
-            column: _select_outliers_array(
-                df[column],
-                lower_bound=lower_bound[column],
-                upper_bound=upper_bound[column],
-                lower_inclusive=lower_inclusive[column],
-                upper_inclusive=upper_inclusive[column],
-            )
-            for column in df.column_names
-        }
-    )
+    return pa.table({
+        column: _select_outliers_array(
+            df[column],
+            lower_bound=lower_bound[column],
+            upper_bound=upper_bound[column],
+            lower_inclusive=lower_inclusive[column],
+            upper_inclusive=upper_inclusive[column],
+        )
+        for column in df.column_names
+    })
 
 
 def _remove_outliers_array[A: AnyArray](
@@ -404,14 +402,10 @@ def force_cast(
             current_dtypes = dict(zip(schema.names, schema.types, strict=True))
             new_schema = pa.schema(current_dtypes | dtypes)
 
-            return pa.table(
-                {
-                    name: force_cast(
-                        table[name], dtypes.get(name) or current_dtypes[name]
-                    )
-                    for name in table.column_names
-                }
-            ).cast(new_schema)
+            return pa.table({
+                name: force_cast(table[name], dtypes.get(name) or current_dtypes[name])
+                for name in table.column_names
+            }).cast(new_schema)
 
         case _:
             raise TypeError(f"Expected Array or Table, got {type(x)}.")

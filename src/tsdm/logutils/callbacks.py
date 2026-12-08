@@ -505,7 +505,8 @@ class BestEpochTracker(BaseCallback):
         value = pl.col(self.selection_column)
         processed = recent.select(
             pl.col("step").last(),
-            pl.when(value.is_finite().sum() >= self.min_periods)
+            pl
+            .when(value.is_finite().sum() >= self.min_periods)
             .then(value.filter(value.is_finite()).mean().cast(pl.Float64))
             .otherwise(None),
         )

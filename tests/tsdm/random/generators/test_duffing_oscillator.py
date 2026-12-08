@@ -16,9 +16,9 @@ class TestDuffingOscillator(GeneratorTestBase):
         r"""The configured SciPy solver integrates each initial state independently."""
         solver = ScipyIVPSolver(DuffingOscillator().system)
         initial_states = np.array([[1.0, 0.0], [0.0, 1.0]])
-        expected = np.stack(
-            [solver(self.TIMESTAMPS, y0=state) for state in initial_states]
-        )
+        expected = np.stack([
+            solver(self.TIMESTAMPS, y0=state) for state in initial_states
+        ])
         actual = solver(self.TIMESTAMPS, y0=initial_states[None, ...])
 
         assert_allclose(actual, expected[None, ...], strict=True)

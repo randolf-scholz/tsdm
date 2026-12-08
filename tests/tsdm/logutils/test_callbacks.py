@@ -26,12 +26,10 @@ def test_callback_list_required_kwargs() -> None:
         def callback(self, _step: int, /, **_: object) -> None:
             pass
 
-    callbacks = CallbackList(
-        [
-            StateCallback("targets", "predictions"),
-            StateCallback("predictions", "weights"),
-        ]
-    )
+    callbacks = CallbackList([
+        StateCallback("targets", "predictions"),
+        StateCallback("predictions", "weights"),
+    ])
     assert callbacks.required_kwargs == {"targets", "predictions", "weights"}
 
     callbacks.pop()

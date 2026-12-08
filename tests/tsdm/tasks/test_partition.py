@@ -188,17 +188,15 @@ class TestPartitions:
     ) -> None:
         r"""Both forms have identical assignments, with exact keys and empty splits."""
         marker = object()
-        spec = MappingProxyType(
-            {
-                "train": 1,
-                "training": 1,
-                SplitType.VALIDATION: 1,
-                ("custom", 1): 1,
-                marker: 0,
-                17: 0,
-                None: 0,
-            }
-        )
+        spec = MappingProxyType({
+            "train": 1,
+            "training": 1,
+            SplitType.VALIDATION: 1,
+            ("custom", 1): 1,
+            marker: 0,
+            17: 0,
+            None: 0,
+        })
         items = [[index] for index in range(8)]
         named = fold_function(
             items, **{parameter: spec}, num=2, rng=12, group_labels=group_labels
@@ -499,9 +497,12 @@ class TestRandomPartitions(TestPartitions):
     def test_named_and_unnamed_partitions(self, parameter: str) -> None:
         r"""Mapping keys retain identity and order without changing seeded assignments."""
         marker = object()
-        spec = MappingProxyType(
-            {"train": 3, "training": 3, ("custom", 1): 2, marker: 0}
-        )
+        spec = MappingProxyType({
+            "train": 3,
+            "training": 3,
+            ("custom", 1): 2,
+            marker: 0,
+        })
         items = [[index % 2] for index in range(8)]
         [named] = (
             random_partitions(items, num=1, sizes=spec, rng=42)

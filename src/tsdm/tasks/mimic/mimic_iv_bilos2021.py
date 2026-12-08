@@ -295,12 +295,10 @@ class MIMIC_IV_Bilos2021(
         partition = self.partitions[key]
         for identifier in partition:
             timeseries = partition[identifier]
-            tensors.append(
-                (
-                    torch.tensor(timeseries.timeindex.values, dtype=torch.float32),
-                    torch.tensor(timeseries.timeseries.values, dtype=torch.float32),
-                )
-            )
+            tensors.append((
+                torch.tensor(timeseries.timeindex.values, dtype=torch.float32),
+                torch.tensor(timeseries.timeseries.values, dtype=torch.float32),
+            ))
 
         return MIMIC_IV_SampleGenerator(
             tensors,

@@ -53,14 +53,12 @@ class TimeSeries[TimeT = Any]:
     from that row-aligned column.
     """
 
-    FIELDS: ClassVar[frozenset[str]] = frozenset(
-        {
-            "timeseries",
-            "timeseries_metadata",
-            "static_covariates",
-            "static_covariates_metadata",
-        }
-    )
+    FIELDS: ClassVar[frozenset[str]] = frozenset({
+        "timeseries",
+        "timeseries_metadata",
+        "static_covariates",
+        "static_covariates_metadata",
+    })
     r"""The essential time series fields."""
 
     name: str | None = None
@@ -174,16 +172,14 @@ class TimeSeriesCollection[KeyT, TimeT = Any](Mapping[KeyT, TimeSeries[TimeT]]):
     pandas `MultiIndex` with series identifiers followed by timestamps.
     """
 
-    FIELDS: ClassVar[frozenset[str]] = frozenset(
-        {
-            "timeseries",
-            "timeseries_metadata",
-            "static_covariates",
-            "static_covariates_metadata",
-            "constants",
-            "constants_metadata",
-        }
-    )
+    FIELDS: ClassVar[frozenset[str]] = frozenset({
+        "timeseries",
+        "timeseries_metadata",
+        "static_covariates",
+        "static_covariates_metadata",
+        "constants",
+        "constants_metadata",
+    })
     r"""The essential time series collection fields."""
 
     name: str | None = None
@@ -315,13 +311,11 @@ class TimeSeriesCollection[KeyT, TimeT = Any](Mapping[KeyT, TimeSeries[TimeT]]):
                             "Expected boolean mask to have one entry per collection,"
                             f" got {len(items)} and {len(self)}."
                         )
-                    return self._subset(
-                        [
-                            label
-                            for label, selected in zip(self, items, strict=True)
-                            if selected
-                        ]
-                    )
+                    return self._subset([
+                        label
+                        for label, selected in zip(self, items, strict=True)
+                        if selected
+                    ])
                 labels = cast("list[KeyT]", items)
                 return self._subset(labels)
 

@@ -47,12 +47,10 @@ class FailingEncoder[T]:
 
 def make_encoder() -> FrameEncoder[str]:
     r"""Construct a frame encoder with simple wrapped transforms."""
-    return FrameEncoder(
-        {
-            "run": wrap(encoder=lambda x: x + 10, decoder=lambda x: x - 10),
-            "value": wrap(encoder=lambda x: x * 2, decoder=lambda x: x / 2),
-        }
-    )
+    return FrameEncoder({
+        "run": wrap(encoder=lambda x: x + 10, decoder=lambda x: x - 10),
+        "value": wrap(encoder=lambda x: x * 2, decoder=lambda x: x / 2),
+    })
 
 
 def test_frame_encoder_encodes_configured_columns() -> None:
@@ -89,12 +87,10 @@ def test_frame_encoder_decode_inverts_encode() -> None:
 def test_frame_encoder_fit_reports_all_failures() -> None:
     r"""Test that fitting attempts every column and groups all failures."""
     calls: list[str] = []
-    encoder = FrameEncoder(
-        {
-            "run": FailingEncoder("run", calls),
-            "value": FailingEncoder("value", calls),
-        }
-    )
+    encoder = FrameEncoder({
+        "run": FailingEncoder("run", calls),
+        "value": FailingEncoder("value", calls),
+    })
 
     with pytest.raises(ExceptionGroup) as exc_info:
         encoder.fit(TEST_FRAME)

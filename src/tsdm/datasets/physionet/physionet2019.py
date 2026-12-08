@@ -304,7 +304,8 @@ class PhysioNet2019(PolarsDataset[Key]):
         with archive.open(compressed_file) as file:
             validate_csv_header(file, self.rawdata_schema, separator="|")
             return (
-                pl.read_csv(
+                pl
+                .read_csv(
                     file,
                     separator="|",
                     schema=self.rawdata_schema,
@@ -345,7 +346,8 @@ class PhysioNet2019(PolarsDataset[Key]):
 
         self.LOGGER.info("Creating Timeseries Table.")
         ts = (
-            table.with_columns(
+            table
+            .with_columns(
                 (pl.col("ICULOS").cast(pl.Int64) * 3_600_000)
                 .cast(pl.Duration(time_unit="ms"))
                 .alias("time")
@@ -362,14 +364,16 @@ class PhysioNet2019(PolarsDataset[Key]):
         static_columns = list(STATIC_COVARIATES_SCHEMA)[1:]
         for column in static_columns:
             nonconstant_values = (
-                table.group_by("patient")
+                table
+                .group_by("patient")
                 .agg(pl.col(column).drop_nulls().n_unique().alias("n_unique"))
                 .filter(pl.col("n_unique").gt(1))
             )
             if nonconstant_values.height:
                 raise ValueError(f"Column {column} is not constant for each patient.")
         md = (
-            table.group_by("patient", maintain_order=True)
+            table
+            .group_by("patient", maintain_order=True)
             .agg(pl.col(column).drop_nulls().first() for column in static_columns)
             .sort("patient")
         )
@@ -379,10 +383,12 @@ class PhysioNet2019(PolarsDataset[Key]):
 
         self.LOGGER.info("Finalizing static_covariates table.")
         md = (
-            md.with_columns(
-                (pl.col("HospAdmTime") * 3_600_000).cast(pl.Duration(time_unit="ms")),
+            md
+            .with_columns(
+                pl.col("HospAdmTime").mul(3_600_000).cast(pl.Duration(time_unit="ms")),
                 pl.col("Gender").replace_strict(
-                    {"0": "female", "1": "male"}, return_dtype=pl.Categorical
+                    {"0": "female", "1": "male"},
+                    return_dtype=pl.Categorical,
                 ),
             )
             .select(*STATIC_COVARIATES_SCHEMA)

@@ -9,14 +9,12 @@ from tsdm.encoders.pandas import CSVEncoder
 RESULTS_DIR = get_results_dir(__file__)
 
 
-TEST_FRAME_A = DataFrame(
-    {
-        "A": [1, 2, 3],
-        "B": [4, 5, 6],
-        "C": [7, 8, 9],
-        "D": [1, 2, 3],
-    }
-)
+TEST_FRAME_A = DataFrame({
+    "A": [1, 2, 3],
+    "B": [4, 5, 6],
+    "C": [7, 8, 9],
+    "D": [1, 2, 3],
+})
 
 
 def test_csv_encoder() -> None:

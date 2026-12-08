@@ -204,7 +204,8 @@ def _read_fwf(
         if values := nulls.get(name):
             missing |= field.is_in(values)
         columns.append(
-            pl.when(missing)
+            pl
+            .when(missing)
             .then(None)
             .otherwise(field)
             .cast(schema[name], strict=True)
@@ -463,10 +464,12 @@ class USHCN(PolarsDataset[Key]):
 
         self.LOGGER.info("Dropping completely missing rows.")
         static_covariates = (
-            static_covariates.select("COOP_ID")
+            static_covariates
+            .select("COOP_ID")
             .hstack(covariates)
             .with_columns(
-                pl.col("UTC_OFFSET")
+                pl
+                .col("UTC_OFFSET")
                 .str.strip_chars()
                 .str.strip_prefix("+")
                 .cast(pl.Int8)
@@ -511,7 +514,8 @@ class USHCN(PolarsDataset[Key]):
 
         self.LOGGER.info("Dropping completely missing rows.")
         ts = (
-            ts.select("COOP_ID", "DATE")
+            ts
+            .select("COOP_ID", "DATE")
             .hstack(values)
             .filter(
                 pl.any_horizontal(
@@ -593,7 +597,8 @@ class USHCN(PolarsDataset[Key]):
                     )
                     .explode("DAY", *fields)
                     .with_columns(
-                        pl.concat_str(["YEAR", "MONTH", "DAY"], separator="-")
+                        pl
+                        .concat_str(["YEAR", "MONTH", "DAY"], separator="-")
                         .str.strptime(pl.Date, "%Y-%m-%d", strict=False)
                         .alias("DATE")
                     )

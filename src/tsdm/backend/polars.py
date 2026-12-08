@@ -141,18 +141,16 @@ def _select_outliers_dataframe(
     if missing_bounds := set(df.columns) - given_bounds:
         raise ValueError(f"Columns {missing_bounds} do not have bounds!")
 
-    return DataFrame(
-        {
-            column: _select_outliers_series(
-                df.get_column(column),
-                lower_bound=lower_bound[column],
-                upper_bound=upper_bound[column],
-                lower_inclusive=lower_inclusive[column],
-                upper_inclusive=upper_inclusive[column],
-            )
-            for column in df.columns
-        }
-    )
+    return DataFrame({
+        column: _select_outliers_series(
+            df.get_column(column),
+            lower_bound=lower_bound[column],
+            upper_bound=upper_bound[column],
+            lower_inclusive=lower_inclusive[column],
+            upper_inclusive=upper_inclusive[column],
+        )
+        for column in df.columns
+    })
 
 
 def _remove_outliers_series[S: Series](
@@ -232,7 +230,8 @@ def _remove_outliers_dataframe[T: DataFrame](
         upper_inclusive=upper_inclusive,
     )
     result = df.with_columns(
-        pl.when(mask.get_column(column))
+        pl
+        .when(mask.get_column(column))
         .then(None)
         .otherwise(pl.col(column))
         .alias(column)

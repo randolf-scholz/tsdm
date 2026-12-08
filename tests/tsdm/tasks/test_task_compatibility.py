@@ -64,9 +64,15 @@ def task(request: pytest.FixtureRequest, monkeypatch: pytest.MonkeyPatch) -> Any
     match request.param:
         case "insilico":
             module = import_module("tsdm.tasks.kiwi.insilico")
-            dataset = make_collection(
-                ["Biomass", "Product", "Substrate", "Acetate", "DOTm", "Volume", "Feed"]
-            )
+            dataset = make_collection([
+                "Biomass",
+                "Product",
+                "Substrate",
+                "Acetate",
+                "DOTm",
+                "Volume",
+                "Feed",
+            ])
             monkeypatch.setattr(module, "in_silico", lambda: dataset)
             return module.InSilicoTask()
         case "kiwi":

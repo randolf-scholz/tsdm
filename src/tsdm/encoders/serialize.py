@@ -105,6 +105,6 @@ def from_json(
     cls = getattr(module, cls_name)
     assert issubclass(cls, SupportsFromParams)
 
-    return cls.from_params(
-        {key: _json_decode(value, recipes=recipes) for key, value in params.items()}
-    )
+    return cls.from_params({
+        key: _json_decode(value, recipes=recipes) for key, value in params.items()
+    })

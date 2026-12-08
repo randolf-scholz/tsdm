@@ -350,7 +350,8 @@ def nanmax(x: Tensor, /, *, axis: Axis = None, keepdims: bool = False) -> Tensor
 
     mask = x.isnan()
     return (
-        x.masked_fill(mask, -torch.inf)
+        x
+        .masked_fill(mask, -torch.inf)
         .amax(dim=dim, keepdim=keepdims)
         .masked_fill(mask.all(dim=dim, keepdim=keepdims), torch.nan)
     )
@@ -366,7 +367,8 @@ def nanmin(x: Tensor, /, *, axis: Axis = None, keepdims: bool = False) -> Tensor
 
     mask = x.isnan()
     return (
-        x.masked_fill(mask, torch.inf)
+        x
+        .masked_fill(mask, torch.inf)
         .amin(dim=dim, keepdim=keepdims)
         .masked_fill(mask.all(dim=dim, keepdim=keepdims), torch.nan)
     )

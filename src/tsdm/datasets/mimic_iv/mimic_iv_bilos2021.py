@@ -311,7 +311,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
         validate_csv_header(source_path, RAWDATA_SCHEMA)
         csv_schema = {**RAWDATA_SCHEMA, "hadm_id": pl.Float64}
         raw_timeseries = (
-            pl.read_csv(source_path, schema=csv_schema)
+            pl
+            .read_csv(source_path, schema=csv_schema)
             .with_columns(pl.col("hadm_id").cast(pl.UInt32))
             .fill_nan(None)
         )
@@ -328,7 +329,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
         """
         admissions = self.raw_dataset.load("admissions")
         single_admission_subjects = (
-            admissions.group_by("subject_id")
+            admissions
+            .group_by("subject_id")
             .agg(pl.col("hadm_id").n_unique().alias("n_admissions"))
             .filter(pl.col("n_admissions").eq(1))
             .select("subject_id")
@@ -340,7 +342,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
         elapsed_time = pl.col("dischtime") - pl.col("admittime")
 
         return (
-            admissions.join(single_admission_subjects, on="subject_id", how="semi")
+            admissions
+            .join(single_admission_subjects, on="subject_id", how="semi")
             .join(patients, on="subject_id", how="inner")
             .with_columns(elapsed_time.alias("elapsed_time"))
             .filter(elapsed_time.is_between(pl.duration(days=3), pl.duration(days=30)))
@@ -353,7 +356,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
         r"""Clean and discretize the selected medication input events."""
         admission_ids = self.preprocess_admissions().select("hadm_id").lazy()
         inputevents = (
-            self.raw_dataset.load("inputevents")
+            self.raw_dataset
+            .load("inputevents")
             .join(admission_ids, on="hadm_id", how="semi")
             .select(
                 "subject_id",
@@ -381,7 +385,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
             )
         )
         common_labels = (
-            inputevents.group_by("label")
+            inputevents
+            .group_by("label")
             .agg(pl.col("subject_id").n_unique().alias("n_subjects"))
             .sort("n_subjects", descending=True, maintain_order=True)
             .head(50)
@@ -393,11 +398,13 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
             "ordercategorydescription"
         ).eq("Continuous Med")
         inputevents = inputevents.with_columns(
-            pl.when(pantoprazole_continuous)
+            pl
+            .when(pantoprazole_continuous)
             .then(pl.lit("Pantoprazole (Protonix) Continuous"))
             .otherwise(pl.col("label"))
             .alias("label"),
-            pl.when(pantoprazole_continuous)
+            pl
+            .when(pantoprazole_continuous)
             .then(pl.lit(2217441))
             .otherwise(pl.col("itemid"))
             .alias("itemid"),
@@ -439,13 +446,15 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
             "amountuom"
         ).eq("mcg")
         inputevents = inputevents.with_columns(
-            pl.when(fentanyl_concentrate | fentanyl)
+            pl
+            .when(fentanyl_concentrate | fentanyl)
             .then(pl.col("amount") * 1000)
             .when(dexmedetomidine)
             .then(pl.col("amount") / 1000)
             .otherwise(pl.col("amount"))
             .alias("amount"),
-            pl.when(fentanyl_concentrate | fentanyl)
+            pl
+            .when(fentanyl_concentrate | fentanyl)
             .then(pl.lit("mcg"))
             .when(dexmedetomidine)
             .then(pl.lit("mg"))
@@ -472,7 +481,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
         is_long = duration.gt(pl.duration(minutes=30)).fill_null(pl.lit(value=False))
         repeats = (duration.dt.total_seconds() / (30 * 60)).ceil().cast(pl.UInt32)
         spread_inputs = (
-            inputevents.filter(is_long)
+            inputevents
+            .filter(is_long)
             .with_columns(repeats.alias("_repeats"))
             .with_columns(pl.int_ranges(0, "_repeats").alias("_step"))
             .explode("_step")
@@ -488,7 +498,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
             pl.col("starttime").alias("charttime")
         )
         return (
-            pl.concat((spread_inputs, point_inputs), how="vertical_relaxed")
+            pl
+            .concat((spread_inputs, point_inputs), how="vertical_relaxed")
             .select("subject_id", "hadm_id", "charttime", "amount", "label")
             .collect()
         )
@@ -497,7 +508,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
         r"""Keep the laboratory measurements used by Bilos et al."""
         admission_ids = self.preprocess_admissions().select("hadm_id").lazy()
         labevents = (
-            self.raw_dataset.load("labevents")
+            self.raw_dataset
+            .load("labevents")
             .join(admission_ids, on="hadm_id", how="semi")
             .select("subject_id", "hadm_id", "charttime", "valuenum", "itemid")
             .join(
@@ -508,14 +520,16 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
             .with_columns(pl.col("label").cast(pl.String))
         )
         common_labels = (
-            labevents.group_by("label")
+            labevents
+            .group_by("label")
             .agg(pl.col("subject_id").n_unique().alias("n_subjects"))
             .sort("n_subjects", descending=True, maintain_order=True)
             .head(150)
             .select("label")
         )
         return (
-            labevents.join(common_labels, on="label", how="semi")
+            labevents
+            .join(common_labels, on="label", how="semi")
             .filter(pl.col("label").is_in(LAB_LABELS))
             .select("subject_id", "hadm_id", "charttime", "valuenum", "label")
             .collect()
@@ -525,7 +539,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
         r"""Keep the 15 selected output-event variables."""
         admission_ids = self.preprocess_admissions().select("hadm_id").lazy()
         return (
-            self.raw_dataset.load("outputevents")
+            self.raw_dataset
+            .load("outputevents")
             .join(admission_ids, on="hadm_id", how="semi")
             .join(
                 self.raw_dataset.load("d_items").select("itemid", "label"),
@@ -542,7 +557,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
         r"""Apply the prescription filters from `prescriptions.ipynb`."""
         admission_ids = self.preprocess_admissions().select("hadm_id").lazy()
         prescriptions = (
-            self.raw_dataset.load("prescriptions")
+            self.raw_dataset
+            .load("prescriptions")
             .join(admission_ids, on="hadm_id", how="semi")
             .with_columns(
                 pl.col("drug").cast(pl.String),
@@ -551,7 +567,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
             .filter(pl.col("drug").is_in(PRESCRIPTION_LABELS))
             .filter(pl.col("dose_unit_rx").is_not_null())
             .with_columns(
-                pl.when(
+                pl
+                .when(
                     pl.col("drug").is_in(("D5W", "Sodium Chloride 0.9%  Flush"))
                     & pl.col("dose_unit_rx").eq("ml")
                 )
@@ -623,7 +640,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
             schema={"label": pl.String, "label_code": pl.UInt8},
         )
         events = (
-            events.join(reference_times, on="hadm_id", how="inner")
+            events
+            .join(reference_times, on="hadm_id", how="inner")
             .with_columns(pl.col("label").cast(pl.String))
             .join(feature_codes, on="label", how="inner")
             .with_columns(
@@ -639,7 +657,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
         mask_columns = [f"Mask_label_{label}" for label in range(102)]
         wide = events.group_by("hadm_id", "time_stamp").agg(
             *(
-                pl.when(pl.col("label_code").eq(label))
+                pl
+                .when(pl.col("label_code").eq(label))
                 .then(pl.col("valuenum"))
                 .otherwise(0.0)
                 .max()
@@ -648,7 +667,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
                 for label, value_column in enumerate(value_columns)
             ),
             *(
-                pl.when(pl.col("label_code").eq(label))
+                pl
+                .when(pl.col("label_code").eq(label))
                 .then(1)
                 .otherwise(0)
                 .max()
@@ -658,7 +678,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
             ),
         )
         return (
-            wide.collect()
+            wide
+            .collect()
             .select(*RAWDATA_SCHEMA)
             .sort("hadm_id", "time_stamp")
             .fill_nan(None)
@@ -684,7 +705,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
             pl.col("hadm_id"),
             pl.col("time_stamp"),
             *(
-                pl.when(pl.col(f"Mask_label_{label}").eq(1))
+                pl
+                .when(pl.col(f"Mask_label_{label}").eq(1))
                 .then(pl.col(f"Value_label_{label}"))
                 .otherwise(None)
                 .alias(f"Value_{label}")
@@ -711,7 +733,8 @@ class MIMIC_IV_Bilos2021(PolarsDataset[Key]):
             "hadm_id",
             "time_stamp",
             *(
-                pl.when(pl.col(column).is_between(-5, 5, closed="none"))
+                pl
+                .when(pl.col(column).is_between(-5, 5, closed="none"))
                 .then(pl.col(column))
                 .otherwise(None)
                 for column in target_columns

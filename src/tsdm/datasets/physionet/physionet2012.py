@@ -381,7 +381,8 @@ class PhysioNet2012(PolarsDataset[Key]):
 
                 # drop first row (redundant RecordID)
                 df = (
-                    df.slice(1)
+                    df
+                    .slice(1)
                     .filter(pl.col("Parameter").is_not_null())
                     .with_row_index("row_nr")
                 )
@@ -421,7 +422,8 @@ class PhysioNet2012(PolarsDataset[Key]):
         self.LOGGER.info("%s: Combining static_covariates.", fname)
         self.LOGGER.info("%s: Performing pivot on static_covariates.", fname)
         md = (
-            pl.concat(static_frames)
+            pl
+            .concat(static_frames)
             .pivot(
                 on="Parameter",
                 index="RecordID",
@@ -448,8 +450,10 @@ class PhysioNet2012(PolarsDataset[Key]):
 
         self.LOGGER.info("%s: Performing non-aggregating pivot.", fname)
         ts = (
-            ts.with_columns(
-                pl.col("Parameter")
+            ts
+            .with_columns(
+                pl
+                .col("Parameter")
                 .cum_count()
                 .over(["RecordID", "Time", "Parameter"])
                 .alias("count")

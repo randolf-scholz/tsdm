@@ -79,21 +79,17 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
     Examples:
         >>> from pandas import DataFrame
         >>> from tsdm.encoders.pandas import FrameAsTensorDict
-        >>> df = DataFrame(
-        ...     {
-        ...         "ID": [10, 21, 33],
-        ...         "mask": [True, False, False],
-        ...         "x": [-2.1, 7.3, 3.5],
-        ...         "y": [0.1, 0.2, 0.3],
-        ...     }
-        ... ).set_index("ID")
-        >>> encoder = FrameAsTensorDict(
-        ...     {
-        ...         "index": "ID",
-        ...         "mask": "mask",
-        ...         "features": ["x", "y"],
-        ...     }
-        ... )
+        >>> df = DataFrame({
+        ...     "ID": [10, 21, 33],
+        ...     "mask": [True, False, False],
+        ...     "x": [-2.1, 7.3, 3.5],
+        ...     "y": [0.1, 0.2, 0.3],
+        ... }).set_index("ID")
+        >>> encoder = FrameAsTensorDict({
+        ...     "index": "ID",
+        ...     "mask": "mask",
+        ...     "features": ["x", "y"],
+        ... })
         >>> encoder.fit(df)
         >>> encoded = encoder.encode(df)
         >>> assert isinstance(encoded, dict)
@@ -253,7 +249,8 @@ class FrameAsTensorDict(FittableEncoder[DataFrame, dict[str, Tensor]]):
 
         # Assemble the DataFrame
         df = (
-            pd.concat(dfs, axis="columns")
+            pd
+            .concat(dfs, axis="columns")
             # restores column order / adds missing columns
             .reindex(columns=self.original_schema)
             # restore original dtypes
@@ -402,7 +399,8 @@ class FrameAsDict(FittableEncoder[DataFrame, dict[str, DataFrame]]):
     def decode(self, data: Mapping[str, DataFrame], /) -> DataFrame:
         # Assemble the DataFrame
         return (
-            pd.concat(data.values(), axis="columns")
+            pd
+            .concat(data.values(), axis="columns")
             .astype(self.original_schema)  # restores dtypes
             .reindex(columns=self.original_schema)  # restores column order
         )

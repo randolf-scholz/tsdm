@@ -69,7 +69,8 @@ class Normalization(StrEnum):
                     values.shape[time_dim]
                     if mask is None
                     else (
-                        mask.any(dim=channel_dim, keepdim=True)
+                        mask
+                        .any(dim=channel_dim, keepdim=True)
                         .sum(dim=time_dim, keepdim=True)
                         .clamp_min(1)
                     )
@@ -87,7 +88,8 @@ class Normalization(StrEnum):
                     values.shape[time_dim] * prod(values.shape[d] for d in channel_dim)
                     if mask is None
                     else (
-                        mask.any(dim=channel_dim, keepdim=True)
+                        mask
+                        .any(dim=channel_dim, keepdim=True)
                         .sum(dim=time_dim, keepdim=True)
                         .mul(mask.sum(dim=channel_dim, keepdim=True))
                         .clamp_min(1)

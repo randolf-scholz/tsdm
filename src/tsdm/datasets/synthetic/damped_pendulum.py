@@ -129,11 +129,9 @@ class DampedPendulum_Ansari2023(PolarsDataset[Key]):
         for sequence_id in trange(self.num_sequences, desc="generating sequences"):
             data[sequence_id] = self.generator.rvs(t_range)
 
-        return pl.DataFrame(
-            {
-                "sequence_id": np.repeat(np.arange(self.num_sequences), len(t_range)),
-                "time": np.tile(t_range, self.num_sequences),
-                "x": data[..., 0].ravel(),
-                "y": data[..., 1].ravel(),
-            }
-        )
+        return pl.DataFrame({
+            "sequence_id": np.repeat(np.arange(self.num_sequences), len(t_range)),
+            "time": np.tile(t_range, self.num_sequences),
+            "x": data[..., 0].ravel(),
+            "y": data[..., 1].ravel(),
+        })

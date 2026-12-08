@@ -218,7 +218,8 @@ class BeijingAirQuality(PolarsDataset[Key]):
         self.LOGGER.info("Adding Time Data.")
         time_cols = ["year", "month", "day", "hour"]
         ts = (
-            table.drop("No")
+            table
+            .drop("No")
             .with_columns(
                 pl.datetime(*(pl.col(column) for column in time_cols)).alias("time")
             )

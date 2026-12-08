@@ -110,10 +110,8 @@ class InSilico(PolarsDataset[KEY]):
                 with files.open(fname) as file:
                     validate_csv_header(file, rawdata_schema)
                     runs.append(
-                        pl.read_csv(
-                            file,
-                            schema=rawdata_schema,
-                        )
+                        pl
+                        .read_csv(file, schema=rawdata_schema)
                         .fill_nan(None)
                         .rename({"index": "time"})
                         .with_columns(pl.lit(run_id, dtype=pl.UInt16).alias("run_id"))

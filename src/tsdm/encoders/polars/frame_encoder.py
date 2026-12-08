@@ -81,7 +81,7 @@ class FrameEncoder[K: str](
             decoded = encoder.decode(data[column]).rename(column)
             data = data.with_columns(decoded)
 
-        schema = pl.Schema(
-            {column: self.original_schema[column] for column in data.columns}
-        )
+        schema = pl.Schema({
+            column: self.original_schema[column] for column in data.columns
+        })
         return data.cast(schema)

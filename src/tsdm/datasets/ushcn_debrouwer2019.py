@@ -83,7 +83,8 @@ class USHCN_DeBrouwer2019(PolarsDataset[Literal["timeseries"]]):
             pl.col("Time"),
             *(
                 (
-                    pl.when(pl.col(f"Mask_{index}").eq(1))
+                    pl
+                    .when(pl.col(f"Mask_{index}").eq(1))
                     .then(pl.col(f"Value_{index}"))
                     .otherwise(None)
                 )

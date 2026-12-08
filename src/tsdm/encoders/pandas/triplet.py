@@ -68,18 +68,17 @@ class TripletEncoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
 
     def encode(self, data: pd.DataFrame, /) -> pd.DataFrame:
         df = (
-            data.melt(
+            data
+            .melt(
                 ignore_index=False,
                 var_name=self.var_name,
                 value_name=self.value_name,
             )
             .dropna(how="any")
-            .astype(
-                {
-                    self.var_name: self.categories,
-                    self.value_name: self.value_dtype,
-                }
-            )
+            .astype({
+                self.var_name: self.categories,
+                self.value_name: self.value_dtype,
+            })
             .sort_index()
         )
 
@@ -101,7 +100,8 @@ class TripletEncoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
 
         if self.sparse:
             data = (
-                data.iloc[:, :-1]
+                data
+                .iloc[:, :-1]
                 .stack()
                 .pipe(lambda frame: frame[frame == 1])
                 .rename_axis(index=[*original_index.names, self.var_name])
@@ -125,7 +125,8 @@ class TripletEncoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
         )
 
         return (
-            df.set_axis(index, axis="index")
+            df
+            .set_axis(index, axis="index")
             .reindex(columns=self.original_schema.index)
             .astype(self.original_schema)
         )
@@ -194,7 +195,8 @@ class TripletDecoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
 
         if self.sparse:
             data = (
-                data.iloc[:, :-1]
+                data
+                .iloc[:, :-1]
                 .stack()
                 .pipe(lambda frame: frame[frame == 1])
                 .rename_axis(index=[*original_index.names, self.var_name])
@@ -218,7 +220,8 @@ class TripletDecoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
         )
 
         return (
-            df.set_axis(index, axis="index")
+            df
+            .set_axis(index, axis="index")
             .reindex(
                 columns=self.categories.categories.rename(self.var_name),
                 fill_value=math.nan,
@@ -228,18 +231,17 @@ class TripletDecoder(FittableEncoder[pd.DataFrame, pd.DataFrame]):
 
     def decode(self, data: pd.DataFrame, /) -> pd.DataFrame:
         df = (
-            data.melt(
+            data
+            .melt(
                 ignore_index=False,
                 var_name=self.var_name,
                 value_name=self.value_name,
             )
             .dropna(how="any")
-            .astype(
-                {
-                    self.var_name: self.categories,
-                    self.value_name: self.value_dtype,
-                }
-            )
+            .astype({
+                self.var_name: self.categories,
+                self.value_name: self.value_dtype,
+            })
             .sort_index()
         )
 

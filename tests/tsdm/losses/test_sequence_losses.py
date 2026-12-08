@@ -92,7 +92,8 @@ class TestLpNorm:
             normalization=None,
         )
         expected = (
-            x.abs()
+            x
+            .abs()
             .pow(p)
             .mul(channel_weight.reshape(weight_shape))
             .sum(dim=(time_dim, *channel_dim))
@@ -171,9 +172,9 @@ class TestLpNorm:
     def test_normalization(self, p: float, normalization: Normalization) -> None:
         r"""Each normalization scheme uses its corresponding masked observation count."""
         x = torch.tensor([[[1.0, 2.0, 3.0], [4.0, 5.0, 6.0], [7.0, 8.0, 9.0]]])
-        mask = torch.tensor(
-            [[[True, True, False], [True, False, False], [False, False, False]]]
-        )
+        mask = torch.tensor([
+            [[True, True, False], [True, False, False], [False, False, False]]
+        ])
 
         result = lp_norm(
             x,
@@ -188,7 +189,8 @@ class TestLpNorm:
                 counts = 1.0
             case Normalization.SEQUENCE_LENGTH:
                 counts = (
-                    mask.any(dim=-1, keepdim=True)
+                    mask
+                    .any(dim=-1, keepdim=True)
                     .sum(dim=-2, keepdim=True)
                     .clamp_min(1)
                 )
@@ -317,9 +319,10 @@ class TestLpLoss(SequenceLossTestBase):
         self, reduction: Reduction
     ) -> None:
         r"""Relative losses are normalized separately for each sequence."""
-        predictions = torch.tensor(
-            [[[2.0, 4.0], [6.0, 8.0]], [[3.0, 6.0], [9.0, 12.0]]]
-        )
+        predictions = torch.tensor([
+            [[2.0, 4.0], [6.0, 8.0]],
+            [[3.0, 6.0], [9.0, 12.0]],
+        ])
         targets = torch.tensor([[[1.0, 2.0], [3.0, 4.0]], [[1.0, 2.0], [3.0, 4.0]]])
 
         result = lp_loss(
@@ -410,27 +413,21 @@ class TestRMSE(SequenceLossTestBase):
 
     def test_masks_values_and_normalizes_by_observed_timepoints(self) -> None:
         r"""Each sequence is normalized by its nonempty masked time steps."""
-        predictions = torch.tensor(
-            [
-                [[3.0, 4.0], [torch.nan, torch.nan], [5.0, 12.0]],
-                [[6.0, 8.0], [9.0, torch.nan], [123.0, 456.0]],
-            ]
-        )
+        predictions = torch.tensor([
+            [[3.0, 4.0], [torch.nan, torch.nan], [5.0, 12.0]],
+            [[6.0, 8.0], [9.0, torch.nan], [123.0, 456.0]],
+        ])
         targets = torch.zeros_like(predictions)
-        mask = torch.tensor(
-            [
-                [[True, False], [False, False], [True, True]],
-                [[True, True], [True, False], [False, False]],
-            ]
-        )
+        mask = torch.tensor([
+            [[True, False], [False, False], [True, True]],
+            [[True, True], [True, False], [False, False]],
+        ])
 
         result = self.loss(predictions=predictions, targets=targets, mask=mask)
-        expected = torch.stack(
-            [
-                torch.tensor((3.0**2 + 5.0**2 + 12.0**2) / 2).sqrt(),
-                torch.tensor((6.0**2 + 8.0**2 + 9.0**2) / 2).sqrt(),
-            ]
-        ).mean()
+        expected = torch.stack([
+            torch.tensor((3.0**2 + 5.0**2 + 12.0**2) / 2).sqrt(),
+            torch.tensor((6.0**2 + 8.0**2 + 9.0**2) / 2).sqrt(),
+        ]).mean()
 
         torch.testing.assert_close(result, expected)
 
@@ -440,24 +437,18 @@ class TestND:
 
     def test_matches_lp_loss_with_observation_count_normalization(self) -> None:
         r"""ND agrees with its documented ``lp_loss`` specialization."""
-        predictions = torch.tensor(
-            [
-                [[2.0, -1.0, 4.0], [8.0, 100.0, 0.0]],
-                [[12.0, 5.0, -4.0], [1.0, 4.0, 9.0]],
-            ]
-        )
-        targets = torch.tensor(
-            [
-                [[1.0, -2.0, 3.0], [5.0, 20.0, 1.0]],
-                [[6.0, 1.0, -2.0], [2.0, 8.0, 3.0]],
-            ]
-        )
-        mask = torch.tensor(
-            [
-                [[True, False, True], [False, True, True]],
-                [[True, True, False], [False, True, True]],
-            ]
-        )
+        predictions = torch.tensor([
+            [[2.0, -1.0, 4.0], [8.0, 100.0, 0.0]],
+            [[12.0, 5.0, -4.0], [1.0, 4.0, 9.0]],
+        ])
+        targets = torch.tensor([
+            [[1.0, -2.0, 3.0], [5.0, 20.0, 1.0]],
+            [[6.0, 1.0, -2.0], [2.0, 8.0, 3.0]],
+        ])
+        mask = torch.tensor([
+            [[True, False, True], [False, True, True]],
+            [[True, True, False], [False, True, True]],
+        ])
 
         result = nd_loss(
             predictions=predictions,

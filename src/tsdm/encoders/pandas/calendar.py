@@ -69,9 +69,9 @@ class CalendarEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
 
     def encode(self, x: pd.Series, /) -> pd.DataFrame:
         r"""Encode the data."""
-        return pd.DataFrame.from_dict(
-            {level: getattr(x.dt, level) for level in self.levels}
-        )
+        return pd.DataFrame.from_dict({
+            level: getattr(x.dt, level) for level in self.levels
+        })
 
     def decode(self, x: pd.DataFrame, /) -> pd.Series:
         r"""Decode the data."""
@@ -109,9 +109,9 @@ class CalendarFeatureEncoder(FittableEncoder[pd.Series, pd.DataFrame]):
         levels: str = "YMWDhms",
         frequencies: Mapping[str, int] = DEFAULT_FREQUENCIES,
     ) -> None:
-        encoder = CalendarEncoder(levels) >> FrameEncoder(
-            {level: CyclicEncoder(frequencies=[frequencies[level]]) for level in levels}
-        )
+        encoder = CalendarEncoder(levels) >> FrameEncoder({
+            level: CyclicEncoder(frequencies=[frequencies[level]]) for level in levels
+        })
         super().__init__()
         object.__setattr__(self, "encoder", encoder)
         object.__setattr__(self, "levels", levels)

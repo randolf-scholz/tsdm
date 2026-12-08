@@ -149,7 +149,8 @@ class Electricity(PolarsDataset[Literal["timeseries"]]):
         ):
             validate_csv_header(file, rawdata_schema, separator=";")
             ts = (
-                pl.read_csv(
+                pl
+                .read_csv(
                     file,
                     separator=";",
                     decimal_comma=True,

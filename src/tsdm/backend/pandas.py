@@ -227,9 +227,9 @@ def _strip_whitespace_series[S: Series](series: S, /) -> S:
 
 def _strip_whitespace_dataframe[DF: DataFrame](frame: DF, /, *cols: str) -> DF:
     r"""Strip whitespace from selected columns in a DataFrame."""
-    return frame.assign(
-        **{col: _strip_whitespace_series(frame[col]) for col in (cols or frame)}
-    )
+    return frame.assign(**{
+        col: _strip_whitespace_series(frame[col]) for col in (cols or frame)
+    })
 
 
 @overload

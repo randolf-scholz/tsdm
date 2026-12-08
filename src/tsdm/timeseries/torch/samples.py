@@ -386,12 +386,10 @@ def collate_timeseries(batch: list[SplitTimeData]) -> PaddedBatch:
         sorted_idx = torch.argsort(t_combined)
 
         # create a mask for looking up the target values
-        m_queries = torch.cat(
-            [
-                torch.zeros_like(t_inputs, dtype=torch.bool),
-                sample.query_mask.any(dim=-1),
-            ]
-        )
+        m_queries = torch.cat([
+            torch.zeros_like(t_inputs, dtype=torch.bool),
+            sample.query_mask.any(dim=-1),
+        ])
         input_mask_padding = torch.zeros(
             (t_target.shape[0], x.shape[-1]),
             dtype=torch.bool,

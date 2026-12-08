@@ -835,7 +835,8 @@ class MIMIC_IV(BaseDataset[MIMIC_IV_Key, pl.LazyFrame]):
                         f"mimic-iv-{self.version}/"
                     )
                     expected_hash = (
-                        self.SHA256SUMS.filter(pl.col("filename") == filename)
+                        self.SHA256SUMS
+                        .filter(pl.col("filename") == filename)
                         .select("value")
                         .collect()
                         .item()

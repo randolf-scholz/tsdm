@@ -56,14 +56,12 @@ class TimeSeries[TimeT = Any]:
     data indexed by both series identifiers and timestamps.
     """
 
-    FIELDS: ClassVar[frozenset[str]] = frozenset(
-        {
-            "timeseries",
-            "timeseries_metadata",
-            "static_covariates",
-            "static_covariates_metadata",
-        }
-    )
+    FIELDS: ClassVar[frozenset[str]] = frozenset({
+        "timeseries",
+        "timeseries_metadata",
+        "static_covariates",
+        "static_covariates_metadata",
+    })
     r"""The essential fields of the time series."""
 
     name: str | None = None
@@ -191,16 +189,14 @@ class TimeSeriesCollection[KeyT, TimeT = Any](Mapping[KeyT, TimeSeries[TimeT]]):
     levels identify the series.
     """
 
-    FIELDS: ClassVar[frozenset[str]] = frozenset(
-        {
-            "timeseries",
-            "timeseries_metadata",
-            "static_covariates",
-            "static_covariates_metadata",
-            "constants",
-            "constants_metadata",
-        }
-    )
+    FIELDS: ClassVar[frozenset[str]] = frozenset({
+        "timeseries",
+        "timeseries_metadata",
+        "static_covariates",
+        "static_covariates_metadata",
+        "constants",
+        "constants_metadata",
+    })
     r"""The essential fields of the time series collection."""
 
     name: str | None = None
@@ -491,7 +487,8 @@ class beijing_air_quality(TimeSeriesCollection[str]):
             ds.name,
             timeseries=ds.timeseries.to_pandas().set_index(["station", "time"]),
             timeseries_metadata=(
-                ds.timeseries_metadata.to_pandas()
+                ds.timeseries_metadata
+                .to_pandas()
                 .set_index("variable")
                 .drop(index=["station", "time"])
             ),
@@ -514,7 +511,8 @@ class in_silico(TimeSeriesCollection[int]):
             ds.name,
             timeseries=ds.timeseries.to_pandas().set_index(["run_id", "time"]),
             timeseries_metadata=(
-                ds.timeseries_metadata.to_pandas()
+                ds.timeseries_metadata
+                .to_pandas()
                 .set_index("variable")
                 .drop(index=["run_id", "time"])
             ),
@@ -535,13 +533,16 @@ class kiwi_benchmark(TimeSeriesCollection[tuple[int, int]]):
         ds = datasets.KiwiBenchmark(initialize=False)
         super().__init__(
             ds.name,
-            timeseries=ds.timeseries.to_pandas().set_index(
-                ["run_id", "experiment_id", "elapsed_time"]
-            ),
+            timeseries=ds.timeseries.to_pandas().set_index([
+                "run_id",
+                "experiment_id",
+                "elapsed_time",
+            ]),
             timeseries_metadata=ds.timeseries_metadata.to_pandas().set_index("name"),
-            static_covariates=ds.static_covariates.to_pandas().set_index(
-                ["run_id", "experiment_id"]
-            ),
+            static_covariates=ds.static_covariates.to_pandas().set_index([
+                "run_id",
+                "experiment_id",
+            ]),
             static_covariates_metadata=(
                 ds.static_covariates_metadata.to_pandas().set_index("name")
             ),
@@ -564,13 +565,15 @@ class ushcn(TimeSeriesCollection[int]):
             ds.name,
             timeseries=ds.timeseries.to_pandas().set_index(["COOP_ID", "DATE"]),
             timeseries_metadata=(
-                ds.timeseries_metadata.to_pandas()
+                ds.timeseries_metadata
+                .to_pandas()
                 .set_index("variable")
                 .drop(index=["COOP_ID", "DATE"])
             ),
             static_covariates=ds.static_covariates.to_pandas().set_index("COOP_ID"),
             static_covariates_metadata=(
-                ds.static_covariates_metadata.to_pandas()
+                ds.static_covariates_metadata
+                .to_pandas()
                 .set_index("variable")
                 .drop(index="COOP_ID")
             ),
@@ -611,13 +614,15 @@ class physionet2012(TimeSeriesCollection[int]):
             ds.name,
             timeseries=ds.timeseries.to_pandas().set_index(["RecordID", "Time"]),
             timeseries_metadata=(
-                ds.timeseries_metadata.to_pandas()
+                ds.timeseries_metadata
+                .to_pandas()
                 .set_index("variable")
                 .drop(index=["RecordID", "Time"])
             ),
             static_covariates=ds.static_covariates.to_pandas().set_index("RecordID"),
             static_covariates_metadata=(
-                ds.static_covariates_metadata.to_pandas()
+                ds.static_covariates_metadata
+                .to_pandas()
                 .set_index("variable")
                 .drop(index="RecordID")
             ),
@@ -640,13 +645,15 @@ class physionet2019(TimeSeriesCollection[int]):
             ds.name,
             timeseries=ds.timeseries.to_pandas().set_index(["patient", "time"]),
             timeseries_metadata=(
-                ds.timeseries_metadata.to_pandas()
+                ds.timeseries_metadata
+                .to_pandas()
                 .set_index("variable")
                 .drop(index=["patient", "time"])
             ),
             static_covariates=ds.static_covariates.to_pandas().set_index("patient"),
             static_covariates_metadata=(
-                ds.static_covariates_metadata.to_pandas()
+                ds.static_covariates_metadata
+                .to_pandas()
                 .set_index("variable")
                 .drop(index="patient")
             ),
@@ -687,7 +694,8 @@ class damped_pendulum_ansari2023(TimeSeriesCollection[int]):
             ds.name,
             timeseries=ds.timeseries.to_pandas().set_index(["sequence_id", "time"]),
             timeseries_metadata=(
-                ds.timeseries_metadata.to_pandas()
+                ds.timeseries_metadata
+                .to_pandas()
                 .set_index("variable")
                 .drop(index=["sequence_id", "time"])
             ),

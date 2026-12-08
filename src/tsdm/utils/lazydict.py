@@ -163,14 +163,10 @@ class LazyDict[K = Any, V = Any](dict[K, V]):
         """
         type_hint = get_return_typehint(func) if type_hint is None else type_hint
 
-        return LazyDict.new(
-            {
-                key: LazyValue(
-                    func, args=(key, *args), kwargs=kwargs, type_hint=type_hint
-                )
-                for key in iterable
-            }
-        )
+        return LazyDict.new({
+            key: LazyValue(func, args=(key, *args), kwargs=kwargs, type_hint=type_hint)
+            for key in iterable
+        })
 
     if TYPE_CHECKING:
         # fmt: off

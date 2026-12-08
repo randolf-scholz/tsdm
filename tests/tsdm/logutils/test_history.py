@@ -213,9 +213,11 @@ def test_incremental_selection_matches_reference(
 
 def test_existing_table_and_exact_step_labels() -> None:
     r"""Process only through the requested label, without using it as an index."""
-    history = pl.DataFrame(
-        {"loss": [9.0, 1.0, 4.0], "step": [3, 13, 23], "count": [5, 7, 9]}
-    )
+    history = pl.DataFrame({
+        "loss": [9.0, 1.0, 4.0],
+        "step": [3, 13, 23],
+        "count": [5, 7, 9],
+    })
     tracker = BestEpochTracker(history, selection_column="loss")
     assert isinstance(tracker, BaseCallback)
     assert CALLBACKS["BestEpochTracker"] is BestEpochTracker
@@ -239,9 +241,9 @@ def test_existing_table_and_exact_step_labels() -> None:
 def test_selection_history_and_raw_winning_row() -> None:
     r"""Inspect processed criteria while copying all raw scores from one epoch."""
     losses = [9.0, 1.0, 4.0, float("nan"), 8.0, float("inf"), 2.0]
-    history = pl.concat(
-        [frame(10 * i + 3, loss, float(i)) for i, loss in enumerate(losses)]
-    )
+    history = pl.concat([
+        frame(10 * i + 3, loss, float(i)) for i, loss in enumerate(losses)
+    ])
     tracker = BestEpochTracker(
         history, selection_column="holdout/loss", window=3, min_periods=2
     )
@@ -574,15 +576,13 @@ def test_hparam_reporting_allows_missing_scores(
 def test_hparam_reporting_selects_exact_step_and_preserves_score_types(
     tmp_path: Path, *, report_step: int, selected: bool, writers: WriterFactory
 ) -> None:
-    history = pl.DataFrame(
-        {
-            "step": [5, 15, 25, 35],
-            "objective": [9.0, 1.0, 4.0, 20.0],
-            "quality": [100.0, 70.0, 80.0, 60.0],
-            "count": [100, 200, 300, 400],
-            "another metric/with/slashes": [1.0, 2.0, 3.0, 4.0],
-        }
-    )
+    history = pl.DataFrame({
+        "step": [5, 15, 25, 35],
+        "objective": [9.0, 1.0, 4.0, 20.0],
+        "quality": [100.0, 70.0, 80.0, 60.0],
+        "count": [100, 200, 300, 400],
+        "another metric/with/slashes": [1.0, 2.0, 3.0, 4.0],
+    })
     tracker = BestEpochTracker(history, selection_column="objective", window=3)
     tracker(35)
     writer = writers(tmp_path)
@@ -593,7 +593,8 @@ def test_hparam_reporting_selects_exact_step_and_preserves_score_types(
     assert tracker.best["best_step"].item() == 25
     winning_step = 15 if report_step == 15 else 25
     expected = (
-        history.filter(pl.col("step") == (winning_step if selected else report_step))
+        history
+        .filter(pl.col("step") == (winning_step if selected else report_step))
         .drop("step")
         .row(0, named=True)
     )

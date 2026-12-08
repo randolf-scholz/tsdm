@@ -307,25 +307,27 @@ class MIMIC_IV_Scholz2026(PolarsDataset[MIMIC_IV_Key]):
                     values = pl.col(column)
                     match column:
                         case _ if "blood pressure" in column.lower():
-                            expressions.extend(
-                                (
-                                    values.list.get(0, null_on_oob=True)
-                                    .cast(pl.Float32)
-                                    .alias(f"{column} (systolic)"),
-                                    values.list.get(1, null_on_oob=True)
-                                    .cast(pl.Float32)
-                                    .alias(f"{column} (diastolic)"),
-                                )
-                            )
+                            expressions.extend((
+                                values.list
+                                .get(0, null_on_oob=True)
+                                .cast(pl.Float32)
+                                .alias(f"{column} (systolic)"),
+                                values.list
+                                .get(1, null_on_oob=True)
+                                .cast(pl.Float32)
+                                .alias(f"{column} (diastolic)"),
+                            ))
                         case "eGFR":
                             expressions.append(
-                                values.list.get(0, null_on_oob=True)
+                                values.list
+                                .get(0, null_on_oob=True)
                                 .cast(pl.Utf8)
                                 .alias(column)
                             )
                         case _:
                             expressions.append(
-                                values.list.get(0, null_on_oob=True)
+                                values.list
+                                .get(0, null_on_oob=True)
                                 .cast(pl.Float32)
                                 .alias(column)
                             )
@@ -379,7 +381,8 @@ class MIMIC_IV_Scholz2026(PolarsDataset[MIMIC_IV_Key]):
                     pl.col("storetime").dt.truncate("1s").cast(pl.Datetime("ms"))
                 )
                 seconds_per_unit = (
-                    pl.col("valueuom")
+                    pl
+                    .col("valueuom")
                     .cast(pl.Utf8)
                     .replace_strict(
                         {"None": 0, "min": 60, "hour": 60 * 60, "day": 60 * 60 * 24},

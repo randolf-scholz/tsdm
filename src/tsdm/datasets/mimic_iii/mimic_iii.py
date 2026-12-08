@@ -572,7 +572,8 @@ class MIMIC_III(BaseDataset[MIMIC_III_Key, pl.LazyFrame]):
                         f"mimic-iii-clinical-database-{self.version}/"
                     )
                     expected_hash = (
-                        self.SHA256SUMS.filter(pl.col("filename") == filename)
+                        self.SHA256SUMS
+                        .filter(pl.col("filename") == filename)
                         .select("value")
                         .collect()
                         .item()

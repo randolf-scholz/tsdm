@@ -213,7 +213,8 @@ class Traffic(PolarsDataset[Traffic_Keys]):
         time_columns = [f"time_{index}" for index in range(144)]
         matrix = pl.read_csv(
             StringIO(
-                content.replace("[", "")
+                content
+                .replace("[", "")
                 .replace("]", "")
                 .replace(";", "\n")
                 .replace(" ", ",")
