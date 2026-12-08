@@ -9,7 +9,7 @@ __all__ = [
     "NULLABLE_FLOAT_DATA",
     "NATIVE_DTYPES",
     "RAW_DATA_SAMPLES",
-    "ARRAY_DATA_SAMPLES",
+    "ARRAY_SAMPLES",
     "TO_LIST_FACTORIES",
     "NUMPY_TEMPORAL_ARRAYS",
     "TEMPORAL_ARRAYS",
@@ -367,10 +367,22 @@ def _make_array_sample(backend: Backend, name: DtypeName, /) -> Any:
             raise KeyError(backend)
 
 
-ARRAY_DATA_SAMPLES: Final[dict[Backend, dict[DtypeName, Array]]] = {
-    backend: {name: _make_array_sample(backend, name) for name in dtypes}
+ARRAY_FACTORIES: Mapping[Backend, Callable[[DtypeName], Array]] = frozendict(
+    {
+        "numpy": partial(_make_array_sample, "numpy"),
+        "torch": partial(_make_array_sample, "torch"),
+        "pandas-numpy": partial(_make_array_sample, "pandas-numpy"),
+        "pandas-arrow": partial(_make_array_sample, "pandas-arrow"),
+        "polars": partial(_make_array_sample, "polars"),
+        "pyarrow": partial(_make_array_sample, "pyarrow"),
+    }
+)
+
+
+ARRAY_SAMPLES: Final[Mapping[Backend, Mapping[DtypeName, Array]]] = frozendict(
+    (backend, frozendict((name, ARRAY_FACTORIES[backend](name)) for name in dtypes))
     for backend, dtypes in NATIVE_DTYPES.items()
-}
+)
 
 
 TO_LIST_FACTORIES: Final[dict[Backend, Callable[[Any], list[PyScalar]]]] = {
@@ -445,7 +457,7 @@ NULLABLE_DATA_TYPES: Final[
     for name, canonical in (
         {name: name for name in NATIVE_DTYPES[backend]} | _DTYPE_ALIASES
     ).items()
-    if ARRAY_DATA_SAMPLES[backend][canonical] is not None
+    if ARRAY_SAMPLES[backend][canonical] is not None
 }
 
 _DATETIME = np.array(["NaT", "2025-01-01"], dtype="datetime64[ns]")
