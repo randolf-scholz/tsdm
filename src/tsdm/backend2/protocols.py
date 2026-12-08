@@ -233,7 +233,7 @@ class ArrayAPI_Overrides[
     `Device`, and `Scalar` describe its dtype, device, and scalar inputs.
     """
 
-    # TODO: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
+    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
     @property
     def abs(self) -> Callable[[A], A]:
         r"""Kernel that returns the absolute value of each element in the array."""
@@ -455,6 +455,15 @@ class ArrayAPI_Overrides[
         """
 
 
+class _GetDType[A, DataType](Protocol):
+    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
+
+    @overload
+    def __call__(self, arg: None, /) -> None: ...
+    @overload
+    def __call__(self, arg: A | DataType | str, /) -> DataType: ...
+
+
 class ArrayAPI_Extension[
     A,
     Scalar = Any,
@@ -478,11 +487,9 @@ class ArrayAPI_Extension[
     def data_types(self) -> DTypes:
         r"""Native dtypes grouped by name."""
 
-    @overload
-    def get_dtype(self, arg: None, /) -> None: ...
-    @overload
-    def get_dtype(self, arg: A | DataType | str, /) -> DataType: ...
-    def get_dtype(self, arg: A | DataType | str | None, /) -> DataType | None:
+    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
+    @property
+    def get_dtype(self) -> _GetDType[A, DataType]:
         r"""Return the native dtype for an array or dtype specification.
 
         Returns:
