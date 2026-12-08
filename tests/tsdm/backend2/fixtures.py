@@ -9,6 +9,8 @@ __all__ = [
     "NULLABLE_FLOAT_DATA",
     "BACKENDS_WITH_NULL",
     "BACKENDS",
+    "RAW_DATA_SAMPLES",
+    "ARRAY_DATA_SAMPLES",
     "NUMPY_TEMPORAL_ARRAYS",
     "TEMPORAL_ARRAYS",
 ]
@@ -17,8 +19,9 @@ from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
 from enum import Flag, auto
 from functools import partial
-from math import nan
+from math import inf, nan, pi
 from typing import Any, Final, NamedTuple
+from warnings import catch_warnings, filterwarnings
 
 import numpy as np
 import pandas as pd
@@ -97,6 +100,89 @@ _TEMPORAL_OFFSETS = {
     # Polars converts temporal values to Python's microsecond resolution.
     "ns": timedelta(microseconds=1),
 }
+
+RAW_DATA_SAMPLES: Final[dict[str | None, list[PyScalar] | None]] = {
+    None: None,  # Unavailable dtype, distinct from the native null dtype.
+    "null": [None],
+    "bool": [None, True, False],
+    "string": [None, "foo", "bar", ""],
+    **{
+        name: [None, -(2 ** (bits - 1)), 0, 2 ** (bits - 1) - 1]
+        for bits in (8, 16, 32, 64)
+        for name in (f"int{bits}", f"i{bits}")
+    },
+    **{
+        name: [None, 0, 1, 2**bits - 1]
+        for bits in (8, 16, 32, 64)
+        for name in (f"uint{bits}", f"u{bits}")
+    },
+    "int128": [None, -(2**127), 0, 2**127 - 1],
+    "uint128": [None, 0, 1, 2**128 - 1],
+    # Round pi to each dtype first so the Python float round-trips exactly.
+    **{
+        name: [None, 0.0, -0.0, 1.0, rounded_pi, nan, inf, -inf]
+        for bits, rounded_pi in (
+            (16, float(np.float16(pi))),
+            (32, float(np.float32(pi))),
+            (64, pi),
+        )
+        for name in (f"float{bits}", f"f{bits}")
+    },
+    **{
+        name: [
+            None,
+            0j,
+            1 + 2j,
+            complex(1, inf),
+            complex(-inf, 1),
+            complex(nan, 1),
+            complex(1, nan),
+            complex(nan, inf),
+            complex(inf, nan),
+            complex(nan, nan),
+        ]
+        for bits in (32, 64, 128)
+        for name in (f"complex{bits}", f"c{bits}")
+    },
+    **{
+        f"duration_{unit}": [None, -offset, timedelta(), offset]
+        for unit, offset in _TEMPORAL_OFFSETS.items()
+    },
+    **{
+        f"timestamp_{unit}": [None, _EPOCH - offset, _EPOCH, _EPOCH + offset]
+        for unit, offset in _TEMPORAL_OFFSETS.items()
+    },
+    **{
+        f"timestamp_{unit}_utc": [
+            None,
+            _EPOCH_UTC - offset,
+            _EPOCH_UTC,
+            _EPOCH_UTC + offset,
+        ]
+        for unit, offset in _TEMPORAL_OFFSETS.items()
+    },
+}
+
+
+def _make_array_sample(xp: ArrayAPI_Extension[Any], name: str, /) -> Any:
+    r"""Build a native array, dropping the leading null for non-nullable dtypes."""
+    dtype = getattr(xp.data_types, name)
+    values = RAW_DATA_SAMPLES[name if dtype is not None else None]
+    if values is None:
+        return None
+    return xp.asarray(values if xp.supports_null(dtype) else values[1:], dtype=dtype)
+
+
+with catch_warnings():
+    filterwarnings(
+        "ignore", message="ComplexHalf support is experimental", category=UserWarning
+    )
+    ARRAY_DATA_SAMPLES: Final = {
+        backend: {name: _make_array_sample(xp, name) for name in xp.data_types.__all__}
+        for backend, xp in BACKENDS.items()
+    }
+
+
 _TABULAR_DTYPE_VALUES = {
     "null": (None, None),
     "bool": (True, False),
