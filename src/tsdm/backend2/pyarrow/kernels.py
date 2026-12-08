@@ -144,6 +144,10 @@ def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
         return False
 
     if equal_nan:
+        x_nan = x.is_nan()
+        y_nan = y.is_nan()
+        if not pc.equal(x_nan, y_nan):
+            return False
         # replace NaN with null
         if pa.types.is_floating(x.type):
             x = pc.if_else(x.is_nan(), None, x)
