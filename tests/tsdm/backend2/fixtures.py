@@ -2,25 +2,23 @@ r"""Shared array factories and input data for backend tests."""
 
 __all__ = [
     "ARRAY_FACTORIES",
-    "NULLABLE_FLOAT_FACTORIES",
-    "FLOAT_FACTORIES",
-    "INT_FACTORIES",
-    "FLOAT_DATA",
-    "NULLABLE_FLOAT_DATA",
     "NATIVE_DTYPES",
     "RAW_DATA_SAMPLES",
     "ARRAY_SAMPLES",
+    "FLOAT_SAMPLES",
+    "NULLABLE_FLOAT_SAMPLES",
+    "TABULAR_ROUND_TRIP_SAMPLES",
     "TO_LIST_FACTORIES",
     "NUMPY_TEMPORAL_ARRAYS",
     "TEMPORAL_ARRAYS",
     "compare_py_list",
+    "make_array",
     "sample_values",
 ]
 
-from collections.abc import Callable, Mapping
+from collections.abc import Callable, Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from enum import Flag, auto
-from functools import partial
 from math import inf, isnan, nan, pi
 from typing import TYPE_CHECKING, Any, Final, Literal, NamedTuple
 
@@ -33,50 +31,11 @@ import torch as pt
 if TYPE_CHECKING:
     from tsdm.backend2.protocols import PyScalar
 
+
 type Array = Any
 type Backend = str
 type DtypeName = str
 type Dtype = Any
-
-
-def _numpy_nullable_float(data, /) -> pd.Series:
-    r"""Preserve the Arrow null mask and any unmasked NaNs."""
-    data = pa.array(data, type=pa.float64())
-    values = data.to_numpy(zero_copy_only=False)
-    mask = data.is_null().to_numpy(zero_copy_only=False)
-    return pd.Series(pd.arrays.FloatingArray(values, mask))
-
-
-PANDAS_NULLABLE_FLOAT_FACTORIES: Final = {
-    "pandas-numpy": _numpy_nullable_float,
-    "pandas-arrow": partial(pd.Series, dtype="float64[pyarrow]"),
-}
-NULLABLE_FLOAT_FACTORIES: Final = {
-    **PANDAS_NULLABLE_FLOAT_FACTORIES,
-    "polars": partial(pl.Series, dtype=pl.Float64),
-    "pyarrow": partial(pa.array, type=pa.float64()),
-}
-
-FLOAT_FACTORIES: Final = {
-    "numpy": partial(np.array, dtype=np.float64),
-    "torch": partial(pt.tensor, dtype=pt.float64),
-    **NULLABLE_FLOAT_FACTORIES,
-}
-
-INT_FACTORIES: Final = {
-    "numpy": partial(np.array, dtype=np.int64),
-    "torch": partial(pt.tensor, dtype=pt.int64),
-    "pandas-numpy": partial(pd.Series, dtype="Int64"),
-    "pandas-arrow": partial(pd.Series, dtype="int64[pyarrow]"),
-    "polars": partial(pl.Series, dtype=pl.Int64),
-    "pyarrow": partial(pa.array, type=pa.int64()),
-}
-
-
-FLOAT_DATA: Final = (0.0, 2.0, 8.0, float("nan"), -6.0)
-NULLABLE_FLOAT_DATA: Final = pa.array([0.0, None, float("nan")], type=pa.float64())
-NULLABLE_REDUCTION_DATA: Final = pa.array([*FLOAT_DATA, None], type=pa.float64())
-
 
 _EPOCH = datetime(1970, 1, 1)
 _EPOCH_UTC = _EPOCH.replace(tzinfo=UTC)
@@ -93,29 +52,23 @@ RAW_DATA_SAMPLES: Final[dict[DtypeName | None, list[PyScalar] | None]] = {
     "bool": [None, True, False],
     "string": [None, "foo", "bar", ""],
     **{
-        name: [None, -(2 ** (bits - 1)), 0, 2 ** (bits - 1) - 1]
+        f"i{bits}": [None, -(2 ** (bits - 1)), 0, 2 ** (bits - 1) - 1]
         for bits in (8, 16, 32, 64)
-        for name in (f"int{bits}", f"i{bits}")
     },
-    **{
-        name: [None, 0, 1, 2**bits - 1]
-        for bits in (8, 16, 32, 64)
-        for name in (f"uint{bits}", f"u{bits}")
-    },
+    **{f"u{bits}": [None, 0, 1, 2**bits - 1] for bits in (8, 16, 32, 64)},
     "int128": [None, -(2**127), 0, 2**127 - 1],
     "uint128": [None, 0, 1, 2**128 - 1],
     # Round pi to each dtype first so the Python float round-trips exactly.
     **{
-        name: [None, 0.0, -0.0, 1.0, rounded_pi, nan, inf, -inf]
+        f"f{bits}": [None, 0.0, -0.0, 1.0, rounded_pi, nan, inf, -inf]
         for bits, rounded_pi in (
             (16, float(np.float16(pi))),
             (32, float(np.float32(pi))),
             (64, pi),
         )
-        for name in (f"float{bits}", f"f{bits}")
     },
     **{
-        name: [
+        f"c{bits}": [
             None,
             0j,
             1 + 2j,
@@ -128,7 +81,6 @@ RAW_DATA_SAMPLES: Final[dict[DtypeName | None, list[PyScalar] | None]] = {
             complex(nan, nan),
         ]
         for bits in (32, 64, 128)
-        for name in (f"complex{bits}", f"c{bits}")
     },
     **{
         f"duration_{unit}": [None, -offset, timedelta(), offset]
@@ -342,48 +294,64 @@ def sample_values(backend: Backend, name: DtypeName, /) -> list[PyScalar]:
     return values if nullable else values[1:]
 
 
-def _make_array_sample(backend: Backend, name: DtypeName, /) -> Any:
-    r"""Construct the sample with its native library and preserve its null mask."""
-    dtype = NATIVE_DTYPES[backend][name]
-    if dtype is None:
-        return None
-    values = sample_values(backend, name)
+def make_array(
+    backend: Backend, values: Sequence[PyScalar], /, *, dtype: DtypeName
+) -> Array:
+    r"""Construct a typed native array with distinct nulls and NaNs."""
+    native_dtype = NATIVE_DTYPES[backend][dtype]
+    assert native_dtype is not None
     match backend:
         case "numpy":
-            return np.array(values, dtype=dtype)
+            return np.array(values, dtype=native_dtype)
         case "torch":
-            return pt.tensor(values, dtype=dtype)
+            return pt.tensor(values, dtype=native_dtype)
         case "pandas-numpy":
             with pd.option_context("future.distinguish_nan_and_na", True):  # noqa: FBT003
-                return pd.Series(values, dtype=dtype)
+                return pd.Series(values, dtype=native_dtype)
         case "pandas-arrow":
-            data = pa.array(values, type=dtype, from_pandas=False)
-            return pd.Series(data, dtype=pd.ArrowDtype(dtype))
+            data = pa.array(values, type=native_dtype, from_pandas=False)
+            return pd.Series(data, dtype=pd.ArrowDtype(native_dtype))
         case "polars":
-            return pl.Series(values, dtype=dtype)
+            return pl.Series(values, dtype=native_dtype)
         case "pyarrow":
-            return pa.array(values, type=dtype, from_pandas=False)
+            return pa.array(values, type=native_dtype, from_pandas=False)
         case _:
             raise KeyError(backend)
 
 
-ARRAY_FACTORIES: Mapping[Backend, Callable[[DtypeName], Array]] = frozendict(
-    {
-        "numpy": partial(_make_array_sample, "numpy"),
-        "torch": partial(_make_array_sample, "torch"),
-        "pandas-numpy": partial(_make_array_sample, "pandas-numpy"),
-        "pandas-arrow": partial(_make_array_sample, "pandas-arrow"),
-        "polars": partial(_make_array_sample, "polars"),
-        "pyarrow": partial(_make_array_sample, "pyarrow"),
-    }
-)
+ARRAY_FACTORIES: Final = {
+    "numpy": np.array,
+    "pandas": pd.Series,
+    "torch": pt.tensor,
+    "polars": pl.Series,
+    "pyarrow": pa.array,
+}
 
 
 ARRAY_SAMPLES: Final[Mapping[Backend, Mapping[DtypeName, Array]]] = frozendict(
-    (backend, frozendict((name, ARRAY_FACTORIES[backend](name)) for name in dtypes))
+    (
+        backend,
+        frozendict(
+            (
+                name,
+                None
+                if dtype is None
+                else make_array(backend, sample_values(backend, name), dtype=name),
+            )
+            for name, dtype in dtypes.items()
+        ),
+    )
     for backend, dtypes in NATIVE_DTYPES.items()
 )
 
+FLOAT_SAMPLES: Final = {
+    backend: samples["f64"] for backend, samples in ARRAY_SAMPLES.items()
+}
+NULLABLE_FLOAT_SAMPLES: Final = {
+    backend: array
+    for backend, array in FLOAT_SAMPLES.items()
+    if sample_values(backend, "f64")[0] is None
+}
 
 TO_LIST_FACTORIES: Final[dict[Backend, Callable[[Any], list[PyScalar]]]] = {
     "numpy": np.ndarray.tolist,
@@ -411,29 +379,6 @@ def compare_py_list(x: list, y: list, /) -> bool:
     )
 
 
-_TABULAR_DTYPE_VALUES = {
-    "null": (None, None),
-    "bool": (True, False),
-    "string": ("é", ""),
-    **{f"i{bits}": (-(2 ** (bits - 1)), 1) for bits in (8, 16, 32, 64)},
-    **{f"u{bits}": (2 ** (bits - 1), 1) for bits in (8, 16, 32, 64)},
-    "int128": (-(2**127), 1),
-    "uint128": (2**127, 1),
-    **{f"f{bits}": (-1.25, 2.5) for bits in (16, 32, 64)},
-    **{f"c{bits}": (-1.25 + 2j, 2.5 - 1j) for bits in (64, 128)},
-    **{
-        f"duration_{unit}": (-offset, offset)
-        for unit, offset in _TEMPORAL_OFFSETS.items()
-    },
-    **{
-        f"timestamp_{unit}": (_EPOCH - offset, _EPOCH + offset)
-        for unit, offset in _TEMPORAL_OFFSETS.items()
-    },
-    **{
-        f"timestamp_{unit}_utc": (_EPOCH_UTC - offset, _EPOCH_UTC + offset)
-        for unit, offset in _TEMPORAL_OFFSETS.items()
-    },
-}
 _NANOSECOND_VALUES = {
     "duration_ns": (pd.Timedelta(-1, unit="ns"), pd.Timedelta(1, unit="ns")),
     "timestamp_ns": (pd.Timestamp(-1, unit="ns"), pd.Timestamp(1, unit="ns")),
@@ -443,21 +388,17 @@ _NANOSECOND_VALUES = {
     ),
 }
 
-NULLABLE_DATA_TYPES: Final[
-    dict[str, tuple[Backend, DtypeName, tuple[PyScalar, PyScalar]]]
-] = {
+TABULAR_ROUND_TRIP_SAMPLES: Final[dict[str, tuple[Backend, DtypeName, Array]]] = {
     f"{backend}-{name}": (
         backend,
         name,
-        _NANOSECOND_VALUES[name]
+        make_array(backend, [None, *_NANOSECOND_VALUES[name]], dtype=name)
         if backend != "polars" and name in _NANOSECOND_VALUES
-        else _TABULAR_DTYPE_VALUES[canonical],
+        else array,
     )
-    for backend in ("pandas-numpy", "pandas-arrow", "polars", "pyarrow")
-    for name, canonical in (
-        {name: name for name in NATIVE_DTYPES[backend]} | _DTYPE_ALIASES
-    ).items()
-    if ARRAY_SAMPLES[backend][canonical] is not None
+    for backend in NULLABLE_FLOAT_SAMPLES
+    for name, array in ARRAY_SAMPLES[backend].items()
+    if array is not None
 }
 
 _DATETIME = np.array(["NaT", "2025-01-01"], dtype="datetime64[ns]")
@@ -470,13 +411,6 @@ TEMPORAL_ARRAYS: Final = {
     **NUMPY_TEMPORAL_ARRAYS,
     "pandas-datetime": pd.Series(_DATETIME),
     "pandas-timedelta": pd.Series(_TIMEDELTA),
-}
-ARRAY_FACTORIES: Final = {
-    "numpy": np.array,
-    "pandas": pd.Series,
-    "torch": pt.tensor,
-    "polars": pl.Series,
-    "pyarrow": pa.array,
 }
 
 
@@ -564,38 +498,38 @@ class Case(NamedTuple):
 
     def materialize(self) -> list:
         values = self.value if isinstance(self.value, list) else [self.value]
-        if self.source_dtype == "complex64":
+        if self.source_dtype == "c64":
             # Arrow has no native complex64 dtype.
             return np.array(values, dtype=np.complex64).tolist()
         return pa.array(
             values,
-            type=pa.type_for_alias(self.source_dtype),
+            type=NATIVE_DTYPES["pyarrow"][self.source_dtype],
             from_pandas=False,
         ).tolist()
 
 
 CAST_CASES: Final[Mapping[str, Case]] = frozendict({
-    "i32-to-u32-negative": Case(-1, "int32", "uint32", C.UNSIGNED_UNDERFLOW),
-    "u16-to-u8-overflow": Case(1000, "uint16", "uint8", C.UNSIGNED_OVERFLOW),
-    "i32-to-i8-overflow": Case(128, "int32", "int8", C.INTEGER_OVERFLOW),
-    "i32-to-i8-underflow": Case(-129, "int32", "int8", C.INTEGER_UNDERFLOW),
-    "u32-to-i32-overflow": Case(2**31, "uint32", "int32", C.INTEGER_OVERFLOW),
-    "f64-to-f32-overflow": Case(1e40, "float64", "float32", C.FLOAT_OVERFLOW),
-    "f64-to-f32-underflow": Case(1e-50, "float64", "float32", C.FLOAT_UNDERFLOW),
-    "i64-to-f64-rounding": Case(2**53 + 1, "int64", "float64", C.FLOAT_ROUNDING),
-    "f64-to-f32-rounding": Case(1.1, "float64", "float32", C.FLOAT_ROUNDING),
-    "f32-to-i32-truncation": Case(1.5, "float32", "int32", C.FLOAT_TRUNCATION),
-    "c64-to-f32-truncation": Case(1 + 2j, "complex64", "float32", C.COMPLEX_TRUNCATION),
-    "i8-to-bool-nonbinary": Case(2, "int8", "bool", C.BOOL_NON_BINARY),
-    "u8-to-bool-nonbinary": Case(2, "uint8", "bool", C.BOOL_NON_BINARY),
-    "f32-to-bool-nonbinary": Case(-0.5, "float32", "bool", C.BOOL_NON_BINARY),
-    "c64-to-bool-nonbinary": Case(2j, "complex64", "bool", C.BOOL_NON_BINARY),
-    "i64-to-f64-exact": Case(2**53, "int64", "float64", C.SAME_KIND),
-    "bool-to-i8": Case(True, "bool", "int8", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "bool-to-u8": Case(True, "bool", "uint8", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "bool-to-f32": Case(True, "bool", "float32", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "bool-to-c64": Case(True, "bool", "complex64", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "i8-to-i16-widening": Case(7, "int8", "int16", C.NEVER),
-    "f32-to-f64-nan": Case(nan, "float32", "float64", C.NEVER),
-    "f64-to-f32-nan": Case(nan, "float64", "float32", C.NEVER),
+    "i32-to-u32-negative": Case(-1, "i32", "u32", C.UNSIGNED_UNDERFLOW),
+    "u16-to-u8-overflow": Case(1000, "u16", "u8", C.UNSIGNED_OVERFLOW),
+    "i32-to-i8-overflow": Case(128, "i32", "i8", C.INTEGER_OVERFLOW),
+    "i32-to-i8-underflow": Case(-129, "i32", "i8", C.INTEGER_UNDERFLOW),
+    "u32-to-i32-overflow": Case(2**31, "u32", "i32", C.INTEGER_OVERFLOW),
+    "f64-to-f32-overflow": Case(1e40, "f64", "f32", C.FLOAT_OVERFLOW),
+    "f64-to-f32-underflow": Case(1e-50, "f64", "f32", C.FLOAT_UNDERFLOW),
+    "i64-to-f64-rounding": Case(2**53 + 1, "i64", "f64", C.FLOAT_ROUNDING),
+    "f64-to-f32-rounding": Case(1.1, "f64", "f32", C.FLOAT_ROUNDING),
+    "f32-to-i32-truncation": Case(1.5, "f32", "i32", C.FLOAT_TRUNCATION),
+    "c64-to-f32-truncation": Case(1 + 2j, "c64", "f32", C.COMPLEX_TRUNCATION),
+    "i8-to-bool-nonbinary": Case(2, "i8", "bool", C.BOOL_NON_BINARY),
+    "u8-to-bool-nonbinary": Case(2, "u8", "bool", C.BOOL_NON_BINARY),
+    "f32-to-bool-nonbinary": Case(-0.5, "f32", "bool", C.BOOL_NON_BINARY),
+    "c64-to-bool-nonbinary": Case(2j, "c64", "bool", C.BOOL_NON_BINARY),
+    "i64-to-f64-exact": Case(2**53, "i64", "f64", C.SAME_KIND),
+    "bool-to-i8": Case(True, "bool", "i8", C.SAME_KIND),  # ruff: ignore[FBT003]
+    "bool-to-u8": Case(True, "bool", "u8", C.SAME_KIND),  # ruff: ignore[FBT003]
+    "bool-to-f32": Case(True, "bool", "f32", C.SAME_KIND),  # ruff: ignore[FBT003]
+    "bool-to-c64": Case(True, "bool", "c64", C.SAME_KIND),  # ruff: ignore[FBT003]
+    "i8-to-i16-widening": Case(7, "i8", "i16", C.NEVER),
+    "f32-to-f64-nan": Case(nan, "f32", "f64", C.NEVER),
+    "f64-to-f32-nan": Case(nan, "f64", "f32", C.NEVER),
 })  # fmt: skip
