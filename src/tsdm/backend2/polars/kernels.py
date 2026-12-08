@@ -223,7 +223,7 @@ def safe_cast(
     if not copy or device is not None:
         raise NotImplementedError("Polars astype requires copy=True and device=None.")
 
-    error = UnsafeCastError(f"Could not cast to {dtype} and verify the values.")
+    error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
     try:
         casted = x.cast(dtype, strict=True)
     except Exception as exc:

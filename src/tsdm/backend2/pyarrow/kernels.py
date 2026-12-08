@@ -131,6 +131,32 @@ def supports_nan(dtype: DType, /) -> bool:
     return pa.types.is_floating(dtype)
 
 
+def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
+    r"""Compare Arrow arrays, optionally matching NaNs in floating-point arrays.
+
+    Compare null positions separately from NaN positions. Other Arrow types
+    use the native equality rules.
+
+    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
+    """
+    if len(x) != len(y):
+        return False
+
+    if equal_nan:
+        # replace NaN with null
+        if pa.types.is_floating(x.type):
+            x = pc.if_else(x.is_nan(), None, x)
+        if pa.types.is_floating(y.type):
+            y = pc.if_else(y.is_nan(), None, y)
+
+    equal = pc.coalesce(
+        pc.equal(x, y),
+        pc.and_(pc.is_null(x), pc.is_null(y)),
+    )
+    assert equal.null_count == 0
+    return pc.all(equal, min_count=0).as_py()
+
+
 def asarray(
     obj: Any,
     /,
@@ -188,12 +214,10 @@ def safe_cast(
     device: Device | None = None,
 ) -> Array:
     r"""Cast to the requested dtype and check that values are preserved."""
-    if device is not None:
-        raise NotImplementedError("PyArrow casting requires device=None.")
-    if not copy:
-        raise NotImplementedError("PyArrow casting requires copy=True.")
+    if not copy or device is not None:
+        raise NotImplementedError("PyArrow astype requires copy=True and device=None.")
 
-    error = UnsafeCastError(f"Could not cast to {dtype} and verify the values.")
+    error = UnsafeCastError(f"Could not safely cast array[{x.type}] to {dtype}.")
     try:
         casted = x.cast(dtype, safe=True)
     except Exception as exc:
@@ -498,32 +522,6 @@ def remove_outliers(
         return x.filter(pc.invert(outliers))
     keep = where(outliers, None, pa.scalar(value=True))
     return x.filter(keep, null_selection_behavior="emit_null")
-
-
-def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
-    r"""Compare Arrow arrays, optionally matching NaNs in floating-point arrays.
-
-    Compare null positions separately from NaN positions. Other Arrow types
-    use the native equality rules.
-
-    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
-    """
-    if len(x) != len(y):
-        return False
-
-    if equal_nan:
-        # replace NaN with null
-        if pa.types.is_floating(x.type):
-            x = pc.if_else(x.is_nan(), None, x)
-        if pa.types.is_floating(y.type):
-            y = pc.if_else(y.is_nan(), None, y)
-
-    equal = pc.coalesce(
-        pc.equal(x, y),
-        pc.and_(pc.is_null(x), pc.is_null(y)),
-    )
-    assert equal.null_count == 0
-    return pc.all(equal, min_count=0).as_py()
 
 
 def nanmax(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
