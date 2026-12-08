@@ -1,48 +1,22 @@
-from collections.abc import Callable, Generator, Sequence
+from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
-from contextvars import ContextVar
 from functools import wraps
 from types import TracebackType
 from typing import Self
+from warnings import warn
 
 import pytest
 
-_CURRENT_ITEM: ContextVar[pytest.Item | None] = ContextVar(
-    "_CURRENT_ITEM", default=None
-)
-_XPASS_REASON = pytest.StashKey[str]()
 
-
-@pytest.hookimpl(wrapper=True)
-def pytest_runtest_call(item: pytest.Item) -> Generator[None]:
-    r"""Make the running test item available to the helper."""
-    token = _CURRENT_ITEM.set(item)
+def _xfail_enabled() -> bool:
     try:
-        yield
-    finally:
-        _CURRENT_ITEM.reset(token)
+        pytest.xfail("Checking whether xfail is enabled")
+    except pytest.xfail.Exception:
+        return True
+    return False
 
 
-@pytest.hookimpl(wrapper=True, tryfirst=True)
-def pytest_runtest_makereport(
-    item: pytest.Item,
-) -> Generator[None, pytest.TestReport, pytest.TestReport]:
-    r"""Record an unexpected pass after the test call succeeds."""
-    report = yield
-    if report.when == "call" and _XPASS_REASON in item.stash:
-        reason = item.stash[_XPASS_REASON]
-        del item.stash[_XPASS_REASON]
-        if (
-            report.passed
-            and not hasattr(report, "wasxfail")
-            and not item.config.getoption("runxfail")
-        ):
-            # Pytest classifies a passed report with this attribute as XPASS.
-            report.wasxfail = reason
-    return report
-
-
-class pytest_xfail(AbstractContextManager):
+class pytest_xfail(AbstractContextManager["pytest_xfail"]):
     r"""Mark a test function or a block of code as expected to fail.
 
     By default, subclasses of `Exception` count as expected failures. Use
@@ -143,7 +117,7 @@ class pytest_xfail(AbstractContextManager):
         traceback: TracebackType | None,
         /,
     ) -> bool:
-        if self.condition is False:
+        if self.condition is False or not _xfail_enabled():
             return False  # do nothing
 
         self.exc_type = exc_type
@@ -154,10 +128,10 @@ class pytest_xfail(AbstractContextManager):
         if exc_type is None:
             if self.strict:
                 self.triggered = True
-                raise AssertionError("Expected test to fail, but it passed.")
-            if (item := _CURRENT_ITEM.get()) is not None:
-                item.stash.setdefault(_XPASS_REASON, self.reason)
-            return True
+                raise AssertionError(f"[XPASS(strict)] {self.reason}")
+
+            warn(f"[XPASS] {self.reason}", pytest.PytestWarning, stacklevel=2)
+            return False
 
         # propagate pytest native exceptions
         if issubclass(
@@ -168,11 +142,10 @@ class pytest_xfail(AbstractContextManager):
         # caught expected exception
         if issubclass(exc_type, self.raises):
             self.triggered = True
-            if not self.defer:
-                pytest.xfail(
-                    f"{self.reason}\n Due to: {exc_type.__name__}: {exc_value}"
-                )
-            return True
+            if self.defer:
+                return True
+
+            pytest.xfail(f"{self.reason}\n Due to: {exc_type.__name__}: {exc_value}")
 
         # caught unexpected exception, re-raise by returning False
         assert exc_value is not None
