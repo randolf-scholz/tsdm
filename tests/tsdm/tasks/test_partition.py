@@ -4,7 +4,6 @@ from collections.abc import Callable
 from functools import partial
 from math import nextafter
 from random import Random, getstate
-from types import MappingProxyType
 from typing import Any, ClassVar
 
 import pytest
@@ -188,7 +187,7 @@ class TestPartitions:
     ) -> None:
         r"""Both forms have identical assignments, with exact keys and empty splits."""
         marker = object()
-        spec = MappingProxyType({
+        spec = frozendict({
             "train": 1,
             "training": 1,
             SplitType.VALIDATION: 1,
@@ -497,7 +496,7 @@ class TestRandomPartitions(TestPartitions):
     def test_named_and_unnamed_partitions(self, parameter: str) -> None:
         r"""Mapping keys retain identity and order without changing seeded assignments."""
         marker = object()
-        spec = MappingProxyType({
+        spec = frozendict({
             "train": 3,
             "training": 3,
             ("custom", 1): 2,
@@ -859,9 +858,7 @@ class TestRotatatingPartition(TestPartitions):
     def test_rotating_single_partition(self, *, named: bool, grouped: bool) -> None:
         r"""An explicit count of one returns a list that supports partition unpacking."""
         marker = object()
-        chunks = (
-            MappingProxyType({marker: 1, "test": 1, "empty": 0}) if named else [1, 1, 0]
-        )
+        chunks = frozendict({marker: 1, "test": 1, "empty": 0}) if named else [1, 1, 0]
         items = [[index] for index in range(8)]
         labels = [0, 1, 0, 2, 0, 3, 2, 3] if grouped else None
         rng = Random(12)
