@@ -88,7 +88,6 @@ class TestGetDType:
         match backend:
             case "polars" | "pyarrow" | "pandas-arrow":
                 assert dtype is None
-                assert name not in xp.data_types.__all__
                 with pytest.raises(DTypeError, match=name):
                     xp.get_dtype(name)
             case _:
@@ -165,6 +164,7 @@ class TestMissingValueSupport:
         for backend, xp in BACKENDS.items()
         if getattr(xp.data_types, "null", None) is not None
         for name in xp.data_types.__all__
+        if getattr(xp.data_types, name) is not None
     }
 
     @pytest.mark.parametrize("case", NULL_DTYPE_CASES)

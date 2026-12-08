@@ -5,6 +5,12 @@ __all__ = [
     "int8", "int16", "int32", "int64",
     "uint8", "uint16", "uint32", "uint64",
     "float32", "float64",
+    "complex64", "complex128",
+    # aliases
+    "i16", "i32", "i64",
+    "u16", "u32", "u64",
+    "f16", "f32", "f64",
+    "c64", "c128",
     # temporal types
     "duration_ms", "duration_us", "duration_ns",
     "timestamp_ms", "timestamp_us", "timestamp_ns",
@@ -17,18 +23,19 @@ import pyarrow as pa
 
 # Array API default types
 bool = pa.bool_()  # ruff: ignore[A001]
-int8 = pa.int8()
-int16 = pa.int16()
-int32 = pa.int32()
-int64 = pa.int64()
-uint8 = pa.uint8()
-uint16 = pa.uint16()
-uint32 = pa.uint32()
-uint64 = pa.uint64()
-float32 = pa.float32()
-float64 = pa.float64()
-complex64 = None
-complex128 = None
+int8 = i8 = pa.int8()
+int16 = i16 = pa.int16()
+int32 = i32 = pa.int32()
+int64 = i64 = pa.int64()
+uint8 = u8 = pa.uint8()
+uint16 = u16 = pa.uint16()
+uint32 = u32 = pa.uint32()
+uint64 = u64 = pa.uint64()
+float16 = f16 = None  # pa.float16() is provisional and lacks support
+float32 = f32 = pa.float32()
+float64 = f64 = pa.float64()
+complex64 = c64 = None
+complex128 = c128 = None
 
 # temporal types
 duration_ms = pa.duration("ms")
@@ -44,6 +51,5 @@ timestamp_ns_utc = pa.timestamp("ns", tz="UTC")
 # extra types
 null = pa.null()
 string = pa.string()
-float16 = pa.float16()
 
 del pa

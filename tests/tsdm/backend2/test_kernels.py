@@ -352,6 +352,10 @@ class TestBetweenOutside:
 
 
 class TestArrayEqual:
+    NULLABLE_TEST_CASES = {
+        "": ([None, nan], "float32", [nan, nan], "float32", False),
+    }
+
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
     def test_array_equal_mismatch(self, case: str) -> None:
         r"""Reject differently shaped arrays and a NaN paired with a finite value."""
@@ -666,8 +670,8 @@ class TestAsarray:
 
 
 class TestAstype:
-    @pytest.mark.parametrize("backend", BACKENDS)
     @pytest.mark.parametrize("case", CAST_CASES)
+    @pytest.mark.parametrize("backend", BACKENDS)
     def test_astype_cast_safety(self, backend: str, case: str) -> None:
         r"""Check which conversions raise when casting a native array."""
         cast_case = CAST_CASES[case]
@@ -1291,7 +1295,13 @@ class TestItem:
         result = xp.asarray(xp.item(array), dtype=dtype)
 
         assert xp.get_dtype(result) == dtype
-        assert xp.array_equal(result, array)
+        with pytest_xfail(
+            "https://github.com/apache/arrow/issues/55996",
+            condition=case == "pyarrow-null",
+            raises=pa.ArrowNotImplementedError,
+            strict=True,
+        ):
+            assert xp.array_equal(result, array)
 
     def test_arrow_date_item_asarray_round_trip(self) -> None:
         value = date(2025, 1, 1)

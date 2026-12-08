@@ -101,6 +101,10 @@ _TABULAR_DTYPE_VALUES = {
     **{f"uint{bits}": (2 ** (bits - 1), 1) for bits in (8, 16, 32, 64, 128)},
     **{f"float{bits}": (-1.25, 2.5) for bits in (16, 32, 64)},
     **{f"complex{bits}": (-1.25 + 2j, 2.5 - 1j) for bits in (64, 128)},
+    **{f"i{bits}": (-(2 ** (bits - 1)), 1) for bits in (8, 16, 32, 64, 128)},
+    **{f"u{bits}": (2 ** (bits - 1), 1) for bits in (8, 16, 32, 64, 128)},
+    **{f"f{bits}": (-1.25, 2.5) for bits in (16, 32, 64)},
+    **{f"c{bits}": (-1.25 + 2j, 2.5 - 1j) for bits in (64, 128)},
     **{
         f"duration_{unit}": (-offset, offset)
         for unit, offset in _TEMPORAL_OFFSETS.items()

@@ -5,6 +5,12 @@ __all__ = [
     "int8", "int16", "int32", "int64",
     "uint8", "uint16", "uint32", "uint64",
     "float32", "float64",
+    "complex64", "complex128",
+    # aliases
+    "i16", "i32", "i64",
+    "u16", "u32", "u64",
+    "f16", "f32", "f64",
+    "c64", "c128",
     # temporal types
     "duration_ms", "duration_us", "duration_ns",
     "timestamp_ms", "timestamp_us", "timestamp_ns",
@@ -17,18 +23,19 @@ from pandas.api.types import pandas_dtype
 
 # Array API default types
 bool = pandas_dtype("bool[pyarrow]")  # ruff: ignore[A001]
-int8 = pandas_dtype("int8[pyarrow]")
-int16 = pandas_dtype("int16[pyarrow]")
-int32 = pandas_dtype("int32[pyarrow]")
-int64 = pandas_dtype("int64[pyarrow]")
-uint8 = pandas_dtype("uint8[pyarrow]")
-uint16 = pandas_dtype("uint16[pyarrow]")
-uint32 = pandas_dtype("uint32[pyarrow]")
-uint64 = pandas_dtype("uint64[pyarrow]")
-float32 = pandas_dtype("float32[pyarrow]")
-float64 = pandas_dtype("float64[pyarrow]")
-complex64 = None
-complex128 = None
+int8 = i8 = pandas_dtype("int8[pyarrow]")
+int16 = i16 = pandas_dtype("int16[pyarrow]")
+int32 = i32 = pandas_dtype("int32[pyarrow]")
+int64 = i64 = pandas_dtype("int64[pyarrow]")
+uint8 = u8 = pandas_dtype("uint8[pyarrow]")
+uint16 = u16 = pandas_dtype("uint16[pyarrow]")
+uint32 = u32 = pandas_dtype("uint32[pyarrow]")
+uint64 = u64 = pandas_dtype("uint64[pyarrow]")
+float16 = f16 = None
+float32 = f32 = pandas_dtype("float32[pyarrow]")
+float64 = f64 = pandas_dtype("float64[pyarrow]")
+complex64 = c64 = None
+complex128 = c128 = None
 
 # temporal types
 duration_ms = pandas_dtype("duration[ms][pyarrow]")
