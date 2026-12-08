@@ -78,15 +78,25 @@ def safe_cast(
     device: Device | None = None,
 ) -> NDArray:
     r"""Cast to the requested dtype and check that values are preserved."""
-    if device is not None:
-        raise NotImplementedError("Device casting is not supported.")
+    if not copy or device is not None:
+        raise NotImplementedError("pandas astype requires copy=True and device=None.")
+
     casting = "same_value" if same_value else "safe"
+    error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
     try:
         casted = x.astype(dtype, copy=copy, casting=casting)
     except Exception as exc:
-        raise UnsafeCastError(
-            f"Could not cast to {dtype} and verify the values."
-        ) from exc
+        raise error from exc
+
+    if same_value:
+        try:
+            restored = casted.astype(x.dtype, copy=copy, casting=casting)
+        except Exception as exc:
+            raise error from exc
+
+        if not np.array_equal(x, restored, equal_nan=True):
+            raise error
+
     return casted
 
 

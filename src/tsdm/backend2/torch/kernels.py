@@ -72,15 +72,22 @@ def safe_cast(
     device: Device | None = None,
 ) -> Tensor:
     r"""Cast to the requested dtype and check that values are preserved."""
+    error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
+
     try:
         casted = xp.astype(x, dtype, copy=copy, device=device)
     except Exception as exc:
-        raise UnsafeCastError(
-            f"Could not cast to {dtype} and verify the values."
-        ) from exc
+        raise error from exc
 
-    if same_value and not array_equal(x, casted, equal_nan=True):
-        raise UnsafeCastError(f"Casting to {dtype} changes values.")
+    if same_value:
+        try:
+            restored = xp.astype(casted, x.dtype, copy=copy, device=device)
+        except Exception as exc:
+            raise error from exc
+
+        if not array_equal(x, restored, equal_nan=True):
+            raise error
+
     return casted
 
 
