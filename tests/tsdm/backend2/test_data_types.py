@@ -24,36 +24,30 @@ from tsdm.backend2.common import DTypeError
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
 from tsdm.backend2.protocols import ArrayAPI_Extension
 
-from .fixtures import BACKENDS
+from .fixtures import ARRAY_SAMPLES, NATIVE_DTYPES
+from .namespaces import BACKENDS, Backend
 
 
 class TestGetDType:
     UNAVAILABLE_DTYPES = {
-        "numpy-null": ("numpy", "null"),
-        "pandas-numpy-null": ("pandas-numpy", "null"),
+        f"{Backend.numpy}-null": (Backend.numpy, "null"),
+        f"{Backend.pandas_numpy}-null": (Backend.pandas_numpy, "null"),
     }
 
     CASES = {
-        "numpy": (
-            np.array([], dtype="datetime64[ns]"),
-            "timestamp_ns",
-            "datetime64[ns]",
-        ),
-        "torch": (torch.empty(0, dtype=torch.float64), "float64", "torch.double"),
-        "polars": (pl.Series([], dtype=pl.Int16), "int16", "Int16"),
-        "pyarrow": (pa.array([], type=pa.float64()), "float64", "double"),
-        "pandas-numpy": (pd.Series([], dtype="Int16"), "int16", "Int16"),
-        "pandas-arrow": (
-            pd.Series([], dtype="int16[pyarrow]"),
-            "int16",
-            "int16[pyarrow]",
-        ),
+        Backend.numpy: ("timestamp_ns", "datetime64[ns]"),
+        Backend.torch: ("f64", "torch.double"),
+        Backend.polars: ("i16", "Int16"),
+        Backend.pyarrow: ("f64", "double"),
+        Backend.pandas_numpy: ("i16", "Int16"),
+        Backend.pandas_arrow: ("i16", "int16[pyarrow]"),
     }
 
     @pytest.mark.parametrize("case", CASES)
-    def test_get_dtype(self, case: str) -> None:
+    def test_get_dtype(self, case: Backend) -> None:
         r"""Resolve dtypes through the selected namespace."""
-        array, name, native_name = self.CASES[case]
+        name, native_name = self.CASES[case]
+        array = ARRAY_SAMPLES[case][name]
         xp = array_namespace(array)
         dtype = getattr(xp.data_types, name)
         assert xp.get_dtype(None) is None
@@ -79,14 +73,14 @@ class TestGetDType:
             xp.get_dtype(name)
 
     @pytest.mark.parametrize("backend", BACKENDS)
-    @pytest.mark.parametrize("name", ["complex64", "complex128"])
-    def test_complex_dtype(self, backend: str, name: str) -> None:
+    @pytest.mark.parametrize("name", ["c64", "c128"])
+    def test_complex_dtype(self, backend: Backend, name: str) -> None:
         r"""Resolve native complex dtypes and reject explicitly unavailable ones."""
         xp = BACKENDS[backend]
         dtype = getattr(xp.data_types, name)
 
         match backend:
-            case "polars" | "pyarrow" | "pandas-arrow":
+            case Backend.polars | Backend.pyarrow | Backend.pandas_arrow:
                 assert dtype is None
                 with pytest.raises(DTypeError, match=name):
                     xp.get_dtype(name)
@@ -163,8 +157,8 @@ class TestMissingValueSupport:
         f"{backend}-{name}": (backend, name)
         for backend, xp in BACKENDS.items()
         if getattr(xp.data_types, "null", None) is not None
-        for name in xp.data_types.__all__
-        if getattr(xp.data_types, name) is not None
+        for name, dtype in NATIVE_DTYPES[backend].items()
+        if dtype is not None
     }
 
     @pytest.mark.parametrize("case", NULL_DTYPE_CASES)
@@ -194,17 +188,17 @@ class TestMissingValueSupport:
 class TestPandasDataTypes:
     ARROW_DTYPES = {
         "bool": "bool[pyarrow]",
-        "int16": "int16[pyarrow]",
-        "uint64": "uint64[pyarrow]",
-        "float32": "float32[pyarrow]",
-        "float64": "float64[pyarrow]",
+        "i16": "int16[pyarrow]",
+        "u64": "uint64[pyarrow]",
+        "f32": "float32[pyarrow]",
+        "f64": "float64[pyarrow]",
     }
     NUMPY_DTYPES = {
         "bool": "boolean",
-        "int16": "Int16",
-        "uint64": "UInt64",
-        "float32": "Float32",
-        "float64": "Float64",
+        "i16": "Int16",
+        "u64": "UInt64",
+        "f32": "Float32",
+        "f64": "Float64",
     }
     PANDAS_DTYPES = {
         "int16": NUMPY_DTYPES,
@@ -251,21 +245,23 @@ class TestTemporalTypes:
         "timestamp_ns_utc": pa.timestamp("ns", tz="UTC"),
     }
 
-    @pytest.mark.parametrize("backend", ["pandas", "polars", "pyarrow"])
+    @pytest.mark.parametrize(
+        "backend", [Backend.pandas_arrow, Backend.polars, Backend.pyarrow]
+    )
     @pytest.mark.parametrize("name", TEMPORAL_DTYPES)
-    def test_temporal_dtype(self, backend: str, name: str) -> None:
+    def test_temporal_dtype(self, backend: Backend, name: str) -> None:
         r"""Preserve the unit, timezone, and validity of temporal data."""
         arrow_dtype = self.TEMPORAL_DTYPES[name]
         data = pa.array([1, 0, None], type=arrow_dtype)
         mask = pa.array([True, False, None], type=pa.bool_())
         match backend:
-            case "pandas":
+            case Backend.pandas_arrow:
                 condition = pd.Series(mask, dtype="bool[pyarrow]")
                 expected = pd.Series(data, dtype=pd.ArrowDtype(arrow_dtype))
-            case "polars":
+            case Backend.polars:
                 condition = pl.Series(mask)
                 expected = pl.Series(data)
-            case "pyarrow":
+            case Backend.pyarrow:
                 condition = mask
                 expected = data
             case _:

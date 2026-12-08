@@ -10,22 +10,22 @@ from array_api_strict import __all__ as array_api_strict_all
 
 import tsdm.backend2 as B
 
-from .fixtures import BACKENDS
+from .namespaces import BACKENDS, Backend
 
 ARRAY_API = frozenset(array_api_strict_all)
-EXTENSIONS = {"numpy": B.numpy, "torch": B.torch}
+EXTENSIONS = {Backend.numpy: B.numpy, Backend.torch: B.torch}
 
 
 @pytest.mark.parametrize("name", BACKENDS)
-def test_duplicate_all(name: str) -> None:
+def test_duplicate_all(name: Backend) -> None:
     mod = BACKENDS[name]
-    counts = Counter(mod.__all__)
+    counts = Counter(vars(mod)["__all__"])
     dups = sorted(name for name, count in counts.items() if count > 1)
     assert not dups, f"Duplicate exports in {__name__}: {', '.join(dups)}"
 
 
 @pytest.mark.parametrize("backend", EXTENSIONS)
-def test_array_api_extension_exports(backend: str) -> None:
+def test_array_api_extension_exports(backend: Backend) -> None:
     r"""Detect TSDM extension functions that use a standard Array API name."""
     mod = EXTENSIONS[backend]
     custom_kernels = set(mod.kernels.__all__)

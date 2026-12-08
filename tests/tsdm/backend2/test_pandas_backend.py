@@ -8,7 +8,9 @@ import pytest
 
 from tsdm.backend2.pandas import arrow, numpy
 
-PANDAS_BACKENDS = {"arrow": arrow, "numpy": numpy}
+from .namespaces import Backend
+
+PANDAS_BACKENDS = {Backend.pandas_arrow: arrow, Backend.pandas_numpy: numpy}
 DTYPE_CASES = [
     (backend, name)
     for backend, xp in PANDAS_BACKENDS.items()
@@ -26,7 +28,7 @@ EXAMPLE_VALUES = {
 
 
 @pytest.mark.parametrize(("backend", "name"), DTYPE_CASES)
-def test_self_comparison(backend: str, name: str) -> None:
+def test_self_comparison(backend: Backend, name: str) -> None:
     r"""Check the values and dtype pandas produces for Series self-comparison."""
     xp = PANDAS_BACKENDS[backend]
     dtype = xp.get_dtype(name)
@@ -43,9 +45,9 @@ def test_self_comparison(backend: str, name: str) -> None:
     assert series.isna().tolist() == [value is None, True]
 
     match backend, name:
-        case "arrow", "null":
+        case Backend.pandas_arrow, "null":
             expected = pd.Series([False, False], dtype=xp.bool)
-        case "numpy", _ if dtype.kind in "cmM":
+        case Backend.pandas_numpy, _ if dtype.kind in "cmM":
             # Missing complex and temporal values are NaN and NaT respectively.
             expected = pd.Series([True, False], dtype=np.dtype("bool"))
         case _:

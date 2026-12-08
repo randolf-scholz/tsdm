@@ -27,7 +27,7 @@ from contextlib import ExitStack, contextmanager
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
 from itertools import product
-from math import inf, nan
+from math import inf, isnan, nan, pi
 from typing import Any, Literal
 from warnings import catch_warnings, filterwarnings, simplefilter
 
@@ -53,24 +53,24 @@ from tsdm.types.aliases import Axis
 
 from .fixtures import (
     ARRAY_FACTORIES,
+    ARRAY_SAMPLES,
     ASARRAY_OPTIONS,
     ASTYPE_OPTIONS,
-    BACKENDS,
-    BACKENDS_WITH_NULL,
     CAST_CASES,
-    FLOAT_DATA,
-    FLOAT_FACTORIES,
-    INT_FACTORIES,
-    NULLABLE_DATA_TYPES,
-    NULLABLE_FLOAT_DATA,
-    NULLABLE_FLOAT_FACTORIES,
-    NULLABLE_REDUCTION_DATA,
+    FLOAT_SAMPLES,
+    NATIVE_DTYPES,
+    NULLABLE_FLOAT_SAMPLES,
     NUMPY_TEMPORAL_ARRAYS,
-    PANDAS_NULLABLE_FLOAT_FACTORIES,
     SAFE_CAST,
     SAFE_CAST_SAME_VALUE,
+    TABULAR_ROUND_TRIP_SAMPLES,
     TEMPORAL_ARRAYS,
+    TO_LIST_FACTORIES,
+    compare_py_list,
+    make_array,
+    sample_values,
 )
+from .namespaces import BACKENDS, BACKENDS_WITH_NULL, Backend
 
 
 class TestBetweenOutside:
@@ -81,18 +81,6 @@ class TestBetweenOutside:
         "open": ((), {"above": 0, "below": 1}, [False, False, False, False, False]),
         "unbounded": ((), {}, [True, True, True, True, False]),
     }
-    FRACTIONAL_BOUND_FACTORIES = {
-        **ARRAY_FACTORIES,
-        "pandas-arrow": partial(pd.Series, dtype="int64[pyarrow]"),
-    }
-    UINT8_FACTORIES = {
-        "numpy": partial(np.array, dtype=np.uint8),
-        "pandas-numpy": partial(pd.Series, dtype="uint8"),
-        "pandas-arrow": partial(pd.Series, dtype="uint8[pyarrow]"),
-        "torch": partial(torch.tensor, dtype=torch.uint8),
-        "polars": partial(pl.Series, dtype=pl.UInt8),
-        "pyarrow": partial(pa.array, type=pa.uint8()),
-    }
     BOUND_VALUES = {
         "omitted": (None, None),
         "null": (None, None),
@@ -102,15 +90,21 @@ class TestBetweenOutside:
     BOUND_PAIRS = {
         f"{backend}-lower-{lower}-upper-{upper}": (backend, lower, upper)
         for backend, lower, upper in product(
-            ("numpy", "torch", *NULLABLE_FLOAT_FACTORIES), BOUND_VALUES, BOUND_VALUES
+            (Backend.numpy, Backend.torch, *NULLABLE_FLOAT_SAMPLES),
+            BOUND_VALUES,
+            BOUND_VALUES,
         )
-        if backend in NULLABLE_FLOAT_FACTORIES or "null" not in (lower, upper)
+        if backend in NULLABLE_FLOAT_SAMPLES or "null" not in (lower, upper)
     }
     TEMPORAL_FACTORIES = {
-        "pandas-numpy": lambda data: pd.Series(data.to_numpy(zero_copy_only=False)),
-        "pandas-arrow": lambda data: pd.Series(data, dtype=pd.ArrowDtype(data.type)),
-        "polars": pl.Series,
-        "pyarrow": lambda data: data,
+        Backend.pandas_numpy: lambda data: pd.Series(
+            data.to_numpy(zero_copy_only=False)
+        ),
+        Backend.pandas_arrow: lambda data: pd.Series(
+            data, dtype=pd.ArrowDtype(data.type)
+        ),
+        Backend.polars: pl.Series,
+        Backend.pyarrow: lambda data: data,
     }
     TEMPORAL_BOUNDS = {
         # Bound names, expected membership with null bounds, positions with NaT bounds.
@@ -127,7 +121,7 @@ class TestBetweenOutside:
     }  # fmt: skip
 
     def _check_temporal_bounds(
-        self, backend: str, case: str, *, dtype: pa.DataType
+        self, backend: Backend, case: str, *, dtype: pa.DataType
     ) -> None:
         factory = self.TEMPORAL_FACTORIES[backend]
         x = factory(pa.array([-1, 0, 1, 2, 3, None], type=dtype))
@@ -140,7 +134,7 @@ class TestBetweenOutside:
         }
         names, membership, nat_positions = self.TEMPORAL_BOUNDS[case]
         bounds = {key: limits[name] for key, name in names.items()}
-        native_nat = backend == "pandas-numpy"
+        native_nat = backend == Backend.pandas_numpy
         xp = array_namespace(x)
 
         if native_nat and "missing" in names.values():
@@ -171,20 +165,20 @@ class TestBetweenOutside:
 
     @pytest.mark.parametrize("case", TEMPORAL_BOUNDS)
     @pytest.mark.parametrize("backend", TEMPORAL_FACTORIES)
-    def test_timedelta(self, backend: str, case: str) -> None:
+    def test_timedelta(self, backend: Backend, case: str) -> None:
         r"""Apply interval predicates to durations with native missing values."""
         self._check_temporal_bounds(backend, case, dtype=pa.duration("us"))
 
     @pytest.mark.parametrize("case", TEMPORAL_BOUNDS)
     @pytest.mark.parametrize("backend", TEMPORAL_FACTORIES)
-    def test_datetime(self, backend: str, case: str) -> None:
+    def test_datetime(self, backend: Backend, case: str) -> None:
         r"""Apply interval predicates to timestamps with native missing values."""
         self._check_temporal_bounds(backend, case, dtype=pa.timestamp("us"))
 
     @pytest.mark.parametrize("case", BOUNDS)
     @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
-    def test_endpoints(self, backend: str, case: str) -> None:
-        x = ARRAY_FACTORIES[backend]([-1.0, 0.0, 1.0, 2.0, nan])
+    def test_endpoints(self, backend: Backend, case: str) -> None:
+        x = ARRAY_FACTORIES[backend]([-1.0, 0.0, 1.0, 2.0, nan], dtype="f64")
         xp = array_namespace(x)
         args, kwargs, expected = self.BOUNDS[case]
         inside = xp.between(x, *args, **kwargs)
@@ -193,25 +187,30 @@ class TestBetweenOutside:
         assert np.asarray(inside).tolist() == expected
         assert np.asarray(outside).tolist() == expected_outside
 
-    @pytest.mark.parametrize("backend", FRACTIONAL_BOUND_FACTORIES)
-    def test_fractional_bounds_on_integer_array(self, backend: str) -> None:
-        x = self.FRACTIONAL_BOUND_FACTORIES[backend]([1, 2, 3])
+    @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
+    def test_fractional_bounds_on_integer_array(self, backend: Backend) -> None:
+        x = ARRAY_FACTORIES[backend]([1, 2, 3], dtype="i64")
         xp = array_namespace(x)
         inside = xp.between(x, min=1.5, below=2.5)
         outside = xp.outside(x, min=1.5, below=2.5)
         assert np.asarray(inside).tolist() == [False, True, False]
         assert np.asarray(outside).tolist() == [True, False, True]
 
-        lower = xp.asarray([0.7, 2.5, 1.2], dtype=xp.data_types.float64)
+        lower = xp.asarray([0.7, 2.5, 1.2], dtype=xp.get_dtype("f64"))
         inside = xp.between(x, min=lower, below=4)
         outside = xp.outside(x, min=lower, below=4)
         assert np.asarray(inside).tolist() == [True, False, True]
         assert np.asarray(outside).tolist() == [False, True, False]
 
-    @pytest.mark.parametrize("backend", UINT8_FACTORIES)
-    def test_non_uint8_bounds_on_uint8_array(self, backend: str) -> None:
+    @pytest.mark.parametrize("backend", ARRAY_SAMPLES)
+    def test_non_uint8_bounds_on_uint8_array(self, backend: Backend) -> None:
         r"""Compare uint8 values against negative, oversized, and fractional bounds."""
-        x = self.UINT8_FACTORIES[backend]([0, 1, 2, 255])
+        values = [0, 1, 2, 255]
+        x = (
+            pd.Series(values, dtype=NATIVE_DTYPES[Backend.numpy]["u8"])
+            if backend == Backend.pandas_numpy
+            else make_array(backend, values, dtype="u8")
+        )
         xp = array_namespace(x)
 
         inside = xp.between(x, -1, 1)
@@ -235,9 +234,9 @@ class TestBetweenOutside:
         assert actual_inside == [False, True, True, False]
         assert actual_outside == [True, False, False, True]
 
-    @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
-    def test_conflicting_bounds(self, backend: str) -> None:
-        x = ARRAY_FACTORIES[backend]([0, 1, 2])
+    @pytest.mark.parametrize("backend", ARRAY_SAMPLES)
+    def test_conflicting_bounds(self, backend: Backend) -> None:
+        x = ARRAY_SAMPLES[backend]["i64"]
         xp = array_namespace(x)
         for predicate in (xp.between, xp.outside):
             with pytest.raises(ValueError, match="min and above"):
@@ -246,24 +245,31 @@ class TestBetweenOutside:
                 predicate(x, None, 1, below=1)
 
     @pytest.mark.parametrize("backend", ARRAY_FACTORIES)
-    def test_broadcast_bounds(self, backend: str) -> None:
+    def test_broadcast_bounds(self, backend: Backend) -> None:
         factory = ARRAY_FACTORIES[backend]
-        x = factory([1])
+        x = factory([1], dtype="i64")
         xp = array_namespace(x)
-        lower = factory([0, 1, 2])
-        upper = factory([1])
+        lower = factory([0, 1, 2], dtype="i64")
 
-        if backend == "pandas":
-            # Aligning the singletons to labels 1 and 2 would require integer nulls.
-            for predicate in (xp.between, xp.outside):
-                with pytest.raises(DTypeError, match="dtype does not support nulls"):
-                    predicate(x, lower, upper)
-            return
+        inside = xp.between(x, lower, x)
+        outside = xp.outside(x, lower, x)
+        if backend in {Backend.pandas_numpy, Backend.pandas_arrow}:
+            expected_inside = factory([True, None, None], dtype="bool")
+            expected_outside = factory([False, None, None], dtype="bool")
+        else:
+            expected_inside = factory([True, True, False], dtype="bool")
+            expected_outside = factory([False, False, True], dtype="bool")
+        assert xp.array_equal(inside, expected_inside)
+        assert xp.array_equal(outside, expected_outside)
 
-        inside = xp.between(x, lower, upper)
-        outside = xp.outside(x, lower, upper)
-        assert np.asarray(inside).tolist() == [True, True, False]
-        assert np.asarray(outside).tolist() == [False, False, True]
+    def test_broadcast_plain_pandas_bounds_require_nullable_dtype(self) -> None:
+        x = pd.Series([1], dtype=np.int64)
+        lower = pd.Series([0, 1, 2], dtype=x.dtype)
+        xp = array_namespace(x)
+
+        for predicate in (xp.between, xp.outside):
+            with pytest.raises(DTypeError, match="dtype does not support nulls"):
+                predicate(x, lower, x)
 
     @pytest.mark.parametrize("case", BOUND_PAIRS)
     def test_bound_pairs(self, case: str) -> None:
@@ -273,12 +279,11 @@ class TestBetweenOutside:
         upper = self.BOUND_VALUES[upper_kind][1]
         x = np.array([-1.0, 0.0, 1.0, 2.0, 3.0, nan])
 
-        if nullable := (backend in NULLABLE_FLOAT_FACTORIES):
-            factory = NULLABLE_FLOAT_FACTORIES[backend]
-            arg = factory(pa.array([*x, None], type=pa.float64()))
-            null_bound = factory(pa.array([None], type=pa.float64()))
+        if nullable := (backend in NULLABLE_FLOAT_SAMPLES):
+            arg = make_array(backend, [*x, None], dtype="f64")
+            null_bound = NULLABLE_FLOAT_SAMPLES[backend][:1]
         else:
-            arg = ARRAY_FACTORIES[backend](x)
+            arg = make_array(backend, x.tolist(), dtype="f64")
             null_bound = None
 
         xp = array_namespace(arg)
@@ -313,12 +318,11 @@ class TestBetweenOutside:
         }
         assert actual == expected
 
-    @pytest.mark.parametrize("backend", NULLABLE_FLOAT_FACTORIES)
-    def test_missing_values_and_bounds(self, backend: str) -> None:
-        factory = NULLABLE_FLOAT_FACTORIES[backend]
-        x = factory(pa.array([1.0, 1.0, nan, None]))
+    @pytest.mark.parametrize("backend", NULLABLE_FLOAT_SAMPLES)
+    def test_missing_values_and_bounds(self, backend: Backend) -> None:
+        x = make_array(backend, [1.0, 1.0, nan, None], dtype="f64")
         xp = array_namespace(x)
-        upper = factory(pa.array([nan, None, 2.0, 2.0]))
+        upper = make_array(backend, [nan, None, 2.0, 2.0], dtype="f64")
         inside = pa.array(xp.between(x, max=upper)).to_pylist()
         outside = pa.array(xp.outside(x, max=upper)).to_pylist()
         actual = {"between": inside, "outside": outside}
@@ -370,30 +374,23 @@ class TestArrayEqual:
         "equal_nan", [False, True], ids=["unequal_nan", "equal_nan"]
     )
     @pytest.mark.parametrize(("x", "y", "expected"), VALUE_PAIRS, ids=str)
-    @pytest.mark.parametrize("backend", FLOAT_FACTORIES)
+    @pytest.mark.parametrize("backend", FLOAT_SAMPLES)
     def test_value_pairs(
         self,
-        backend: str,
+        backend: Backend,
         *,
         x: float | None,
         y: float | None,
         expected: bool | Literal["equal_nan"],
         equal_nan: bool,
     ) -> None:
-        nullable = backend in NULLABLE_FLOAT_FACTORIES
+        nullable = backend in NULLABLE_FLOAT_SAMPLES
         if not nullable and (x is None or y is None):
             pytest.skip(f"{backend} does not support nulls.")
 
-        factory = FLOAT_FACTORIES[backend]
         xp = BACKENDS[backend]
-        values = [[0.0, x], [0.0, y]]
-        # Preserve separate nulls and NaNs when constructing nullable arrays.
-        inputs = (
-            [pa.array(v, type=pa.float64(), from_pandas=False) for v in values]
-            if nullable
-            else values
-        )
-        left, right = (factory(data) for data in inputs)
+        left = make_array(backend, [0.0, x], dtype="f64")
+        right = make_array(backend, [0.0, y], dtype="f64")
 
         expected_result = equal_nan if expected == "equal_nan" else expected
         forward = xp.array_equal(left, right, equal_nan=equal_nan)
@@ -401,36 +398,35 @@ class TestArrayEqual:
         assert forward is expected_result
         assert reverse is expected_result
 
-    @pytest.mark.parametrize("backend", FLOAT_FACTORIES)
-    def test_different_shapes(self, backend: str) -> None:
+    @pytest.mark.parametrize("backend", FLOAT_SAMPLES)
+    def test_different_shapes(self, backend: Backend) -> None:
         xp = BACKENDS[backend]
-        array = FLOAT_FACTORIES[backend]([2.0, 2.0])
+        # Both signed zeros compare equal if the singleton is broadcast.
+        array = FLOAT_SAMPLES[backend][-7:-5]
         assert xp.array_equal(array, array[:1]) is False
 
-    @pytest.mark.parametrize("backend", FLOAT_FACTORIES)
-    def test_equal_values_across_dtypes(self, backend: str) -> None:
+    @pytest.mark.parametrize("backend", FLOAT_SAMPLES)
+    def test_equal_values_across_dtypes(self, backend: Backend) -> None:
         xp = BACKENDS[backend]
-        integers = INT_FACTORIES[backend]([2])
-        floats = FLOAT_FACTORIES[backend]([2.0])
+        integers = make_array(backend, [2], dtype="i64")
+        floats = make_array(backend, [2.0], dtype="f64")
         result = (xp.array_equal(integers, floats), xp.array_equal(floats, integers))
         assert result == (True, True)
 
     @pytest.mark.parametrize("case", LOSSY_PAIRS)
-    @pytest.mark.parametrize("backend", FLOAT_FACTORIES)
-    def test_unequal_values_across_dtypes(self, backend: str, *, case: str) -> None:
+    @pytest.mark.parametrize("backend", FLOAT_SAMPLES)
+    def test_unequal_values_across_dtypes(self, backend: Backend, *, case: str) -> None:
         integer, floating = self.LOSSY_PAIRS[case]
         xp = BACKENDS[backend]
-        integers = INT_FACTORIES[backend]([integer])
-        floats = FLOAT_FACTORIES[backend]([floating])
+        integers = make_array(backend, [integer], dtype="i64")
+        floats = make_array(backend, [floating], dtype="f64")
         result = (xp.array_equal(integers, floats), xp.array_equal(floats, integers))
         assert result == (False, False)
 
-    @pytest.mark.parametrize("backend", PANDAS_NULLABLE_FLOAT_FACTORIES)
-    def test_pandas_index_labels(self, backend: str) -> None:
+    @pytest.mark.parametrize("backend", [Backend.pandas_numpy, Backend.pandas_arrow])
+    def test_pandas_index_labels(self, backend: Backend) -> None:
         xp = BACKENDS[backend]
-        array = PANDAS_NULLABLE_FLOAT_FACTORIES[backend]([1.0, 2.0]).set_axis(
-            ["a", "a"]
-        )
+        array = FLOAT_SAMPLES[backend][1:3].set_axis(["a", "a"])
         renamed = array.rename("values")
         relabeled = array.set_axis(["a", "b"])
         assert xp.array_equal(array, renamed) is True
@@ -446,25 +442,40 @@ class TestArrayEqual:
         assert not xp.array_equal(array[:1], array[1:], equal_nan=True)
 
 
-def _get_cast_dtype(backend: str, target_dtype: str, /) -> Any:
+def _scalar_sample(backend: Backend, array: Any, /) -> Any:
+    r"""Select the first present value and reset its index for scalar round trips."""
+    [first] = TO_LIST_FACTORIES[backend](array[:1])
+    position = int(len(array) > 1 and pd.isna(first))
+    singleton = array[position : position + 1]
+    return (
+        singleton.reset_index(drop=True)
+        if isinstance(singleton, pd.Series)
+        else singleton
+    )
+
+
+def _get_cast_dtype(backend: Backend, target_dtype: str, /) -> Any:
     r"""Resolve a dtype supported by the backend's native arrays."""
-    if target_dtype == "complex64" and backend in {"polars", "pyarrow", "pandas-arrow"}:
-        pytest.skip(f"{backend} has no native complex64 dtype")
+    if target_dtype == "c64" and backend in {
+        Backend.polars,
+        Backend.pyarrow,
+        Backend.pandas_arrow,
+    }:
+        pytest.skip(f"{backend} has no native c64 dtype")
     xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
     return xp.get_dtype(target_dtype)
 
 
 def _make_cast_array(
-    backend: str, values: list[PyScalar], /, *, source_dtype: str
+    backend: Backend, values: list[PyScalar], /, *, source_dtype: str
 ) -> Any:
     r"""Build a native input while keeping the source dtype from the cast case."""
-    xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
-    dtype = _get_cast_dtype(backend, source_dtype)
-    return xp.asarray(values, dtype=dtype)
+    _get_cast_dtype(backend, source_dtype)
+    return make_array(backend, values, dtype=source_dtype)
 
 
 @contextmanager
-def _check_cast_rejection(raises: bool, /, *, backend: str) -> Generator[None]:
+def _check_cast_rejection(raises: bool, /, *, backend: Backend) -> Generator[None]:
     r"""Check cast rejection and xfail if the cast only warns about data loss."""
     COMPLEX_CAST_WARNING = "Casting complex values to real discards the imaginary part"
 
@@ -473,7 +484,7 @@ def _check_cast_rejection(raises: bool, /, *, backend: str) -> Generator[None]:
         return
 
     with ExitStack() as stack, catch_warnings(record=True) as caught:
-        if backend == "torch":
+        if backend == Backend.torch:
             stack.callback(torch.set_warn_always, torch.is_warn_always_enabled())
             torch.set_warn_always(True)
         filterwarnings("always", message=COMPLEX_CAST_WARNING)
@@ -494,7 +505,7 @@ class TestAsarray:
     @pytest.mark.parametrize("case", CAST_CASES)
     @pytest.mark.parametrize("backend", BACKENDS)
     def test_asarray_cast_safety(
-        self, backend: str, case: str, *, input_form: str
+        self, backend: Backend, case: str, *, input_form: str
     ) -> None:
         r"""Check which conversions raise for scalars, lists, and native arrays."""
         cast_case = CAST_CASES[case]
@@ -520,18 +531,17 @@ class TestAsarray:
         with _check_cast_rejection(raises, backend=backend):
             xp.asarray(obj, dtype=dtype)
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_tabular_asarray(self, case: str) -> None:
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_tabular_asarray(self, case: Backend) -> None:
         r"""Convert native arrays, scalars, and sequences to native arrays."""
-        factory = NULLABLE_FLOAT_FACTORIES[case]
-        array = factory(NULLABLE_FLOAT_DATA)
+        array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
 
         result = xp.asarray(array)
         assert xp.array_equal(result, array, equal_nan=True)
 
-        result = xp.asarray([0.0, None, nan], dtype=xp.float32)
-        assert xp.get_dtype(result) == xp.float32
+        result = xp.asarray([0.0, None, nan], dtype=xp.get_dtype("f32"))
+        assert xp.get_dtype(result) == xp.get_dtype("f32")
         assert list(map(bool, xp.is_null(result))) == [False, True, False]
         assert list(map(bool, xp.is_nan(result))) == [False, False, True]
 
@@ -539,33 +549,22 @@ class TestAsarray:
         assert list(map(int, scalar)) == [3]
 
     @pytest.mark.parametrize("conversion", ["item", "index", "list"])
-    @pytest.mark.parametrize("case", NULLABLE_DATA_TYPES)
+    @pytest.mark.parametrize("case", TABULAR_ROUND_TRIP_SAMPLES)
     def test_asarray_round_trip(self, case: str, *, conversion: str) -> None:
         r"""Rebuild a typed array from an extracted scalar or list."""
-        backend, name, (first, second) = NULLABLE_DATA_TYPES[case]
+        backend, name, series = TABULAR_ROUND_TRIP_SAMPLES[case]
         xp = BACKENDS_WITH_NULL[backend]
         dtype = xp.get_dtype(name)
-        values = [first, second, None]
-
-        match backend:
-            case "pyarrow":
-                series = pa.array(values, type=dtype)
-            case "polars":
-                series = pl.Series(values, dtype=dtype)
-            case "pandas-numpy" | "pandas-arrow":
-                series = pd.Series(values, dtype=dtype)
-            case _:
-                raise AssertionError(f"Unsupported backend: {backend}")
 
         match conversion:
             case "list":
                 expected = series
                 obj = xp.to_list(series)
             case "index":
-                expected = series[:1]
-                obj = series[0]
+                expected = _scalar_sample(backend, series)
+                obj = expected[0]
             case "item":
-                expected = series[:1]
+                expected = _scalar_sample(backend, series)
                 obj = xp.item(expected)
             case _:
                 raise AssertionError(f"Unsupported conversion: {conversion}")
@@ -578,7 +577,7 @@ class TestAsarray:
 class TestAstype:
     @pytest.mark.parametrize("case", CAST_CASES)
     @pytest.mark.parametrize("backend", BACKENDS)
-    def test_astype_cast_safety(self, backend: str, case: str) -> None:
+    def test_astype_cast_safety(self, backend: Backend, case: str) -> None:
         r"""Check which conversions raise when casting a native array."""
         cast_case = CAST_CASES[case]
         values = cast_case.materialize()
@@ -590,32 +589,35 @@ class TestAstype:
         with _check_cast_rejection(raises, backend=backend):
             xp.astype(array, dtype)
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_nullable_astype(self, case: str) -> None:
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_nullable_astype(self, case: Backend) -> None:
         r"""Require a copy and preserve nulls and NaNs when casting nullable floats."""
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_FLOAT_DATA)
+        array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
         original_dtype = xp.get_dtype(array)
-        for dtype in (original_dtype, xp.float32):
+        for dtype in (original_dtype, xp.get_dtype("f32")):
             with pytest.raises(NotImplementedError):
                 xp.astype(array, dtype, copy=False)
         with pytest.raises(NotImplementedError):
-            xp.astype(array, xp.float32, device="cpu")
+            xp.astype(array, xp.get_dtype("f32"), device="cpu")
 
         copied = xp.astype(array, original_dtype)
         assert copied is not array
         assert xp.array_equal(copied, array, equal_nan=True)
 
-        result = xp.astype(array, xp.float32, device=None)
-        assert xp.get_dtype(result) == xp.float32
-        assert list(map(bool, xp.is_null(result))) == [False, True, False]
-        assert list(map(bool, xp.is_nan(result))) == [False, False, True]
+        result = xp.astype(array, xp.get_dtype("f32"), device=None)
+        assert xp.get_dtype(result) == xp.get_dtype("f32")
+        values = sample_values(case, "f64")
+        expected_null = [value is None for value in values]
+        expected_nan = [value is not None and isnan(value) for value in values]
+        assert list(map(bool, xp.is_null(result))) == expected_null
+        assert list(map(bool, xp.is_nan(result))) == expected_nan
 
 
 class TestSafeCast:
     @pytest.mark.parametrize("case", CAST_CASES)
     @pytest.mark.parametrize("backend", BACKENDS)
-    def test_safe_cast_same_value(self, backend: str, case: str) -> None:
+    def test_safe_cast_same_value(self, backend: Backend, case: str) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
         cast_case = CAST_CASES[case]
         values = cast_case.materialize()
@@ -633,7 +635,7 @@ class TestSafeCast:
 
     @pytest.mark.parametrize("case", CAST_CASES)
     @pytest.mark.parametrize("backend", BACKENDS)
-    def test_safe_cast(self, backend: str, case: str) -> None:
+    def test_safe_cast(self, backend: Backend, case: str) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
         cast_case = CAST_CASES[case]
         values = cast_case.materialize()
@@ -660,27 +662,27 @@ class TestSafeCast:
 
 class TestBroadcastArrays:
     @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
-    def test_no_arrays(self, backend: str) -> None:
+    def test_no_arrays(self, backend: Backend) -> None:
         xp = BACKENDS_WITH_NULL[backend]
         assert xp.broadcast_arrays() == ()
 
     @pytest.mark.parametrize("size", [0, 1, 3])
     @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
-    def test_single_array(self, backend: str, size: int) -> None:
+    def test_single_array(self, backend: Backend, size: int) -> None:
         xp = BACKENDS_WITH_NULL[backend]
-        array = xp.asarray(range(size), dtype=xp.data_types.int16)
+        array = ARRAY_SAMPLES[backend]["i16"][:size]
 
         (result,) = xp.broadcast_arrays(array)
 
         assert result is array
 
     @pytest.mark.parametrize("size", [0, 1, 3])
-    @pytest.mark.parametrize("backend", ["polars", "pyarrow"])
-    def test_asarray_scalars(self, backend: str, size: int) -> None:
+    @pytest.mark.parametrize("backend", [Backend.polars, Backend.pyarrow])
+    def test_asarray_scalars(self, backend: Backend, size: int) -> None:
         r"""Broadcast a native array, None, and a float after conversion."""
         xp = BACKENDS_WITH_NULL[backend]
         values = [1, 2, 3][:size]
-        series = xp.asarray(values, dtype=xp.data_types.int16)
+        series = xp.asarray(values, dtype=xp.get_dtype("i16"))
         arrays = tuple(map(xp.asarray, (series, None, 1.5)))
 
         result = xp.broadcast_arrays(*arrays)
@@ -692,13 +694,13 @@ class TestBroadcastArrays:
             assert xp.get_dtype(array) == xp.get_dtype(expected)
 
     @pytest.mark.parametrize("size", [1, 3])
-    @pytest.mark.parametrize("backend", ["pandas-numpy", "pandas-arrow"])
-    def test_pandas_asarray_scalars(self, backend: str, size: int) -> None:
+    @pytest.mark.parametrize("backend", [Backend.pandas_numpy, Backend.pandas_arrow])
+    def test_pandas_asarray_scalars(self, backend: Backend, size: int) -> None:
         r"""Align scalar conversions as singleton series with label zero."""
         xp = BACKENDS_WITH_NULL[backend]
-        series = xp.asarray(range(1, size + 1), dtype=xp.data_types.int16)
+        series = xp.asarray(range(1, size + 1), dtype=xp.get_dtype("i16"))
         null = xp.asarray(None)
-        scalar = xp.asarray(1.5, dtype=xp.data_types.float64)
+        scalar = xp.asarray(1.5, dtype=xp.get_dtype("f64"))
 
         first, missing, aligned = xp.broadcast_arrays(series, null, scalar)
 
@@ -713,15 +715,17 @@ class TestBroadcastArrays:
 
     @pytest.mark.parametrize("lengths", [(0, 0), (0, 1), (1, 0)])
     @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
-    def test_broadcast_to_empty(self, backend: str, lengths: tuple[int, int]) -> None:
+    def test_broadcast_to_empty(
+        self, backend: Backend, lengths: tuple[int, int]
+    ) -> None:
         r"""Check whether broadcasting to length zero can drop a singleton."""
         xp = BACKENDS_WITH_NULL[backend]
         left_size, right_size = lengths
-        left = xp.asarray(range(left_size), dtype=xp.data_types.int16)
-        right = xp.asarray(range(right_size), dtype=xp.data_types.float64)
+        left = ARRAY_SAMPLES[backend]["i16"][:left_size]
+        right = FLOAT_SAMPLES[backend][:right_size]
 
         match backend:
-            case "pandas-numpy" | "pandas-arrow" if left_size != right_size:
+            case Backend.pandas_numpy | Backend.pandas_arrow if left_size != right_size:
                 with pytest.raises(BroadcastError, match="missing indices"):
                     xp.broadcast_arrays(left, right)
             case _:
@@ -732,16 +736,20 @@ class TestBroadcastArrays:
 
     @pytest.mark.parametrize("lengths", [(0, 2), (2, 0)])
     @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
-    def test_incompatible_empty(self, backend: str, lengths: tuple[int, int]) -> None:
+    def test_incompatible_empty(
+        self, backend: Backend, lengths: tuple[int, int]
+    ) -> None:
         xp = BACKENDS_WITH_NULL[backend]
-        arrays = tuple(xp.asarray(range(size)) for size in lengths)
+        array = ARRAY_SAMPLES[backend]["i64"]
+        arrays = tuple(array[:size] for size in lengths)
         with pytest.raises(BroadcastError, match="Cannot broadcast"):
             xp.broadcast_arrays(*arrays)
 
-    @pytest.mark.parametrize("backend", ["polars", "pyarrow"])
-    def test_incompatible_lengths(self, backend: str) -> None:
+    @pytest.mark.parametrize("backend", [Backend.polars, Backend.pyarrow])
+    def test_incompatible_lengths(self, backend: Backend) -> None:
         xp = BACKENDS_WITH_NULL[backend]
-        left, right = xp.asarray([1, 2]), xp.asarray([1, 2, 3])
+        array = ARRAY_SAMPLES[backend]["i64"]
+        left, right = array[:2], array[:3]
         with pytest.raises(
             BroadcastError, match=r"Cannot broadcast arrays with lengths \[2, 3\]"
         ):
@@ -785,10 +793,10 @@ class TestBroadcastArrays:
         assert aligned.dtype == subset.dtype
         assert xp.is_null(aligned).tolist() == [False, True, False, True, False]
 
-    @pytest.mark.parametrize("dtype", ["int64", "uint64", "bool", "float64"])
+    @pytest.mark.parametrize("dtype", ["i64", "u64", "bool", "f64"])
     def test_pandas_index_subset_requires_nullable_dtype(self, dtype: str) -> None:
         anchor = pd.Series({"a": 0, "b": 1, "c": 2})
-        subset = pd.Series({"a": 1, "c": 0}, dtype=dtype)
+        subset = pd.Series({"a": 1, "c": 0}, dtype=NATIVE_DTYPES[Backend.numpy][dtype])
         xp = array_namespace(anchor)
 
         with pytest.raises(DTypeError, match="does not support nulls"):
@@ -856,14 +864,14 @@ class TestBroadcastTo:
     )
     def test_shape(
         self,
-        backend: str,
+        backend: Backend,
         *,
         values: tuple[int | None, ...],
         size: int,
         expected: tuple[int | None, ...],
     ) -> None:
         xp = BACKENDS_WITH_NULL[backend]
-        dtype = xp.data_types.int16
+        dtype = xp.get_dtype("i16")
         array = xp.asarray(list(values), dtype=dtype)
         expected_array = xp.asarray(list(expected), dtype=dtype)
         if isinstance(expected_array, pd.Series) and len(values) == 1:
@@ -878,18 +886,18 @@ class TestBroadcastTo:
         ("size", "shape"), [(1, ()), (1, (2, 3)), (1, (-1,)), (0, (2,)), (2, (3,))]
     )
     def test_incompatible_shape(
-        self, backend: str, *, size: int, shape: tuple[int, ...]
+        self, backend: Backend, *, size: int, shape: tuple[int, ...]
     ) -> None:
         xp = BACKENDS_WITH_NULL[backend]
-        array = xp.asarray(range(size))
+        array = ARRAY_SAMPLES[backend]["i64"][:size]
 
         with pytest.raises(BroadcastError):
             xp.broadcast_to(array, shape)
 
     @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
-    def test_non_singleton_cannot_broadcast_to_empty(self, backend: str) -> None:
+    def test_non_singleton_cannot_broadcast_to_empty(self, backend: Backend) -> None:
         xp = BACKENDS_WITH_NULL[backend]
-        array = xp.asarray([1, 2])
+        array = ARRAY_SAMPLES[backend]["i64"][:2]
 
         with pytest.raises(BroadcastError):
             xp.broadcast_to(array, (0,))
@@ -922,6 +930,7 @@ class TestBroadcastTo:
 
 
 class TestClip:
+    VALUES = (0.0, 2.0, 8.0)
     MISSING_CASES = (
         # x, lower, upper, expected
         (None, None, None, None),
@@ -947,19 +956,21 @@ class TestClip:
     )
 
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
-    def test_clip_bounds(self, case: str) -> None:
+    def test_clip_bounds(self, case: Backend) -> None:
         r"""Clip with scalar bounds."""
-        array = ARRAY_FACTORIES[case](FLOAT_DATA)[:3]
+        array = ARRAY_FACTORIES[case](self.VALUES, dtype="f64")
         xp = array_namespace(array)
 
         assert xp.array_equal(xp.clip(array), array)
         result = xp.clip(array, 1, max=3)
         assert list(map(float, result)) == [1, 2, 3]
 
-    @pytest.mark.parametrize("case", ["numpy", "torch", "polars", "pyarrow"])
-    def test_clip_broadcast_bounds(self, case: str) -> None:
+    @pytest.mark.parametrize(
+        "case", [Backend.numpy, Backend.torch, Backend.polars, Backend.pyarrow]
+    )
+    def test_clip_broadcast_bounds(self, case: Backend) -> None:
         r"""Broadcast length-one arrays in either role."""
-        array = ARRAY_FACTORIES[case](FLOAT_DATA)[:3]
+        array = ARRAY_FACTORIES[case](self.VALUES, dtype="f64")
         xp = array_namespace(array)
         expected = xp.clip(array, 1, max=3)
         upper = xp.full_like(array[:1], 3)
@@ -969,22 +980,20 @@ class TestClip:
         assert xp.array_equal(result, xp.full_like(array[1:], 1))
         assert xp.array_equal(xp.clip(array[:0], max=upper), array[:0])
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_clip_missing_operands(self, case: str) -> None:
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_clip_missing_operands(self, case: Backend) -> None:
         r"""Retain input nulls, ignore null bounds, and propagate NaNs."""
-        factory = NULLABLE_FLOAT_FACTORIES[case]
         array, lower, upper, expected = (
-            factory(pa.array(values, type=pa.float64()))
+            make_array(case, values, dtype="f64")
             for values in zip(*self.MISSING_CASES, strict=True)
         )
         xp = array_namespace(array)
         result = xp.clip(array, lower, upper)
         assert xp.array_equal(result, expected, equal_nan=True)
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_clip_none_bounds_equal_omitted_bounds(self, case: str) -> None:
-        factory = NULLABLE_FLOAT_FACTORIES[case]
-        array = factory(NULLABLE_FLOAT_DATA)
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_clip_none_bounds_equal_omitted_bounds(self, case: Backend) -> None:
+        array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
         lower = xp.clip(array, None, 1.0)
         upper = xp.clip(array, -1.0, None)
@@ -994,8 +1003,8 @@ class TestClip:
         assert xp.array_equal(unbounded, xp.clip(array), equal_nan=True)
 
     @pytest.mark.parametrize("case", ARRAY_FACTORIES)
-    def test_clip_propagates_nans(self, case: str) -> None:
-        factory = ARRAY_FACTORIES[case]
+    def test_clip_propagates_nans(self, case: Backend) -> None:
+        factory = partial(ARRAY_FACTORIES[case], dtype="f64")
         array = factory([nan, 0.0, 0.0, 3.0])
         lower = factory([0.0, nan, 0.0, 0.0])
         upper = factory([2.0, 2.0, nan, 2.0])
@@ -1034,10 +1043,10 @@ class TestClip:
 
 
 class TestConcat:
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_concat_preserves_nullable_values(self, case: str) -> None:
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_concat_preserves_nullable_values(self, case: Backend) -> None:
         r"""Preserve dtype, nulls, and NaNs when joining arrays in order."""
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_FLOAT_DATA)
+        array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
         parts = (array[:1], array[:0], array[1:])
         result = xp.concat(parts)
@@ -1047,15 +1056,14 @@ class TestConcat:
             with pytest.raises(ValueError, match="axis=0"):
                 xp.concat(parts, axis=axis)
 
-    @pytest.mark.parametrize("case", INT_FACTORIES)
-    def test_concat_promotes(self, case: str) -> None:
+    @pytest.mark.parametrize("case", ARRAY_SAMPLES)
+    def test_concat_promotes(self, case: Backend) -> None:
         r"""Promote mixed signed and unsigned integers to their common dtype."""
-        array = INT_FACTORIES[case]([0, 1])
-        xp = array_namespace(array)
-        signed = xp.full_like(array[:1], -1, dtype=xp.int8)
-        unsigned = xp.full_like(array[1:2], 255, dtype=xp.uint8)
+        signed = ARRAY_SAMPLES[case]["i8"][-1:]
+        unsigned = ARRAY_SAMPLES[case]["u8"][-1:]
+        xp = BACKENDS[case]
         result = xp.concat([signed, unsigned], axis=0)
-        assert xp.get_dtype(result) == xp.int16
+        assert xp.get_dtype(result) == xp.get_dtype("i16")
 
     def test_concat_preserves_index_labels(self) -> None:
         r"""Append series without resetting or aligning their indexes."""
@@ -1070,44 +1078,49 @@ class TestConcat:
 
 
 class TestDropMissing:
-    STANDARD_ARRAYS = {
-        "numpy": np.array([complex(float("nan"), 1), 2 + 3j, complex(1, float("nan"))]),
-        "torch": torch.tensor(
-            [complex(float("nan"), 1), 2 + 3j, complex(1, float("nan"))]
-        ),
+    COMPLEX_SAMPLES = {
+        backend: ARRAY_SAMPLES[backend]["c64"]
+        for backend in (Backend.numpy, Backend.torch)
     }
 
-    @pytest.mark.parametrize("case", ARRAY_FACTORIES)
-    def test_drop_nan_preserves_non_nan_values(self, case: str) -> None:
-        array = ARRAY_FACTORIES[case](FLOAT_DATA)
+    @pytest.mark.parametrize("case", FLOAT_SAMPLES)
+    def test_drop_nan_preserves_non_nan_values(self, case: Backend) -> None:
+        array = FLOAT_SAMPLES[case]
+        if case in NULLABLE_FLOAT_SAMPLES:
+            array = array[1:]
         xp = array_namespace(array)
-        expected = xp.concat([array[:3], array[4:]])
+        expected = xp.concat([array[:-3], array[-2:]])
         assert xp.array_equal(xp.drop_nan(array), expected)
         assert xp.array_equal(xp.drop_null(array), array, equal_nan=True)
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_drop_distinguishes_nulls_and_nans(self, case: str) -> None:
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_FLOAT_DATA)
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_drop_distinguishes_nulls_and_nans(self, case: Backend) -> None:
+        array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
+        values = sample_values(case, "f64")
 
         non_null = xp.drop_null(array)
-        assert list(map(bool, xp.is_nan(non_null))) == [False, True]
-        assert list(map(bool, xp.is_null(non_null))) == [False, False]
+        expected_nan = [isnan(value) for value in values if value is not None]
+        assert list(map(bool, xp.is_nan(non_null))) == expected_nan
+        assert list(map(bool, xp.is_null(non_null))) == [False] * len(expected_nan)
 
         non_nan = xp.drop_nan(array)
-        assert list(map(bool, xp.is_null(non_nan))) == [False, True]
-        assert list(map(bool, xp.is_nan(non_nan))) == [False, False]
+        expected_null = [
+            value is None for value in values if value is None or not isnan(value)
+        ]
+        assert list(map(bool, xp.is_null(non_nan))) == expected_null
+        assert list(map(bool, xp.is_nan(non_nan))) == [False] * len(expected_null)
 
-    @pytest.mark.parametrize("case", STANDARD_ARRAYS)
-    def test_drop_complex_nans(self, case: str) -> None:
-        array = self.STANDARD_ARRAYS[case]
+    @pytest.mark.parametrize("case", COMPLEX_SAMPLES)
+    def test_drop_complex_nans(self, case: Backend) -> None:
+        array = self.COMPLEX_SAMPLES[case]
         xp = array_namespace(array)
-        assert xp.array_equal(xp.drop_nan(array), array[1:2])
+        assert xp.array_equal(xp.drop_nan(array), array[:4])
         assert xp.array_equal(xp.drop_null(array), array, equal_nan=True)
 
-    @pytest.mark.parametrize("case", STANDARD_ARRAYS)
-    def test_drop_requires_one_dimension(self, case: str) -> None:
-        array = self.STANDARD_ARRAYS[case]
+    @pytest.mark.parametrize("case", COMPLEX_SAMPLES)
+    def test_drop_requires_one_dimension(self, case: Backend) -> None:
+        array = self.COMPLEX_SAMPLES[case]
         xp = array_namespace(array)
         for invalid in (array.reshape(1, -1), array[:1].reshape(())):
             with pytest.raises(ValueError, match="one-dimensional"):
@@ -1145,14 +1158,14 @@ class TestFullLike:
         "arrow-boolean-out-of-range": ("bool[pyarrow]", 2),
     }
 
-    @pytest.mark.parametrize("case", ARRAY_FACTORIES)
-    def test_full_like(self, case: str) -> None:
+    @pytest.mark.parametrize("case", FLOAT_SAMPLES)
+    def test_full_like(self, case: Backend) -> None:
         r"""Fill a native array with a scalar and the requested dtype."""
-        array = ARRAY_FACTORIES[case](FLOAT_DATA)
+        array = FLOAT_SAMPLES[case]
         xp = array_namespace(array)
-        assert xp.data_types.int16 == xp.int16
-        result = xp.full_like(array, 7, dtype=xp.data_types.int16)
-        assert xp.get_dtype(result) == xp.int16
+        dtype = xp.data_types.i16
+        result = xp.full_like(array, 7, dtype=dtype)
+        assert xp.get_dtype(result) == dtype
         assert list(map(int, result)) == [7] * len(array)
 
     @pytest.mark.parametrize("dtype", ["float64[pyarrow]", "Float64"])
@@ -1190,13 +1203,13 @@ class TestFullLike:
 
 
 class TestItem:
-    @pytest.mark.parametrize("case", NULLABLE_DATA_TYPES)
+    @pytest.mark.parametrize("case", TABULAR_ROUND_TRIP_SAMPLES)
     def test_item_asarray_round_trip(self, case: str) -> None:
         r"""Rebuild a singleton array from its extracted scalar."""
-        backend, name, (value, _) = NULLABLE_DATA_TYPES[case]
+        backend, name, sample = TABULAR_ROUND_TRIP_SAMPLES[case]
         xp = BACKENDS_WITH_NULL[backend]
-        array = xp.asarray([value], dtype=xp.get_dtype(name))
-        dtype = xp.get_dtype(array)
+        array = _scalar_sample(backend, sample)
+        dtype = xp.get_dtype(name)
 
         result = xp.asarray(xp.item(array), dtype=dtype)
 
@@ -1218,109 +1231,126 @@ class TestItem:
 
         assert result.equals(array)
 
-    @pytest.mark.parametrize("case", ARRAY_FACTORIES)
-    def test_item_requires_exactly_one_element(self, case: str) -> None:
-        array = ARRAY_FACTORIES[case]([7, 8])
+    @pytest.mark.parametrize("case", ARRAY_SAMPLES)
+    def test_item_requires_exactly_one_element(self, case: Backend) -> None:
+        array = ARRAY_SAMPLES[case]["i64"][-2:]
+        if case == Backend.pandas_numpy:
+            array = array.astype(NATIVE_DTYPES[Backend.numpy]["i64"])
         xp = array_namespace(array)
         value = xp.item(array[:1])
         assert type(value) is int
-        assert value == 7
+        assert value == 0
 
         for invalid in (array[:0], array):
             with pytest.raises(ShapeError):
                 xp.item(invalid)
 
-    @pytest.mark.parametrize("case", ["numpy", "torch"])
+    @pytest.mark.parametrize("case", [Backend.numpy, Backend.torch])
     @pytest.mark.parametrize("data", [7, [[7]]], ids=("zero-dimensional", "matrix"))
     def test_item_accepts_any_rank(
-        self, case: str, *, data: int | list[list[int]]
+        self, case: Backend, *, data: int | list[list[int]]
     ) -> None:
-        array = np.array(data) if case == "numpy" else torch.tensor(data)
+        array = np.array(data) if case == Backend.numpy else torch.tensor(data)
         xp = array_namespace(array)
         assert xp.item(array) == 7
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_item_preserves_native_null(self, case: str) -> None:
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_FLOAT_DATA)[1:2]
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_item_preserves_native_null(self, case: Backend) -> None:
+        array = NULLABLE_FLOAT_SAMPLES[case][:1]
         xp = array_namespace(array)
-        expected = pd.NA if case in PANDAS_NULLABLE_FLOAT_FACTORIES else None
+        expected = pd.NA if isinstance(array, pd.Series) else None
         assert xp.item(array) is expected
 
 
 class TestToList:
-    RANK_ONE_CASES = {
-        "empty": ("int64", []),
-        "singleton": ("int64", [7]),
-        "signed-integers": ("int64", [7, -3, 0, 2**53 + 1, 7]),
-        "floats": ("float64", [2.5, -1.25, 0.0]),
-        "booleans": ("bool", [False, True, False]),
+    ROUND_TRIP_CASES = {
+        f"{backend}-{name}": (backend, name)
+        for backend, arrays in ARRAY_SAMPLES.items()
+        for name, array in arrays.items()
+        if array is not None
     }
+
+    RANK_ONE_CASES = {
+        "empty": ("i64", slice(0)),
+        "singleton": ("i64", slice(-1, None)),
+        "signed-integers": ("i64", slice(None)),
+        "floats": ("f64", slice(-7, -3)),
+        "booleans": ("bool", slice(None)),
+    }
+
+    @pytest.mark.parametrize("case", ROUND_TRIP_CASES)
+    def test_native_round_trip(self, case: str) -> None:
+        backend, name = self.ROUND_TRIP_CASES[case]
+        array = ARRAY_SAMPLES[backend][name]
+        actual = TO_LIST_FACTORIES[backend](array)
+        expected = sample_values(backend, name)
+
+        assert compare_py_list(actual, expected), (actual, expected)
 
     @pytest.mark.parametrize("backend", BACKENDS)
     @pytest.mark.parametrize("case", RANK_ONE_CASES)
-    def test_rank_one_matches_item(self, backend: str, case: str) -> None:
+    def test_rank_one_matches_item(self, backend: Backend, case: str) -> None:
         r"""Convert rank-one arrays like extracting the item from each singleton."""
         xp = BACKENDS[backend]
-        dtype, values = self.RANK_ONE_CASES[case]
-        x = xp.asarray(values, dtype=xp.get_dtype(dtype))
+        dtype, selection = self.RANK_ONE_CASES[case]
+        x = ARRAY_SAMPLES[backend][dtype][selection]
         expected = [xp.item(x[i : i + 1]) for i in range(len(x))]
 
         assert xp.to_list(x) == expected
 
 
 class TestLikeCreation:
-    @pytest.mark.parametrize("case", ARRAY_FACTORIES)
-    def test_boolean_creation(self, case: str) -> None:
+    @pytest.mark.parametrize("case", FLOAT_SAMPLES)
+    def test_boolean_creation(self, case: Backend) -> None:
         r"""Create boolean fills and distinguish input NaNs from nulls."""
-        array = ARRAY_FACTORIES[case](FLOAT_DATA)
+        array = FLOAT_SAMPLES[case]
         xp = array_namespace(array)
         zeros = xp.zeros_like(array, dtype=xp.bool)
         ones = xp.ones_like(array, dtype=xp.bool)
         for result, value in ((zeros, False), (ones, True)):
             assert xp.get_dtype(result) == xp.bool
             assert list(map(bool, result)) == [value] * len(array)
-        assert xp.array_equal(xp.is_null(array), zeros)
+        expected_null = [value is None for value in sample_values(case, "f64")]
+        assert list(map(bool, xp.is_null(array))) == expected_null
 
 
 class TestMissingPredicates:
-    _NAN_DATA = pa.array([0.0, float("nan")], type=pa.float64())
-    NAN_DATA = {
-        "pandas": pd.Series(_NAN_DATA, dtype="float64"),
-        "pandas-numpy": PANDAS_NULLABLE_FLOAT_FACTORIES["pandas-numpy"](_NAN_DATA),
-        "pandas-arrow": pd.Series(_NAN_DATA, dtype="float64[pyarrow]"),
-        "polars": pl.Series(_NAN_DATA, dtype=pl.Float64),
-        "pyarrow": pa.array(_NAN_DATA, type=pa.float64()),
-        "torch": torch.tensor(_NAN_DATA, dtype=torch.float64),
-        "numpy": np.array(_NAN_DATA, dtype=np.float64),
-    }
-
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_nullable_data(self, case: str) -> None:
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_nullable_data(self, case: Backend) -> None:
         r"""Nulls and NaNs have separate equality rules."""
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_FLOAT_DATA)
+        array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
-        assert list(map(bool, xp.is_null(array))) == [False, True, False]
-        assert list(map(bool, xp.is_nan(array))) == [False, False, True]
+        values = sample_values(case, "f64")
+        expected_null = [value is None for value in values]
+        expected_nan = [value is not None and isnan(value) for value in values]
+        assert list(map(bool, xp.is_null(array))) == expected_null
+        assert list(map(bool, xp.is_nan(array))) == expected_nan
 
-    @pytest.mark.parametrize("case", NAN_DATA)
-    def test_floating_nan(self, case: str) -> None:
-        array = self.NAN_DATA[case]
+    @pytest.mark.parametrize("backend", FLOAT_SAMPLES)
+    def test_floating_nan(self, backend: Backend) -> None:
+        array = FLOAT_SAMPLES[backend][-4:-2]
+        xp = array_namespace(array)
+        assert list(map(bool, xp.is_null(array))) == [False, False]
+        assert list(map(bool, xp.is_nan(array))) == [False, True]
+
+    def test_plain_pandas_floating_nan(self) -> None:
+        array = pd.Series([0.0, nan], dtype=np.float64)
         xp = array_namespace(array)
         assert list(map(bool, xp.is_null(array))) == [False, False]
         assert list(map(bool, xp.is_nan(array))) == [False, True]
 
 
 class TestNanReductions:
-    @pytest.mark.parametrize("case", ["numpy", "torch"])
+    @pytest.mark.parametrize("case", [Backend.numpy, Backend.torch])
     @pytest.mark.parametrize("axis", [None, (), 0, -1, (0,), (0, 2)])
     @pytest.mark.parametrize("keepdims", [False, True])
     def test_multidimensional_nan_reductions(
-        self, case: str, *, axis: Axis, keepdims: bool
+        self, case: Backend, *, axis: Axis, keepdims: bool
     ) -> None:
         data = np.arange(24, dtype=np.float64).reshape(2, 3, 4)
         data[0] = np.nan
         data[1, 0, 0] = np.nan
-        array = torch.from_numpy(data) if case == "torch" else data
+        array = torch.from_numpy(data) if case == Backend.torch else data
         xp = array_namespace(array)
         for name in ("nanmax", "nanmin", "nanmean", "nanstd"):
             op = getattr(xp, name)
@@ -1334,36 +1364,43 @@ class TestNanReductions:
             np.testing.assert_allclose(np.asarray(actual), expected)
 
     @pytest.mark.parametrize("axis", [None, (), 0, (0,)])
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_nan_reductions(self, case: str, *, axis: Axis) -> None:
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_nan_reductions(self, case: Backend, *, axis: Axis) -> None:
         r"""Return native scalars for all supported tabular axes."""
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_REDUCTION_DATA)
+        # Exclude the infinities so the reference standard deviations are finite.
+        array = NULLABLE_FLOAT_SAMPLES[case][:-2]
+        finite = [0.0, -0.0, 1.0, pi]
         xp = array_namespace(array)
         kwargs = {"axis": axis, "keepdims": False}
         results = (
-            (xp.nanmax(array, **kwargs), 8.0),
-            (xp.nanmin(array, **kwargs), -6.0),
-            (xp.nanmean(array, **kwargs), 1.0),
-            (xp.nanstd(array, **kwargs), 5.0),
-            (xp.nanstd(array, correction=1, **kwargs), (100 / (4 - 1)) ** 0.5),
-            (xp.nanstd(array, correction=0.5, **kwargs), (100 / (4 - 0.5)) ** 0.5),
+            (xp.nanmax(array, **kwargs), max(finite)),
+            (xp.nanmin(array, **kwargs), min(finite)),
+            (xp.nanmean(array, **kwargs), np.mean(finite)),
+            (xp.nanstd(array, **kwargs), np.std(finite)),
+            (xp.nanstd(array, correction=1, **kwargs), np.std(finite, correction=1)),
+            (
+                xp.nanstd(array, correction=0.5, **kwargs),
+                np.std(finite, correction=0.5),
+            ),
         )
         for result, expected in results:
             assert isinstance(result, (float, np.floating, pa.Scalar))
             assert float(result) == pytest.approx(expected)
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_nan_reductions_reject_keepdims(self, case: str) -> None:
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_REDUCTION_DATA)
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_nan_reductions_reject_keepdims(self, case: Backend) -> None:
+        array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
         for reduce in (xp.nanmax, xp.nanmin, xp.nanmean, xp.nanstd):
             with pytest.raises(ValueError, match="keepdims=False"):
                 reduce(array, keepdims=True)
 
     @pytest.mark.parametrize("axis", [1, -1, (0, 0), (1,), (-1,)])
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_nan_reductions_reject_invalid_axes(self, case: str, *, axis: Axis) -> None:
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_REDUCTION_DATA)
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_nan_reductions_reject_invalid_axes(
+        self, case: Backend, *, axis: Axis
+    ) -> None:
+        array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
         for reduce in (xp.nanmax, xp.nanmin, xp.nanmean, xp.nanstd):
             with pytest.raises(ValueError, match="Expected axis"):
@@ -1380,40 +1417,36 @@ class TestNanReductions:
 
 
 class TestRemoveOutliers:
-    ARRAYS = {
-        "numpy": np.array([0.0, 1.0, 2.0, float("nan")], dtype=np.float32),
-        "torch": torch.tensor([0.0, 1.0, 2.0, float("nan")], dtype=torch.float32),
+    NULLABLE_ARRAYS = {
+        backend: make_array(backend, [0.0, 2.0, 8.0, nan, -6.0, None], dtype="f64")
+        for backend in NULLABLE_FLOAT_SAMPLES
     }
-
-    FACTORIES = {
-        "pandas": lambda data: pd.Series(data, dtype=pd.ArrowDtype(data.type)),
-        "polars": pl.Series,
-        "pyarrow": pa.array,
+    ARRAYS = {
+        backend: make_array(backend, [0.0, 1.0, 2.0, nan], dtype="f32")
+        for backend in (Backend.numpy, Backend.torch)
     }
     ORDERED_VALUES = {
         "timestamps": (
-            pa.timestamp("ms", tz="UTC"),
+            "timestamp_ms_utc",
             [datetime(2025, 1, day, tzinfo=UTC) for day in (1, 2, 3)],
         ),
-        "durations": (pa.duration("ns"), [timedelta(seconds=n) for n in (1, 2, 3)]),
-        "strings": (pa.string(), ["a", "m", "z"]),
+        "durations": ("duration_ns", [timedelta(seconds=n) for n in (1, 2, 3)]),
+        "strings": ("string", ["a", "m", "z"]),
     }
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_remove_outliers_with_nullable_values(self, case: str) -> None:
+    @pytest.mark.parametrize("case", NULLABLE_ARRAYS)
+    def test_remove_outliers_with_nullable_values(self, case: Backend) -> None:
         r"""Apply inclusive and exclusive bounds while preserving nulls and NaNs."""
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_REDUCTION_DATA)
+        array = self.NULLABLE_ARRAYS[case]
         xp = array_namespace(array)
         expected = xp.concat([array[:1], array[3:4], array[5:]])
-        expected_masked = xp.concat(
-            [
-                array[:1],
-                xp.full_like(array[1:3], None),
-                array[3:4],
-                xp.full_like(array[4:5], None),
-                array[5:],
-            ]
-        )
+        expected_masked = xp.concat([
+            array[:1],
+            xp.full_like(array[1:3], None),
+            array[3:4],
+            xp.full_like(array[4:5], None),
+            array[5:],
+        ])
 
         result = xp.remove_outliers(
             array,
@@ -1433,9 +1466,9 @@ class TestRemoveOutliers:
         assert xp.array_equal(result, expected, equal_nan=True)
         assert xp.array_equal(masked, expected_masked, equal_nan=True)
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_remove_outliers_with_one_bound(self, case: str) -> None:
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_REDUCTION_DATA)
+    @pytest.mark.parametrize("case", NULLABLE_ARRAYS)
+    def test_remove_outliers_with_one_bound(self, case: Backend) -> None:
+        array = self.NULLABLE_ARRAYS[case]
         xp = array_namespace(array)
         expected = xp.concat([array[1:4], array[5:]])
         result = xp.remove_outliers(
@@ -1447,9 +1480,9 @@ class TestRemoveOutliers:
         )
         assert xp.array_equal(result, expected, equal_nan=True)
 
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_remove_outliers_validates_bounds(self, case: str) -> None:
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_REDUCTION_DATA)
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_remove_outliers_validates_bounds(self, case: Backend) -> None:
+        array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
 
         with pytest.raises(ValueError, match="greater than upper bound"):
@@ -1470,7 +1503,7 @@ class TestRemoveOutliers:
             )
 
     @pytest.mark.parametrize("case", ARRAYS)
-    def test_remove_outliers(self, case: str) -> None:
+    def test_remove_outliers(self, case: Backend) -> None:
         array = self.ARRAYS[case]
         xp = array_namespace(array)
         remove = partial(
@@ -1483,18 +1516,16 @@ class TestRemoveOutliers:
         expected = xp.concat([array[1:2], array[3:]])
         assert xp.array_equal(remove(array), expected, equal_nan=True)
         masked = remove(array, drop=False)
-        expected = xp.concat(
-            [
-                xp.full_like(array[:1], float("nan")),
-                array[1:2],
-                xp.full_like(array[2:], float("nan")),
-            ]
-        )
+        expected = xp.concat([
+            xp.full_like(array[:1], float("nan")),
+            array[1:2],
+            xp.full_like(array[2:], float("nan")),
+        ])
         assert masked.dtype == array.dtype
         assert xp.array_equal(masked, expected, equal_nan=True)
 
     @pytest.mark.parametrize("case", ARRAYS)
-    def test_remove_outliers_requires_one_dimension(self, case: str) -> None:
+    def test_remove_outliers_requires_one_dimension(self, case: Backend) -> None:
         array = self.ARRAYS[case]
         xp = array_namespace(array)
         for invalid in (array.reshape(2, 2), array[:1].reshape(())):
@@ -1509,18 +1540,19 @@ class TestRemoveOutliers:
                         upper_inclusive=None,
                     )
 
-    @pytest.mark.parametrize("backend", FACTORIES)
+    @pytest.mark.parametrize(
+        "backend", [Backend.pandas_arrow, Backend.polars, Backend.pyarrow]
+    )
     @pytest.mark.parametrize("case", ORDERED_VALUES)
     def test_remove_outliers_orders_scalar_bounds(
-        self, backend: str, case: str
+        self, backend: Backend, case: str
     ) -> None:
         dtype, values = self.ORDERED_VALUES[case]
-        factory = self.FACTORIES[backend]
-        data = pa.array([*values, None], type=dtype)
-        array = factory(data)
+        factory = ARRAY_FACTORIES[backend]
+        array = factory([*values, None], dtype=dtype)
         xp = array_namespace(array)
-        lower_bound = data[1] if backend == "pyarrow" else values[1]
-        upper_bound = data[2] if backend == "pyarrow" else values[2]
+        lower_bound = array[1] if backend == Backend.pyarrow else values[1]
+        upper_bound = array[2] if backend == Backend.pyarrow else values[2]
         remove = partial(
             xp.remove_outliers,
             lower_bound=lower_bound,
@@ -1530,7 +1562,7 @@ class TestRemoveOutliers:
         )
 
         assert xp.array_equal(remove(array), xp.concat([array[1:2], array[3:]]))
-        expected = factory(pa.array([None, values[1], None, None], type=dtype))
+        expected = factory([None, values[1], None, None], dtype=dtype)
         assert xp.array_equal(remove(array, drop=False), expected)
 
     def test_remove_outliers_preserves_large_integers_when_masking(self) -> None:
@@ -1555,26 +1587,26 @@ class TestRemoveOutliers:
 
 class TestResultType:
     PROMOTION_CASES = {
-        "same-dtype": (("int8", "int8"), "int8"),
-        "signed-and-unsigned": (("int8", "uint8"), "int16"),
-        "wider-integer": (("int8", "int32"), "int32"),
-        "integer-and-float": (("int8", "float32"), "float32"),
-        "wide-integer-and-float": (("int32", "float32"), "float64"),
-        "wider-float": (("float32", "float64"), "float64"),
-        "three-operands": (("int8", "uint8", "int32"), "int32"),
+        "same-dtype": (("i8", "i8"), "i8"),
+        "signed-and-unsigned": (("i8", "u8"), "i16"),
+        "wider-integer": (("i8", "i32"), "i32"),
+        "integer-and-float": (("i8", "f32"), "f32"),
+        "wide-integer-and-float": (("i32", "f32"), "f64"),
+        "wider-float": (("f32", "f64"), "f64"),
+        "three-operands": (("i8", "u8", "i32"), "i32"),
     }
-    BACKEND_EXPECTATIONS = {("torch", "wide-integer-and-float"): "float32"}
+    BACKEND_EXPECTATIONS = {(Backend.torch, "wide-integer-and-float"): "f32"}
 
     @pytest.mark.parametrize("case", PROMOTION_CASES)
     @pytest.mark.parametrize("backend", BACKENDS)
-    def test_promotion(self, backend: str, case: str) -> None:
+    def test_promotion(self, backend: Backend, case: str) -> None:
         r"""Promote array and dtype operands to the expected common dtype."""
         xp = BACKENDS[backend]
         names, default = self.PROMOTION_CASES[case]
         expected_name = self.BACKEND_EXPECTATIONS.get((backend, case), default)
         expected = getattr(xp.data_types, expected_name)
         dtypes = [getattr(xp.data_types, name) for name in names]
-        arrays = [xp.asarray([1], dtype=dtype) for dtype in dtypes]
+        arrays = [ARRAY_SAMPLES[backend][name] for name in names]
 
         assert xp.result_type(*dtypes) == expected
         assert xp.result_type(*arrays) == expected
@@ -1582,9 +1614,9 @@ class TestResultType:
 
 
 class TestSplit:
-    @pytest.mark.parametrize("case", NULLABLE_FLOAT_FACTORIES)
-    def test_split_rejects_other_axes(self, case: str) -> None:
-        array = NULLABLE_FLOAT_FACTORIES[case](NULLABLE_FLOAT_DATA)
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
+    def test_split_rejects_other_axes(self, case: Backend) -> None:
+        array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
 
         for axis in (-1, 1, None):
@@ -1594,10 +1626,10 @@ class TestSplit:
 
 class TestMaskedReplace:
     @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
-    def test_null_behavior(self, backend: str) -> None:
+    def test_null_behavior(self, backend: Backend) -> None:
         r"""Check every combination of mask, input, and replacement states."""
         xp = BACKENDS[backend]
-        dtype = xp.data_types.float64
+        dtype = xp.get_dtype("f64")
         nullable = xp.supports_null(dtype)
         conditions = [True, False, None] if nullable else [True, False]
         data = [1.0, nan, None] if nullable else [1.0, nan]
@@ -1620,15 +1652,15 @@ class TestMaskedReplace:
         result = xp.masked_replace(x, mask, None)
         assert xp.array_equal(result, expected, equal_nan=True)
 
-    @pytest.mark.parametrize("dtype_name", ["uint8", "uint32", "int64", "float32"])
+    @pytest.mark.parametrize("dtype_name", ["u8", "u32", "i64", "f32"])
     @pytest.mark.parametrize("backend", BACKENDS)
-    def test_dtype_preservation(self, backend: str, dtype_name: str) -> None:
+    def test_dtype_preservation(self, backend: Backend, dtype_name: str) -> None:
         r"""Preserve dtype when broadcasting a scalar, a singleton array, or a mask."""
         xp = BACKENDS[backend]
         # Exercise plain NumPy-backed Series alongside the nullable pandas dtypes.
         dtype = (
-            np.dtype(dtype_name)
-            if backend == "pandas-numpy"
+            NATIVE_DTYPES[Backend.numpy][dtype_name]
+            if backend == Backend.pandas_numpy
             else xp.get_dtype(dtype_name)
         )
         x = xp.asarray([1, 2, 3], dtype=dtype)
@@ -1646,7 +1678,7 @@ class TestMaskedReplace:
             assert xp.get_dtype(result) == dtype
 
         # test singleton
-        singleton = xp.asarray([9.0], dtype=xp.data_types.float64)
+        singleton = xp.asarray([9.0], dtype=xp.get_dtype("f64"))
         try:
             # Backends may reject float argument when x is integer
             result = xp.masked_replace(x, mask, singleton)
@@ -1655,7 +1687,7 @@ class TestMaskedReplace:
         else:
             expected = (
                 expected
-                if backend not in {"pandas-numpy", "pandas-arrow"}
+                if backend not in {Backend.pandas_numpy, Backend.pandas_arrow}
                 # The selected row has label 1, which is missing from the singleton.
                 else pd.Series([1, pd.NA, 3], index=[0, 1, 2], dtype=dtype)
             )
@@ -1663,31 +1695,31 @@ class TestMaskedReplace:
             assert xp.get_dtype(result) == dtype
 
         mask = xp.asarray([True], dtype=xp.data_types.bool)
-        values = xp.asarray([7, 8, 9], dtype=xp.data_types.int64)
+        values = xp.asarray([7, 8, 9], dtype=xp.get_dtype("i64"))
         result = xp.masked_replace(x, mask, values)
         expected = xp.asarray([7, 8, 9], dtype=dtype)
         assert xp.array_equal(result, expected)
         assert xp.get_dtype(result) == dtype
 
-        if dtype_name == "uint64":
+        if dtype_name == "u64":
             result = xp.masked_replace(x, mask, 2**64 - 1)
             expected = xp.asarray([2**64 - 1] * 3, dtype=dtype)
             assert xp.array_equal(result, expected)
 
     LOSSY_CASTS = {
-        "fractional-to-int": ("float64", 1.5, "int32"),
-        "negative-to-unsigned": ("int64", -1, "uint64"),
-        "unsigned-to-signed": ("uint64", 2**64 - 1, "int64"),
-        "integer-overflow": ("int64", 256, "uint8"),
-        "nonfinite-to-int": ("float64", -inf, "int64"),
-        # "rounded-float": ("float64", 1.1, "float32"),  OK
-        # "rounded-integer": ("int64", 2**53 + 1, "float64"),
-        # "rounded-complex-component": ("complex128", complex(nan, 1.1), "complex64"),
-        "nonbinary-to-bool": ("int64", 2, "bool"),
+        "fractional-to-int": ("f64", 1.5, "i32"),
+        "negative-to-unsigned": ("i64", -1, "u64"),
+        "unsigned-to-signed": ("u64", 2**64 - 1, "i64"),
+        "integer-overflow": ("i64", 256, "u8"),
+        "nonfinite-to-int": ("f64", -inf, "i64"),
+        # "rounded-float": ("f64", 1.1, "f32"),  OK
+        # "rounded-integer": ("i64", 2**53 + 1, "f64"),
+        # "rounded-complex-component": ("c128", complex(nan, 1.1), "c64"),
+        "nonbinary-to-bool": ("i64", 2, "bool"),
     }
     XFAIL_CASTS = {
-        ("torch", "scalar"): {"fractional-to-int", "nonbinary-to-bool"},
-        ("torch", "array"): {
+        (Backend.torch, "scalar"): {"fractional-to-int", "nonbinary-to-bool"},
+        (Backend.torch, "array"): {
             "fractional-to-int",
             "negative-to-unsigned",
             "unsigned-to-signed",
@@ -1695,7 +1727,7 @@ class TestMaskedReplace:
             "nonfinite-to-int",
             "nonbinary-to-bool",
         },
-        ("pandas-numpy", "array"): {
+        (Backend.pandas_numpy, "array"): {
             "fractional-to-int",
             "negative-to-unsigned",
             "unsigned-to-signed",
@@ -1703,18 +1735,18 @@ class TestMaskedReplace:
             "nonfinite-to-int",
             "nonbinary-to-bool",
         },
-        ("pandas-arrow", "scalar"): {"fractional-to-int", "nonbinary-to-bool"},
-        ("pandas-arrow", "array"): {"nonbinary-to-bool"},
+        (Backend.pandas_arrow, "scalar"): {"fractional-to-int", "nonbinary-to-bool"},
+        (Backend.pandas_arrow, "array"): {"nonbinary-to-bool"},
         # https://github.com/apache/arrow/issues/36202 tracks scalar truncation.
-        ("pyarrow", "scalar"): {"fractional-to-int"},
-        ("pyarrow", "array"): {"nonbinary-to-bool"},
+        (Backend.pyarrow, "scalar"): {"fractional-to-int"},
+        (Backend.pyarrow, "array"): {"nonbinary-to-bool"},
     }
 
     @pytest.mark.parametrize("replacement_form", ["scalar", "array"])
     @pytest.mark.parametrize("case", LOSSY_CASTS)
     @pytest.mark.parametrize("backend", BACKENDS)
     def test_rejects_lossy_casts(
-        self, backend: str, case: str, *, replacement_form: str
+        self, backend: Backend, case: str, *, replacement_form: str
     ) -> None:
         r"""Reject replacements that would wrap, overflow, round, or truncate."""
         xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
@@ -1735,44 +1767,24 @@ class TestMaskedReplace:
                 condition=case in self.XFAIL_CASTS.get((backend, replacement_form), ()),
                 raises=pytest.fail.Exception,
             ),
-            pytest.raises(
-                (
-                    TypeError,
-                    RuntimeError,
-                    ValueError,
-                    OverflowError,
-                    pl.exceptions.InvalidOperationError,
-                )
-            ),
+            pytest.raises((
+                TypeError,
+                RuntimeError,
+                ValueError,
+                OverflowError,
+                pl.exceptions.InvalidOperationError,
+            )),
         ):
             xp.masked_replace(x, mask, replacement)
 
 
 class TestWhere:
-    WHERE_ARRAY_FACTORIES = {
-        "pandas-numpy-nullable": (
-            partial(pd.Series, dtype="boolean"),
-            partial(pd.Series, dtype="Float64"),
-        ),
-        "pandas-arrow-nullable": (
-            partial(pd.Series, dtype="bool[pyarrow]"),
-            partial(pd.Series, dtype="float64[pyarrow]"),
-        ),
-        "polars": (
-            partial(pl.Series, dtype=pl.Boolean),
-            partial(pl.Series, dtype=pl.Float64),
-        ),
-        "pyarrow": (
-            partial(pa.array, type=pa.bool_()),
-            partial(pa.array, type=pa.float64()),
-        ),
-    }
-
-    @pytest.mark.parametrize("case", WHERE_ARRAY_FACTORIES)
-    def test_conformance(self, case: str) -> None:
+    @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
+    def test_conformance(self, backend: Backend) -> None:
         r"""Select values elementwise and propagate null conditions."""
-        make_condition, make_data = self.WHERE_ARRAY_FACTORIES[case]
-        condition = make_condition([True, False, None])
+        factory = ARRAY_FACTORIES[backend]
+        condition = factory([True, False, None], dtype="bool")
+        make_data = partial(factory, dtype="f64")
         x = make_data([1.0, None, 3.0])
         y = make_data([4.0, 5.0, 6.0])
         xp = array_namespace(condition)
@@ -1783,11 +1795,11 @@ class TestWhere:
         assert xp.array_equal(xp.where(condition, x, 0.0), make_data([1.0, 0.0, None]))
 
     @pytest.mark.xfail(reason="convert_dtypes converts float to int", strict=False)
-    @pytest.mark.parametrize("case", WHERE_ARRAY_FACTORIES)
-    def test_scalar_branches(self, case: str) -> None:
+    @pytest.mark.parametrize("backend", BACKENDS_WITH_NULL)
+    def test_scalar_branches(self, backend: Backend) -> None:
         r"""Broadcast both scalar branches to the condition and propagate its null."""
-        make_condition, make_data = self.WHERE_ARRAY_FACTORIES[case]
-        cond = make_condition([True, False, None])
+        factory = ARRAY_FACTORIES[backend]
+        cond = factory([True, False, None], dtype="bool")
         if isinstance(cond, pd.Series):
             cond = cond.set_axis(["a", "b", "c"]).rename("condition")
 
@@ -1798,7 +1810,7 @@ class TestWhere:
             expected = pd.Series({"a": 1.0, "b": 2.0, "c": np.nan})
             pd.testing.assert_series_equal(result, expected)
         else:
-            expected = make_data([1.0, 2.0, None])
+            expected = factory([1.0, 2.0, None], dtype="f64")
             assert xp.array_equal(result, expected)
 
     def test_pandas_aligns_to_series_branch(self) -> None:

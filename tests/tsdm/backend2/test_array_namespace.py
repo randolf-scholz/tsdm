@@ -7,7 +7,6 @@ __all__ = [
 import pickle
 import subprocess
 import sys
-from functools import partial
 from textwrap import dedent
 from types import ModuleType
 
@@ -19,22 +18,19 @@ import torch
 import tsdm.backend2 as B
 from tsdm.backend2 import array_namespace
 
-from .fixtures import ARRAY_FACTORIES, FLOAT_DATA
-
-PICKLE_FACTORIES = ARRAY_FACTORIES | {
-    "pandas-arrow": partial(pd.Series, dtype="int64[pyarrow]")
-}
+from .fixtures import ARRAY_SAMPLES, FLOAT_SAMPLES
+from .namespaces import BACKENDS, Backend
 
 
 class TestImport:
     BACKEND_DEPENDENCIES = {
-        B.numpy.__name__: {"numpy"},
+        Backend.numpy: {"numpy"},
         # pandas uses NumPy and exposes Arrow dtypes.
-        B.pandas.arrow.__name__: {"pandas", "numpy", "pyarrow"},
-        B.pandas.numpy.__name__: {"pandas", "numpy", "pyarrow"},
-        B.polars.__name__: {"polars"},
-        B.pyarrow.__name__: {"pyarrow", "numpy"},
-        B.torch.__name__: {"torch", "numpy"},
+        Backend.pandas_arrow: {"pandas", "numpy", "pyarrow"},
+        Backend.pandas_numpy: {"pandas", "numpy", "pyarrow"},
+        Backend.polars: {"polars"},
+        Backend.pyarrow: {"pyarrow", "numpy"},
+        Backend.torch: {"torch", "numpy"},
     }
     LIBS = frozenset(*deps for deps in BACKEND_DEPENDENCIES.values())  # pyrefly: ignore[not-a-type]
 
@@ -50,12 +46,14 @@ class TestImport:
         subprocess.run([sys.executable, "-I", "-c", dedent(script)], check=True)
 
     @pytest.mark.parametrize("backend", BACKEND_DEPENDENCIES)
-    def test_backend_import(self, backend: str) -> None:
+    def test_backend_import(self, backend: Backend) -> None:
         r"""Import the backend's library and keep unrelated libraries unloaded."""
         deps = self.BACKEND_DEPENDENCIES[backend]
+        namespace = BACKENDS[backend]
+        assert isinstance(namespace, ModuleType)
         script = f"""
             import sys
-            import {backend}
+            import {namespace.__name__}
 
             assert all(lib in sys.modules for lib in {deps})
             assert not any(lib in sys.modules for lib in {self.LIBS - deps})
@@ -72,9 +70,9 @@ class TestArrayNamespace:
         "string[pyarrow]": B.pandas.arrow,
     }
 
-    @pytest.mark.parametrize("case", ARRAY_FACTORIES)
-    def test_homogeneous_nested_arrays(self, case: str) -> None:
-        array = ARRAY_FACTORIES[case](FLOAT_DATA)
+    @pytest.mark.parametrize("case", FLOAT_SAMPLES)
+    def test_homogeneous_nested_arrays(self, case: Backend) -> None:
+        array = FLOAT_SAMPLES[case]
         data = {"chunks": frozendict(parts=[(array[:2], array[2:])])}
         expected = array_namespace(array)
         assert array_namespace(data) is expected
@@ -136,9 +134,11 @@ class HoldsNamespace:
         self.xp = namespace
 
 
-@pytest.mark.parametrize("backend", PICKLE_FACTORIES)
-def test_pickle(backend: str) -> None:
-    namespace = array_namespace(PICKLE_FACTORIES[backend]([1]))
+@pytest.mark.parametrize("backend", ARRAY_SAMPLES)
+def test_pickle(backend: Backend) -> None:
+    namespace = array_namespace(ARRAY_SAMPLES[backend]["i64"])
+    assert isinstance(namespace, ModuleType)
+    assert namespace is BACKENDS[backend]
     obj = HoldsNamespace(namespace)
 
     restored = pickle.loads(pickle.dumps(obj))

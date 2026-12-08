@@ -87,7 +87,7 @@ if TYPE_CHECKING:
         namespace: np_backend.Namespace, array: NDArray, /
     ) -> None:
         assert_type(namespace.data_types.timestamp_ms, np.dtype)
-        assert_type(namespace.astype(array, namespace.data_types.int16), NDArray)
+        assert_type(namespace.astype(array, namespace.data_types.i16), NDArray)
 
 
 def test_numpy_dispatch() -> None:
@@ -96,7 +96,7 @@ def test_numpy_dispatch() -> None:
     assert_type(xp.drop_null(array), NDArray[np.int64])
     assert_type(xp.isdtype(array.dtype, "integral"), bool)
     assert_type(array.device, np_backend.Device)
-    assert_type(xp.data_types.float32, np.dtype[np.float32])
+    assert_type(xp.data_types.f32, np.dtype[np.float32])
     assert_type(xp.get_dtype(array), np.dtype)
     assert_type(xp.get_dtype(None), None)
 
@@ -105,9 +105,9 @@ def test_torch_dispatch() -> None:
     tensor = torch.tensor([1, 2, 3])
     xp = array_namespace(tensor)
     assert_type(xp.unique_values(tensor), torch.Tensor)
-    assert_type(xp.data_types.float32, torch.dtype)
+    assert_type(xp.data_types.f32, torch.dtype)
     assert_type(tensor.device, pt_backend.Device)
-    assert_type(xp.get_dtype("float32"), torch.dtype)
+    assert_type(xp.get_dtype("f32"), torch.dtype)
     assert_type(xp.get_dtype(None), None)
 
 
@@ -121,7 +121,7 @@ def test_polars_dispatch() -> None:
     series = pl.Series([1, 2, 3])
     xp = array_namespace(series)
     assert_type(xp.abs(series), pl.Series)
-    assert_type(xp.data_types.float32, pl.Float32)
+    assert_type(xp.data_types.f32, pl.Float32)
     assert_type(xp.data_types.duration_ms, pl.Duration)
 
 
