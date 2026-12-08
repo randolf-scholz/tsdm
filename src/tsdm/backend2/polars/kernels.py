@@ -37,6 +37,7 @@ __all__ = [
     "outside",
     "remove_outliers",
     "result_type",
+    "safe_cast",
     "select_outliers",
     "shape",
     "split",
@@ -61,6 +62,7 @@ from tsdm.backend2.common import (
     BroadcastError,
     DTypeError,
     ShapeError,
+    UnsafeCastError,
     _broadcast_length,
     _validate_interval_bounds,
     _validate_outlier_bounds,
@@ -206,6 +208,37 @@ def astype(
         raise NotImplementedError("Polars astype requires copy=True and device=None.")
 
     return x.cast(dtype)
+
+
+def safe_cast(
+    x: Series,
+    dtype: DType,
+    /,
+    *,
+    same_value: bool = True,
+    copy: bool = True,
+    device: Device | None = None,
+) -> Series:
+    r"""Cast to the requested dtype and check that values are preserved."""
+    if not copy or device is not None:
+        raise NotImplementedError("Polars astype requires copy=True and device=None.")
+
+    error = UnsafeCastError(f"Could not cast to {dtype} and verify the values.")
+    try:
+        casted = x.cast(dtype, strict=True)
+    except Exception as exc:
+        raise error from exc
+
+    if same_value:
+        try:
+            restored = casted.cast(x.dtype, strict=True)
+        except Exception as exc:
+            raise error from exc
+
+        if not array_equal(x, restored, equal_nan=True):
+            raise error
+
+    return casted
 
 
 def result_type(*arrays_and_dtypes: Series | DType) -> DType:
