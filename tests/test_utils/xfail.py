@@ -7,21 +7,41 @@ import pytest
 
 
 class pytest_xfail(AbstractContextManager):
-    r"""Context manager for marking code as expected to fail.
+    r"""Mark a test function or a block of code as expected to fail.
 
-    Usage:  (as context manager)
-        ```python
-        with pytest_xfail("reason for xfail", strict=True):
-            # code that is expected to fail
-        ```
+    Use `raises` to limit which exceptions count as expected failures.
+    With `strict=True` (the default), an unexpected pass raises `AssertionError`.
 
-    Usage:  (as decorator)
-        ```python
-        @pytest.mark.parametrize("x", [1, 2, 3, 4, 5])
-        @pytest_xfail("reason for xfail", condition=lambda x: x > 3)
-        def test_function(x: int) -> None:
-            assert x <= 3
-        ```
+    Examples:
+        Decorate a test function that is expected to fail.
+
+        >>> @pytest_xfail("Known bug")
+        ... def test_result():
+        ...     raise AssertionError("wrong result")
+        >>> test_result()
+        Traceback (most recent call last):
+        ...
+        _pytest.outcomes.XFailed: Known bug
+         Due to: AssertionError: wrong result
+
+        Use a boolean condition to enable the expected failure for a block.
+
+        >>> denominator = 0
+        >>> with pytest_xfail("Zero denominator", condition=denominator == 0):
+        ...     result = 1 / denominator
+        Traceback (most recent call last):
+        ...
+        _pytest.outcomes.XFailed: Zero denominator
+         Due to: ZeroDivisionError: division by zero
+
+        Defer reporting until after the block has exited.
+
+        >>> with pytest_xfail("Known bug", defer_xfail=True) as check:
+        ...     raise AssertionError("wrong result")
+        >>> pytest_xfail.any_failed(check)
+        Traceback (most recent call last):
+        ...
+        _pytest.outcomes.XFailed: 0: Known bug
     """
 
     def __bool__(self) -> bool:
