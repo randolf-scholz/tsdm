@@ -7,18 +7,6 @@ import pytest
 
 from . import pytest_xfail
 
-pytest_plugins = ("pytester",)
-
-# pytest does not publicly expose the XFailed exception type, so we capture it here.
-try:
-    pytest.xfail()
-except BaseException as exc:
-    XFailed = type(exc)
-    if XFailed.__name__ != "XFailed":
-        raise
-else:
-    raise RuntimeError("Could not determine pytest XFailed exception type.")
-
 
 def raises_assertionerror() -> None:
     raise AssertionError("known bug: lib/#1234")
@@ -34,7 +22,7 @@ def raises_runtimeerror() -> None:
 
 def test_xfail_raises_success() -> None:
     with (
-        pytest.raises(XFailed),
+        pytest.raises(pytest.xfail.Exception),
         pytest_xfail("lib/#1234", raises=AssertionError, strict=True),
     ):
         raises_assertionerror()
@@ -55,51 +43,49 @@ def test_xfail_late_capture() -> None:
     with pytest_xfail("lib/#4567", raises=ValueError, defer=True) as check2:
         raises_valueerror()
 
-    with pytest.raises(XFailed):
+    with pytest.raises(pytest.xfail.Exception):
         pytest_xfail.any_failed(check1, check2)
 
 
-# language=python
-XPASS_SCRIPT = r"""
-from tests.test_utils import pytest_xfail
-
-@pytest_xfail("decorated test passed", strict=False)
-def test_decorator():
-    pass
-
-def test_context_manager():
-    with pytest_xfail("block passed", strict=False):
+@pytest.mark.parametrize("defer", [False, True])
+def test_context_manager_xpass_warning(defer: bool) -> None:
+    with (
+        pytest.warns(pytest.PytestWarning, match=r"^\[XPASS\] block passed$"),
+        pytest_xfail("block passed", strict=False, defer=defer) as check,
+    ):
         pass
 
-def test_deferred():
-    with pytest_xfail(
-        "deferred block passed", strict=False, defer=True
-    ) as check:
-        pass
     pytest_xfail.any_failed(check)
 
-def test_disabled():
+
+def test_decorator_xpass_warning() -> None:
+    @pytest_xfail("decorated test passed", strict=False)
+    def test_function() -> None:
+        pass
+
+    with pytest.warns(pytest.PytestWarning, match=r"^\[XPASS\] decorated test passed$"):
+        test_function()
+
+
+def test_disabled_xfail_does_not_warn(recwarn: pytest.WarningsRecorder) -> None:
     with pytest_xfail(condition=False, strict=False):
         pass
 
-def test_later_failure():
-    with pytest_xfail(strict=False):
-        pass
-    raise AssertionError("unrelated failure")
-"""
+    assert not recwarn
 
 
-def test_xpass_reporting(pytester: pytest.Pytester) -> None:
-    pytester.makepyfile(XPASS_SCRIPT)
-    result = pytester.runpytest_inprocess("-p", "tests.test_utils.xfail", "-rX")
-    result.assert_outcomes(passed=1, failed=1, xpassed=3)
-    result.stdout.fnmatch_lines(
-        [
-            "XPASS *::test_decorator - decorated test passed",
-            "XPASS *::test_context_manager - block passed",
-            "XPASS *::test_deferred - deferred block passed",
-        ]
-    )
+def test_xpass_warning_before_later_failure() -> None:
+    def run() -> None:
+        with pytest_xfail("block passed", strict=False):
+            pass
+
+        raise AssertionError("unrelated failure")
+
+    with (
+        pytest.warns(pytest.PytestWarning, match=r"^\[XPASS\] block passed$"),
+        pytest.raises(AssertionError, match="unrelated failure"),
+    ):
+        run()
 
 
 def test_decorator_usage() -> None:
@@ -111,7 +97,7 @@ def test_decorator_usage() -> None:
     def test_func2() -> None:
         raises_runtimeerror()
 
-    with pytest.raises(XFailed):
+    with pytest.raises(pytest.xfail.Exception):
         test_func1()
 
     with pytest.raises(RuntimeError):

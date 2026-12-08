@@ -19,11 +19,11 @@ def _xfail_enabled() -> bool:
 class pytest_xfail(AbstractContextManager["pytest_xfail"]):
     r"""Mark a test function or a block of code as expected to fail.
 
-    By default, subclasses of `Exception` count as expected failures. Use
-    `raises` to specify an exception class or a sequence of exception classes.
+    `raises` accepts an exception class or a sequence of exception classes and
+    defaults to `(Exception, pytest.fail.Exception)`.
     With `strict=True` (the default), an unexpected pass raises `AssertionError`.
-    With `strict=False`, an unexpected pass is reported as XPASS if the test call
-    succeeds.
+    With `strict=False`, an unexpected pass emits a `pytest.PytestWarning` with
+    an `[XPASS]` prefix and execution continues.
 
     Examples:
         Decorate a test function that is expected to fail.
@@ -78,19 +78,11 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         self.condition: Callable[..., bool] | bool | None = condition
         self._reset()
 
-    def __bool__(self) -> bool:
-        # True if error, or no error and strict mode is enabled.
-        return self.triggered
-
     def _reset(self) -> None:
         self.exc_type: type[BaseException] | None = None
         self.exc_value: BaseException | None = None
         self.traceback: TracebackType | None = None
         self.triggered: bool = False
-
-    def __enter__(self) -> Self:
-        self._reset()
-        return self
 
     def __call__[**P](self, func: Callable[P, None], /) -> Callable[P, None]:
         r"""Decorator version of the context manager."""
@@ -109,6 +101,10 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
                 func(*args, **kwargs)
 
         return wrapper
+
+    def __enter__(self) -> Self:
+        self._reset()
+        return self
 
     def __exit__(
         self,
@@ -153,5 +149,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
 
     @staticmethod
     def any_failed(*cms: pytest_xfail) -> None:
-        if r := "\n".join(f"{i}: {cm.reason}" for i, cm in enumerate(cms) if cm):
+        if r := "\n".join(
+            f"{i}: {cm.reason}" for i, cm in enumerate(cms) if cm.triggered
+        ):
             pytest.xfail(r)
