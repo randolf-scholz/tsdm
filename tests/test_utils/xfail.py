@@ -75,6 +75,20 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         Traceback (most recent call last):
         ...
         _pytest.outcomes.XFailed: 0: Known bug (×2)
+
+        Combine with parametrization to mark selected cases as expected failures.
+
+        >>> @pytest.mark.parametrize("value", [-1, 1])
+        ... @pytest_xfail("Negative value", condition=lambda v: v < 0)
+        ... def test_nonnegative(value):
+        ...     assert value > 0, "value must be positive"
+        >>> # Call the cases directly in a doctest.
+        >>> test_nonnegative(1)
+        >>> test_nonnegative(-1)
+        Traceback (most recent call last):
+        ...
+        _pytest.outcomes.XFailed: Negative value
+         Due to: AssertionError: value must be positive
     """
 
     def __init__(
