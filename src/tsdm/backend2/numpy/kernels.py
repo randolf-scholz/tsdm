@@ -78,26 +78,36 @@ def safe_cast(
     device: Device | None = None,
 ) -> NDArray:
     r"""Cast to the requested dtype and check that values are preserved."""
-    if not copy or device is not None:
+    if device is not None:
         raise NotImplementedError("pandas astype requires copy=True and device=None.")
 
-    casting = "same_value" if same_value else "safe"
+    casting = "same_value" if same_value else "unsafe"
     error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
     try:
-        casted = x.astype(dtype, copy=copy, casting=casting)
+        y = x.astype(dtype, copy=copy, casting=casting)
     except Exception as exc:
         raise error from exc
 
-    if same_value:
+    if not same_value and x.dtype.kind in {"f", "c"} and y.dtype.kind in {"f", "c"}:
+        # check for overflow and underflow ( finite -> inf and finite -> 0 )
+        if not np.all(
+            ((x.real == 0.0) == (y.real == 0.0))
+            & (np.isfinite(x.real) == np.isfinite(y.real))
+            & ((x.imag == 0.0) == (y.imag == 0.0))
+            & ((np.isfinite(x.imag)) == (np.isfinite(y.imag)))
+        ).item():
+            raise error
+
+    elif same_value or dtype != np.bool_:
         try:
-            restored = casted.astype(x.dtype, copy=copy, casting=casting)
+            restored = y.astype(x.dtype, copy=copy, casting="same_value")
         except Exception as exc:
             raise error from exc
 
         if not np.array_equal(x, restored, equal_nan=True):
             raise error
 
-    return casted
+    return y
 
 
 def item(x: NDArray, /) -> PyScalar:
