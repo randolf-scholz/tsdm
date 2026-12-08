@@ -62,12 +62,15 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
 
         Defer reporting until after the block has exited.
 
-        >>> with pytest_xfail("Known bug", defer=True) as check:
+        >>> checker = pytest_xfail("Known bug", defer=True)
+        >>> with checker:
         ...     raise AssertionError("wrong result")
-        >>> pytest_xfail.any_failed(check)
+        >>> with checker:
+        ...     raise AssertionError("another wrong result")
+        >>> checker.any_failed()
         Traceback (most recent call last):
         ...
-        _pytest.outcomes.XFailed: 0: Known bug
+        _pytest.outcomes.XFailed: 0: Known bug (×2)
     """
 
     def __init__(
@@ -89,6 +92,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         )
         self.defer: bool = defer
         self.condition: Callable[..., bool] | bool | None = condition
+        self.num_failures = 0
         self._reset()
 
     def _reset(self) -> None:
@@ -139,6 +143,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         if exc_type is None:
             if self.strict:
                 self.triggered = True
+                self.num_failures += 1
                 raise AssertionError(f"[XPASS(strict)] {self.reason}")
 
             warn(f"[XPASS] {self.reason}", pytest.PytestWarning, stacklevel=2)
@@ -153,6 +158,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
 
         if issubclass(exc_type, self.raises):
             self.triggered = True
+            self.num_failures += 1
             if self.defer:
                 # Suppress the exception so any_failed() can report it later.
                 return True
@@ -164,6 +170,9 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
 
     def any_failed(self, /, *cms: pytest_xfail) -> None:
         if r := "\n".join(
-            f"{i}: {cm.reason}" for i, cm in enumerate((self, *cms)) if cm.triggered
+            f"{i}: {cm.reason}"
+            + (f" (×{cm.num_failures})" if cm.num_failures > 1 else "")
+            for i, cm in enumerate((self, *cms))
+            if cm.num_failures
         ):
             pytest.xfail(r)
