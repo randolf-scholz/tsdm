@@ -25,11 +25,10 @@ __all__ = [
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, date, datetime, timedelta
-from enum import Flag, auto
 from functools import partial
 from itertools import product
 from math import inf, nan
-from typing import Any, NamedTuple
+from typing import Any
 from warnings import catch_warnings, filterwarnings, simplefilter
 
 import numpy as np
@@ -54,28 +53,23 @@ from tsdm.types.aliases import Axis
 
 from .fixtures import (
     ARRAY_FACTORIES,
+    ASARRAY_OPTIONS,
+    ASTYPE_OPTIONS,
     BACKENDS,
     BACKENDS_WITH_NULL,
+    CAST_CASES,
     FLOAT_DATA,
     INT_FACTORIES,
     NULLABLE_DATA_TYPES,
     NULLABLE_FLOAT_DATA,
     NULLABLE_FLOAT_FACTORIES,
     NULLABLE_REDUCTION_DATA,
+    NUMPY_TEMPORAL_ARRAYS,
     PANDAS_NULLABLE_FLOAT_FACTORIES,
+    SAFE_CAST,
+    SAFE_CAST_SAME_VALUE,
+    TEMPORAL_ARRAYS,
 )
-
-_DATETIME = np.array(["NaT", "2025-01-01"], dtype="datetime64[ns]")
-_TIMEDELTA = np.array(["NaT", 1], dtype="timedelta64[ns]")
-NUMPY_TEMPORAL_ARRAYS = {
-    "numpy-datetime": _DATETIME,
-    "numpy-timedelta": _TIMEDELTA,
-}
-TEMPORAL_ARRAYS = {
-    **NUMPY_TEMPORAL_ARRAYS,
-    "pandas-datetime": pd.Series(_DATETIME),
-    "pandas-timedelta": pd.Series(_TIMEDELTA),
-}
 
 
 class TestBetweenOutside:
@@ -419,127 +413,6 @@ class TestArrayEqual:
         assert xp.array_equal(integers, floats)
 
 
-class CastingOption(Flag):
-    # switches
-    UNSIGNED_OVERFLOW = auto()  # flags u16(1000) -> u8(232)
-    UNSIGNED_UNDERFLOW = auto()  # flags i8(-1) -> u8(255)
-    INTEGER_OVERFLOW = auto()  # flags i32(1000) -> i8(-24)
-    INTEGER_UNDERFLOW = auto()  # flags i32(-1000) -> i8(24)
-    FLOAT_TRUNCATION = auto()  # flags f32(1.4) -> i32(1)
-    FLOAT_OVERFLOW = auto()  # flags f64(1e40) -> INF
-    FLOAT_UNDERFLOW = auto()  # flags f64(1e-50) -> f32(0)
-    FLOAT_ROUNDING = auto()  # flags f64(1.1) -> f32(1.1)
-    COMPLEX_TRUNCATION = auto()  # flags c64(1.0j) -> f32(0.0)
-    BOOL_NON_BINARY = auto()  # flags i8(2) -> b1(True)
-
-    SAME_KIND = auto()  # flags x.dtype.kind != y.dtype.kind
-    SAME_VALUE = auto()  # flags any(x != y) (up to null/NaN)
-
-    NEVER = 0  # flags nothing
-
-    def resolve(self) -> CastingOption:
-        r"""Include the specific rejection rules implied by the generic checks.
-
-        `SAME_KIND` includes losses that always cross dtype kinds. For
-        losses that can also occur within one kind, the source and target
-        dtypes determine whether that rule applies.
-        """
-        resolved = self
-        if self.SAME_KIND in self:
-            resolved = resolved | (
-                self.UNSIGNED_UNDERFLOW
-                | self.FLOAT_TRUNCATION
-                | self.COMPLEX_TRUNCATION
-                | self.BOOL_NON_BINARY
-            )
-        if self.SAME_VALUE in self:
-            resolved = resolved | (
-                self.UNSIGNED_UNDERFLOW
-                | self.FLOAT_TRUNCATION
-                | self.COMPLEX_TRUNCATION
-                | self.BOOL_NON_BINARY
-                | self.UNSIGNED_OVERFLOW
-                | self.INTEGER_OVERFLOW
-                | self.INTEGER_UNDERFLOW
-                | self.FLOAT_OVERFLOW
-                | self.FLOAT_UNDERFLOW
-                | self.FLOAT_ROUNDING
-            )
-        return resolved
-
-
-C = CastingOption
-
-ASTYPE_OPTIONS = (
-    C.UNSIGNED_OVERFLOW
-    | C.UNSIGNED_UNDERFLOW
-    | C.INTEGER_OVERFLOW
-    | C.INTEGER_UNDERFLOW
-    | C.FLOAT_TRUNCATION
-    # | C.FLOAT_OVERFLOW
-    # | C.FLOAT_UNDERFLOW
-    # | C.FLOAT_ROUNDING
-    | C.COMPLEX_TRUNCATION
-    # | C.BOOL_NON_BINARY
-).resolve()
-
-ASARRAY_OPTIONS = ASTYPE_OPTIONS.resolve()
-
-
-SAFE_CAST = ASTYPE_OPTIONS | C.FLOAT_OVERFLOW | C.FLOAT_UNDERFLOW
-SAFE_CAST_SAME_VALUE = (ASTYPE_OPTIONS | C.SAME_VALUE).resolve()
-
-
-class Case(NamedTuple):
-    r"""Typed cast input and the single rule it exercises.
-
-    `NEVER` marks a cast that violates none of the rules.
-    """
-
-    value: PyScalar | list[PyScalar]
-    source_dtype: str
-    target_type: str
-    expected: CastingOption
-
-
-CAST_CASES: dict[str, Case] = {
-    "i32-to-u32-negative": Case(-1, "int32", "uint32", C.UNSIGNED_UNDERFLOW),
-    "u16-to-u8-overflow": Case(1000, "uint16", "uint8", C.UNSIGNED_OVERFLOW),
-    "i32-to-i8-overflow": Case(128, "int32", "int8", C.INTEGER_OVERFLOW),
-    "i32-to-i8-underflow": Case(-129, "int32", "int8", C.INTEGER_UNDERFLOW),
-    "u32-to-i32-overflow": Case(2**31, "uint32", "int32", C.INTEGER_OVERFLOW),
-    "f64-to-f32-overflow": Case(1e40, "float64", "float32", C.FLOAT_OVERFLOW),
-    "f64-to-f32-underflow": Case(1e-50, "float64", "float32", C.FLOAT_UNDERFLOW),
-    "i64-to-f64-rounding": Case(2**53 + 1, "int64", "float64", C.FLOAT_ROUNDING),
-    "f64-to-f32-rounding": Case(1.1, "float64", "float32", C.FLOAT_ROUNDING),
-    "f32-to-i32-truncation": Case(1.5, "float32", "int32", C.FLOAT_TRUNCATION),
-    "c64-to-f32-truncation": Case(1 + 2j, "complex64", "float32", C.COMPLEX_TRUNCATION),
-    "i8-to-bool-nonbinary": Case(2, "int8", "bool", C.BOOL_NON_BINARY),
-    "u8-to-bool-nonbinary": Case(2, "uint8", "bool", C.BOOL_NON_BINARY),
-    "f32-to-bool-nonbinary": Case(-0.5, "float32", "bool", C.BOOL_NON_BINARY),
-    "c64-to-bool-nonbinary": Case(2j, "complex64", "bool", C.BOOL_NON_BINARY),
-    "i64-to-f64-exact": Case(2**53, "int64", "float64", C.SAME_KIND),
-    "bool-to-i8": Case(True, "bool", "int8", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "bool-to-u8": Case(True, "bool", "uint8", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "bool-to-f32": Case(True, "bool", "float32", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "bool-to-c64": Case(True, "bool", "complex64", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "i8-to-i16-widening": Case(7, "int8", "int16", C.NEVER),
-    "f32-to-f64-nan": Case(nan, "float32", "float64", C.NEVER),
-    "f64-to-f32-nan": Case(nan, "float64", "float32", C.NEVER),
-}
-
-
-def _make_cast_reference(case: Case, /) -> pa.Array | np.ndarray:
-    r"""Build a typed reference array, preserving Arrow nulls separately from NaNs."""
-    values = case.value if isinstance(case.value, list) else [case.value]
-    if case.source_dtype == "complex64":
-        # Arrow has no native complex64 dtype.
-        return np.array(values, dtype=np.complex64)
-    return pa.array(
-        values, type=pa.type_for_alias(case.source_dtype), from_pandas=False
-    )
-
-
 def _get_cast_dtype(backend: str, target_dtype: str, /) -> Any:
     r"""Resolve a dtype supported by the backend's native arrays."""
     if target_dtype == "complex64" and backend in {"polars", "pyarrow", "pandas-arrow"}:
@@ -592,7 +465,7 @@ class TestAsarray:
     ) -> None:
         r"""Check which conversions raise for scalars, lists, and native arrays."""
         cast_case = CAST_CASES[case]
-        values = _make_cast_reference(cast_case).tolist()
+        values = cast_case.materialize()
         xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
         dtype = _get_cast_dtype(backend, cast_case.target_type)
 
@@ -675,7 +548,7 @@ class TestAstype:
     def test_astype_cast_safety(self, backend: str, case: str) -> None:
         r"""Check which conversions raise when casting a native array."""
         cast_case = CAST_CASES[case]
-        values = _make_cast_reference(cast_case).tolist()
+        values = cast_case.materialize()
         xp: ArrayAPI_Extension[Any] = BACKENDS[backend]
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
@@ -712,7 +585,7 @@ class TestSafeCast:
     def test_safe_cast_same_value(self, backend: str, case: str) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
         cast_case = CAST_CASES[case]
-        values = _make_cast_reference(cast_case).tolist()
+        values = cast_case.materialize()
         xp = BACKENDS[backend]
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
@@ -730,7 +603,7 @@ class TestSafeCast:
     def test_safe_cast(self, backend: str, case: str) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
         cast_case = CAST_CASES[case]
-        values = _make_cast_reference(cast_case).tolist()
+        values = cast_case.materialize()
         xp = BACKENDS[backend]
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
