@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable, Sized
 from operator import gt
 from typing import Any, Protocol
 
-from .protocols import Axis, DataTypes
+from .protocols import Axis, StandardDataTypes
 
 
 class BroadcastError(ValueError):
@@ -59,7 +59,9 @@ def _broadcast_length(arrays: Iterable[Sized], /) -> int:
     return lengths.pop()
 
 
-def _lookup_dtype[DType](data_types: DataTypes[DType], name: str, /) -> DType | None:
+def _lookup_dtype[DType](
+    data_types: StandardDataTypes[DType], name: str, /
+) -> DType | None:
     r"""Resolve an exported dtype, raising for explicitly unsupported names."""
     try:
         dtype = getattr(data_types, name)

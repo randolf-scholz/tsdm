@@ -7,8 +7,8 @@ __all__ = [
     "float16", "float32", "float64",
     "complex64", "complex128",
     # aliases
-    "i16", "i32", "i64",
-    "u16", "u32", "u64",
+    "i8", "i16", "i32", "i64",
+    "u8", "u16", "u32", "u64",
     "f16", "f32", "f64",
     "c64", "c128",
     # temporal types
@@ -21,7 +21,7 @@ __all__ = [
 import numpy as np
 
 # Array API default types
-bool = bool = np.dtype(np.bool_)  # ruff: ignore[A001]
+bool = np.dtype(np.bool_)  # ruff: ignore[A001]
 int8 = i8 = np.dtype(np.int8)
 int16 = i16 = np.dtype(np.int16)
 int32 = i32 = np.dtype(np.int32)

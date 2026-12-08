@@ -4,11 +4,11 @@ __all__ = [
     "bool",
     "int8", "int16", "int32", "int64",
     "uint8", "uint16", "uint32", "uint64",
-    "float32", "float64",
+    "float16", "float32", "float64",
     "complex64", "complex128",
     # aliases
-    "i16", "i32", "i64",
-    "u16", "u32", "u64",
+    "i8", "i16", "i32", "i64",
+    "u8", "u16", "u32", "u64",
     "f16", "f32", "f64",
     "c64", "c128",
     # temporal types
@@ -22,7 +22,7 @@ __all__ = [
 from pandas.api.types import pandas_dtype
 
 # Array API default types
-bool = bool = pandas_dtype("boolean")  # ruff: ignore[A001]
+bool = pandas_dtype("boolean")  # ruff: ignore[A001]
 int8 = i8 = pandas_dtype("Int8")
 int16 = i16 = pandas_dtype("Int16")
 int32 = i32 = pandas_dtype("Int32")

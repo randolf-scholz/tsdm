@@ -40,7 +40,10 @@ __all__ = [
     # Protocols
     "ArrayAPI_Extension",
     "ArrayAPI_Overrides",
-    "DataTypes",
+    # data types
+    "RustAliases",
+    "ArrayAPI_Aliases",
+    "StandardDataTypes",
     "ExtendedDataTypes",
     "UTC_DataTypes",
 ]
@@ -53,7 +56,7 @@ type Axis = tuple[int, ...] | int | None
 type PyScalar = Any  # AnyOf[int, float, bool, str, bytes, datetime, timedelta]
 
 
-class DataTypes[DataType](Protocol):
+class ArrayAPI_Aliases[DataType](Protocol):
     r"""Native numeric and boolean dtypes under their Array API names.
 
     The complex dtype attributes are `None` when the backend lacks a native
@@ -144,7 +147,9 @@ class RustAliases[DataType](Protocol):
     def c64(self) -> DataType | None: ...
 
 
-class StandardDataTypes[DataType](RustAliases[DataType], DataTypes[DataType], Protocol):
+class StandardDataTypes[DataType](
+    RustAliases[DataType], ArrayAPI_Aliases[DataType], Protocol
+):
     r"""Native numeric and boolean dtypes with full names and shorthand aliases.
 
     See the module's [Data Types][tsdm.backend2.protocols--data-types] section.
@@ -439,7 +444,7 @@ class ArrayAPI_Extension[
     Scalar = Any,
     DataType = Any,
     Device = Any,
-    DTypes: DataTypes[Any] = DataTypes[DataType],
+    DTypes: ArrayAPI_Aliases[Any] = ArrayAPI_Aliases[DataType],
 ](ArrayAPI_Overrides[A, Scalar, DataType, Device], Protocol):
     r"""Common computational API supported by all backends.
 
@@ -474,6 +479,38 @@ class ArrayAPI_Extension[
         Raises:
             TypeError: If the name maps to None in `data_types` or
                 if the dtype cannot be resolved by the backend.
+        """
+
+    # comparison
+    def array_equal(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool:
+        r"""Compare whole arrays with matching nulls and optional matching NaNs.
+
+        Args:
+            x: The first array.
+            y: The second array.
+            equal_nan: Whether to consider NaNs equal.
+
+        Returns:
+            bool: Whether the arrays are equal.
+                Arrays with different shapes are not equal.
+                Otherwise, returns `all(flatten(x) == flatten(y))`, up to null and NaN
+                comparison as detailed below.
+                In particular, arrays with different dtypes can be equal.
+
+        | Values at one position                     | Result            |
+        |--------------------------------------------|-------------------|
+        | `null`, `null`                             | `True`            |
+        | `null`, any present value, including `NaN` | `False`           |
+        | `NaN`, `NaN`                               | `equal_nan`       |
+        | `NaN`, any other present value             | `False`           |
+        | Two other present values                   | Ordinary equality |
+
+        References:
+            - [`pandas.Series.equals`](https://pandas.pydata.org/docs/reference/api/pandas.Series.equals.html)
+            - [`polars.Series.equals`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.equals.html)
+            - [`pyarrow.Array.equals`](https://arrow.apache.org/docs/python/generated/pyarrow.Array.html#pyarrow.Array.equals)
+            - [`numpy.array_equal`](https://numpy.org/doc/stable/reference/generated/numpy.array_equal.html)
+            - [`torch.equal`](https://docs.pytorch.org/docs/stable/generated/torch.equal.html)
         """
 
     def safe_cast(
@@ -621,37 +658,6 @@ class ArrayAPI_Extension[
             ValueError: If the lower bound exceeds the upper bound or a
                 supplied bound lacks a boolean inclusivity flag. NumPy and
                 PyTorch also raise if the input is not one-dimensional.
-        """
-
-    # comparison
-    def array_equal(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool:
-        r"""Compare whole arrays with matching nulls and optional matching NaNs.
-
-        Args:
-            x: The first array.
-            y: The second array.
-            equal_nan: Whether to consider NaNs equal.
-
-        Returns:
-            Whether the arrays are equal.
-            Arrays with different shapes are not equal.
-            Otherwise, returns `all(flatten(x) == flatten(y))`, up to null and NaN
-            comparison as detailed below.
-
-        | Values at one position                     | Result            |
-        |--------------------------------------------|-------------------|
-        | `null`, `null`                             | `True`            |
-        | `null`, any present value, including `NaN` | `False`           |
-        | `NaN`, `NaN`                               | `equal_nan`       |
-        | `NaN`, any other present value             | `False`           |
-        | Two other present values                   | Ordinary equality |
-
-        References:
-            - [`pandas.Series.equals`](https://pandas.pydata.org/docs/reference/api/pandas.Series.equals.html)
-            - [`polars.Series.equals`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.equals.html)
-            - [`pyarrow.Array.equals`](https://arrow.apache.org/docs/python/generated/pyarrow.Array.html#pyarrow.Array.equals)
-            - [`numpy.array_equal`](https://numpy.org/doc/stable/reference/generated/numpy.array_equal.html)
-            - [`torch.equal`](https://docs.pytorch.org/docs/stable/generated/torch.equal.html)
         """
 
     # reductions

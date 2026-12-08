@@ -47,7 +47,12 @@ from tsdm.backend2.common import (
     _validate_interval_bounds,
     _validate_outlier_bounds,
 )
-from tsdm.backend2.protocols import ArrayAPI_Extension, Axis, DataTypes, PyScalar
+from tsdm.backend2.protocols import (
+    ArrayAPI_Extension,
+    Axis,
+    PyScalar,
+    StandardDataTypes,
+)
 
 from . import data_types
 
@@ -59,7 +64,7 @@ type Namespace = ArrayAPI_Extension[
     Scalar,
     DType,
     Device,
-    DataTypes[DType],
+    StandardDataTypes[DType],
 ]
 
 type DTypeArg = DType
