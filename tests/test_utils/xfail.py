@@ -89,6 +89,9 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         ...
         _pytest.outcomes.XFailed: Negative value
          Due to: AssertionError: value must be positive
+
+    References:
+        [Pytest `pytest.mark.xfail`](https://docs.pytest.org/en/stable/reference/reference.html#pytest-mark-xfail)
     """
 
     def __init__(
