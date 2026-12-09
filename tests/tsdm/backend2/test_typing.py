@@ -56,6 +56,7 @@ class TestAPI_Compatible:
         checker("concat", xps.concat)(api.concat)
         checker("full_like", xps.full_like)(api.full_like)
         checker("isfinite", xps.isfinite)(api.isfinite)
+        checker("isinf", xps.isinf)(api.isinf)
         checker("isnan", xps.isnan)(api.isnan)
         checker("ones_like", xps.ones_like)(api.ones_like)
         checker("result_type", xps.result_type)(api.result_type)

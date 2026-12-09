@@ -70,6 +70,7 @@ from .fixtures import (
     get_sample,
     make_array,
     py_is_finite,
+    py_is_inf,
     py_is_nan,
     py_is_null,
     to_list,
@@ -1334,7 +1335,7 @@ class TestLikeCreation:
 
 
 class TestPredicates:
-    PREDICATES = ["isfinite", "isnan", "is_null"]
+    PREDICATES = ["isfinite", "isinf", "isnan", "is_null"]
 
     CASES = {
         (backend, dtype): array
@@ -1342,8 +1343,6 @@ class TestPredicates:
         for dtype, array in samples.items()
         if array is not None
     }
-
-    SCALARS = {"nan": nan, "finite": 2.3}
 
     @pytest.mark.parametrize("predicate", PREDICATES)
     @pytest.mark.parametrize(("backend", "dtype"), CASES)
@@ -1366,6 +1365,10 @@ class TestPredicates:
                 result = xp.isfinite(array)
                 actual = to_list(backend, result)
                 expected = py_is_finite(values)
+            case "isinf":
+                result = xp.isinf(array)
+                actual = to_list(backend, result)
+                expected = py_is_inf(values)
             case "isnan":
                 result = xp.isnan(array)
                 actual = to_list(backend, result)
@@ -1382,13 +1385,17 @@ class TestPredicates:
 
     @pytest.mark.parametrize("case", TEMPORAL_ARRAYS)
     def test_nat(self, case: str) -> None:
-        r"""Detect native NaT in datetime and timedelta arrays."""
+        r"""Classify native NaT in datetime and timedelta arrays."""
         array = TEMPORAL_ARRAYS[case]
         xp = array_namespace(array)
         result = xp.isnan(array)
+        infinite = xp.isinf(array)
 
         assert xp.to_list(result) == [True, False]
+        assert xp.to_list(infinite) == [False, False]
         assert xp.get_dtype(result) == xp.data_types.bool
+
+    SCALARS = {"nan": nan, "finite": 2.3, "infinite": inf}
 
     @pytest.mark.parametrize("predicate", PREDICATES)
     @pytest.mark.parametrize("case", SCALARS)
@@ -1405,6 +1412,9 @@ class TestPredicates:
             case "isfinite":
                 result = xp.isfinite(arg)
                 [expected] = py_is_finite([value])
+            case "isinf":
+                result = xp.isinf(arg)
+                [expected] = py_is_inf([value])
             case "isnan":
                 result = xp.isnan(arg)
                 [expected] = py_is_nan([value])

@@ -12,13 +12,14 @@ __all__ = [
     "make_array",
     "compare_py_list",
     "py_is_finite",
+    "py_is_inf",
     "py_is_nan",
     "py_is_null",
     "get_sample",
     "to_list",
 ]
 
-from cmath import isfinite, isnan
+from cmath import isfinite, isinf, isnan
 from collections.abc import Callable, Mapping
 from datetime import UTC, date, datetime, time, timedelta
 from functools import partial
@@ -173,6 +174,16 @@ def py_is_finite(arg: list[PyScalar], /) -> list[bool | None]:
         if value is None or value is pd.NA
         else value is not pd.NaT
         and (not isinstance(value, (float, complex)) or isfinite(value))
+        for value in arg
+    ]
+
+
+def py_is_inf(arg: list[PyScalar], /) -> list[bool | None]:
+    r"""Detect infinite real or imaginary components and preserve stored nulls."""
+    return [
+        None
+        if value is None or value is pd.NA
+        else isinstance(value, (float, complex)) and isinf(value)
         for value in arg
     ]
 
