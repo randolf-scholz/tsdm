@@ -37,6 +37,11 @@ def is_null(x: kernels.Series, /) -> kernels.Series:
     return kernels.is_null(x).astype(data_types.bool)
 
 
+def isfinite(x: kernels.Series, /) -> kernels.Series:
+    r"""Detect finite values, returning a NumPy-backed nullable boolean mask."""
+    return kernels.isfinite(x).astype(data_types.bool)
+
+
 def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
     r"""Support pickling this namespace by its module name."""
     return __import__, (__name__, None, None, ("",))

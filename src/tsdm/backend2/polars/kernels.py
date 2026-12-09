@@ -27,6 +27,7 @@ __all__ = [
     "get_dtype",
     "is_nan",
     "is_null",
+    "isfinite",
     "item",
     "masked_replace",
     "nanmax",
@@ -146,6 +147,16 @@ def is_nan(x: Series, /) -> Series:
     if supports_nan(x.dtype):
         return x.is_nan()
     return zeros_like(x, dtype=pl.Boolean)
+
+
+def isfinite(x: Series, /) -> Series:
+    r"""Detect finite values while preserving stored nulls."""
+    if x.dtype.is_temporal():
+        return x.is_not_null().replace(False, None)
+    if x.dtype.is_decimal():
+        # All Polars decimal values are within the finite Float64 range.
+        x = x.cast(pl.Float64)
+    return x.is_finite()
 
 
 def asarray(

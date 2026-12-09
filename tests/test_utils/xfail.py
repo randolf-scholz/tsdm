@@ -1,12 +1,12 @@
 r"""Decorator and context manager for expected pytest failures."""
 
-__all__ = ["pytest_xfail"]
+__all__ = ["pytest_xfail", "pytest_skipif"]
 
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from functools import wraps
 from types import TracebackType
-from typing import Self
+from typing import Protocol, Self
 from warnings import warn
 
 import pytest
@@ -195,3 +195,24 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             if cm.num_failures
         ):
             pytest.xfail(r)
+
+
+class _IdentityOnTestFn(Protocol):
+    def __call__[F: Callable[..., None]](self, arg: F, /) -> F: ...
+
+
+def pytest_skipif(
+    condition: Callable[..., bool],
+    *,
+    reason: str = "",
+) -> _IdentityOnTestFn:
+    def decorator[**P](func: Callable[P, None]) -> Callable[P, None]:
+        @wraps(func)
+        def wrapper(*args: P.args, **kwargs: P.kwargs) -> None:
+            if condition(*args, **kwargs):
+                pytest.skip(reason)
+            func(*args, **kwargs)
+
+        return wrapper
+
+    return decorator

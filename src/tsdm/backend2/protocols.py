@@ -437,6 +437,30 @@ class ArrayAPI_Overrides[
             - [Array API `clip`][array_api.clip]
         """
 
+    # A read-only callable also accepts NumPy's ufunc.
+    @property
+    def isfinite(self) -> Callable[[A], A]:
+        r"""Return a boolean array indicating which numeric elements are finite.
+
+        NaNs and positive and negative infinities return `False`. Complex
+        values return `True` only if both components are finite. Stored nulls
+        propagate to the result.
+
+        Must accept arrays of any shape and numeric dtype.
+
+        | `xᵢ`       | result |
+        |------------|--------|
+        | null       | null   |
+        | NaN / NaT  | False  |
+        | ±Inf       | False  |
+        | ±Inf ± b⋅𝑖 | False  |
+        | ±a ± INF⋅𝒾 | False  |
+        | other      | True   |
+
+        References:
+            - [Array API `isfinite`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isfinite.html)
+        """
+
     def where(self, cond: A, yes: A | Scalar, no: A | Scalar, /) -> A:
         r"""Select values from two branches using a boolean condition.
 
@@ -623,6 +647,8 @@ class ArrayAPI_Extension[
         r"""Detect NaNs while excluding stored nulls.
 
         This is the null-aware counterpart to the Array API's `isnan`.
+
+        [Array API `isnan`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isnan.html)
         """
 
     def drop_null(self, x: A, /) -> A:
@@ -767,8 +793,8 @@ class ArrayAPI_Extension[
             ValueError: If a tabular backend receives an axis other than zero.
 
         References:
-            - [NumPy `split`](https://numpy.org/doc/stable/reference/generated/numpy.split.html)
-            - [PyTorch `tensor_split`](https://docs.pytorch.org/docs/2.15/generated/torch.tensor_split.html)
+            - [`numpy.split`](https://numpy.org/doc/stable/reference/generated/numpy.split.html)
+            - [`torch.tensor_split`](https://docs.pytorch.org/docs/2.15/generated/torch.tensor_split.html)
         """
 
     def between(

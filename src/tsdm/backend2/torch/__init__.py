@@ -12,6 +12,7 @@ if TYPE_CHECKING:
     from torch import (
         abs as abs,  # ruff: ignore[A004]
         full_like as full_like,
+        isfinite as isfinite,
         ones_like as ones_like,
         zeros_like as zeros_like,
     )

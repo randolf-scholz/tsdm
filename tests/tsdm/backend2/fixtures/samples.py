@@ -11,13 +11,18 @@ __all__ = [
     # functions
     "make_array",
     "compare_py_list",
+    "py_is_finite",
+    "py_is_nan",
+    "py_is_null",
     "sample_values",
+    "to_list",
 ]
 
+from cmath import isfinite, isnan
 from collections.abc import Callable, Mapping
-from datetime import UTC, datetime, timedelta
+from datetime import UTC, date, datetime, time, timedelta
 from functools import partial
-from math import inf, isnan, nan
+from math import inf, nan
 from typing import Final, Literal
 
 import numpy as np
@@ -146,6 +151,30 @@ def compare_py_list(x: list, y: list, /) -> bool:
     )
 
 
+def py_is_nan(arg: list[PyScalar], /) -> list[bool]:
+    r"""Detect NaNs in either numeric component and pandas NaT."""
+    return [
+        value is pd.NaT or (isinstance(value, (float, complex)) and isnan(value))
+        for value in arg
+    ]
+
+
+def py_is_null(arg: list[PyScalar], /) -> list[bool]:
+    r"""Detect Python None and pandas NA."""
+    return [value is None or value is pd.NA for value in arg]
+
+
+def py_is_finite(arg: list[PyScalar], /) -> list[bool | None]:
+    r"""Check finiteness while preserving stored nulls."""
+    return [
+        None
+        if value is None or value is pd.NA
+        else value is not pd.NaT
+        and (not isinstance(value, (float, complex)) or isfinite(value))
+        for value in arg
+    ]
+
+
 ARRAY_FACTORIES: Final[Mapping[Backend, partial[Array]]] = {
     backend: partial(make_array, backend) for backend in Backend
 }
@@ -157,6 +186,50 @@ TO_LIST_FACTORIES: Final[Mapping[Backend, Callable[[Array], list[PyScalar]]]] = 
     Backend.polars: pl.Series.to_list,
     Backend.pyarrow: pa.Array.to_pylist,
 }
+
+_PYTHON_SCALAR_TYPES = frozenset({
+    type(None),
+    bool,
+    int,
+    float,
+    complex,
+    str,
+    bytes,
+    date,
+    datetime,
+    time,
+    timedelta,
+})
+
+
+def to_list(backend: Backend, array: Array, /) -> list[PyScalar]:
+    r"""Convert a rank-one array to validated Python scalars.
+
+    Normalize pandas NA to None and NaT to NaN to preserve the distinction
+    between stored nulls and NaN-like values.
+
+    Raises:
+        TypeError: If the native result is not a list of supported Python scalars.
+    """
+    values = TO_LIST_FACTORIES[backend](array)
+    if not isinstance(values, list):
+        raise TypeError(f"{backend} returned {type(values).__name__}, expected a list.")
+
+    result: list[PyScalar] = []
+    for index, native_value in enumerate(values):
+        if native_value is pd.NA:
+            value = None
+        elif native_value is pd.NaT:
+            value = nan
+        else:
+            value = native_value
+        if type(value) not in _PYTHON_SCALAR_TYPES:
+            raise TypeError(
+                f"{backend} returned {type(value).__name__} at index {index}, "
+                "expected a Python scalar."
+            )
+        result.append(value)
+    return result
 
 
 ARRAY_SAMPLES: Final[Mapping[Backend, Mapping[DtypeName, Array]]] = frozendict({

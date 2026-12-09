@@ -23,6 +23,7 @@ __all__ = [
     "get_dtype",
     "is_nan",
     "is_null",
+    "isfinite",
     "item",
     "masked_replace",
     "nanmax",
@@ -130,6 +131,17 @@ def supports_nan(dtype: DType, /) -> bool:
     if isinstance(dtype, str):
         dtype = pa.type_for_alias(dtype)
     return pa.types.is_floating(dtype)
+
+
+@overload
+def isfinite(x: Array, /) -> pa.BooleanArray: ...
+@overload
+def isfinite(x: ChunkedArray, /) -> ChunkedArray: ...
+def isfinite(x: Array | ChunkedArray, /) -> pa.BooleanArray | ChunkedArray:
+    r"""Detect finite values while preserving stored nulls."""
+    if pa.types.is_temporal(x.type):
+        return pc.if_else(pc.is_valid(x), True, None)
+    return pc.is_finite(x)
 
 
 def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:

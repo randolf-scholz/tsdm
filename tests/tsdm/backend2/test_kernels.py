@@ -40,7 +40,7 @@ import pytest
 import torch
 
 import tsdm.backend2 as B
-from tests.test_utils import pytest_xfail
+from tests.test_utils.xfail import pytest_skipif, pytest_xfail
 from tsdm.backend2 import (
     BroadcastError,
     DTypeError,
@@ -66,7 +66,11 @@ from .fixtures import (
     Backend,
     compare_py_list,
     make_array,
+    py_is_finite,
+    py_is_nan,
+    py_is_null,
     sample_values,
+    to_list,
 )
 from .fixtures.casting import (
     ASARRAY_OPTIONS,
@@ -1316,6 +1320,37 @@ class TestLikeCreation:
             assert list(map(bool, result)) == [value] * len(array)
         expected_null = [value is None for value in sample_values(case, "f64")]
         assert list(map(bool, xp.is_null(array))) == expected_null
+
+
+class TestIsfinite:
+    CASES = {
+        (backend, name): array
+        for backend, samples in ARRAY_SAMPLES.items()
+        for name, array in samples.items()
+        if array is not None
+    }
+
+    @pytest.mark.parametrize(("backend", "dtype"), CASES)
+    @pytest_skipif(lambda *_, dtype, **__: dtype == "string")
+    @pytest_xfail(
+        condition=lambda *_, backend, dtype, **__: (
+            backend in {Backend.pandas_arrow, Backend.pyarrow, Backend.polars}
+            and dtype == "bool"
+        )
+    )
+    def test_numeric_samples(self, backend: Backend, dtype: str) -> None:
+        r"""Return a boolean finiteness mask with the input's stored nulls."""
+        array = self.CASES[(backend, dtype)]
+
+        xp = BACKENDS[backend]
+        expected = py_is_finite(sample_values(backend, dtype))
+
+        result = xp.isfinite(array)
+        actual = to_list(backend, result)
+
+        assert actual == expected
+        # Check the namespace's top-level dtype export.
+        assert xp.get_dtype(result) == xp.data_types.bool
 
 
 class TestMissingPredicates:
