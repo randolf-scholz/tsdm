@@ -25,7 +25,7 @@ import torch as pt
 from tsdm.backend2.protocols import PyScalar
 
 from .backends import Array, Backend
-from .dtypes import NATIVE_DTYPES, DtypeName
+from .dtypes import DtypeName, get_dtype
 
 _PYTHON_SCALAR_TYPES = frozenset({
     type(None),
@@ -144,7 +144,7 @@ def make_array(
     values: list[PyScalar], /, backend: Backend, *, dtype: DtypeName
 ) -> Array:
     r"""Construct a typed native array with distinct nulls and NaNs."""
-    native_dtype = NATIVE_DTYPES[backend][dtype]
+    native_dtype = get_dtype(backend, dtype)
     assert native_dtype is not None
     match backend:
         case Backend.numpy:

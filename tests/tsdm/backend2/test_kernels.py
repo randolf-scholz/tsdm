@@ -58,12 +58,12 @@ from .fixtures import (
     BACKENDS,
     BACKENDS_WITH_NULL,
     FLOAT_SAMPLES,
-    NATIVE_DTYPES,
     NULLABLE_FLOAT_SAMPLES,
     NUMPY_TEMPORAL_ARRAYS,
     TABULAR_ROUND_TRIP_SAMPLES,
     TEMPORAL_ARRAYS,
     Backend,
+    get_dtype,
     get_sample,
 )
 from .fixtures.casting import (
@@ -217,8 +217,9 @@ class TestBetweenOutside:
     def test_non_uint8_bounds_on_uint8_array(self, backend: Backend) -> None:
         r"""Compare uint8 values against negative, oversized, and fractional bounds."""
         values = [0, 1, 2, 255]
+        dtype = get_dtype(Backend.numpy, "u8")
         x = (
-            pd.Series(values, dtype=NATIVE_DTYPES[Backend.numpy]["u8"])
+            pd.Series(values, dtype=dtype)
             if backend == Backend.pandas_numpy
             else make_array(values, backend, dtype="u8")
         )
@@ -805,9 +806,10 @@ class TestBroadcastArrays:
         assert xp.is_null(aligned).tolist() == [False, True, False, True, False]
 
     @pytest.mark.parametrize("dtype", ["i64", "u64", "bool", "f64"])
-    def test_pandas_index_subset_requires_nullable_dtype(self, dtype: str) -> None:
+    def test_pandas_index_subset_requires_nullable_dtype(self, name: str) -> None:
+        dtype = get_dtype(Backend.numpy, name)
         anchor = pd.Series({"a": 0, "b": 1, "c": 2})
-        subset = pd.Series({"a": 1, "c": 0}, dtype=NATIVE_DTYPES[Backend.numpy][dtype])
+        subset = pd.Series({"a": 1, "c": 0}, dtype=dtype)
         xp = array_namespace(anchor)
 
         with pytest.raises(DTypeError, match="does not support nulls"):
@@ -1246,15 +1248,16 @@ class TestItem:
 
         assert result.equals(array)
 
-    @pytest.mark.parametrize("case", ARRAY_SAMPLES)
-    def test_item_requires_exactly_one_element(self, case: Backend) -> None:
-        array = ARRAY_SAMPLES[case]["i64"][-2:]
-        if case == Backend.pandas_numpy:
-            array = array.astype(NATIVE_DTYPES[Backend.numpy]["i64"])
+    @pytest.mark.parametrize("backend", ARRAY_SAMPLES)
+    def test_item_requires_exactly_one_element(self, backend: Backend) -> None:
+        array = ARRAY_SAMPLES[backend]["i64"][-2:]
+        if backend == Backend.pandas_numpy:
+            dtype = get_dtype(Backend.numpy, "i64")
+            array = array.astype(dtype)
         xp = array_namespace(array)
         value = xp.item(array[:1])
         assert type(value) is int
-        assert value == get_sample(case, "i64")[-2]
+        assert value == get_sample(backend, "i64")[-2]
 
         for invalid in (array[:0], array):
             with pytest.raises(ShapeError):
@@ -1780,11 +1783,7 @@ class TestMaskedReplace:
         r"""Preserve dtype when broadcasting a scalar, a singleton array, or a mask."""
         xp = BACKENDS[backend]
         # Exercise plain NumPy-backed Series alongside the nullable pandas dtypes.
-        dtype = (
-            NATIVE_DTYPES[Backend.numpy][dtype_name]
-            if backend == Backend.pandas_numpy
-            else xp.get_dtype(dtype_name)
-        )
+        dtype = get_dtype(backend, dtype_name)
         x = xp.asarray([1, 2, 3], dtype=dtype)
         first = None if backend in BACKENDS_WITH_NULL else False
         mask = xp.asarray([first, True, False], dtype=xp.data_types.bool)

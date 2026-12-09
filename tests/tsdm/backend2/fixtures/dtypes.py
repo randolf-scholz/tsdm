@@ -2,13 +2,17 @@ __all__ = [
     # types
     "Dtype",
     "DtypeName",
+    "DTypeNames",
     # constants
     "NATIVE_DTYPES",
     "DTYPE_ALIASES",
+    # functions
+    "get_dtype",
 ]
 
 from collections.abc import Mapping
-from typing import Any, Final
+from enum import StrEnum
+from typing import Any, Final, Literal
 
 import numpy as np
 import pandas as pd
@@ -18,8 +22,48 @@ import torch as pt
 
 from .backends import Backend
 
-type DtypeName = str
 type Dtype = Any
+type DtypeName = str
+
+type _DtypeName = (
+    DTypeNames | Literal[
+        "bool",
+        "i8", "i16", "i32", "i64",
+        "u8", "u16", "u32", "u64",
+        "f16", "f32", "f64",
+        "c32", "c64", "c128",
+        "duration_ms", "duration_us", "duration_ns",
+        "timestamp_ms", "timestamp_us", "timestamp_ns",
+        "null", "string",
+    ]
+)  # fmt: skip
+
+
+class DTypeNames(StrEnum):
+    bool = "bool"
+    i8 = "i8"
+    i16 = "i16"
+    i32 = "i32"
+    i64 = "i64"
+    u8 = "u8"
+    u16 = "u16"
+    u32 = "u32"
+    u64 = "u64"
+    f16 = "f16"
+    f32 = "f32"
+    f64 = "f64"
+    c32 = "c32"
+    c64 = "c64"
+    c128 = "c128"
+    duration_ms = "duration_ms"
+    duration_us = "duration_us"
+    duration_ns = "duration_ns"
+    timestamp_ms = "timestamp_ms"
+    timestamp_us = "timestamp_us"
+    timestamp_ns = "timestamp_ns"
+    null = "null"
+    string = "string"
+
 
 # Define sample dtypes with native libraries so the backend code under test
 # cannot influence fixture construction.
@@ -197,3 +241,9 @@ DTYPE_ALIASES: Final = frozendict({
     "complex64": "c64",
     "complex128": "c128",
 })
+
+
+def get_dtype(backend: Backend, name: DtypeName) -> Dtype | None:
+    dtypes = NATIVE_DTYPES[backend]
+    name = DTYPE_ALIASES.get(name, name)
+    return dtypes.get(name)

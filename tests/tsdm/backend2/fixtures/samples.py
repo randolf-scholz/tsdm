@@ -97,14 +97,11 @@ def get_sample(backend: Backend, name: DtypeName, /) -> list[PyScalar]:
 
 ARRAY_SAMPLES: Final[Mapping[Backend, Mapping[DtypeName, Array]]] = frozendict({
     backend: frozendict({
-        name: (
-            make_array(get_sample(backend, name), backend, dtype=name)
-            if dtype is not None
-            else None
-        )
-        for name, dtype in dtypes.items()
+        name: make_array(get_sample(backend, name), backend, dtype=name)
+        for name, dtype in NATIVE_DTYPES[backend].items()
+        if dtype is not None
     })
-    for backend, dtypes in NATIVE_DTYPES.items()
+    for backend in Backend
 })
 
 

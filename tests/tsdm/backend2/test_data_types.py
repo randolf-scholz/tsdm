@@ -24,7 +24,13 @@ from tsdm.backend2.common import DTypeError
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
 from tsdm.backend2.protocols import ArrayAPI_Extension
 
-from .fixtures import ARRAY_SAMPLES, BACKENDS, NATIVE_DTYPES, Backend
+from .fixtures import (
+    ARRAY_SAMPLES,
+    BACKENDS,
+    Backend,
+    DTypeNames,
+    get_dtype,
+)
 
 
 class TestGetDType:
@@ -168,8 +174,8 @@ class TestMissingValueSupport:
         f"{backend}-{name}": (backend, name)
         for backend, xp in BACKENDS.items()
         if getattr(xp.data_types, "null", None) is not None
-        for name, dtype in NATIVE_DTYPES[backend].items()
-        if dtype is not None
+        for name in DTypeNames
+        if get_dtype(backend, name) is not None
     }
 
     @pytest.mark.parametrize("case", NULL_DTYPE_CASES)
