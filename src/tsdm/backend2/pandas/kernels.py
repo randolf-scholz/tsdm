@@ -153,8 +153,7 @@ def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
 
     See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
     """
-    # NOTE: pd.Series.equals always compares both NaN as equal and Null as equal
-    if not x.index.equals(y.index):
+    if len(x) != len(y) or not x.index.equals(y.index):
         return False
 
     x_mask, y_mask = ~isnan(x).fillna(False), ~isnan(y).fillna(False)

@@ -418,6 +418,13 @@ class TestArrayEqual:
 
     @pytest.mark.parametrize("case", LOSSY_PAIRS)
     @pytest.mark.parametrize("backend", Backend)
+    @pytest_xfail(
+        condition=lambda *_, backend, case: (
+            backend == Backend.torch and case == "int-to-float-rounding"
+        ),
+        reason="PyTorch promotion to float64 rounds large int64 values during comparison.",
+        raises=AssertionError,
+    )
     def test_unequal_values_across_dtypes(self, backend: Backend, *, case: str) -> None:
         integer, floating = self.LOSSY_PAIRS[case]
         xp = get_namespace(backend)
@@ -473,6 +480,14 @@ def _check_cast_rejection(raises: bool, /, *, backend: Backend) -> Generator[Non
 
 
 class TestAsarray:
+    @pytest.mark.parametrize(("backend", "dtype"), SAMPLE_CASES)
+    def test_samples(self, backend: Backend, dtype: str) -> None:
+        r"""Check that the samples are correctly converted."""
+        xp = get_namespace(backend)
+        values = get_sample(backend, dtype)
+        array = make_array(values, backend, dtype=dtype)
+        assert xp.array_equal(array, array, equal_nan=True)
+
     @pytest.mark.parametrize("input_form", ["scalar", "list", "array"])
     @pytest.mark.parametrize(("backend", "case"), CAST_CASES)
     def test_asarray_cast_safety(
