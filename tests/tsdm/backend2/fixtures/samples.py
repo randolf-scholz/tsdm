@@ -1,5 +1,4 @@
 __all__ = [
-    "ARRAY_FACTORIES",
     "ARRAY_SAMPLES",
     "FLOAT_SAMPLES",
     "NULLABLE_FLOAT_SAMPLES",
@@ -13,7 +12,6 @@ __all__ = [
 
 from collections.abc import Mapping
 from datetime import UTC, datetime, timedelta
-from functools import partial
 from math import inf, nan
 from typing import Final, Literal
 
@@ -97,15 +95,10 @@ def get_sample(backend: Backend, name: DtypeName, /) -> list[PyScalar]:
     return values if nullable else values[1:]
 
 
-ARRAY_FACTORIES: Final[Mapping[Backend, partial[Array]]] = {
-    backend: partial(make_array, backend) for backend in Backend
-}
-
-
 ARRAY_SAMPLES: Final[Mapping[Backend, Mapping[DtypeName, Array]]] = frozendict({
     backend: frozendict({
         name: (
-            ARRAY_FACTORIES[backend](get_sample(backend, name), dtype=name)
+            make_array(backend, get_sample(backend, name), dtype=name)
             if dtype is not None
             else None
         )

@@ -10,7 +10,7 @@ import pytest
 
 from tsdm.backend2 import array_namespace
 
-from .fixtures import ARRAY_FACTORIES, FLOAT_SAMPLES, Backend, make_array
+from .fixtures import FLOAT_SAMPLES, Backend, make_array
 
 
 class TestNormalization:
@@ -23,12 +23,11 @@ class TestNormalization:
         xp = array_namespace(x)
         return x / xp.nanmax(xp.abs(x))
 
-    @pytest.mark.parametrize("case", ARRAY_FACTORIES)
-    def test_normalize(self, case: Backend) -> None:
+    @pytest.mark.parametrize("backend", Backend)
+    def test_normalize(self, backend: Backend) -> None:
         r"""Exercise standard operations, extensions, and native division."""
-        factory = ARRAY_FACTORIES[case]
-        array = factory(self.VALUES, dtype="f64")
-        expected = factory(self.EXPECTED, dtype="f64")
+        array = make_array(backend, self.VALUES, dtype="f64")
+        expected = make_array(backend, self.EXPECTED, dtype="f64")
         xp = array_namespace(array)
         # Pandas arithmetic otherwise converts the stored NaN to a null.
         with pd.option_context("future.distinguish_nan_and_na", True):  # noqa: FBT003
