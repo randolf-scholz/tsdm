@@ -44,7 +44,9 @@ returns a tuple of pieces. Tabular arrays support axis zero.
 
 The dtype predicates `supports_null(dtype)` and `supports_nan(dtype)` report
 whether a dtype can represent each kind of missing value. The latter includes
-temporal NaT where `is_nan` recognizes it.
+temporal NaT where `isnan` recognizes it.
+
+`isnan(x)` detects NaNs and native NaTs and propagates stored nulls.
 
 The `is_null` kernel identifies
 stored nulls and returns all false for ordinary NumPy arrays and PyTorch

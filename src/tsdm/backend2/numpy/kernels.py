@@ -12,7 +12,6 @@ __all__ = [
     "drop_null",
     "get_dtype",
     "is_null",
-    "is_nan",
     "item",
     "masked_replace",
     "nanmax",  # thin wrapper that always returns NDArray
@@ -140,14 +139,14 @@ def split[S: np.generic](
 @overload
 def get_dtype(arg: None, /) -> None: ...
 @overload
-def get_dtype(arg: NDArray | DTypeArg | str, /) -> DType: ...
-def get_dtype(arg: NDArray | DTypeArg | str | None, /) -> DType | None:
-    r"""Resolve a NumPy dtype from an array, dtype, or name."""
+def get_dtype(arg: NDArray | DTypeArg | np.generic | str, /) -> DType: ...
+def get_dtype(arg: NDArray | DTypeArg | np.generic | str | None, /) -> DType | None:
+    r"""Resolve a NumPy dtype from an array, scalar, dtype, or name."""
     match arg:
         case None | np.dtype():
             return arg
-        case np.ndarray():
-            return arg.dtype
+        case np.ndarray(dtype=dtype) | np.generic(dtype=dtype):
+            return dtype
         case str(name):
             if (dtype := _lookup_dtype(data_types, name)) is not None:
                 return dtype
@@ -166,13 +165,6 @@ def supports_null(_dtype: DType, /) -> bool:
 def supports_nan(dtype: DType, /) -> bool:
     r"""Detect floating-point, complex, and temporal dtypes."""
     return np.dtype(dtype).kind in "fcmM"
-
-
-def is_nan(x: NDArray, /) -> NDArray[np.bool_]:
-    r"""Detect NaNs and NaTs, with an all-false mask for other dtypes."""
-    if supports_nan(x.dtype):
-        return np.isnan(x)
-    return np.zeros_like(x, dtype=np.bool_)
 
 
 def is_null(x: NDArray, /) -> NDArray[np.bool_]:
@@ -214,14 +206,14 @@ def _interval_mask(
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
 
     valid = np.ones_like(x, dtype=np.bool_)
-    has_nan = is_nan(x)
+    has_nan = np.isnan(x)
 
     for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
         if bound is None:
             continue
 
         valid = valid & compare(x, bound)
-        has_nan = has_nan | is_nan(np.asarray(bound, device=x.device))
+        has_nan = has_nan | np.isnan(np.asarray(bound, device=x.device))
 
     return (valid if inside else ~valid) & ~has_nan
 

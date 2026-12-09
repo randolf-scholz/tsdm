@@ -461,6 +461,29 @@ class ArrayAPI_Overrides[
             - [Array API `isfinite`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isfinite.html)
         """
 
+    # A read-only callable also accepts NumPy's ufunc.
+    @property
+    def isnan(self) -> Callable[[A], A]:
+        r"""Return a boolean array indicating which numeric elements are `NaN` or `NaT`.
+
+        Must accept arrays of any shape and numeric dtype.
+
+        Complex values return `True` if either real or imaginary part is `NaN`.
+        Stored nulls propagate to the result.
+
+        | `xᵢ`       | result |
+        |------------|--------|
+        | null       | null   |
+        | NaN / NaT  | True   |
+        | ±NaN ± b⋅𝑖 | True   |
+        | ±a ± NaN⋅𝒾 | True   |
+        | ±Inf       | False  |
+        | other      | False  |
+
+        References:
+            - [Array API `isnan`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isnan.html)
+        """
+
     def where(self, cond: A, yes: A | Scalar, no: A | Scalar, /) -> A:
         r"""Select values from two branches using a boolean condition.
 
@@ -630,11 +653,11 @@ class ArrayAPI_Extension[
         r"""Return whether the dtype can store a null without changing dtype.
 
         A null is a missing value recognized by `is_null`, distinct from a NaN
-        or NaT recognized by `is_nan`.
+        or NaT recognized by `isnan`.
         """
 
     def supports_nan(self, dtype: DataType, /) -> bool:
-        r"""Return whether the dtype can store a NaN recognized by `is_nan`.
+        r"""Return whether the dtype can store a NaN recognized by `isnan`.
 
         This includes NaT for temporal dtypes that represent it separately
         from stored nulls.
@@ -642,14 +665,6 @@ class ArrayAPI_Extension[
 
     def is_null(self, x: A, /) -> A:
         r"""Return where the array is null (but not NaN)."""
-
-    def is_nan(self, x: A, /) -> A:
-        r"""Detect NaNs while excluding stored nulls.
-
-        This is the null-aware counterpart to the Array API's `isnan`.
-
-        [Array API `isnan`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isnan.html)
-        """
 
     def drop_null(self, x: A, /) -> A:
         r"""Remove stored nulls from a one-dimensional array and retain NaNs and NaTs.

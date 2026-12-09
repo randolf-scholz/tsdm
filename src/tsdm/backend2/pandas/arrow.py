@@ -27,21 +27,6 @@ def get_dtype(
     return kernels.get_dtype(arg)
 
 
-def is_nan(x: kernels.Series, /) -> kernels.Series:
-    r"""Detect NaNs and NaTs, returning an Arrow-backed boolean mask."""
-    return kernels.is_nan(x).astype(data_types.bool)
-
-
-def is_null(x: kernels.Series, /) -> kernels.Series:
-    r"""Detect stored nulls, returning an Arrow-backed boolean mask."""
-    return kernels.is_null(x).astype(data_types.bool)
-
-
-def isfinite(x: kernels.Series, /) -> kernels.Series:
-    r"""Detect finite values, returning an Arrow-backed boolean mask."""
-    return kernels.isfinite(x).astype(data_types.bool)
-
-
 def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
     r"""Support pickling this namespace by its module name."""
     return __import__, (__name__, None, None, ("",))

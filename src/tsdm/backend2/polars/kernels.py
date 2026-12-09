@@ -25,9 +25,9 @@ __all__ = [
     "drop_null",
     "full_like",
     "get_dtype",
-    "is_nan",
     "is_null",
     "isfinite",
+    "isnan",
     "item",
     "masked_replace",
     "nanmax",
@@ -142,11 +142,11 @@ def supports_nan(dtype: DType, /) -> bool:
     return dtype.is_float()
 
 
-def is_nan(x: Series, /) -> Series:
-    r"""Detect NaNs, with an all-false mask for dtypes without them."""
+def isnan(x: Series, /) -> Series:
+    r"""Detect NaNs while preserving stored nulls."""
     if supports_nan(x.dtype):
         return x.is_nan()
-    return zeros_like(x, dtype=pl.Boolean)
+    return x.is_null().replace(True, None)
 
 
 def isfinite(x: Series, /) -> Series:

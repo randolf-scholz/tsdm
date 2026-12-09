@@ -13,7 +13,6 @@ __all__ = [
     "drop_null",
     "get_dtype",
     "is_null",
-    "is_nan",
     "item",
     "masked_replace",
     "nanmax",
@@ -202,13 +201,6 @@ def supports_nan(dtype: DType, /) -> bool:
     )
 
 
-def is_nan(x: Tensor, /) -> Tensor:
-    r"""Detect NaNs, with an all-false mask for dtypes without them."""
-    if supports_nan(x.dtype):
-        return torch.isnan(x)
-    return torch.zeros_like(x, dtype=torch.bool)
-
-
 def masked_replace(x: Tensor, mask: Tensor, replacement: Tensor | Scalar, /) -> Tensor:
     r"""Replace masked elements with values that can be cast losslessly."""
     other = torch.as_tensor(replacement, dtype=x.dtype, device=x.device)
@@ -229,7 +221,7 @@ def _interval_mask(
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
 
     valid = torch.ones_like(x, dtype=torch.bool)
-    has_nan = is_nan(x)
+    has_nan = xp.isnan(x)
 
     for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
         if bound is None:
@@ -240,7 +232,7 @@ def _interval_mask(
         bound_tensor = torch.as_tensor(bound, device=x.device)
         values, limits = torch.broadcast_tensors(x, bound_tensor)
         valid = valid & compare(values, limits)
-        has_nan = has_nan | is_nan(limits)
+        has_nan = has_nan | xp.isnan(limits)
 
     return (valid if inside else ~valid) & ~has_nan
 
@@ -282,7 +274,7 @@ def drop_nan(x: Tensor, /) -> Tensor:
     r"""Remove NaNs from a one-dimensional tensor."""
     if x.ndim != 1:
         raise ShapeError("drop_nan requires a one-dimensional tensor.")
-    return x[~x.isnan()] if x.is_floating_point() or x.is_complex() else x
+    return x[~xp.isnan(x)] if x.is_floating_point() or x.is_complex() else x
 
 
 def select_outliers(

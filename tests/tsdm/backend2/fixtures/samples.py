@@ -14,7 +14,7 @@ __all__ = [
     "py_is_finite",
     "py_is_nan",
     "py_is_null",
-    "sample_values",
+    "get_sample",
     "to_list",
 ]
 
@@ -95,7 +95,7 @@ RAW_DATA_SAMPLES: Final[Mapping[DtypeName | None, list[PyScalar] | None]] = froz
 })
 
 
-def sample_values(backend: Backend, name: DtypeName, /) -> list[PyScalar]:
+def get_sample(backend: Backend, name: DtypeName, /) -> list[PyScalar]:
     r"""Return the raw sample, omitting the leading null for non-nullable dtypes."""
     name = DTYPE_ALIASES.get(name, name)
     values = RAW_DATA_SAMPLES[name]
@@ -151,10 +151,12 @@ def compare_py_list(x: list, y: list, /) -> bool:
     )
 
 
-def py_is_nan(arg: list[PyScalar], /) -> list[bool]:
-    r"""Detect NaNs in either numeric component and pandas NaT."""
+def py_is_nan(arg: list[PyScalar], /) -> list[None | bool]:
+    r"""Detect NaNs and NaTs while preserving stored nulls."""
     return [
-        value is pd.NaT or (isinstance(value, (float, complex)) and isnan(value))
+        None
+        if value is None or value is pd.NA
+        else value is pd.NaT or (isinstance(value, (float, complex)) and isnan(value))
         for value in arg
     ]
 
@@ -235,7 +237,7 @@ def to_list(backend: Backend, array: Array, /) -> list[PyScalar]:
 ARRAY_SAMPLES: Final[Mapping[Backend, Mapping[DtypeName, Array]]] = frozendict({
     backend: frozendict({
         name: (
-            ARRAY_FACTORIES[backend](sample_values(backend, name), dtype=name)
+            ARRAY_FACTORIES[backend](get_sample(backend, name), dtype=name)
             if dtype is not None
             else None
         )
@@ -251,7 +253,7 @@ FLOAT_SAMPLES: Final[Mapping[Backend, Array]] = {
 NULLABLE_FLOAT_SAMPLES: Final[Mapping[Backend, Array]] = {
     backend: array
     for backend, array in FLOAT_SAMPLES.items()
-    if sample_values(backend, "f64")[0] is None
+    if get_sample(backend, "f64")[0] is None
 }
 
 

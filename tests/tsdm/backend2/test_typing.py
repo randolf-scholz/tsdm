@@ -55,6 +55,8 @@ class TestAPI_Compatible:
         checker("clip", xps.clip)(api.clip)
         checker("concat", xps.concat)(api.concat)
         checker("full_like", xps.full_like)(api.full_like)
+        checker("isfinite", xps.isfinite)(api.isfinite)
+        checker("isnan", xps.isnan)(api.isnan)
         checker("ones_like", xps.ones_like)(api.ones_like)
         checker("result_type", xps.result_type)(api.result_type)
         checker("where", xps.where)(api.where)

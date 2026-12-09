@@ -21,8 +21,9 @@ __all__ = [
     "drop_null",
     "full_like",
     "get_dtype",
-    "is_nan",
     "is_null",
+    "isfinite",
+    "isnan",
     "item",
     "masked_replace",
     "nanmax",
@@ -82,8 +83,9 @@ from tsdm.backend2.protocols import (
     ExtendedDataTypes,
     PyScalar,
 )
+lazy from tsdm.backend2.pyarrow.kernels import isfinite as arrow_isfinite
 
-from . import data_types_arrow
+from . import data_types_arrow, data_types_numpy
 
 type Scalar = PandasScalarType | NAType | NaTType | None
 type DType = PandasDtype
@@ -102,6 +104,15 @@ type DTypeArg = PandasDtypeArg
 
 
 abs = Series.abs  # ruff: ignore[A001]
+
+
+def _get_dtypes(dtype: DType, /) -> ExtendedDataTypes[DType]:
+    r"""Return the dtype catalog for a pandas storage family."""
+    if is_object_dtype(dtype):
+        raise DTypeError("pandas Series with object dtype are unsupported.")
+    if getattr(dtype, "storage", None) == "pyarrow":
+        return data_types_arrow
+    return data_types_numpy
 
 
 @overload
@@ -147,7 +158,7 @@ def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
     if not x.index.equals(y.index):
         return False
 
-    x_mask, y_mask = ~is_nan(x), ~is_nan(y)
+    x_mask, y_mask = ~isnan(x).fillna(False), ~isnan(y).fillna(False)
     return (
         x_mask.equals(y_mask)
         and (equal_nan or bool(x_mask.all()))
@@ -160,6 +171,7 @@ def asarray(
     obj: Any,
     /,
     *,
+    name: str | None = None,
     index: Index | None = None,
     dtype: DType | None = None,
     device: Device | None = None,
@@ -180,9 +192,9 @@ def asarray(
         # pd.NaT: used as NaN value for both datetime and timedelta.
         raise DTypeError(f"Explicit dtype required for singleton '{obj}'.")
     if isinstance(obj, Series) and index is not None:
-        obj = Series(obj, dtype=dtype, copy=copy)
+        obj = Series(obj, dtype=dtype, copy=copy, name=name)
         return broadcast_to(obj, index)
-    return Series(obj, dtype=dtype, copy=copy, index=index)
+    return Series(obj, dtype=dtype, copy=copy, index=index, name=name)
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)
@@ -448,7 +460,7 @@ def clip(
 
         update = compare(values, limit).fillna(False)
         if supports_nan(limit.dtype):
-            update = update | is_nan(limit)
+            update = update | isnan(limit).fillna(False)
         values = values.mask(update & values.notna(), limit)
     return values
 
@@ -509,6 +521,7 @@ def supports_null(dtype: DType | str, /) -> bool:
         return dtype.kind not in "fcmM" and bool(pd.isna(dtype.fill_value))
     return (
         isinstance(dtype, ExtensionDtype)
+        and not isinstance(dtype, pd.PeriodDtype)
         and dtype.kind not in "mM"
         and dtype._can_hold_na  # noqa: SLF001
     )
@@ -519,21 +532,33 @@ def supports_nan(dtype: DType | str, /) -> bool:
     dtype = pandas_dtype(dtype)
     if isinstance(dtype, pd.ArrowDtype):
         return dtype.kind == "f"
-    return dtype.kind in "fcmM"  # float, complex, duration, timestamp
+    return dtype.kind in "fcmM" or isinstance(dtype, pd.PeriodDtype)
 
 
-def is_nan(x: Series, /) -> Series:
-    r"""Detect floating-point NaNs and temporal NaTs, excluding stored nulls."""
+def isnan(x: Series, /) -> Series:
+    r"""Detect floating-point NaNs and temporal NaTs while preserving stored nulls."""
+    dtype = _get_dtypes(x.dtype).bool
     if supports_nan(x.dtype):
-        return (x != x).fillna(False)
-    if is_object_dtype(x.dtype):
-        raise DTypeError("is_nan requires a non-object dtype.")
-    return Series(data=False, index=x.index)
+        return (x != x).astype(dtype)
+
+    mask = asarray(False, index=x.index, dtype=dtype, name=x.name)
+    return mask.mask(x.isna())
 
 
 def is_null(x: Series, /) -> Series:
     r"""Detect stored nulls while excluding NaNs and NaTs."""
-    return x.isna() & ~is_nan(x)
+    nan_mask = isnan(x)
+    return nan_mask.isna().astype(nan_mask.dtype)
+
+
+def isfinite(x: Series, /) -> Series:
+    r"""Detect finite values while preserving stored nulls and index labels."""
+    dtype = _get_dtypes(x.dtype).bool
+    if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
+        finite = arrow_isfinite(values.__arrow_array__())
+        return asarray(finite, index=x.index, dtype=dtype, name=x.name)
+    finite = x.notna() if isinstance(x.dtype, pd.PeriodDtype) else np.isfinite(x)
+    return finite.astype(dtype)
 
 
 def _interval_mask(
@@ -561,7 +586,8 @@ def _interval_mask(
     # broadcast the bounds
     values, lower, upper, above, below = map_optional(broadcast_arrays, *parsed)
     assert values is not None  # for type checking
-    has_nan = is_nan(values)
+    nan_mask = isnan(values)
+    has_nan = nan_mask.fillna(False)
     valid = Series(True, index=values.index, dtype=(x[:0] == x[:0]).dtype)
 
     for bound, compare in [(lower, ge), (upper, le), (above, gt), (below, lt)]:
@@ -570,10 +596,10 @@ def _interval_mask(
 
         # Null bounds leave that side unbounded. Restore input nulls below.
         valid = valid & compare(values, bound).fillna(True)
-        has_nan = has_nan | is_nan(bound)
+        has_nan = has_nan | isnan(bound).fillna(False)
 
     result = (valid if inside else ~valid) & ~has_nan
-    return result.mask(is_null(values))
+    return result.astype(valid.dtype).mask(nan_mask.isna())
 
 
 def between(
@@ -609,7 +635,7 @@ def drop_null(x: Series, /) -> Series:
 
 def drop_nan(x: Series, /) -> Series:
     r"""Remove NaNs and NaTs, retaining stored nulls."""
-    return x[~is_nan(x)]
+    return x[~isnan(x).fillna(False)]
 
 
 @deprecated("use between instead")
@@ -678,19 +704,19 @@ def remove_outliers(
 def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar:
     r"""Return the pandas maximum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
-    return x.mask(is_nan(x)).max(skipna=True)
+    return x.mask(isnan(x)).max(skipna=True)
 
 
 def nanmin(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar:
     r"""Return the pandas minimum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
-    return x.mask(is_nan(x)).min(skipna=True)
+    return x.mask(isnan(x)).min(skipna=True)
 
 
 def nanmean(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar:
     r"""Return the pandas mean, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
-    return x.mask(is_nan(x)).mean(skipna=True)
+    return x.mask(isnan(x)).mean(skipna=True)
 
 
 def nanstd(
@@ -703,7 +729,7 @@ def nanstd(
 ) -> Scalar:
     r"""Return the pandas standard deviation, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
-    x = x.mask(is_nan(x))
+    x = x.mask(isnan(x))
     if correction.is_integer():  # also captures 0.0, 1.0, etc.
         return x.std(skipna=True, ddof=int(correction))
 

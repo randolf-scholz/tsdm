@@ -1324,9 +1324,9 @@ class TestLikeCreation:
 
 class TestIsfinite:
     CASES = {
-        (backend, name): array
+        (backend, dtype): array
         for backend, samples in ARRAY_SAMPLES.items()
-        for name, array in samples.items()
+        for dtype, array in samples.items()
         if array is not None
     }
 
@@ -1338,19 +1338,109 @@ class TestIsfinite:
             and dtype == "bool"
         )
     )
-    def test_numeric_samples(self, backend: Backend, dtype: str) -> None:
+    def test_samples(self, backend: Backend, dtype: str) -> None:
         r"""Return a boolean finiteness mask with the input's stored nulls."""
-        array = self.CASES[(backend, dtype)]
-
         xp = BACKENDS[backend]
-        expected = py_is_finite(sample_values(backend, dtype))
+        values = get_sample(backend, dtype)
+        array = make_array(backend, values, dtype=dtype)
 
         result = xp.isfinite(array)
         actual = to_list(backend, result)
+        expected = py_is_finite(values)
 
         assert actual == expected
-        # Check the namespace's top-level dtype export.
         assert xp.get_dtype(result) == xp.data_types.bool
+
+    @pytest.mark.parametrize("backend", [Backend.numpy, Backend.torch])
+    def test_zero_dimensional_array(self, backend: Backend) -> None:
+        r"""Preserve the shape and boolean dtype of a zero-dimensional array."""
+        xp = BACKENDS[backend]
+        arg = xp.asarray(nan)
+        result = xp.isnan(arg)
+
+        assert xp.shape(result) == ()
+        assert xp.get_dtype(result) == xp.bool
+        assert xp.item(result) is True
+
+
+class TestIsnan:
+    CASES = {
+        (backend, dtype): array
+        for backend, samples in ARRAY_SAMPLES.items()
+        for dtype, array in samples.items()
+        if array is not None
+    }
+
+    @pytest_skipif(lambda *_, dtype, **__: dtype == "string")
+    @pytest.mark.parametrize(("backend", "dtype"), CASES)
+    def test_samples(self, backend: Backend, dtype: str) -> None:
+        r"""Return a boolean finiteness mask with the input's stored nulls."""
+        xp = BACKENDS[backend]
+        values = get_sample(backend, dtype)
+        array = make_array(backend, values, dtype=dtype)
+
+        result = xp.isnan(array)
+        actual = to_list(backend, result)
+        expected = py_is_nan(values)
+
+        assert actual == expected
+        assert xp.get_dtype(result) == xp.data_types.bool
+
+    @pytest.mark.parametrize("case", TEMPORAL_ARRAYS)
+    def test_nat(self, case: str) -> None:
+        r"""Detect native NaT in datetime and timedelta arrays."""
+        array = TEMPORAL_ARRAYS[case]
+        xp = array_namespace(array)
+        result = xp.isnan(array)
+
+        assert xp.to_list(result) == [True, False]
+        assert xp.get_dtype(result) == xp.data_types.bool
+
+    @pytest.mark.parametrize("backend", [Backend.numpy, Backend.torch])
+    def test_zero_dimensional_array(self, backend: Backend) -> None:
+        r"""Preserve the shape and boolean dtype of a zero-dimensional array."""
+        xp = BACKENDS[backend]
+        arg = xp.asarray(2.3)
+        result = xp.isnan(arg)
+
+        assert xp.shape(result) == ()
+        assert xp.get_dtype(result) == xp.bool
+        assert xp.item(result) is False
+
+
+class TestIsnull:
+    CASES = {
+        (backend, dtype): array
+        for backend, samples in ARRAY_SAMPLES.items()
+        for dtype, array in samples.items()
+        if array is not None
+    }
+
+    @pytest_skipif(lambda *_, dtype, **__: dtype == "string")
+    @pytest.mark.parametrize(("backend", "dtype"), CASES)
+    def test_samples(self, backend: Backend, dtype: str) -> None:
+        r"""Return a boolean finiteness mask with the input's stored nulls."""
+        xp = BACKENDS[backend]
+        values = get_sample(backend, dtype)
+        array = make_array(backend, values, dtype=dtype)
+
+        result = xp.is_null(array)
+        actual = to_list(backend, result)
+        expected = py_is_null(values)
+
+        assert actual == expected
+        assert xp.get_dtype(result) == xp.data_types.bool
+
+    @pytest.mark.parametrize("backend", [Backend.numpy, Backend.torch])
+    def test_zero_dimensional_array(self, backend: Backend) -> None:
+        r"""Preserve the shape and boolean dtype of a zero-dimensional array."""
+        xp = BACKENDS[backend]
+        arg = xp.asarray(nan)
+        result = xp.is_null(arg)
+
+        assert xp.shape(result) == ()
+        assert xp.get_dtype(result) == xp.bool
+        assert xp.item(result) is False
 
 
 class TestMissingPredicates:

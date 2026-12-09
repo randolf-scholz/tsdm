@@ -21,9 +21,9 @@ __all__ = [
     "drop_null",
     "full_like",
     "get_dtype",
-    "is_nan",
     "is_null",
     "isfinite",
+    "isnan",
     "item",
     "masked_replace",
     "nanmax",
@@ -93,7 +93,6 @@ type DTypeArg = pa.DataType | str
 
 abs: Callable[[Array], Array] = pc.abs  # ruff: ignore[A001]
 where: Callable[[Array, Array | Scalar, Array | Scalar], Array] = pc.if_else
-is_nan: Callable[[Array], pa.BooleanArray] = pc.is_nan
 is_null: Callable[[Array], pa.BooleanArray] = pc.is_null
 drop_null = Array.drop_null
 
@@ -144,6 +143,17 @@ def isfinite(x: Array | ChunkedArray, /) -> pa.BooleanArray | ChunkedArray:
     return pc.is_finite(x)
 
 
+@overload
+def isnan(x: Array, /) -> pa.BooleanArray: ...
+@overload
+def isnan(x: ChunkedArray, /) -> ChunkedArray: ...
+def isnan(x: Array | ChunkedArray, /) -> pa.BooleanArray | ChunkedArray:
+    r"""Detect NaNs while preserving stored nulls."""
+    if supports_nan(x.type):
+        return pc.is_nan(x)
+    return pc.if_else(pc.is_valid(x), False, None)
+
+
 def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
     r"""Compare Arrow arrays, optionally matching NaNs in floating-point arrays.
 
@@ -155,21 +165,10 @@ def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
     if len(x) != len(y):
         return False
 
+    equal = pc.equal(x, y)
     if equal_nan:
-        x_nan = x.is_nan()
-        y_nan = y.is_nan()
-        if not pc.equal(x_nan, y_nan):
-            return False
-        # replace NaN with null
-        if pa.types.is_floating(x.type):
-            x = pc.if_else(x.is_nan(), None, x)
-        if pa.types.is_floating(y.type):
-            y = pc.if_else(y.is_nan(), None, y)
-
-    equal = pc.coalesce(
-        pc.equal(x, y),
-        pc.and_(pc.is_null(x), pc.is_null(y)),
-    )
+        equal = pc.or_(equal, pc.and_(isnan(x), isnan(y)))
+    equal = pc.coalesce(equal, pc.and_(is_null(x), is_null(y)))
     assert equal.null_count == 0
     return pc.all(equal, min_count=0).as_py()
 
@@ -334,7 +333,7 @@ def drop_nan(x: Array, /) -> Array:
     r"""Remove NaNs from a floating-point array, retaining stored nulls."""
     if not pa.types.is_floating(x.type):
         return x
-    keep = pc.fill_null(pc.invert(is_nan(x)), fill_value=True)
+    keep = pc.fill_null(pc.invert(isnan(x)), fill_value=True)
     return x.filter(keep)
 
 
@@ -544,21 +543,21 @@ def remove_outliers(
 def nanmax(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
     r"""Return the Arrow maximum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
-    x = pc.if_else(x.is_nan(), None, x)
+    x = pc.if_else(isnan(x), None, x)
     return pc.max(x, skip_nulls=True).as_py()
 
 
 def nanmin(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
     r"""Return the Arrow minimum, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
-    x = pc.if_else(x.is_nan(), None, x)
+    x = pc.if_else(isnan(x), None, x)
     return pc.min(x, skip_nulls=True).as_py()
 
 
 def nanmean(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
     r"""Return the Arrow mean, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
-    x = pc.if_else(x.is_nan(), None, x)
+    x = pc.if_else(isnan(x), None, x)
     return pc.mean(x, skip_nulls=True).as_py()
 
 
@@ -572,7 +571,7 @@ def nanstd(
 ) -> pa.Scalar:
     r"""Return the Arrow standard deviation, ignoring NaNs and nulls."""
     _validate_tabular_reduction(axis, keepdims=keepdims)
-    x = pc.if_else(x.is_nan(), None, x)
+    x = pc.if_else(isnan(x), None, x)
     if correction.is_integer():  # also captures 0.0, 1.0, etc.
         return pc.stddev(x, skip_nulls=True, ddof=int(correction))
 
