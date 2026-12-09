@@ -130,6 +130,30 @@ def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
     raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
+def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
+    r"""Compare series values, matching nulls and optionally NaNs.
+
+    Compare NaN positions separately, then compare the remaining values with
+    native null-aware equality.
+
+    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
+    """
+    if not (x.dtype.is_float() or y.dtype.is_float()):
+        return x.equals(y, null_equal=True)
+
+    x_mask, y_mask = (
+        s.is_not_nan().fill_null(True)
+        if s.dtype.is_float()
+        else ones_like(s, dtype=pl.Boolean)
+        for s in (x, y)
+    )
+    return (
+        x_mask.equals(y_mask)
+        and (equal_nan or x_mask.all())
+        and x.filter(x_mask).equals(y.filter(y_mask), null_equal=True)
+    )
+
+
 def supports_null(_dtype: DType, /) -> bool:
     r"""Return true for Polars series dtypes."""
     return True
@@ -489,27 +513,3 @@ def outside(
 ) -> Series:
     r"""Return a boolean mask of present values outside the interval."""
     return _interval_mask(x, min, max, above=above, below=below, inside=False)
-
-
-def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
-    r"""Compare series values, matching nulls and optionally NaNs.
-
-    Compare NaN positions separately, then compare the remaining values with
-    native null-aware equality.
-
-    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
-    """
-    if not (x.dtype.is_float() or y.dtype.is_float()):
-        return x.equals(y, null_equal=True)
-
-    x_mask, y_mask = (
-        s.is_not_nan().fill_null(True)
-        if s.dtype.is_float()
-        else ones_like(s, dtype=pl.Boolean)
-        for s in (x, y)
-    )
-    return (
-        x_mask.equals(y_mask)
-        and (equal_nan or x_mask.all())
-        and x.filter(x_mask).equals(y.filter(y_mask), null_equal=True)
-    )
