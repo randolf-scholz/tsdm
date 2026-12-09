@@ -108,7 +108,7 @@ CAST_FIXTURES: Final[Mapping[str, Case]] = frozendict({
     "u32-to-i32-overflow"   : Case([   2**31],  "u32",  "i32", Casting.INTEGER_OVERFLOW),
     "f64-to-f32-overflow"   : Case([    1e40],  "f64",  "f32", Casting.FLOAT_OVERFLOW),
     "f64-to-f32-underflow"  : Case([   1e-50],  "f64",  "f32", Casting.FLOAT_UNDERFLOW),
-    "i64-to-f64-rounding"   : Case([2*53 + 1],  "i64",  "f64", Casting.FLOAT_ROUNDING),
+    "i64-to-f64-rounding"   : Case([2**53 +1],  "i64",  "f64", Casting.FLOAT_ROUNDING),
     "f64-to-f32-rounding"   : Case([     1.1],  "f64",  "f32", Casting.FLOAT_ROUNDING),
     "f32-to-i32-truncation" : Case([     1.5],  "f32",  "i32", Casting.FLOAT_TRUNCATION),
     "c64-to-f32-truncation" : Case([  1 + 2j],  "c64",  "f32", Casting.COMPLEX_TRUNCATION),
