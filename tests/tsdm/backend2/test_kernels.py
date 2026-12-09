@@ -9,6 +9,8 @@ __all__ = [
     "TestDropMissing",
     "TestFullLike",
     "TestBetweenOutside",
+    "TestIsfinite",
+    "TestIsnan",
     "TestItem",
     "TestLikeCreation",
     "TestMaskedReplace",
@@ -26,8 +28,9 @@ from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
 from datetime import UTC, date, datetime, timedelta
 from functools import partial
-from itertools import product
-from math import inf, isnan, nan, pi
+from itertools import compress, product
+from math import inf, nan
+from operator import not_
 from typing import Any, Literal
 from warnings import catch_warnings, filterwarnings, simplefilter
 
@@ -65,11 +68,11 @@ from .fixtures import (
     TO_LIST_FACTORIES,
     Backend,
     compare_py_list,
+    get_sample,
     make_array,
     py_is_finite,
     py_is_nan,
     py_is_null,
-    sample_values,
     to_list,
 )
 from .fixtures.casting import (
@@ -289,7 +292,7 @@ class TestBetweenOutside:
 
         if nullable := (backend in NULLABLE_FLOAT_SAMPLES):
             arg = make_array(backend, [*x, None], dtype="f64")
-            null_bound = NULLABLE_FLOAT_SAMPLES[backend][:1]
+            null_bound = make_array(backend, [None], dtype="f64")
         else:
             arg = make_array(backend, x.tolist(), dtype="f64")
             null_bound = None
@@ -410,7 +413,7 @@ class TestArrayEqual:
     def test_different_shapes(self, backend: Backend) -> None:
         xp = BACKENDS[backend]
         # Both signed zeros compare equal if the singleton is broadcast.
-        array = FLOAT_SAMPLES[backend][-7:-5]
+        array = make_array(backend, [0.0, -0.0], dtype="f64")
         assert xp.array_equal(array, array[:1]) is False
 
     @pytest.mark.parametrize("backend", FLOAT_SAMPLES)
@@ -434,7 +437,7 @@ class TestArrayEqual:
     @pytest.mark.parametrize("backend", [Backend.pandas_numpy, Backend.pandas_arrow])
     def test_pandas_index_labels(self, backend: Backend) -> None:
         xp = BACKENDS[backend]
-        array = FLOAT_SAMPLES[backend][1:3].set_axis(["a", "a"])
+        array = make_array(backend, [0.0, 1.0], dtype="f64").set_axis(["a", "a"])
         renamed = array.rename("values")
         relabeled = array.set_axis(["a", "b"])
         assert xp.array_equal(array, renamed) is True
@@ -451,9 +454,9 @@ class TestArrayEqual:
 
 
 def _scalar_sample(backend: Backend, array: Any, /) -> Any:
-    r"""Select the first present value and reset its index for scalar round trips."""
-    [first] = TO_LIST_FACTORIES[backend](array[:1])
-    position = int(len(array) > 1 and pd.isna(first))
+    r"""Select the first finite value, or the first value in a null-only sample."""
+    finite = py_is_finite(TO_LIST_FACTORIES[backend](array))
+    position = next(compress(range(len(array)), finite), 0)
     singleton = array[position : position + 1]
     return (
         singleton.reset_index(drop=True)
@@ -551,7 +554,7 @@ class TestAsarray:
         result = xp.asarray([0.0, None, nan], dtype=xp.get_dtype("f32"))
         assert xp.get_dtype(result) == xp.get_dtype("f32")
         assert list(map(bool, xp.is_null(result))) == [False, True, False]
-        assert list(map(bool, xp.is_nan(result))) == [False, False, True]
+        assert to_list(case, xp.isnan(result)) == [False, None, True]
 
         scalar = xp.asarray(3)
         assert list(map(int, scalar)) == [3]
@@ -615,11 +618,11 @@ class TestAstype:
 
         result = xp.astype(array, xp.get_dtype("f32"), device=None)
         assert xp.get_dtype(result) == xp.get_dtype("f32")
-        values = sample_values(case, "f64")
-        expected_null = [value is None for value in values]
-        expected_nan = [value is not None and isnan(value) for value in values]
+        values = get_sample(case, "f64")
+        expected_null = py_is_null(values)
+        expected_nan = py_is_nan(values)
         assert list(map(bool, xp.is_null(result))) == expected_null
-        assert list(map(bool, xp.is_nan(result))) == expected_nan
+        assert to_list(case, xp.isnan(result)) == expected_nan
 
 
 class TestSafeCast:
@@ -1093,37 +1096,41 @@ class TestDropMissing:
 
     @pytest.mark.parametrize("case", FLOAT_SAMPLES)
     def test_drop_nan_preserves_non_nan_values(self, case: Backend) -> None:
-        array = FLOAT_SAMPLES[case]
-        if case in NULLABLE_FLOAT_SAMPLES:
-            array = array[1:]
+        values = get_sample(case, "f64")
+        present = list(compress(values, map(not_, py_is_null(values))))
+        array = make_array(case, present, dtype="f64")
         xp = array_namespace(array)
-        expected = xp.concat([array[:-3], array[-2:]])
-        assert xp.array_equal(xp.drop_nan(array), expected)
+        expected = list(compress(present, map(not_, py_is_nan(present))))
+        actual = TO_LIST_FACTORIES[case](xp.drop_nan(array))
+        assert compare_py_list(actual, expected)
         assert xp.array_equal(xp.drop_null(array), array, equal_nan=True)
 
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
     def test_drop_distinguishes_nulls_and_nans(self, case: Backend) -> None:
         array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
-        values = sample_values(case, "f64")
+        values = get_sample(case, "f64")
+        nulls, nans = py_is_null(values), py_is_nan(values)
 
         non_null = xp.drop_null(array)
-        expected_nan = [isnan(value) for value in values if value is not None]
-        assert list(map(bool, xp.is_nan(non_null))) == expected_nan
-        assert list(map(bool, xp.is_null(non_null))) == [False] * len(expected_nan)
+        expected_non_null = list(compress(nans, map(not_, nulls)))
+        assert to_list(case, xp.isnan(non_null)) == expected_non_null
+        assert list(map(bool, xp.is_null(non_null))) == [False] * len(expected_non_null)
 
         non_nan = xp.drop_nan(array)
-        expected_null = [
-            value is None for value in values if value is None or not isnan(value)
-        ]
+        expected_null = list(compress(nulls, map(not_, nans)))
+        expected_non_nan = list(compress(nans, map(not_, nans)))
         assert list(map(bool, xp.is_null(non_nan))) == expected_null
-        assert list(map(bool, xp.is_nan(non_nan))) == [False] * len(expected_null)
+        assert to_list(case, xp.isnan(non_nan)) == expected_non_nan
 
     @pytest.mark.parametrize("case", COMPLEX_SAMPLES)
     def test_drop_complex_nans(self, case: Backend) -> None:
         array = self.COMPLEX_SAMPLES[case]
         xp = array_namespace(array)
-        assert xp.array_equal(xp.drop_nan(array), array[:4])
+        values = get_sample(case, "c64")
+        expected = list(compress(values, map(not_, py_is_nan(values))))
+        actual = TO_LIST_FACTORIES[case](xp.drop_nan(array))
+        assert compare_py_list(actual, expected)
         assert xp.array_equal(xp.drop_null(array), array, equal_nan=True)
 
     @pytest.mark.parametrize("case", COMPLEX_SAMPLES)
@@ -1183,7 +1190,7 @@ class TestFullLike:
         xp = array_namespace(series)
         result = xp.full_like(series, nan)
         assert result.dtype == series.dtype
-        assert xp.is_nan(result).to_list() == [True, True]
+        assert xp.isnan(result).to_list() == [True, True]
         assert xp.is_null(result).to_list() == [False, False]
 
     def test_pandas_full_like_dtype_override(self) -> None:
@@ -1247,7 +1254,7 @@ class TestItem:
         xp = array_namespace(array)
         value = xp.item(array[:1])
         assert type(value) is int
-        assert value == 0
+        assert value == get_sample(case, "i64")[-2]
 
         for invalid in (array[:0], array):
             with pytest.raises(ShapeError):
@@ -1264,7 +1271,7 @@ class TestItem:
 
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
     def test_item_preserves_native_null(self, case: Backend) -> None:
-        array = NULLABLE_FLOAT_SAMPLES[case][:1]
+        array = make_array(case, [None], dtype="f64")
         xp = array_namespace(array)
         expected = pd.NA if isinstance(array, pd.Series) else None
         assert xp.item(array) is expected
@@ -1282,7 +1289,7 @@ class TestToList:
         "empty": ("i64", slice(0)),
         "singleton": ("i64", slice(-1, None)),
         "signed-integers": ("i64", slice(None)),
-        "floats": ("f64", slice(-7, -3)),
+        "floats": ("f64", slice(None)),
         "booleans": ("bool", slice(None)),
     }
 
@@ -1291,7 +1298,7 @@ class TestToList:
         backend, name = self.ROUND_TRIP_CASES[case]
         array = ARRAY_SAMPLES[backend][name]
         actual = TO_LIST_FACTORIES[backend](array)
-        expected = sample_values(backend, name)
+        expected = get_sample(backend, name)
 
         assert compare_py_list(actual, expected), (actual, expected)
 
@@ -1302,6 +1309,11 @@ class TestToList:
         xp = BACKENDS[backend]
         dtype, selection = self.RANK_ONE_CASES[case]
         x = ARRAY_SAMPLES[backend][dtype][selection]
+        if case == "floats":
+            values = get_sample(backend, dtype)
+            x = make_array(
+                backend, list(compress(values, py_is_finite(values))), dtype=dtype
+            )
         expected = [xp.item(x[i : i + 1]) for i in range(len(x))]
 
         assert xp.to_list(x) == expected
@@ -1318,7 +1330,7 @@ class TestLikeCreation:
         for result, value in ((zeros, False), (ones, True)):
             assert xp.get_dtype(result) == xp.bool
             assert list(map(bool, result)) == [value] * len(array)
-        expected_null = [value is None for value in sample_values(case, "f64")]
+        expected_null = py_is_null(get_sample(case, "f64"))
         assert list(map(bool, xp.is_null(array))) == expected_null
 
 
@@ -1449,24 +1461,26 @@ class TestMissingPredicates:
         r"""Nulls and NaNs have separate equality rules."""
         array = NULLABLE_FLOAT_SAMPLES[case]
         xp = array_namespace(array)
-        values = sample_values(case, "f64")
-        expected_null = [value is None for value in values]
-        expected_nan = [value is not None and isnan(value) for value in values]
+        values = get_sample(case, "f64")
+        expected_null = py_is_null(values)
+        expected_nan = py_is_nan(values)
         assert list(map(bool, xp.is_null(array))) == expected_null
-        assert list(map(bool, xp.is_nan(array))) == expected_nan
+        assert to_list(case, xp.isnan(array)) == expected_nan
 
     @pytest.mark.parametrize("backend", FLOAT_SAMPLES)
     def test_floating_nan(self, backend: Backend) -> None:
-        array = FLOAT_SAMPLES[backend][-4:-2]
+        values = get_sample(backend, "f64")
+        present = list(compress(values, map(not_, py_is_null(values))))
+        array = make_array(backend, present, dtype="f64")
         xp = array_namespace(array)
-        assert list(map(bool, xp.is_null(array))) == [False, False]
-        assert list(map(bool, xp.is_nan(array))) == [False, True]
+        assert list(map(bool, xp.is_null(array))) == py_is_null(present)
+        assert to_list(backend, xp.isnan(array)) == py_is_nan(present)
 
     def test_plain_pandas_floating_nan(self) -> None:
         array = pd.Series([0.0, nan], dtype=np.float64)
         xp = array_namespace(array)
         assert list(map(bool, xp.is_null(array))) == [False, False]
-        assert list(map(bool, xp.is_nan(array))) == [False, True]
+        assert xp.isnan(array).to_list() == [False, True]
 
 
 class TestNanReductions:
@@ -1496,9 +1510,15 @@ class TestNanReductions:
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
     def test_nan_reductions(self, case: Backend, *, axis: Axis) -> None:
         r"""Return native scalars for all supported tabular axes."""
-        # Exclude the infinities so the reference standard deviations are finite.
-        array = NULLABLE_FLOAT_SAMPLES[case][:-2]
-        finite = [0.0, -0.0, 1.0, pi]
+        values = get_sample(case, "f64")
+        finite_mask = py_is_finite(values)
+        # Keep missing values in the input and omit infinities from both sides.
+        keep = [
+            finite is not False or nan_value is True
+            for finite, nan_value in zip(finite_mask, py_is_nan(values), strict=True)
+        ]
+        array = make_array(case, list(compress(values, keep)), dtype="f64")
+        finite = list(compress(values, finite_mask))
         xp = array_namespace(array)
         kwargs = {"axis": axis, "keepdims": False}
         results = (
