@@ -1,16 +1,16 @@
 __all__ = [
-    "ARRAY_SAMPLES",
     "FLOAT_SAMPLES",
     "NULLABLE_FLOAT_SAMPLES",
     "NUMPY_TEMPORAL_ARRAYS",
     "RAW_DATA_SAMPLES",
+    "SAMPLE_CASES",
     "TABULAR_ROUND_TRIP_SAMPLES",
     "TEMPORAL_ARRAYS",
     # functions
     "get_sample",
 ]
 
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from datetime import UTC, datetime, timedelta
 from math import inf, nan
 from typing import Final, Literal
@@ -95,18 +95,17 @@ def get_sample(backend: Backend, name: DtypeName, /) -> list[PyScalar]:
     return values if nullable else values[1:]
 
 
-ARRAY_SAMPLES: Final[Mapping[Backend, Mapping[DtypeName, Array]]] = frozendict({
-    backend: frozendict({
-        name: make_array(get_sample(backend, name), backend, dtype=name)
-        for name, dtype in NATIVE_DTYPES[backend].items()
-        if dtype is not None
-    })
-    for backend in Backend
-})
+SAMPLE_CASES: Final[Sequence[tuple[Backend, DtypeName]]] = [
+    (backend, name)
+    for backend, dtypes in NATIVE_DTYPES.items()
+    for name, dtype in dtypes.items()
+    if dtype is not None
+]
 
 
 FLOAT_SAMPLES: Final[Mapping[Backend, Array]] = {
-    backend: samples["f64"] for backend, samples in ARRAY_SAMPLES.items()
+    backend: make_array(get_sample(backend, "f64"), backend, dtype="f64")
+    for backend in Backend
 }
 NULLABLE_FLOAT_SAMPLES: Final[Mapping[Backend, Array]] = {
     backend: array
@@ -145,11 +144,14 @@ TABULAR_ROUND_TRIP_SAMPLES: Final[Mapping[str, tuple[Backend, DtypeName, Array]]
     f"{backend}-{name}": (
         backend,
         name,
-        make_array([None, *_NANOSECOND_VALUES[name]], backend, dtype=name)
-        if backend != Backend.polars and name in _NANOSECOND_VALUES
-        else array,
+        make_array(
+            [None, *_NANOSECOND_VALUES[name]]
+            if backend != Backend.polars and name in _NANOSECOND_VALUES
+            else get_sample(backend, name),
+            backend,
+            dtype=name,
+        ),
     )
-    for backend in NULLABLE_FLOAT_SAMPLES
-    for name, array in ARRAY_SAMPLES[backend].items()
-    if array is not None
+    for backend, name in SAMPLE_CASES
+    if backend in NULLABLE_FLOAT_SAMPLES
 }

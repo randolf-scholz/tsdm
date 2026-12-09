@@ -69,9 +69,9 @@ class TestArrayNamespace:
         "string[pyarrow]": B.pandas.arrow,
     }
 
-    @pytest.mark.parametrize("case", FLOAT_SAMPLES)
-    def test_homogeneous_nested_arrays(self, case: Backend) -> None:
-        array = FLOAT_SAMPLES[case]
+    @pytest.mark.parametrize("backend", Backend)
+    def test_homogeneous_nested_arrays(self, backend: Backend) -> None:
+        array = FLOAT_SAMPLES[backend]
         data = {"chunks": frozendict(parts=[(array[:2], array[2:])])}
         expected = array_namespace(array)
         assert array_namespace(data) is expected

@@ -24,7 +24,14 @@ from tsdm.backend2.common import DTypeError
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
 from tsdm.backend2.protocols import ArrayAPI_Extension
 
-from .fixtures import ARRAY_SAMPLES, Backend, DTypeNames, get_dtype, get_namespace
+from .fixtures import (
+    Backend,
+    DTypeNames,
+    get_dtype,
+    get_namespace,
+    get_sample,
+    make_array,
+)
 
 
 class TestGetDType:
@@ -48,11 +55,12 @@ class TestGetDType:
         Backend.pandas_arrow: ("i16", "int16[pyarrow]"),
     }
 
-    @pytest.mark.parametrize("case", CASES)
-    def test_get_dtype(self, case: Backend) -> None:
+    @pytest.mark.parametrize("backend", CASES)
+    def test_get_dtype(self, backend: Backend) -> None:
         r"""Resolve dtypes through the selected namespace."""
-        name, native_name = self.CASES[case]
-        array = ARRAY_SAMPLES[case][name]
+        name, native_name = self.CASES[backend]
+        values = get_sample(backend, name)
+        array = make_array(values, backend, dtype=name)
         xp = array_namespace(array)
         dtype = getattr(xp.data_types, name)
         assert xp.get_dtype(None) is None

@@ -54,10 +54,10 @@ from tsdm.backend2.protocols import PyScalar
 from tsdm.types.aliases import Axis
 
 from .fixtures import (
-    ARRAY_SAMPLES,
     FLOAT_SAMPLES,
     NULLABLE_FLOAT_SAMPLES,
     NUMPY_TEMPORAL_ARRAYS,
+    SAMPLE_CASES,
     TABULAR_ROUND_TRIP_SAMPLES,
     TEMPORAL_ARRAYS,
     Backend,
@@ -247,7 +247,8 @@ class TestBetweenOutside:
 
     @pytest.mark.parametrize("backend", Backend)
     def test_conflicting_bounds(self, backend: Backend) -> None:
-        x = ARRAY_SAMPLES[backend]["i64"]
+        values = get_sample(backend, "i64")
+        x = make_array(values, backend, dtype="i64")
         xp = array_namespace(x)
         for predicate in (xp.between, xp.outside):
             with pytest.raises(ValueError, match="min and above"):
@@ -681,7 +682,8 @@ class TestBroadcastArrays:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_single_array(self, backend: Backend, size: int) -> None:
         xp = get_namespace(backend)
-        array = ARRAY_SAMPLES[backend]["i16"][:size]
+        values = get_sample(backend, "i16")
+        array = make_array(values, backend, dtype="i16")[:size]
 
         (result,) = xp.broadcast_arrays(array)
 
@@ -732,7 +734,8 @@ class TestBroadcastArrays:
         r"""Check whether broadcasting to length zero can drop a singleton."""
         xp = get_namespace(backend)
         left_size, right_size = lengths
-        left = ARRAY_SAMPLES[backend]["i16"][:left_size]
+        values = get_sample(backend, "i16")
+        left = make_array(values, backend, dtype="i16")[:left_size]
         right = FLOAT_SAMPLES[backend][:right_size]
 
         match backend:
@@ -751,7 +754,8 @@ class TestBroadcastArrays:
         self, backend: Backend, lengths: tuple[int, int]
     ) -> None:
         xp = get_namespace(backend)
-        array = ARRAY_SAMPLES[backend]["i64"]
+        values = get_sample(backend, "i64")
+        array = make_array(values, backend, dtype="i64")
         arrays = tuple(array[:size] for size in lengths)
         with pytest.raises(BroadcastError, match="Cannot broadcast"):
             xp.broadcast_arrays(*arrays)
@@ -759,7 +763,8 @@ class TestBroadcastArrays:
     @pytest.mark.parametrize("backend", Backend.PANDAS)
     def test_incompatible_lengths(self, backend: Backend) -> None:
         xp = get_namespace(backend)
-        array = ARRAY_SAMPLES[backend]["i64"]
+        values = get_sample(backend, "i64")
+        array = make_array(values, backend, dtype="i64")
         left, right = array[:2], array[:3]
         with pytest.raises(
             BroadcastError, match=r"Cannot broadcast arrays with lengths \[2, 3\]"
@@ -901,7 +906,8 @@ class TestBroadcastTo:
         self, backend: Backend, *, size: int, shape: tuple[int, ...]
     ) -> None:
         xp = get_namespace(backend)
-        array = ARRAY_SAMPLES[backend]["i64"][:size]
+        values = get_sample(backend, "i64")
+        array = make_array(values, backend, dtype="i64")[:size]
 
         with pytest.raises(BroadcastError):
             xp.broadcast_to(array, shape)
@@ -909,7 +915,8 @@ class TestBroadcastTo:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_non_singleton_cannot_broadcast_to_empty(self, backend: Backend) -> None:
         xp = get_namespace(backend)
-        array = ARRAY_SAMPLES[backend]["i64"][:2]
+        values = get_sample(backend, "i64")
+        array = make_array(values, backend, dtype="i64")[:2]
 
         with pytest.raises(BroadcastError):
             xp.broadcast_to(array, (0,))
@@ -1072,8 +1079,10 @@ class TestConcat:
     @pytest.mark.parametrize("backend", Backend)
     def test_concat_promotes(self, backend: Backend) -> None:
         r"""Promote mixed signed and unsigned integers to their common dtype."""
-        signed = ARRAY_SAMPLES[backend]["i8"][-1:]
-        unsigned = ARRAY_SAMPLES[backend]["u8"][-1:]
+        signed_values = get_sample(backend, "i8")
+        signed = make_array(signed_values, backend, dtype="i8")[-1:]
+        unsigned_values = get_sample(backend, "u8")
+        unsigned = make_array(unsigned_values, backend, dtype="u8")[-1:]
         xp = get_namespace(backend)
         result = xp.concat([signed, unsigned], axis=0)
         assert xp.get_dtype(result) == xp.get_dtype("i16")
@@ -1091,11 +1100,6 @@ class TestConcat:
 
 
 class TestDropMissing:
-    COMPLEX_SAMPLES = {
-        backend: ARRAY_SAMPLES[backend]["c64"]
-        for backend in (Backend.numpy, Backend.torch)
-    }
-
     @pytest.mark.parametrize("backend", Backend)
     def test_drop_nan_preserves_non_nan_values(self, backend: Backend) -> None:
         values = get_sample(backend, "f64")
@@ -1127,9 +1131,9 @@ class TestDropMissing:
 
     @pytest.mark.parametrize("backend", Backend.IMPORTED)
     def test_drop_complex_nans(self, backend: Backend) -> None:
-        array = self.COMPLEX_SAMPLES[backend]
-        xp = array_namespace(array)
         values = get_sample(backend, "c64")
+        array = make_array(values, backend, dtype="c64")
+        xp = array_namespace(array)
         expected = list(compress(values, map(not_, py_is_nan(values))))
         actual = to_list(backend, xp.drop_nan(array))
         assert py_array_equal(actual, expected)
@@ -1137,7 +1141,8 @@ class TestDropMissing:
 
     @pytest.mark.parametrize("backend", Backend.IMPORTED)
     def test_drop_requires_one_dimension(self, backend: Backend) -> None:
-        array = self.COMPLEX_SAMPLES[backend]
+        values = get_sample(backend, "c64")
+        array = make_array(values, backend, dtype="c64")
         xp = array_namespace(array)
         for invalid in (array.reshape(1, -1), array[:1].reshape(())):
             with pytest.raises(ValueError, match="one-dimensional"):
@@ -1250,14 +1255,15 @@ class TestItem:
 
     @pytest.mark.parametrize("backend", Backend)
     def test_item_requires_exactly_one_element(self, backend: Backend) -> None:
-        array = ARRAY_SAMPLES[backend]["i64"][-2:]
+        values = get_sample(backend, "i64")
+        array = make_array(values, backend, dtype="i64")[-2:]
         if backend == Backend.pandas_numpy:
             dtype = get_dtype(Backend.numpy, "i64")
             array = array.astype(dtype)
         xp = array_namespace(array)
         value = xp.item(array[:1])
         assert type(value) is int
-        assert value == get_sample(backend, "i64")[-2]
+        assert value == values[-2]
 
         for invalid in (array[:0], array):
             with pytest.raises(ShapeError):
@@ -1282,10 +1288,7 @@ class TestItem:
 
 class TestToList:
     ROUND_TRIP_CASES = {
-        f"{backend}-{name}": (backend, name)
-        for backend, arrays in ARRAY_SAMPLES.items()
-        for name, array in arrays.items()
-        if array is not None
+        f"{backend}-{name}": (backend, name) for backend, name in SAMPLE_CASES
     }
 
     RANK_ONE_CASES = {
@@ -1299,9 +1302,9 @@ class TestToList:
     @pytest.mark.parametrize("case", ROUND_TRIP_CASES)
     def test_native_round_trip(self, case: str) -> None:
         backend, name = self.ROUND_TRIP_CASES[case]
-        array = ARRAY_SAMPLES[backend][name]
-        actual = to_list(backend, array)
         expected = get_sample(backend, name)
+        array = make_array(expected, backend, dtype=name)
+        actual = to_list(backend, array)
 
         assert py_array_equal(actual, expected), (actual, expected)
 
@@ -1311,12 +1314,10 @@ class TestToList:
         r"""Convert rank-one arrays like extracting the item from each singleton."""
         xp = get_namespace(backend)
         dtype, selection = self.RANK_ONE_CASES[case]
-        x = ARRAY_SAMPLES[backend][dtype][selection]
+        values = get_sample(backend, dtype)
         if case == "floats":
-            values = get_sample(backend, dtype)
-            x = make_array(
-                list(compress(values, py_is_finite(values))), backend, dtype=dtype
-            )
+            values = list(compress(values, py_is_finite(values)))
+        x = make_array(values, backend, dtype=dtype)[selection]
         expected = [xp.item(x[i : i + 1]) for i in range(len(x))]
 
         assert xp.to_list(x) == expected
@@ -1340,13 +1341,6 @@ class TestLikeCreation:
 class TestPredicates:
     PREDICATES = ["isfinite", "isinf", "isnan", "is_null"]
 
-    CASES = {
-        (backend, dtype): array
-        for backend, samples in ARRAY_SAMPLES.items()
-        for dtype, array in samples.items()
-        if array is not None
-    }
-
     @pytest_skipif(lambda *_, dtype, **__: dtype == "string")
     @pytest_xfail(
         condition=lambda *_, backend, dtype, predicate, **__: (
@@ -1356,7 +1350,7 @@ class TestPredicates:
         )
     )
     @pytest.mark.parametrize("predicate", PREDICATES)
-    @pytest.mark.parametrize(("backend", "dtype"), CASES)
+    @pytest.mark.parametrize(("backend", "dtype"), SAMPLE_CASES)
     def test_samples(self, backend: Backend, dtype: str, *, predicate: str) -> None:
         r"""Match the Python predicate and return the namespace's boolean dtype."""
         xp = get_namespace(backend)
@@ -1734,7 +1728,11 @@ class TestResultType:
         expected_name = self.BACKEND_EXPECTATIONS.get((backend, case), default)
         expected = getattr(xp.data_types, expected_name)
         dtypes = [getattr(xp.data_types, name) for name in names]
-        arrays = [ARRAY_SAMPLES[backend][name] for name in names]
+        samples = [get_sample(backend, name) for name in names]
+        arrays = [
+            make_array(values, backend, dtype=name)
+            for name, values in zip(names, samples, strict=True)
+        ]
 
         assert xp.result_type(*dtypes) == expected
         assert xp.result_type(*arrays) == expected

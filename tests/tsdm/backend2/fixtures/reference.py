@@ -14,6 +14,7 @@ __all__ = [
 
 import datetime as dt
 from cmath import isfinite, isinf, isnan
+from collections.abc import Sequence
 from math import nan
 
 import numpy as np
@@ -141,7 +142,7 @@ def to_list(backend: Backend, array: Array, /) -> list[PyScalar]:
 
 
 def make_array(
-    values: list[PyScalar], /, backend: Backend, *, dtype: DtypeName
+    values: Sequence[PyScalar], /, backend: Backend, *, dtype: DtypeName
 ) -> Array:
     r"""Construct a typed native array with distinct nulls and NaNs."""
     native_dtype = get_dtype(backend, dtype)

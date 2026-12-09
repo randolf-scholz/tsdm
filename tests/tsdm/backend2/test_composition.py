@@ -37,10 +37,10 @@ class TestNormalization:
 
 
 class TestSplitConcat:
-    @pytest.mark.parametrize("case", FLOAT_SAMPLES)
-    def test_split_after_concat(self, case: Backend) -> None:
+    @pytest.mark.parametrize("backend", Backend)
+    def test_split_after_concat(self, backend: Backend) -> None:
         r"""Recover all original pieces, including empty ones, after concatenation."""
-        array = FLOAT_SAMPLES[case]
+        array = FLOAT_SAMPLES[backend]
         xp = array_namespace(array)
         parts = [array[:0], array[:2], array[2:2], array[2:4], array[4:]]
         indices = list(accumulate(len(part) for part in parts))[:-1]
@@ -50,12 +50,12 @@ class TestSplitConcat:
         for actual, expected in zip(result, parts, strict=True):
             assert xp.array_equal(actual, expected, equal_nan=True)
 
-    @pytest.mark.parametrize("case", FLOAT_SAMPLES)
-    def test_concat_after_split(self, case: Backend) -> None:
+    @pytest.mark.parametrize("backend", Backend)
+    def test_concat_after_split(self, backend: Backend) -> None:
         r"""Recover the input from splits at endpoints, repeats, and negative positions."""
-        array = FLOAT_SAMPLES[case]
+        array = FLOAT_SAMPLES[backend]
         xp = array_namespace(array)
-        native_indices = make_array([0, 2], case, dtype="i64")
+        native_indices = make_array([0, 2], backend, dtype="i64")
 
         for indices in ([], [0, 2, 2, len(array)], [-4, -1], native_indices):
             parts = xp.split(array, indices, axis=0)
