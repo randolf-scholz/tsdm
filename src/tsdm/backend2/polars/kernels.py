@@ -171,6 +171,7 @@ def asarray(
     obj: Any,
     /,
     *,
+    name: str | None = None,
     dtype: DType | None = None,
     device: Device | None = None,
     copy: bool | None = None,
@@ -181,13 +182,13 @@ def asarray(
             "Polars asarray requires copy!=False and device=None."
         )
     return (
-        Series([obj], dtype=dtype, strict=True)
+        Series(name, [obj], dtype=dtype, strict=True)
         if obj is None
         or isinstance(obj, (int, float, complex, str, bytes, datetime, timedelta))
         # HACK to deal with https://github.com/pola-rs/polars/issues/31439
-        else Series(obj.to_list(), dtype=dtype, strict=True)
+        else Series(name, obj.to_list(), dtype=dtype, strict=True)
         if isinstance(obj, Series)
-        else Series(obj, dtype=dtype, strict=True)
+        else Series(name, obj, dtype=dtype, strict=True)
     )
 
 
