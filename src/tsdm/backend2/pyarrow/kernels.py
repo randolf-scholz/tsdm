@@ -23,6 +23,7 @@ __all__ = [
     "get_dtype",
     "is_null",
     "isfinite",
+    "isinf",
     "isnan",
     "item",
     "masked_replace",
@@ -141,6 +142,17 @@ def isfinite(x: Array | ChunkedArray, /) -> pa.BooleanArray | ChunkedArray:
     if pa.types.is_temporal(x.type):
         return pc.if_else(pc.is_valid(x), True, None)
     return pc.is_finite(x)
+
+
+@overload
+def isinf(x: Array, /) -> pa.BooleanArray: ...
+@overload
+def isinf(x: ChunkedArray, /) -> ChunkedArray: ...
+def isinf(x: Array | ChunkedArray, /) -> pa.BooleanArray | ChunkedArray:
+    r"""Detect infinities while preserving stored nulls."""
+    if pa.types.is_floating(x.type):
+        return pc.is_inf(x)
+    return pc.if_else(pc.is_valid(x), False, None)
 
 
 @overload

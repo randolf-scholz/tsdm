@@ -15,6 +15,7 @@ if TYPE_CHECKING:
         broadcast_arrays as broadcast_arrays,
         broadcast_to as broadcast_to,
         isfinite as isfinite,
+        isinf as isinf,
         isnan as isnan,
         result_type as result_type,
         shape as shape,

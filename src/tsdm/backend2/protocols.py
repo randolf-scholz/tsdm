@@ -462,6 +462,32 @@ class ArrayAPI_Overrides[
 
     # A read-only callable also accepts NumPy's ufunc.
     @property
+    def isinf(self) -> Callable[[A], A]:
+        r"""Return a boolean array indicating which numeric elements are infinite.
+
+        Must accept arrays of any shape and numeric dtype.
+
+        A complex element is infinite if either component is positive or
+        negative infinity, even if the other component is NaN. Stored nulls
+        propagate to the result.
+
+        | `xᵢ`         | result |
+        |--------------|--------|
+        | null         | null   |
+        | ±Inf         | True   |
+        | NaN / NaT    | False  |
+        | ±Inf ± NaN⋅𝒾 | True   |
+        | ±Inf ± b⋅𝒾   | True   |
+        | ±NaN ± Inf⋅𝒾 | True   |
+        | ±a ± Inf⋅𝒾   | True   |
+        | Other        | False  |
+
+        References:
+            - [Array API `isinf`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isinf.html)
+        """
+
+    # A read-only callable also accepts NumPy's ufunc.
+    @property
     def isnan(self) -> Callable[[A], A]:
         r"""Return a boolean array indicating which numeric elements are `NaN` or `NaT`.
 

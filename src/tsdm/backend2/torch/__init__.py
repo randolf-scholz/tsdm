@@ -13,6 +13,7 @@ if TYPE_CHECKING:
         abs as abs,  # ruff: ignore[A004]
         full_like as full_like,
         isfinite as isfinite,
+        isinf as isinf,
         isnan as isnan,
         ones_like as ones_like,
         zeros_like as zeros_like,

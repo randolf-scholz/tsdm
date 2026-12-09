@@ -23,6 +23,7 @@ __all__ = [
     "get_dtype",
     "is_null",
     "isfinite",
+    "isinf",
     "isnan",
     "item",
     "masked_replace",
@@ -83,7 +84,10 @@ from tsdm.backend2.protocols import (
     ExtendedDataTypes,
     PyScalar,
 )
-lazy from tsdm.backend2.pyarrow.kernels import isfinite as arrow_isfinite
+lazy from tsdm.backend2.pyarrow.kernels import (
+    isfinite as arrow_isfinite,
+    isinf as arrow_isinf,
+)
 
 from . import data_types_arrow, data_types_numpy
 
@@ -559,6 +563,19 @@ def isfinite(x: Series, /) -> Series:
         return asarray(finite, index=x.index, dtype=dtype, name=x.name)
     finite = x.notna() if isinstance(x.dtype, pd.PeriodDtype) else np.isfinite(x)
     return finite.astype(dtype)
+
+
+def isinf(x: Series, /) -> Series:
+    r"""Detect infinities while preserving stored nulls and index labels."""
+    if x.dtype.kind not in "fc":
+        nulls = is_null(x)
+        return nulls.mask(nulls)
+
+    dtype = _get_dtypes(x.dtype).bool
+    if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
+        infinite = arrow_isinf(values.__arrow_array__())
+        return asarray(infinite, index=x.index, dtype=dtype, name=x.name)
+    return np.isinf(x).astype(dtype)
 
 
 def _interval_mask(

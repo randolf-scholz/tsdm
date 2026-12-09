@@ -27,6 +27,7 @@ __all__ = [
     "get_dtype",
     "is_null",
     "isfinite",
+    "isinf",
     "isnan",
     "item",
     "masked_replace",
@@ -157,6 +158,13 @@ def isfinite(x: Series, /) -> Series:
         # All Polars decimal values are within the finite Float64 range.
         x = x.cast(pl.Float64)
     return x.is_finite()
+
+
+def isinf(x: Series, /) -> Series:
+    r"""Detect infinities while preserving stored nulls."""
+    if x.dtype.is_float():
+        return x.is_infinite()
+    return x.is_null().replace(True, None)
 
 
 def asarray(
