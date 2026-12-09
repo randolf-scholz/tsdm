@@ -98,7 +98,7 @@ def test_bool_array(example: str) -> None:
     assert type( BOOL  != array ) is cls  # __ne__(bool)
 
     if not TYPE_CHECKING:
-        with pytest_xfail("polars", strict=(example == "polars[bool]")):
+        with pytest_xfail(reason="polars", strict=(example == "polars[bool]")):
             assert type( array <  array ) is cls  # __lt__(self)
             assert type( array <  BOOL  ) is cls  # __lt__(bool)
             assert type( BOOL  <  array ) is cls  # __lt__(bool)
@@ -212,7 +212,7 @@ def test_int_array(case: str) -> None:
     assert type( INT   // array ) is cls  # __rfloordiv__(int)
     assert type( FLOAT // array ) is cls  # __rfloordiv__(float)
 
-    with pytest_xfail("arrow/#28497", strict=(case == "pandas[pa_int]")):
+    with pytest_xfail(reason="arrow/#28497", strict=(case == "pandas[pa_int]")):
         assert type( array %  array ) is cls  # __mod__(self)
         assert type( array %  INT   ) is cls  # __mod__(int)
         assert type( array %  FLOAT ) is cls  # __mod__(float)
@@ -326,7 +326,7 @@ def test_float_array(case: str) -> None:
     assert type( array // INT   ) is cls  # __floordiv__(int)
     assert type( INT   // array ) is cls  # __rfloordiv__(int)
 
-    with pytest_xfail("arrow/#28497", strict=(case == "pandas[pa_float]")):
+    with pytest_xfail(reason="arrow/#28497", strict=(case == "pandas[pa_float]")):
         assert type( array %  array ) is cls  # __mod__(self)
         assert type( array %  FLOAT ) is cls  # __mod__(float)
         assert type( FLOAT %  array ) is cls  # __rmod__(float)
@@ -346,7 +346,7 @@ def test_complex_array(case: str) -> None:
     assert array.mean() == 4 + 5j
 
     with pytest_xfail(
-        "pandas/#61646", strict=(case == "pandas[complex]"), defer_xfail=True
+        reason="pandas/#61646", strict=(case == "pandas[complex]"), defer=True
     ) as chk:
         assert array.std() > 0
         assert array.var() > 0
@@ -443,7 +443,7 @@ def test_timedelta_array(case: str) -> None:
     # assert type( array /  INT   ) is cls  # __truediv__(int)
     # assert type( array //  INT  ) is cls  # __floordiv__(int)
 
-    with pytest_xfail("numpy/#29201", strict=(case == "numpy[time]")):
+    with pytest_xfail(reason="numpy/#29201", strict=(case == "numpy[time]")):
         assert type( array == TIMEDELTA ) is cls  # __eq__(timedelta)
         assert type( array != TIMEDELTA ) is cls  # __ne__(timedelta)
         assert type( array <  TIMEDELTA ) is cls  # __lt__(timedelta)
@@ -484,7 +484,7 @@ def test_datetime_array(case: str) -> None:
     assert type( ZERO  +  array ) is cls  # __radd__(DurationArray)
     assert type( array -  array ) is cls  # __sub__(self)
 
-    with pytest_xfail("numpy/#29201", strict=(case == "numpy[date]")):
+    with pytest_xfail(reason="numpy/#29201", strict=(case == "numpy[date]")):
         # test scalar operations (datetime)
         assert type( array == DATETIME  ) is cls  # __eq__(datetime)
         assert type( array != DATETIME  ) is cls  # __ne__(datetime)

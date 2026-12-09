@@ -598,7 +598,7 @@ class TestConcreteScalars:
         assert isinstance(SCALARS.PY.TIMEDELTA >= value, BoolScalar)
         assert isinstance(SCALARS.PY.TIMEDELTA <= value, BoolScalar)
         # region test arithmetic operations
-        with pytest_xfail(condition=case == "np_time"):
+        with pytest_xfail(case == "np_time"):
             # FIXME: https://github.com/numpy/numpy/issues/30985
             # addition with timedelta
             assert type(value + SCALARS.PY.TIMEDELTA) is span_cls  # __add__
@@ -661,7 +661,7 @@ class TestConcreteScalars:
         assert isinstance(SCALARS.PY.DATETIME >= value, BoolScalar)
         assert isinstance(SCALARS.PY.DATETIME <= value, BoolScalar)
         # region test arithmetic operations
-        with pytest_xfail(condition=case == "np_time"):
+        with pytest_xfail(case == "np_time"):
             # FIXME: https://github.com/numpy/numpy/issues/30985
             # addition with timedelta
             assert type(value + SCALARS.PY.TIMEDELTA) is time_cls  # __add__

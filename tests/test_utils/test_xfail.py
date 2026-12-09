@@ -23,7 +23,7 @@ def raises_runtimeerror() -> None:
 def test_xfail_raises_success() -> None:
     with (
         pytest.raises(pytest.xfail.Exception),
-        pytest_xfail("lib/#1234", raises=AssertionError, strict=True),
+        pytest_xfail(reason="lib/#1234", raises=AssertionError, strict=True),
     ):
         raises_assertionerror()
 
@@ -31,16 +31,16 @@ def test_xfail_raises_success() -> None:
 def test_xfail_raises_failed() -> None:
     with (
         pytest.raises(AssertionError),
-        pytest_xfail("lib/#1234", raises=ValueError, strict=True),
+        pytest_xfail(reason="lib/#1234", raises=ValueError, strict=True),
     ):
         raises_assertionerror()
 
 
 def test_xfail_late_capture() -> None:
-    with pytest_xfail("lib/#1234", raises=AssertionError, defer=True) as check1:
+    with pytest_xfail(reason="lib/#1234", raises=AssertionError, defer=True) as check1:
         raises_assertionerror()
 
-    with pytest_xfail("lib/#4567", raises=ValueError, defer=True) as check2:
+    with pytest_xfail(reason="lib/#4567", raises=ValueError, defer=True) as check2:
         raises_valueerror()
 
     with pytest.raises(pytest.xfail.Exception):
@@ -51,7 +51,7 @@ def test_xfail_late_capture() -> None:
 def test_context_manager_xpass_warning(defer: bool) -> None:
     with (
         pytest.warns(pytest.PytestWarning, match=r"^\[XPASS\] block passed$"),
-        pytest_xfail("block passed", strict=False, defer=defer) as check,
+        pytest_xfail(reason="block passed", strict=False, defer=defer) as check,
     ):
         pass
 
@@ -59,7 +59,7 @@ def test_context_manager_xpass_warning(defer: bool) -> None:
 
 
 def test_decorator_xpass_warning() -> None:
-    @pytest_xfail("decorated test passed", strict=False)
+    @pytest_xfail(reason="decorated test passed", strict=False)
     def test_function() -> None:
         pass
 
@@ -68,7 +68,7 @@ def test_decorator_xpass_warning() -> None:
 
 
 def test_disabled_xfail_does_not_warn(recwarn: pytest.WarningsRecorder) -> None:
-    with pytest_xfail(condition=False, strict=False):
+    with pytest_xfail(False, strict=False):  # noqa: FBT003
         pass
 
     assert not recwarn
@@ -77,7 +77,7 @@ def test_disabled_xfail_does_not_warn(recwarn: pytest.WarningsRecorder) -> None:
 def test_context_manager_rejects_callable_condition() -> None:
     with (
         pytest.raises(TypeError, match="Callable conditions"),
-        pytest_xfail(condition=lambda: False),
+        pytest_xfail(lambda: False),
     ):
         pass
 
@@ -89,7 +89,7 @@ def test_decorator_rejects_deferred_xfail() -> None:
 
 def test_xpass_warning_before_later_failure() -> None:
     def run() -> None:
-        with pytest_xfail("block passed", strict=False):
+        with pytest_xfail(reason="block passed", strict=False):
             pass
 
         raise AssertionError("unrelated failure")
@@ -102,11 +102,11 @@ def test_xpass_warning_before_later_failure() -> None:
 
 
 def test_decorator_usage() -> None:
-    @pytest_xfail("lib/#1234", raises=AssertionError)
+    @pytest_xfail(reason="lib/#1234", raises=AssertionError)
     def test_func1() -> None:
         raises_assertionerror()
 
-    @pytest_xfail("lib/#4567", raises=ValueError)
+    @pytest_xfail(reason="lib/#4567", raises=ValueError)
     def test_func2() -> None:
         raises_runtimeerror()
 
@@ -118,7 +118,7 @@ def test_decorator_usage() -> None:
 
 
 def test_decorator_with_callable_condition() -> None:
-    @pytest_xfail("known negative input bug", condition=lambda value: value < 0)
+    @pytest_xfail(lambda value: value < 0, reason="known negative input bug")
     def check(*, value: int) -> None:
         if value <= 0:
             raise ValueError(f"invalid value {value}")

@@ -185,20 +185,20 @@ class TestDurationArrayProtocol:
 
         if not TYPE_CHECKING:
             # FIXME: not implemented on arrow/polars
-            with pytest_xfail(condition=case == "polars[pa_time]", defer_xfail=True):
+            with pytest_xfail(case == "polars[pa_time]", defer=True):
                 assert type(td_array // td_array) is cls
-            with pytest_xfail(condition=case == "polars[pa_time]", defer_xfail=True):
+            with pytest_xfail(case == "polars[pa_time]", defer=True):
                 assert type(td_array // td_scalar) is cls
-            with pytest_xfail(condition="pa_time" in case, defer_xfail=True):
+            with pytest_xfail("pa_time" in case, defer=True):
                 assert type(td_array // SCALARS.PY.INT) is cls
             with pytest_xfail(
-                condition="pandas[pa_" in case or "pa_time" in case,
-                defer_xfail=True,
+                "pandas[pa_" in case or "pa_time" in case,
+                defer=True,
             ):
                 assert type(td_array % td_array) is cls
             with pytest_xfail(
-                condition="pandas[pa_" in case or "pa_time" in case,
-                defer_xfail=True,
+                "pandas[pa_" in case or "pa_time" in case,
+                defer=True,
             ):
                 assert type(td_array % td_scalar) is cls
 
@@ -212,21 +212,21 @@ class TestDurationArrayProtocol:
         assert type(td_array / SCALARS.PY.TIMEDELTA) is cls
 
         if not TYPE_CHECKING:
-            with pytest_xfail(condition=case == "numpy[np_time]", defer_xfail=True):
+            with pytest_xfail(case == "numpy[np_time]", defer=True):
                 assert type(td_array + SCALARS.PY.DATETIME) is cls
-            with pytest_xfail(condition=case == "numpy[np_time]", defer_xfail=True):
+            with pytest_xfail(case == "numpy[np_time]", defer=True):
                 assert type(SCALARS.PY.DATETIME + td_array) is cls
-            with pytest_xfail(condition=case == "numpy[np_time]", defer_xfail=True):
+            with pytest_xfail(case == "numpy[np_time]", defer=True):
                 assert type(td_array + SCALARS.PY.TIMEDELTA) is cls
-            with pytest_xfail(condition=case == "numpy[np_time]", defer_xfail=True):
+            with pytest_xfail(case == "numpy[np_time]", defer=True):
                 assert type(SCALARS.PY.TIMEDELTA + td_array) is cls
-            with pytest_xfail(condition=case == "numpy[np_time]", defer_xfail=True):
+            with pytest_xfail(case == "numpy[np_time]", defer=True):
                 assert type(td_array - SCALARS.PY.TIMEDELTA) is cls
-            with pytest_xfail(condition=case == "numpy[np_time]", defer_xfail=True):
+            with pytest_xfail(case == "numpy[np_time]", defer=True):
                 assert type(SCALARS.PY.TIMEDELTA - td_array) is cls
-            with pytest_xfail(condition=case == "polars[pa_time]", defer_xfail=True):
+            with pytest_xfail(case == "polars[pa_time]", defer=True):
                 assert type(td_array // SCALARS.PY.TIMEDELTA) is cls
-            with pytest_xfail(condition=case != "pandas[np_time]", defer_xfail=True):
+            with pytest_xfail(case != "pandas[np_time]", defer=True):
                 assert type(td_array % SCALARS.PY.TIMEDELTA) is cls
 
     @pytest.mark.parametrize("case", DURATION_FLOAT_ARRAYS)
@@ -258,7 +258,7 @@ class TestDurationArrayProtocol:
         assert type(td_array < SCALARS.PY.INT) is cls
 
     @pytest_xfail(
-        condition=lambda _, case: case == "numpy[np_time]",
+        lambda _, case: case == "numpy[np_time]",
         reason="numpy does not support addition of timedelta arrays with datetime scalars",
         strict=True,
     )
@@ -337,15 +337,15 @@ class TestTimestampArrayProtocol:
 
         # arithmetic
         if not TYPE_CHECKING:
-            with pytest_xfail(condition=case == "numpy[np_time]", defer_xfail=True):
+            with pytest_xfail(case == "numpy[np_time]", defer=True):
                 assert type(ts_array + SCALARS.PY.TIMEDELTA) is cls
-            with pytest_xfail(condition=case == "numpy[np_time]", defer_xfail=True):
+            with pytest_xfail(case == "numpy[np_time]", defer=True):
                 assert type(SCALARS.PY.TIMEDELTA + ts_array) is cls
-            with pytest_xfail(condition=case == "numpy[np_time]", defer_xfail=True):
+            with pytest_xfail(case == "numpy[np_time]", defer=True):
                 assert type(ts_array - SCALARS.PY.TIMEDELTA) is cls
 
     @pytest_xfail(
-        condition=lambda _, case: case == "numpy[np_time]",
+        lambda _, case: case == "numpy[np_time]",
         reason="numpy does not support addition of timedelta arrays with datetime scalars",
         strict=True,
     )

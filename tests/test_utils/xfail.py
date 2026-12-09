@@ -28,11 +28,11 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
     or concurrent use of the same instance.
 
     Args:
-        reason: Explanation included in XFAIL and XPASS messages. Defaults to
-            an empty string.
-        condition: `None` (the default) or `True` enables xfail handling.
+        condition: `True` (the default) enables xfail handling.
             `False` disables it. In decorator mode, a callable can determine
             whether to enable it using the wrapped function's arguments.
+        reason: Explanation included in XFAIL and XPASS messages. Defaults to
+            an empty string.
         strict: If `True` (the default), an unexpected pass raises
             `AssertionError`. If `False`, it emits an `[XPASS]` warning of
             type `pytest.PytestWarning` and execution continues.
@@ -45,7 +45,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
     Examples:
         Decorate a test function that is expected to fail.
 
-        >>> @pytest_xfail("Known bug")
+        >>> @pytest_xfail(reason="Known bug")
         ... def test_result():
         ...     raise AssertionError("wrong result")
         >>> test_result()
@@ -57,7 +57,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         Use a boolean condition to enable the expected failure for a block.
 
         >>> denominator = 0
-        >>> with pytest_xfail("Zero denominator", condition=denominator == 0):
+        >>> with pytest_xfail(denominator == 0, reason="Zero denominator"):
         ...     result = 1 / denominator
         Traceback (most recent call last):
         ...
@@ -66,7 +66,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
 
         Defer reporting until after the block has exited.
 
-        >>> checker = pytest_xfail("Known bug", defer=True)
+        >>> checker = pytest_xfail(reason="Known bug", defer=True)
         >>> with checker:
         ...     raise AssertionError("wrong result")
         >>> with checker:
@@ -79,7 +79,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         Combine with parametrization to mark selected cases as expected failures.
 
         >>> @pytest.mark.parametrize("value", [-1, 1])
-        ... @pytest_xfail("Negative value", condition=lambda v: v < 0)
+        ... @pytest_xfail(lambda v: v < 0, reason="Negative value")
         ... def test_nonnegative(value):
         ...     assert value > 0, "value must be positive"
         >>> # Call the cases directly in a doctest.
@@ -93,9 +93,9 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
 
     def __init__(
         self,
-        reason: str = "",
+        condition: Callable[..., bool] | bool = True,  # ruff: ignore[FBT002]
         *,
-        condition: Callable[..., bool] | bool | None = None,
+        reason: str = "",
         strict: bool = True,
         raises: Sequence[type[BaseException]] | type[BaseException] = (
             Exception,
@@ -111,8 +111,8 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             else tuple(raises)
         )
         self.defer: bool = defer
-        self.condition: Callable[..., bool] | bool | None = condition
-        self.num_failures = 0
+        self.condition: Callable[..., bool] | bool = condition
+        self.num_failures: int = 0
         self._reset()
 
     def _reset(self) -> None:

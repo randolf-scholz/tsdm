@@ -419,7 +419,7 @@ class TestArrayEqual:
     @pytest.mark.parametrize("case", LOSSY_PAIRS)
     @pytest.mark.parametrize("backend", Backend)
     @pytest_xfail(
-        condition=lambda *_, backend, case: (
+        lambda *_, backend, case: (
             backend == Backend.torch and case == "int-to-float-rounding"
         ),
         reason="PyTorch promotion to float64 rounds large int64 values during comparison.",
@@ -1229,8 +1229,8 @@ class TestItem:
 
         assert xp.get_dtype(result) == dtype
         with pytest_xfail(
-            "https://github.com/apache/arrow/issues/55996",
-            condition=case == (Backend.pyarrow, "null"),
+            case == (Backend.pyarrow, "null"),
+            reason="https://github.com/apache/arrow/issues/55996",
             raises=pa.ArrowNotImplementedError,
             strict=True,
         ):
@@ -1331,7 +1331,7 @@ class TestPredicates:
 
     @pytest_skipif(lambda *_, dtype, **__: dtype == "string")
     @pytest_xfail(
-        condition=lambda *_, backend, dtype, predicate, **__: (
+        lambda *_, backend, dtype, predicate, **__: (
             predicate == "isfinite"
             and backend in {Backend.pandas_arrow, Backend.pyarrow, Backend.polars}
             and dtype == "bool"
@@ -1706,8 +1706,8 @@ class TestMaskedReplace:
         )
         with (
             pytest_xfail(
-                f"{backend} accepts this lossy {replacement_form} replacement",
-                condition=case in self.XFAIL_CASTS.get((backend, replacement_form), ()),
+                case in self.XFAIL_CASTS.get((backend, replacement_form), ()),
+                reason=f"{backend} accepts this lossy {replacement_form} replacement",
                 raises=pytest.fail.Exception,
             ),
             pytest.raises((
