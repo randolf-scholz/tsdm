@@ -64,16 +64,8 @@ from .fixtures import (
     NUMPY_TEMPORAL_ARRAYS,
     TABULAR_ROUND_TRIP_SAMPLES,
     TEMPORAL_ARRAYS,
-    TO_LIST_FACTORIES,
     Backend,
-    compare_py_list,
     get_sample,
-    make_array,
-    py_is_finite,
-    py_is_inf,
-    py_is_nan,
-    py_is_null,
-    to_list,
 )
 from .fixtures.casting import (
     ASARRAY_OPTIONS,
@@ -81,6 +73,15 @@ from .fixtures.casting import (
     CAST_CASES,
     SAFE_CAST,
     SAFE_CAST_SAME_VALUE,
+)
+from .fixtures.reference import (
+    make_array,
+    py_array_equal,
+    py_is_finite,
+    py_is_inf,
+    py_is_nan,
+    py_is_null,
+    to_list,
 )
 
 
@@ -455,8 +456,9 @@ class TestArrayEqual:
 
 def _scalar_sample(backend: Backend, array: Any, /) -> Any:
     r"""Select the first finite value, or the first value in a null-only sample."""
-    finite = py_is_finite(TO_LIST_FACTORIES[backend](array))
-    position = next(compress(range(len(array)), finite), 0)
+    py_list = to_list(backend, array)
+    finite = py_is_finite(py_list)
+    position = next(compress(range(len(py_list)), finite), 0)
     singleton = array[position : position + 1]
     return (
         singleton.reset_index(drop=True)
@@ -1094,15 +1096,15 @@ class TestDropMissing:
         for backend in (Backend.numpy, Backend.torch)
     }
 
-    @pytest.mark.parametrize("case", FLOAT_SAMPLES)
-    def test_drop_nan_preserves_non_nan_values(self, case: Backend) -> None:
-        values = get_sample(case, "f64")
+    @pytest.mark.parametrize("backend", FLOAT_SAMPLES)
+    def test_drop_nan_preserves_non_nan_values(self, backend: Backend) -> None:
+        values = get_sample(backend, "f64")
         present = list(compress(values, map(not_, py_is_null(values))))
-        array = make_array(case, present, dtype="f64")
+        array = make_array(backend, present, dtype="f64")
         xp = array_namespace(array)
         expected = list(compress(present, map(not_, py_is_nan(present))))
-        actual = TO_LIST_FACTORIES[case](xp.drop_nan(array))
-        assert compare_py_list(actual, expected)
+        actual = to_list(backend, xp.drop_nan(array))
+        assert py_array_equal(actual, expected)
         assert xp.array_equal(xp.drop_null(array), array, equal_nan=True)
 
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES)
@@ -1123,19 +1125,19 @@ class TestDropMissing:
         assert list(map(bool, xp.is_null(non_nan))) == expected_null
         assert to_list(case, xp.isnan(non_nan)) == expected_non_nan
 
-    @pytest.mark.parametrize("case", COMPLEX_SAMPLES)
-    def test_drop_complex_nans(self, case: Backend) -> None:
-        array = self.COMPLEX_SAMPLES[case]
+    @pytest.mark.parametrize("backend", COMPLEX_SAMPLES)
+    def test_drop_complex_nans(self, backend: Backend) -> None:
+        array = self.COMPLEX_SAMPLES[backend]
         xp = array_namespace(array)
-        values = get_sample(case, "c64")
+        values = get_sample(backend, "c64")
         expected = list(compress(values, map(not_, py_is_nan(values))))
-        actual = TO_LIST_FACTORIES[case](xp.drop_nan(array))
-        assert compare_py_list(actual, expected)
+        actual = to_list(backend, xp.drop_nan(array))
+        assert py_array_equal(actual, expected)
         assert xp.array_equal(xp.drop_null(array), array, equal_nan=True)
 
-    @pytest.mark.parametrize("case", COMPLEX_SAMPLES)
-    def test_drop_requires_one_dimension(self, case: Backend) -> None:
-        array = self.COMPLEX_SAMPLES[case]
+    @pytest.mark.parametrize("backend", COMPLEX_SAMPLES)
+    def test_drop_requires_one_dimension(self, backend: Backend) -> None:
+        array = self.COMPLEX_SAMPLES[backend]
         xp = array_namespace(array)
         for invalid in (array.reshape(1, -1), array[:1].reshape(())):
             with pytest.raises(ValueError, match="one-dimensional"):
@@ -1297,10 +1299,10 @@ class TestToList:
     def test_native_round_trip(self, case: str) -> None:
         backend, name = self.ROUND_TRIP_CASES[case]
         array = ARRAY_SAMPLES[backend][name]
-        actual = TO_LIST_FACTORIES[backend](array)
+        actual = to_list(backend, array)
         expected = get_sample(backend, name)
 
-        assert compare_py_list(actual, expected), (actual, expected)
+        assert py_array_equal(actual, expected), (actual, expected)
 
     @pytest.mark.parametrize("backend", BACKENDS)
     @pytest.mark.parametrize("case", RANK_ONE_CASES)

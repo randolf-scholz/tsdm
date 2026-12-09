@@ -16,7 +16,7 @@ from typing import Any, Final, NamedTuple
 from tsdm.backend2.protocols import PyScalar
 
 from .backends import Backend
-from .samples import make_array
+from .reference import make_array
 
 type Array = Any
 type DtypeName = str
