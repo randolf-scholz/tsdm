@@ -73,15 +73,12 @@ def array_equal(x: Tensor, y: Tensor, /, *, equal_nan: bool = False) -> bool:
     if x.shape != y.shape:
         return False
 
-    # Preserve Array API dtype promotion for zero-dimensional tensors.
-    r = x == y
-    if (
-        equal_nan
-        and (x.dtype.is_floating_point or x.dtype.is_complex)
-        and (y.dtype.is_floating_point or y.dtype.is_complex)
-    ):
-        r = r | (x.isnan() & y.isnan())
-    return bool(r.all())
+    if not equal_nan:
+        return torch.equal(x, y)
+
+    matches = (x == y) | (x.isnan() & y.isnan())
+
+    return bool(matches.all())
 
 
 def safe_cast(
