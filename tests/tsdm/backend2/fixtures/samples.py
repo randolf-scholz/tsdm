@@ -1,11 +1,10 @@
 __all__ = [
     "FLOAT_SAMPLES",
     "NULLABLE_FLOAT_SAMPLES",
-    "NUMPY_TEMPORAL_ARRAYS",
     "RAW_DATA_SAMPLES",
     "SAMPLE_CASES",
+    "SAMPLES_WITH_NAT",
     "TABULAR_ROUND_TRIP_SAMPLES",
-    "TEMPORAL_ARRAYS",
     # functions
     "get_sample",
 ]
@@ -15,7 +14,6 @@ from datetime import UTC, datetime, timedelta
 from math import inf, nan
 from typing import Final, Literal
 
-import numpy as np
 import pandas as pd
 
 from tsdm.backend2.protocols import PyScalar
@@ -114,8 +112,16 @@ NULLABLE_FLOAT_SAMPLES: Final[Mapping[Backend, Array]] = {
 }
 
 
-_DATETIME = np.array(["NaT", "2025-01-01"], dtype="datetime64[ns]")
-_TIMEDELTA = np.array(["NaT", 1], dtype="timedelta64[ns]")
+SAMPLES_WITH_NAT: Final[dict[tuple[Backend, DtypeName], list[PyScalar]]] = {
+    (backend, dtype): values
+    for backend in (Backend.numpy, Backend.pandas_numpy)
+    for dtype, values in (
+        ("timestamp_ns", [None, datetime(2025, 1, 1)]),
+        ("duration_ns", [None, 1]),
+    )
+}
+
+
 _NANOSECOND_VALUES = {
     "duration_ns": (pd.Timedelta(-1, unit="ns"), pd.Timedelta(1, unit="ns")),
     "timestamp_ns": (pd.Timestamp(-1, unit="ns"), pd.Timestamp(1, unit="ns")),
@@ -124,22 +130,6 @@ _NANOSECOND_VALUES = {
         pd.Timestamp(1, unit="ns", tz=UTC),
     ),
 }
-NUMPY_TEMPORAL_ARRAYS: Final[Mapping[str, Array]] = {
-    "timestamp_ns": _DATETIME,
-    "duration_ns": _TIMEDELTA,
-}
-TEMPORAL_ARRAYS: Final[Mapping[str, Array]] = {
-    **{
-        f"{Backend.numpy}-{name}": array
-        for name, array in NUMPY_TEMPORAL_ARRAYS.items()
-    },
-    **{
-        f"{Backend.pandas_numpy}-{name}": pd.Series(array)
-        for name, array in NUMPY_TEMPORAL_ARRAYS.items()
-    },
-}
-
-
 TABULAR_ROUND_TRIP_SAMPLES: Final[Mapping[str, tuple[Backend, DtypeName, Array]]] = {
     f"{backend}-{name}": (
         backend,

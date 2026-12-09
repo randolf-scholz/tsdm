@@ -56,11 +56,11 @@ from tsdm.types.aliases import Axis
 from .fixtures import (
     FLOAT_SAMPLES,
     NULLABLE_FLOAT_SAMPLES,
-    NUMPY_TEMPORAL_ARRAYS,
     SAMPLE_CASES,
+    SAMPLES_WITH_NAT,
     TABULAR_ROUND_TRIP_SAMPLES,
-    TEMPORAL_ARRAYS,
     Backend,
+    DtypeName,
     get_dtype,
     get_namespace,
     get_sample,
@@ -443,9 +443,10 @@ class TestArrayEqual:
         assert xp.array_equal(array, renamed) is True
         assert xp.array_equal(array, relabeled) is False
 
-    @pytest.mark.parametrize("case", NUMPY_TEMPORAL_ARRAYS)
-    def test_array_equal_nat(self, case: str) -> None:
-        array = NUMPY_TEMPORAL_ARRAYS[case]
+    @pytest.mark.parametrize(("backend", "dtype"), SAMPLES_WITH_NAT)
+    def test_array_equal_nat(self, backend: Backend, dtype: DtypeName) -> None:
+        values = SAMPLES_WITH_NAT[backend, dtype]
+        array = make_array(values, backend, dtype=dtype)
         xp = array_namespace(array)
         copied = array.copy()
         assert not xp.array_equal(array, copied)
@@ -1150,9 +1151,11 @@ class TestDropMissing:
             with pytest.raises(ValueError, match="one-dimensional"):
                 xp.drop_null(invalid)
 
-    @pytest.mark.parametrize("case", TEMPORAL_ARRAYS)
-    def test_drop_nat(self, case: str) -> None:
-        array = TEMPORAL_ARRAYS[case]
+    @pytest.mark.parametrize("case", SAMPLES_WITH_NAT, ids="-".join)
+    def test_drop_nat(self, case: tuple[Backend, DtypeName]) -> None:
+        backend, dtype = case
+        values = SAMPLES_WITH_NAT[case]
+        array = make_array(values, backend, dtype=dtype)
         xp = array_namespace(array)
         assert xp.array_equal(xp.drop_nan(array), array[1:])
         retained = xp.drop_null(array)
@@ -1380,10 +1383,11 @@ class TestPredicates:
         assert actual == expected
         assert xp.get_dtype(result) == xp.data_types.bool
 
-    @pytest.mark.parametrize("case", TEMPORAL_ARRAYS)
-    def test_nat(self, case: str) -> None:
+    @pytest.mark.parametrize(("backend", "dtype"), SAMPLES_WITH_NAT)
+    def test_array_equal_nat(self, backend: Backend, dtype: DtypeName) -> None:
         r"""Classify native NaT in datetime and timedelta arrays."""
-        array = TEMPORAL_ARRAYS[case]
+        values = SAMPLES_WITH_NAT[backend, dtype]
+        array = make_array(values, backend, dtype=dtype)
         xp = array_namespace(array)
         result = xp.isnan(array)
         infinite = xp.isinf(array)
