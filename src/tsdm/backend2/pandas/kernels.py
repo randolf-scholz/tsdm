@@ -33,10 +33,8 @@ __all__ = [
     "nanstd",
     "ones_like",
     "outside",
-    "remove_outliers",
     "result_type",
     "safe_cast",
-    "select_outliers",
     "shape",
     "split",
     "supports_nan",
@@ -48,12 +46,10 @@ __all__ = [
 
 
 from collections.abc import Sequence
-from functools import reduce
 from itertools import pairwise
 from math import sqrt
-from operator import ge, gt, le, lt, or_
+from operator import ge, gt, le, lt
 from typing import Any, Never, cast, overload
-from warnings import deprecated
 
 import numpy as np
 import pandas as pd
@@ -74,7 +70,6 @@ from tsdm.backend2.common import (
     ShapeError,
     UnsafeCastError,
     _validate_interval_bounds,
-    _validate_outlier_bounds,
     _validate_tabular_reduction,
     map_optional,
 )
@@ -653,69 +648,6 @@ def drop_null(x: Series, /) -> Series:
 def drop_nan(x: Series, /) -> Series:
     r"""Remove NaNs and NaTs, retaining stored nulls."""
     return x[~isnan(x).fillna(False)]
-
-
-@deprecated("use between instead")
-def select_outliers(
-    x: Series,
-    /,
-    *,
-    lower_bound: Scalar | None,
-    upper_bound: Scalar | None,
-    lower_inclusive: bool | None,
-    upper_inclusive: bool | None,
-) -> Series:
-    r"""Select outliers by position, preserving the series index and name."""
-    if lower_bound is None and upper_bound is None:
-        return zeros_like(x, dtype="bool")
-
-    _validate_outlier_bounds(
-        lower_bound=lower_bound,
-        upper_bound=upper_bound,
-        lower_inclusive=lower_inclusive,
-        upper_inclusive=upper_inclusive,
-    )
-
-    comparisons = (
-        (lower_bound, Series.lt if lower_inclusive else Series.le),
-        (upper_bound, Series.gt if upper_inclusive else Series.ge),
-    )
-    masks = (compare(x, bound) for bound, compare in comparisons if bound is not None)
-    return reduce(or_, masks).fillna(False)
-
-
-@deprecated("use between instead")
-def remove_outliers(
-    x: Series,
-    /,
-    *,
-    drop: bool = True,
-    lower_bound: Scalar | None,
-    upper_bound: Scalar | None,
-    lower_inclusive: bool | None,
-    upper_inclusive: bool | None,
-) -> Series:
-    r"""Filter or mask outliers while retaining the series index and name."""
-    if not isinstance(x, Series):
-        raise TypeError(f"Expected a pandas Series, got {type(x)}.")
-    if is_object_dtype(x.dtype):
-        raise DTypeError("remove_outliers requires a non-object dtype.")
-    if lower_bound is None and upper_bound is None:
-        return x
-
-    outliers = select_outliers(
-        x,
-        lower_bound=lower_bound,
-        upper_bound=upper_bound,
-        lower_inclusive=lower_inclusive,
-        upper_inclusive=upper_inclusive,
-    )
-    if drop:
-        return x[~outliers]
-    if isinstance(x.dtype, np.dtype) and x.dtype.kind in "iu" and outliers.any():
-        # Nullable integers can store the replacement without rounding other values.
-        x = x.convert_dtypes()
-    return x.mask(outliers)
 
 
 def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar:

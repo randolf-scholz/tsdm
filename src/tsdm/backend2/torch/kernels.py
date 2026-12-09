@@ -20,9 +20,7 @@ __all__ = [
     "nanmin",
     "nanstd",
     "outside",
-    "remove_outliers",
     "safe_cast",
-    "select_outliers",
     "shape",
     "split",  # thin wrapper of tensor_split
     "supports_nan",
@@ -30,9 +28,8 @@ __all__ = [
     "to_list",
 ]
 
-from collections.abc import Callable
 from operator import ge, gt, le, lt
-from typing import Any, cast, overload
+from typing import Any, overload
 
 import array_api_compat.torch as xp
 import torch
@@ -44,7 +41,6 @@ from tsdm.backend2.common import (
     UnsafeCastError,
     _lookup_dtype,
     _validate_interval_bounds,
-    _validate_outlier_bounds,
 )
 from tsdm.backend2.protocols import (
     ArrayAPI_Extension,
@@ -275,61 +271,6 @@ def drop_nan(x: Tensor, /) -> Tensor:
     if x.ndim != 1:
         raise ShapeError("drop_nan requires a one-dimensional tensor.")
     return x[~x.isnan()] if x.is_floating_point() or x.is_complex() else x
-
-
-def select_outliers(
-    x: Tensor,
-    /,
-    *,
-    lower_bound: Scalar | Tensor | None,
-    upper_bound: Scalar | Tensor | None,
-    lower_inclusive: bool | None,
-    upper_inclusive: bool | None,
-) -> Tensor:
-    r"""Select values outside the supplied scalar bounds."""
-    _validate_outlier_bounds(
-        lower_bound=lower_bound,
-        upper_bound=upper_bound,
-        lower_inclusive=lower_inclusive,
-        upper_inclusive=upper_inclusive,
-    )
-
-    outliers = torch.zeros_like(x, dtype=torch.bool)
-    for bound, compare in (
-        (lower_bound, lt if lower_inclusive else le),
-        (upper_bound, gt if upper_inclusive else ge),
-    ):
-        if bound is not None:
-            compare_tensor = cast(
-                "Callable[[Tensor, Scalar | Tensor], Tensor]", compare
-            )
-            outliers = outliers | compare_tensor(x, bound)
-    return outliers
-
-
-def remove_outliers(
-    x: Tensor,
-    /,
-    *,
-    drop: bool = True,
-    lower_bound: Scalar | Tensor | None,
-    upper_bound: Scalar | Tensor | None,
-    lower_inclusive: bool | None,
-    upper_inclusive: bool | None,
-) -> Tensor:
-    r"""Filter outliers from a one-dimensional tensor or replace them with NaN."""
-    if x.ndim != 1:
-        raise ShapeError("remove_outliers requires a one-dimensional tensor.")
-    if lower_bound is None and upper_bound is None:
-        return x
-    outliers = select_outliers(
-        x,
-        lower_bound=lower_bound,
-        upper_bound=upper_bound,
-        lower_inclusive=lower_inclusive,
-        upper_inclusive=upper_inclusive,
-    )
-    return x[~outliers] if drop else torch.where(outliers, torch.nan, x)
 
 
 def nanmax(x: Tensor, /, *, axis: Axis = None, keepdims: bool = False) -> Tensor:

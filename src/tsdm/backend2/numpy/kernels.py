@@ -19,9 +19,7 @@ __all__ = [
     "nanmin",  # thin wrapper that always returns NDArray
     "nanstd",  # thin wrapper that always returns NDArray
     "outside",
-    "remove_outliers",
     "safe_cast",
-    "select_outliers",
     "split",
     "supports_nan",
     "supports_null",
@@ -41,7 +39,6 @@ from tsdm.backend2.common import (
     UnsafeCastError,
     _lookup_dtype,
     _validate_interval_bounds,
-    _validate_outlier_bounds,
 )
 from tsdm.backend2.protocols import (
     ArrayAPI_Extension,
@@ -256,61 +253,6 @@ def drop_nan[S: np.generic](x: NDArray[S], /) -> NDArray[S]:
     if x.ndim != 1:
         raise ShapeError("drop_nan requires a one-dimensional array.")
     return x[~np.isnan(x)] if x.dtype.kind in "fcmM" else x
-
-
-def select_outliers(
-    x: NDArray,
-    /,
-    *,
-    lower_bound: Scalar | None,
-    upper_bound: Scalar | None,
-    lower_inclusive: bool | None,
-    upper_inclusive: bool | None,
-) -> NDArray[np.bool_]:
-    r"""Select values outside the supplied scalar bounds."""
-    _validate_outlier_bounds(
-        lower_bound=lower_bound,
-        upper_bound=upper_bound,
-        lower_inclusive=lower_inclusive,
-        upper_inclusive=upper_inclusive,
-    )
-
-    outliers = np.zeros_like(x, dtype=np.bool_)
-    for bound, compare in (
-        (lower_bound, lt if lower_inclusive else le),
-        (upper_bound, gt if upper_inclusive else ge),
-    ):
-        if bound is not None:
-            outliers = outliers | compare(x, bound)
-    return outliers
-
-
-def remove_outliers(
-    x: NDArray,
-    /,
-    *,
-    drop: bool = True,
-    lower_bound: Scalar | None,
-    upper_bound: Scalar | None,
-    lower_inclusive: bool | None,
-    upper_inclusive: bool | None,
-) -> NDArray:
-    r"""Filter outliers from a one-dimensional array or replace them with NaN or NaT."""
-    if x.ndim != 1:
-        raise ShapeError("remove_outliers requires a one-dimensional array.")
-    if lower_bound is None and upper_bound is None:
-        return x
-    outliers = select_outliers(
-        x,
-        lower_bound=lower_bound,
-        upper_bound=upper_bound,
-        lower_inclusive=lower_inclusive,
-        upper_inclusive=upper_inclusive,
-    )
-    if drop:
-        return x[~outliers]
-    missing = np.array("NaT", dtype=x.dtype) if x.dtype.kind in "mM" else np.nan
-    return np.where(outliers, missing, x)
 
 
 def nanmax[S: np.number | np.datetime64 | np.timedelta64](

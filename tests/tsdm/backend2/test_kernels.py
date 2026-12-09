@@ -15,7 +15,6 @@ __all__ = [
     "TestMissingPredicates",
     "TestNanReductions",
     "TestPredicates",
-    "TestRemoveOutliers",
     "TestResultType",
     "TestSafeCast",
     "TestSplit",
@@ -25,7 +24,7 @@ __all__ = [
 
 from collections.abc import Generator
 from contextlib import ExitStack, contextmanager
-from datetime import UTC, date, datetime, timedelta
+from datetime import date, datetime, timedelta
 from functools import partial
 from itertools import compress, product
 from math import inf, nan
@@ -1560,172 +1559,6 @@ class TestNanReductions:
             result = reduce(series)
             assert pd.api.types.is_scalar(result)
             assert pd.isna(result)
-
-
-class TestRemoveOutliers:
-    NULLABLE_VALUES = (0.0, 2.0, 8.0, nan, -6.0, None)
-    VALUES = (0.0, 1.0, 2.0, nan)
-    ORDERED_VALUES = {
-        "timestamps": (
-            "timestamp_ms_utc",
-            [datetime(2025, 1, day, tzinfo=UTC) for day in (1, 2, 3)],
-        ),
-        "durations": ("duration_ns", [timedelta(seconds=n) for n in (1, 2, 3)]),
-        "strings": ("string", ["a", "m", "z"]),
-    }
-
-    @pytest.mark.parametrize("backend", Backend.NULLABLE)
-    def test_remove_outliers_with_nullable_values(self, backend: Backend) -> None:
-        r"""Apply inclusive and exclusive bounds while preserving nulls and NaNs."""
-        array = make_array(self.NULLABLE_VALUES, backend, dtype="f64")
-        xp = array_namespace(array)
-        expected = xp.concat([array[:1], array[3:4], array[5:]])
-        expected_masked = xp.concat([
-            array[:1],
-            xp.full_like(array[1:3], None),
-            array[3:4],
-            xp.full_like(array[4:5], None),
-            array[5:],
-        ])
-
-        result = xp.remove_outliers(
-            array,
-            lower_bound=0,
-            upper_bound=2,
-            lower_inclusive=True,
-            upper_inclusive=False,
-        )
-        masked = xp.remove_outliers(
-            array,
-            drop=False,
-            lower_bound=0,
-            upper_bound=2,
-            lower_inclusive=True,
-            upper_inclusive=False,
-        )
-        assert xp.array_equal(result, expected, equal_nan=True)
-        assert xp.array_equal(masked, expected_masked, equal_nan=True)
-
-    @pytest.mark.parametrize("backend", Backend.NULLABLE)
-    def test_remove_outliers_with_one_bound(self, backend: Backend) -> None:
-        array = make_array(self.NULLABLE_VALUES, backend, dtype="f64")
-        xp = array_namespace(array)
-        expected = xp.concat([array[1:4], array[5:]])
-        result = xp.remove_outliers(
-            array,
-            lower_bound=0,
-            upper_bound=None,
-            lower_inclusive=False,
-            upper_inclusive=None,
-        )
-        assert xp.array_equal(result, expected, equal_nan=True)
-
-    @pytest.mark.parametrize("backend", Backend.NULLABLE)
-    def test_remove_outliers_validates_bounds(self, backend: Backend) -> None:
-        values = get_sample(backend, "f64")
-        array = make_array(values, backend, dtype="f64")
-        xp = array_namespace(array)
-
-        with pytest.raises(ValueError, match="greater than upper bound"):
-            xp.remove_outliers(
-                array,
-                lower_bound=2,
-                upper_bound=0,
-                lower_inclusive=True,
-                upper_inclusive=True,
-            )
-        with pytest.raises(ValueError, match="upper_inclusive"):
-            xp.remove_outliers(
-                array,
-                lower_bound=None,
-                upper_bound=0,
-                lower_inclusive=None,
-                upper_inclusive=None,
-            )
-
-    @pytest.mark.parametrize("backend", Backend.IMPORTED)
-    def test_remove_outliers(self, backend: Backend) -> None:
-        array = make_array(self.VALUES, backend, dtype="f32")
-        xp = array_namespace(array)
-        remove = partial(
-            xp.remove_outliers,
-            lower_bound=0,
-            upper_bound=2,
-            lower_inclusive=False,
-            upper_inclusive=False,
-        )
-        expected = xp.concat([array[1:2], array[3:]])
-        assert xp.array_equal(remove(array), expected, equal_nan=True)
-        masked = remove(array, drop=False)
-        expected = xp.concat([
-            xp.full_like(array[:1], float("nan")),
-            array[1:2],
-            xp.full_like(array[2:], float("nan")),
-        ])
-        assert masked.dtype == array.dtype
-        assert xp.array_equal(masked, expected, equal_nan=True)
-
-    @pytest.mark.parametrize("backend", Backend.IMPORTED)
-    def test_remove_outliers_requires_one_dimension(self, backend: Backend) -> None:
-        array = make_array(self.VALUES, backend, dtype="f32")
-        xp = array_namespace(array)
-        for invalid in (array.reshape(2, 2), array[:1].reshape(())):
-            for drop in (True, False):
-                with pytest.raises(ValueError, match="one-dimensional"):
-                    xp.remove_outliers(
-                        invalid,
-                        drop=drop,
-                        lower_bound=0,
-                        upper_bound=None,
-                        lower_inclusive=True,
-                        upper_inclusive=None,
-                    )
-
-    @pytest.mark.parametrize("case", ORDERED_VALUES)
-    @pytest.mark.parametrize("backend", Backend.NULLABLE)
-    def test_remove_outliers_orders_scalar_bounds(
-        self, backend: Backend, case: str
-    ) -> None:
-        dtype, values = self.ORDERED_VALUES[case]
-        array = make_array([*values, None], backend, dtype=dtype)
-        xp = array_namespace(array)
-        lower_bound = array[1] if backend == Backend.pyarrow else values[1]
-        upper_bound = array[2] if backend == Backend.pyarrow else values[2]
-        remove = partial(
-            xp.remove_outliers,
-            lower_bound=lower_bound,
-            upper_bound=upper_bound,
-            lower_inclusive=True,
-            upper_inclusive=False,
-        )
-
-        expected_drop = xp.concat([array[1:2], array[3:]])
-        expected_masked = make_array(
-            [None, values[1], None, None], backend, dtype=dtype
-        )
-        assert xp.array_equal(remove(array), expected_drop, equal_nan=True)
-        assert xp.array_equal(
-            remove(array, drop=False), expected_masked, equal_nan=True
-        )
-
-    def test_remove_outliers_preserves_large_integers_when_masking(self) -> None:
-        series = pd.Series(
-            {"keep": 2**64 - 1, "outlier": 0}, name="values", dtype="uint64"
-        )
-        expected = pd.Series(
-            {"keep": 2**64 - 1, "outlier": pd.NA}, name=series.name, dtype="UInt64"
-        )
-        xp = array_namespace(series)
-
-        result = xp.remove_outliers(
-            series,
-            drop=False,
-            lower_bound=1,
-            upper_bound=None,
-            lower_inclusive=True,
-            upper_inclusive=None,
-        )
-        pd.testing.assert_series_equal(result, expected)
 
 
 class TestResultType:

@@ -33,10 +33,8 @@ __all__ = [
     "nanstd",
     "ones_like",
     "outside",
-    "remove_outliers",
     "result_type",
     "safe_cast",
-    "select_outliers",
     "shape",
     "split",
     "supports_nan",
@@ -64,7 +62,6 @@ from tsdm.backend2.common import (
     _broadcast_length,
     _lookup_dtype,
     _validate_interval_bounds,
-    _validate_outlier_bounds,
     _validate_tabular_reduction,
 )
 from tsdm.backend2.protocols import (
@@ -494,62 +491,6 @@ def outside(
 ) -> pa.BooleanArray:
     r"""Return a boolean mask of present values outside the interval."""
     return _interval_mask(x, min, max, above=above, below=below, inside=False)
-
-
-def select_outliers(
-    x: Array,
-    /,
-    *,
-    lower_bound: Scalar | None,
-    upper_bound: Scalar | None,
-    lower_inclusive: bool | None,
-    upper_inclusive: bool | None,
-) -> pa.BooleanArray:
-    r"""Select values outside the supplied scalar bounds."""
-    _validate_outlier_bounds(
-        lower_bound=lower_bound,
-        upper_bound=upper_bound,
-        lower_inclusive=lower_inclusive,
-        upper_inclusive=upper_inclusive,
-        greater=pc.greater,
-    )
-    outliers = zeros_like(x, dtype=pa.bool_())
-    for bound, compare in (
-        (lower_bound, pc.less if lower_inclusive else pc.less_equal),
-        (upper_bound, pc.greater if upper_inclusive else pc.greater_equal),
-    ):
-        if bound is not None:
-            outliers = pc.or_(outliers, compare(x, bound))
-    return pc.fill_null(outliers, fill_value=False)
-
-
-def remove_outliers(
-    x: Array,
-    /,
-    *,
-    drop: bool = True,
-    lower_bound: Scalar | None,
-    upper_bound: Scalar | None,
-    lower_inclusive: bool | None,
-    upper_inclusive: bool | None,
-) -> Array:
-    r"""Filter outliers from an array or replace them with nulls."""
-    if not isinstance(x, Array):
-        raise TypeError(f"Expected a PyArrow Array, got {type(x)}.")
-    if lower_bound is None and upper_bound is None:
-        return x
-
-    outliers = select_outliers(
-        x,
-        lower_bound=lower_bound,
-        upper_bound=upper_bound,
-        lower_inclusive=lower_inclusive,
-        upper_inclusive=upper_inclusive,
-    )
-    if drop:
-        return x.filter(pc.invert(outliers))
-    keep = where(outliers, None, pa.scalar(value=True))
-    return x.filter(keep, null_selection_behavior="emit_null")
 
 
 def nanmax(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:

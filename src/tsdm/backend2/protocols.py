@@ -711,47 +711,6 @@ class ArrayAPI_Extension[
             ValueError: If the input is multidimensional or zero-dimensional.
         """
 
-    def select_outliers(
-        self,
-        x: A,
-        /,
-        *,
-        lower_bound: Scalar | None,
-        upper_bound: Scalar | None,
-        lower_inclusive: bool | None,
-        upper_inclusive: bool | None,
-    ) -> A:
-        r"""Return a boolean mask of values outside the supplied scalar bounds.
-
-        A `None` bound leaves that side unbounded. Nulls and NaNs are never selected.
-        """
-
-    def remove_outliers(
-        self,
-        x: A,
-        /,
-        *,
-        drop: bool = True,
-        lower_bound: Scalar | None,
-        upper_bound: Scalar | None,
-        lower_inclusive: bool | None,
-        upper_inclusive: bool | None,
-    ) -> A:
-        r"""Remove values outside scalar bounds on a one-dimensional orderable array.
-
-        A `None` bound leaves that side unbounded. An inclusive bound admits
-        values equal to it. With `drop=False`, replace outliers with missing
-        values. Existing nulls and NaNs are retained. The bounds must be
-        comparable with the input values under the backend's ordering rules.
-        Masking uses the backend's native missing-value representation and
-        can promote the input dtype.
-
-        Raises:
-            ValueError: If the lower bound exceeds the upper bound or a
-                supplied bound lacks a boolean inclusivity flag. NumPy and
-                PyTorch also raise if the input is not one-dimensional.
-        """
-
     # reductions
     def nanmax(
         self, x: A, /, *, axis: Axis = None, keepdims: bool = False
