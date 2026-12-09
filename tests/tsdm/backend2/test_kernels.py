@@ -54,9 +54,9 @@ from tsdm.backend2.protocols import PyScalar
 from tsdm.types.aliases import Axis
 
 from .fixtures import (
+    NULLABLE_FLOAT_SAMPLES,
     SAMPLE_CASES,
     SAMPLES_WITH_NAT,
-    TABULAR_ROUND_TRIP_SAMPLES,
     Array,
     Backend,
     DtypeName,
@@ -557,23 +557,36 @@ class TestAsarray:
         scalar = xp.asarray(3)
         assert list(map(int, scalar)) == [3]
 
-    @pytest.mark.parametrize("conversion", ["item", "index", "list"])
-    @pytest.mark.parametrize("case", TABULAR_ROUND_TRIP_SAMPLES)
-    def test_asarray_round_trip(self, case: str, *, conversion: str) -> None:
-        r"""Rebuild a typed array from an extracted scalar or list."""
-        backend, name, series = TABULAR_ROUND_TRIP_SAMPLES[case]
+    @pytest.mark.parametrize(("backend", "case"), SAMPLE_CASES)
+    def test_asarray_list_round_trip(self, backend: Backend, case: str) -> None:
+        r"""Rebuild an array from its list representation with its original dtype."""
+        xp = get_namespace(backend)
+        values = get_sample(backend, case)
+
+        array = make_array(values, backend, dtype=case)
+        dtype = xp.get_dtype(array)
+        result = xp.asarray(xp.to_list(array), dtype=dtype)
+
+        assert xp.get_dtype(result) == dtype
+        assert xp.array_equal(result, array, equal_nan=case != "string")
+
+    @pytest.mark.parametrize("conversion", ["item", "index"])
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES, ids="-".join)
+    def test_asarray_round_trip(
+        self, case: tuple[Backend, DtypeName], *, conversion: str
+    ) -> None:
+        r"""Rebuild a typed array from an extracted scalar."""
+        backend, name = case
+        values = get_sample(backend, name)
+        array = make_array(values, backend, dtype=name)
         xp = get_namespace(backend)
         dtype = xp.get_dtype(name)
+        expected = _scalar_sample(backend, array)
 
         match conversion:
-            case "list":
-                expected = series
-                obj = xp.to_list(series)
             case "index":
-                expected = _scalar_sample(backend, series)
                 obj = expected[0]
             case "item":
-                expected = _scalar_sample(backend, series)
                 obj = xp.item(expected)
             case _:
                 raise AssertionError(f"Unsupported conversion: {conversion}")
@@ -1232,10 +1245,12 @@ class TestFullLike:
 
 
 class TestItem:
-    @pytest.mark.parametrize("case", TABULAR_ROUND_TRIP_SAMPLES)
-    def test_item_asarray_round_trip(self, case: str) -> None:
+    @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES, ids="-".join)
+    def test_item_asarray_round_trip(self, case: tuple[Backend, DtypeName]) -> None:
         r"""Rebuild a singleton array from its extracted scalar."""
-        backend, name, sample = TABULAR_ROUND_TRIP_SAMPLES[case]
+        backend, name = case
+        values = get_sample(backend, name)
+        sample = make_array(values, backend, dtype=name)
         xp = get_namespace(backend)
         array = _scalar_sample(backend, sample)
         dtype = xp.get_dtype(name)
@@ -1245,7 +1260,7 @@ class TestItem:
         assert xp.get_dtype(result) == dtype
         with pytest_xfail(
             "https://github.com/apache/arrow/issues/55996",
-            condition=case == "pyarrow-null",
+            condition=case == (Backend.pyarrow, "null"),
             raises=pa.ArrowNotImplementedError,
             strict=True,
         ):

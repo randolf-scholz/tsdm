@@ -3,7 +3,6 @@ __all__ = [
     "RAW_DATA_SAMPLES",
     "SAMPLE_CASES",
     "SAMPLES_WITH_NAT",
-    "TABULAR_ROUND_TRIP_SAMPLES",
     # functions
     "get_sample",
 ]
@@ -17,9 +16,8 @@ import pandas as pd
 
 from tsdm.backend2.protocols import PyScalar
 
-from .backends import Array, Backend
+from .backends import Backend
 from .dtypes import DTYPE_ALIASES, NATIVE_DTYPES, DtypeName
-from .reference import make_array
 
 _EPOCH = datetime(1970, 1, 1)
 _EPOCH_UTC = _EPOCH.replace(tzinfo=UTC)
@@ -112,28 +110,4 @@ SAMPLES_WITH_NAT: Final[dict[tuple[Backend, DtypeName], list[PyScalar]]] = {
         ("timestamp_ns", [None, datetime(2025, 1, 1)]),
         ("duration_ns", [None, 1]),
     )
-}
-
-
-_NANOSECOND_VALUES = {
-    "duration_ns": (pd.Timedelta(-1, unit="ns"), pd.Timedelta(1, unit="ns")),
-    "timestamp_ns": (pd.Timestamp(-1, unit="ns"), pd.Timestamp(1, unit="ns")),
-    "timestamp_ns_utc": (
-        pd.Timestamp(-1, unit="ns", tz=UTC),
-        pd.Timestamp(1, unit="ns", tz=UTC),
-    ),
-}
-TABULAR_ROUND_TRIP_SAMPLES: Final[Mapping[str, tuple[Backend, DtypeName, Array]]] = {
-    f"{backend}-{name}": (
-        backend,
-        name,
-        make_array(
-            [None, *_NANOSECOND_VALUES[name]]
-            if backend != Backend.polars and name in _NANOSECOND_VALUES
-            else get_sample(backend, name),
-            backend,
-            dtype=name,
-        ),
-    )
-    for backend, name in NULLABLE_FLOAT_SAMPLES
 }
