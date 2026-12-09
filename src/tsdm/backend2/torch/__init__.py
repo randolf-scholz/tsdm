@@ -13,14 +13,17 @@ if TYPE_CHECKING:
         abs as abs,  # ruff: ignore[A004]
         full_like as full_like,
         isfinite as isfinite,
+        isnan as isnan,
         ones_like as ones_like,
         zeros_like as zeros_like,
     )
 
 
 from . import data_types, kernels
+from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
 
+__all__ += data_types.__all__
 __all__ += kernels.__all__
 __all__ += xp.__all__
 

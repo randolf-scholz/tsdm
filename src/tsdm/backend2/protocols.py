@@ -42,7 +42,7 @@ __all__ = [
     "ArrayAPI_Overrides",
     # data types
     "RustAliases",
-    "ArrayAPI_Aliases",
+    "ArrayAPI_DataTypes",
     "StandardDataTypes",
     "ExtendedDataTypes",
     "UTC_DataTypes",
@@ -56,7 +56,7 @@ type Axis = tuple[int, ...] | int | None
 type PyScalar = Any  # AnyOf[int, float, bool, str, bytes, datetime, timedelta]
 
 
-class ArrayAPI_Aliases[DataType](Protocol):
+class ArrayAPI_DataTypes[DataType](Protocol):
     r"""Native numeric and boolean dtypes under their Array API names.
 
     The complex dtype attributes are `None` when the backend lacks a native
@@ -99,11 +99,6 @@ class ArrayAPI_Aliases[DataType](Protocol):
     def complex64(self) -> DataType | None: ...
     @property
     def complex128(self) -> DataType | None: ...
-
-    @property
-    def float16(self) -> DataType | None: ...
-    @property
-    def complex32(self) -> DataType | None: ...
 
 
 class RustAliases[DataType](Protocol):
@@ -151,14 +146,9 @@ class RustAliases[DataType](Protocol):
     @property
     def c128(self) -> DataType | None: ...
 
-    @property
-    def f16(self) -> DataType | None: ...
-    @property
-    def c32(self) -> DataType | None: ...
-
 
 class StandardDataTypes[DataType](
-    RustAliases[DataType], ArrayAPI_Aliases[DataType], Protocol
+    RustAliases[DataType], ArrayAPI_DataTypes[DataType], Protocol
 ):
     r"""Native numeric and boolean dtypes with full names and shorthand aliases.
 
@@ -202,6 +192,15 @@ class ExtendedDataTypes[DataType](StandardDataTypes[DataType], Protocol):
     @property
     def timestamp_ns(self) -> DataType: ...
 
+    @property
+    def float16(self) -> DataType | None: ...
+    @property
+    def complex32(self) -> DataType | None: ...
+    @property
+    def f16(self) -> DataType | None: ...
+    @property
+    def c32(self) -> DataType | None: ...
+
 
 # experimental
 class UTC_DataTypes[DataType](Protocol):
@@ -220,7 +219,7 @@ class ArrayAPI_Overrides[
     Scalar = Any,
     DataType = Any,
     Device = Any,
-](Protocol):
+](ArrayAPI_DataTypes[DataType], Protocol):
     r"""Array API operations shared by all TSDM backends.
 
     This protocol forms the base of
@@ -516,8 +515,11 @@ class ArrayAPI_Extension[
     Scalar = Any,
     DataType = Any,
     Device = Any,
-    DTypes: ArrayAPI_Aliases[Any] = ArrayAPI_Aliases[DataType],
-](ArrayAPI_Overrides[A, Scalar, DataType, Device], Protocol):
+    DTypes: ArrayAPI_DataTypes[Any] = ArrayAPI_DataTypes[DataType],
+](
+    ArrayAPI_Overrides[A, Scalar, DataType, Device],
+    Protocol,
+):
     r"""Common computational API supported by all backends.
 
     `Scalar` describes scalar inputs and the result of `item`.

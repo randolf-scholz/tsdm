@@ -21,10 +21,11 @@ if TYPE_CHECKING:
         where as where,
     )
 
-
 from . import data_types, kernels
+from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
 
+__all__ += data_types.__all__
 __all__ += kernels.__all__
 __all__ += xp.__all__
 

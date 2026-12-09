@@ -221,7 +221,7 @@ def _interval_mask(
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
 
     valid = torch.ones_like(x, dtype=torch.bool)
-    has_nan = xp.isnan(x)
+    has_nan = x.isnan()
 
     for bound, compare in ((min, ge), (max, le), (above, gt), (below, lt)):
         if bound is None:
@@ -232,7 +232,7 @@ def _interval_mask(
         bound_tensor = torch.as_tensor(bound, device=x.device)
         values, limits = torch.broadcast_tensors(x, bound_tensor)
         valid = valid & compare(values, limits)
-        has_nan = has_nan | xp.isnan(limits)
+        has_nan = has_nan | limits.isnan()
 
     return (valid if inside else ~valid) & ~has_nan
 
@@ -274,7 +274,7 @@ def drop_nan(x: Tensor, /) -> Tensor:
     r"""Remove NaNs from a one-dimensional tensor."""
     if x.ndim != 1:
         raise ShapeError("drop_nan requires a one-dimensional tensor.")
-    return x[~xp.isnan(x)] if x.is_floating_point() or x.is_complex() else x
+    return x[~x.isnan()] if x.is_floating_point() or x.is_complex() else x
 
 
 def select_outliers(
