@@ -98,7 +98,7 @@ def get_sample(backend: Backend, name: DtypeName, /) -> list[PyScalar]:
 ARRAY_SAMPLES: Final[Mapping[Backend, Mapping[DtypeName, Array]]] = frozendict({
     backend: frozendict({
         name: (
-            make_array(backend, get_sample(backend, name), dtype=name)
+            make_array(get_sample(backend, name), backend, dtype=name)
             if dtype is not None
             else None
         )
@@ -148,7 +148,7 @@ TABULAR_ROUND_TRIP_SAMPLES: Final[Mapping[str, tuple[Backend, DtypeName, Array]]
     f"{backend}-{name}": (
         backend,
         name,
-        make_array(backend, [None, *_NANOSECOND_VALUES[name]], dtype=name)
+        make_array([None, *_NANOSECOND_VALUES[name]], backend, dtype=name)
         if backend != Backend.polars and name in _NANOSECOND_VALUES
         else array,
     )

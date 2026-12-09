@@ -26,8 +26,8 @@ class TestNormalization:
     @pytest.mark.parametrize("backend", Backend)
     def test_normalize(self, backend: Backend) -> None:
         r"""Exercise standard operations, extensions, and native division."""
-        array = make_array(backend, self.VALUES, dtype="f64")
-        expected = make_array(backend, self.EXPECTED, dtype="f64")
+        array = make_array(self.VALUES, backend, dtype="f64")
+        expected = make_array(self.EXPECTED, backend, dtype="f64")
         xp = array_namespace(array)
         # Pandas arithmetic otherwise converts the stored NaN to a null.
         with pd.option_context("future.distinguish_nan_and_na", True):  # noqa: FBT003
@@ -55,7 +55,7 @@ class TestSplitConcat:
         r"""Recover the input from splits at endpoints, repeats, and negative positions."""
         array = FLOAT_SAMPLES[case]
         xp = array_namespace(array)
-        native_indices = make_array(case, [0, 2], dtype="i64")
+        native_indices = make_array([0, 2], case, dtype="i64")
 
         for indices in ([], [0, 2, 2, len(array)], [-4, -1], native_indices):
             parts = xp.split(array, indices, axis=0)

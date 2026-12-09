@@ -141,7 +141,7 @@ def to_list(backend: Backend, array: Array, /) -> list[PyScalar]:
 
 
 def make_array(
-    backend: Backend, values: list[PyScalar], /, *, dtype: DtypeName
+    values: list[PyScalar], /, backend: Backend, *, dtype: DtypeName
 ) -> Array:
     r"""Construct a typed native array with distinct nulls and NaNs."""
     native_dtype = NATIVE_DTYPES[backend][dtype]

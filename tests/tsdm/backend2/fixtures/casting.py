@@ -85,7 +85,7 @@ class Case(NamedTuple):
 
     def materialize(self, backend: Backend) -> list:
         values = self.value if isinstance(self.value, list) else [self.value]
-        return make_array(backend, values, dtype=self.source_dtype)
+        return make_array(values, backend, dtype=self.source_dtype)
 
 
 C = CastingOption
