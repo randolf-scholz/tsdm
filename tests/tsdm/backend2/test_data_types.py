@@ -28,6 +28,12 @@ from .fixtures import ARRAY_SAMPLES, BACKENDS, NATIVE_DTYPES, Backend
 
 
 class TestGetDType:
+    NUMPY_SCALARS = {
+        "float32": np.float32(1.0),
+        "datetime64-us": np.datetime64("NaT", "us"),
+        "string-with-dtype-name": np.str_("f64"),
+    }
+
     UNAVAILABLE_DTYPES = {
         f"{Backend.numpy}-null": (Backend.numpy, "null"),
         f"{Backend.pandas_numpy}-null": (Backend.pandas_numpy, "null"),
@@ -61,6 +67,12 @@ class TestGetDType:
             DTypeError, match=r"^Could not resolve dtype from 'not_a_dtype'\.$"
         ):
             xp.get_dtype("not_a_dtype")
+
+    @pytest.mark.parametrize("case", NUMPY_SCALARS)
+    def test_numpy_scalar(self, case: str) -> None:
+        r"""Preserve a NumPy scalar's dtype, including its unit or string length."""
+        scalar = self.NUMPY_SCALARS[case]
+        assert np_backend.get_dtype(scalar) == scalar.dtype
 
     @pytest.mark.parametrize("case", UNAVAILABLE_DTYPES)
     def test_explicitly_unavailable_dtype(self, case: str) -> None:
@@ -227,8 +239,8 @@ class TestPandasDataTypes:
         r"""Preserve labels and use the namespace boolean dtype for NaN masks."""
         series = pd.Series([1], dtype=input_dtype, index=["a"], name="x")
         xp = array_namespace(series)
-        expected = xp.zeros_like(series, dtype=xp.bool)
-        pd.testing.assert_series_equal(xp.is_nan(series), expected)
+        expected = xp.zeros_like(series, dtype=xp.bool, name=series.name)
+        pd.testing.assert_series_equal(xp.isnan(series), expected)
 
 
 class TestTemporalTypes:
