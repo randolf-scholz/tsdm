@@ -1,5 +1,4 @@
 __all__ = [
-    "FLOAT_SAMPLES",
     "NULLABLE_FLOAT_SAMPLES",
     "RAW_DATA_SAMPLES",
     "SAMPLE_CASES",
@@ -101,15 +100,9 @@ SAMPLE_CASES: Final[Sequence[tuple[Backend, DtypeName]]] = [
 ]
 
 
-FLOAT_SAMPLES: Final[Mapping[Backend, Array]] = {
-    backend: make_array(get_sample(backend, "f64"), backend, dtype="f64")
-    for backend in Backend
-}
-NULLABLE_FLOAT_SAMPLES: Final[Mapping[Backend, Array]] = {
-    backend: array
-    for backend, array in FLOAT_SAMPLES.items()
-    if get_sample(backend, "f64")[0] is None
-}
+NULLABLE_FLOAT_SAMPLES: Final[list[tuple[Backend, DtypeName]]] = [
+    (backend, dtype) for backend, dtype in SAMPLE_CASES if backend in Backend.NULLABLE
+]
 
 
 SAMPLES_WITH_NAT: Final[dict[tuple[Backend, DtypeName], list[PyScalar]]] = {
@@ -142,6 +135,5 @@ TABULAR_ROUND_TRIP_SAMPLES: Final[Mapping[str, tuple[Backend, DtypeName, Array]]
             dtype=name,
         ),
     )
-    for backend, name in SAMPLE_CASES
-    if backend in NULLABLE_FLOAT_SAMPLES
+    for backend, name in NULLABLE_FLOAT_SAMPLES
 }

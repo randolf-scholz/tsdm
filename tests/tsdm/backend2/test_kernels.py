@@ -54,11 +54,10 @@ from tsdm.backend2.protocols import PyScalar
 from tsdm.types.aliases import Axis
 
 from .fixtures import (
-    FLOAT_SAMPLES,
-    NULLABLE_FLOAT_SAMPLES,
     SAMPLE_CASES,
     SAMPLES_WITH_NAT,
     TABULAR_ROUND_TRIP_SAMPLES,
+    Array,
     Backend,
     DtypeName,
     get_dtype,
@@ -99,12 +98,8 @@ class TestBetweenOutside:
     }
     BOUND_PAIRS = {
         f"{backend}-lower-{lower}-upper-{upper}": (backend, lower, upper)
-        for backend, lower, upper in product(
-            (Backend.numpy, Backend.torch, *NULLABLE_FLOAT_SAMPLES),
-            BOUND_VALUES,
-            BOUND_VALUES,
-        )
-        if backend in NULLABLE_FLOAT_SAMPLES or "null" not in (lower, upper)
+        for backend, lower, upper in product(Backend, BOUND_VALUES, BOUND_VALUES)
+        if backend in Backend.NULLABLE or "null" not in (lower, upper)
     }
     TEMPORAL_FACTORIES = {
         Backend.pandas_numpy: lambda data: pd.Series(
@@ -290,7 +285,7 @@ class TestBetweenOutside:
         upper = self.BOUND_VALUES[upper_kind][1]
         x = np.array([-1.0, 0.0, 1.0, 2.0, 3.0, nan])
 
-        if nullable := (backend in NULLABLE_FLOAT_SAMPLES):
+        if nullable := (backend in Backend.NULLABLE):
             arg = make_array([*x, None], backend, dtype="f64")
             null_bound = make_array([None], backend, dtype="f64")
         else:
@@ -395,7 +390,7 @@ class TestArrayEqual:
         expected: bool | Literal["equal_nan"],
         equal_nan: bool,
     ) -> None:
-        nullable = backend in NULLABLE_FLOAT_SAMPLES
+        nullable = backend in Backend.NULLABLE
         if not nullable and (x is None or y is None):
             pytest.skip(f"{backend} does not support nulls.")
 
@@ -547,7 +542,8 @@ class TestAsarray:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_tabular_asarray(self, backend: Backend) -> None:
         r"""Convert native arrays, scalars, and sequences to native arrays."""
-        array = NULLABLE_FLOAT_SAMPLES[backend]
+        values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
         xp = array_namespace(array)
 
         result = xp.asarray(array)
@@ -605,7 +601,8 @@ class TestAstype:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_nullable_astype(self, backend: Backend) -> None:
         r"""Require a copy and preserve nulls and NaNs when casting nullable floats."""
-        array = NULLABLE_FLOAT_SAMPLES[backend]
+        values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
         xp = array_namespace(array)
         original_dtype = xp.get_dtype(array)
         for dtype in (original_dtype, xp.get_dtype("f32")):
@@ -620,7 +617,6 @@ class TestAstype:
 
         result = xp.astype(array, xp.get_dtype("f32"), device=None)
         assert xp.get_dtype(result) == xp.get_dtype("f32")
-        values = get_sample(backend, "f64")
         expected_null = py_is_null(values)
         expected_nan = py_is_nan(values)
         assert list(map(bool, xp.is_null(result))) == expected_null
@@ -735,9 +731,14 @@ class TestBroadcastArrays:
         r"""Check whether broadcasting to length zero can drop a singleton."""
         xp = get_namespace(backend)
         left_size, right_size = lengths
-        values = get_sample(backend, "i16")
-        left = make_array(values, backend, dtype="i16")[:left_size]
-        right = FLOAT_SAMPLES[backend][:right_size]
+
+        left_values = get_sample(backend, "i16")
+        left = make_array(left_values, backend, dtype="i16")
+        left = left[:left_size]
+
+        right_values = get_sample(backend, "f64")
+        right = make_array(right_values, backend, dtype="f64")
+        right = right[:right_size]
 
         match backend:
             case Backend.pandas_numpy | Backend.pandas_arrow if left_size != right_size:
@@ -1014,7 +1015,8 @@ class TestClip:
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_clip_none_bounds_equal_omitted_bounds(self, backend: Backend) -> None:
-        array = NULLABLE_FLOAT_SAMPLES[backend]
+        values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
         xp = array_namespace(array)
         lower = xp.clip(array, None, 1.0)
         upper = xp.clip(array, -1.0, None)
@@ -1067,7 +1069,8 @@ class TestConcat:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_concat_preserves_nullable_values(self, backend: Backend) -> None:
         r"""Preserve dtype, nulls, and NaNs when joining arrays in order."""
-        array = NULLABLE_FLOAT_SAMPLES[backend]
+        values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
         xp = array_namespace(array)
         parts = (array[:1], array[:0], array[1:])
         result = xp.concat(parts)
@@ -1114,9 +1117,9 @@ class TestDropMissing:
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_drop_distinguishes_nulls_and_nans(self, backend: Backend) -> None:
-        array = NULLABLE_FLOAT_SAMPLES[backend]
-        xp = array_namespace(array)
         values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
+        xp = array_namespace(array)
         nulls, nans = py_is_null(values), py_is_nan(values)
 
         non_null = xp.drop_null(array)
@@ -1186,7 +1189,8 @@ class TestFullLike:
     @pytest.mark.parametrize("backend", Backend)
     def test_full_like(self, backend: Backend) -> None:
         r"""Fill a native array with a scalar and the requested dtype."""
-        array = FLOAT_SAMPLES[backend]
+        values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
         xp = array_namespace(array)
         dtype = xp.data_types.i16
         result = xp.full_like(array, 7, dtype=dtype)
@@ -1330,14 +1334,15 @@ class TestLikeCreation:
     @pytest.mark.parametrize("backend", Backend)
     def test_boolean_creation(self, backend: Backend) -> None:
         r"""Create boolean fills and distinguish input NaNs from nulls."""
-        array = FLOAT_SAMPLES[backend]
+        values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
         xp = array_namespace(array)
         zeros = xp.zeros_like(array, dtype=xp.bool)
         ones = xp.ones_like(array, dtype=xp.bool)
         for result, value in ((zeros, False), (ones, True)):
             assert xp.get_dtype(result) == xp.bool
             assert list(map(bool, result)) == [value] * len(array)
-        expected_null = py_is_null(get_sample(backend, "f64"))
+        expected_null = py_is_null(values)
         assert list(map(bool, xp.is_null(array))) == expected_null
 
 
@@ -1434,9 +1439,9 @@ class TestMissingPredicates:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_nullable_data(self, backend: Backend) -> None:
         r"""Nulls and NaNs have separate equality rules."""
-        array = NULLABLE_FLOAT_SAMPLES[backend]
-        xp = array_namespace(array)
         values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
+        xp = array_namespace(array)
         expected_null = py_is_null(values)
         expected_nan = py_is_nan(values)
         assert list(map(bool, xp.is_null(array))) == expected_null
@@ -1513,7 +1518,8 @@ class TestNanReductions:
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_nan_reductions_reject_keepdims(self, backend: Backend) -> None:
-        array = NULLABLE_FLOAT_SAMPLES[backend]
+        values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
         xp = array_namespace(array)
         for reduce in (xp.nanmax, xp.nanmin, xp.nanmean, xp.nanstd):
             with pytest.raises(ValueError, match="keepdims=False"):
@@ -1524,7 +1530,8 @@ class TestNanReductions:
     def test_nan_reductions_reject_invalid_axes(
         self, backend: Backend, *, axis: Axis
     ) -> None:
-        array = NULLABLE_FLOAT_SAMPLES[backend]
+        values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
         xp = array_namespace(array)
         for reduce in (xp.nanmax, xp.nanmin, xp.nanmean, xp.nanstd):
             with pytest.raises(ValueError, match="Expected axis"):
@@ -1541,9 +1548,9 @@ class TestNanReductions:
 
 
 class TestRemoveOutliers:
-    NULLABLE_ARRAYS = {
+    NULLABLE_ARRAYS: dict[Backend, Array] = {
         backend: make_array([0.0, 2.0, 8.0, nan, -6.0, None], backend, dtype="f64")
-        for backend in NULLABLE_FLOAT_SAMPLES
+        for backend in Backend.NULLABLE
     }
     ARRAYS = {
         backend: make_array([0.0, 1.0, 2.0, nan], backend, dtype="f32")
@@ -1606,7 +1613,8 @@ class TestRemoveOutliers:
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_remove_outliers_validates_bounds(self, backend: Backend) -> None:
-        array = NULLABLE_FLOAT_SAMPLES[backend]
+        values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
         xp = array_namespace(array)
 
         with pytest.raises(ValueError, match="greater than upper bound"):
@@ -1746,7 +1754,8 @@ class TestResultType:
 class TestSplit:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_split_rejects_other_axes(self, backend: Backend) -> None:
-        array = NULLABLE_FLOAT_SAMPLES[backend]
+        values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
         xp = array_namespace(array)
 
         for axis in (-1, 1, None):

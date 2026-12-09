@@ -18,7 +18,7 @@ import torch
 import tsdm.backend2 as B
 from tsdm.backend2 import array_namespace
 
-from .fixtures import FLOAT_SAMPLES, Backend, get_namespace
+from .fixtures import Backend, get_namespace, get_sample, make_array
 
 
 class TestImport:
@@ -71,7 +71,8 @@ class TestArrayNamespace:
 
     @pytest.mark.parametrize("backend", Backend)
     def test_homogeneous_nested_arrays(self, backend: Backend) -> None:
-        array = FLOAT_SAMPLES[backend]
+        values = get_sample(backend, "f64")
+        array = make_array(values, backend, dtype="f64")
         data = {"chunks": frozendict(parts=[(array[:2], array[2:])])}
         expected = array_namespace(array)
         assert array_namespace(data) is expected
