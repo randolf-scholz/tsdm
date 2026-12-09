@@ -101,16 +101,6 @@ class TestBetweenOutside:
         for backend, lower, upper in product(Backend, BOUND_VALUES, BOUND_VALUES)
         if backend in Backend.NULLABLE or "null" not in (lower, upper)
     }
-    TEMPORAL_FACTORIES = {
-        Backend.pandas_numpy: lambda data: pd.Series(
-            data.to_numpy(zero_copy_only=False)
-        ),
-        Backend.pandas_arrow: lambda data: pd.Series(
-            data, dtype=pd.ArrowDtype(data.type)
-        ),
-        Backend.polars: pl.Series,
-        Backend.pyarrow: lambda data: data,
-    }
     TEMPORAL_BOUNDS = {
         # Bound names, expected membership with null bounds, positions with NaT bounds.
         "unbounded": ({}, [True, True, True, True, True], ()),
@@ -126,16 +116,27 @@ class TestBetweenOutside:
     }  # fmt: skip
 
     def _check_temporal_bounds(
-        self, backend: Backend, case: str, *, dtype: pa.DataType
+        self,
+        backend: Backend,
+        case: str,
+        *,
+        dtype: DtypeName,
+        origin: datetime | timedelta,
     ) -> None:
-        factory = self.TEMPORAL_FACTORIES[backend]
-        x = factory(pa.array([-1, 0, 1, 2, 3, None], type=dtype))
+        def from_microseconds(*offsets: int | None) -> Array:
+            values = [
+                None if offset is None else origin + timedelta(microseconds=offset)
+                for offset in offsets
+            ]
+            return make_array(values, backend, dtype=dtype)
+
+        x = from_microseconds(-1, 0, 1, 2, 3, None)
         limits = {
             "lower": x[1],
             "upper": x[3],
             "missing": x[-1:],
-            "min_array": factory(pa.array([None, 0, None, 2, None, 0], type=dtype)),
-            "max_array": factory(pa.array([2, None, 0, 2, 2, 2], type=dtype)),
+            "min_array": from_microseconds(None, 0, None, 2, None, 0),
+            "max_array": from_microseconds(2, None, 0, 2, 2, 2),
         }
         names, membership, nat_positions = self.TEMPORAL_BOUNDS[case]
         bounds = {key: limits[name] for key, name in names.items()}
@@ -172,13 +173,17 @@ class TestBetweenOutside:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_timedelta(self, backend: Backend, case: str) -> None:
         r"""Apply interval predicates to durations with native missing values."""
-        self._check_temporal_bounds(backend, case, dtype=pa.duration("us"))
+        self._check_temporal_bounds(
+            backend, case, dtype="duration_us", origin=timedelta()
+        )
 
     @pytest.mark.parametrize("case", TEMPORAL_BOUNDS)
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_datetime(self, backend: Backend, case: str) -> None:
         r"""Apply interval predicates to timestamps with native missing values."""
-        self._check_temporal_bounds(backend, case, dtype=pa.timestamp("us"))
+        self._check_temporal_bounds(
+            backend, case, dtype="timestamp_us", origin=datetime(1970, 1, 1)
+        )
 
     @pytest.mark.parametrize("case", BOUNDS)
     @pytest.mark.parametrize("backend", Backend)
@@ -416,8 +421,8 @@ class TestArrayEqual:
         xp = get_namespace(backend)
         integers = make_array([2], backend, dtype="i64")
         floats = make_array([2.0], backend, dtype="f64")
-        result = (xp.array_equal(integers, floats), xp.array_equal(floats, integers))
-        assert result == (True, True)
+        assert xp.array_equal(integers, floats)
+        assert xp.array_equal(floats, integers)
 
     @pytest.mark.parametrize("case", LOSSY_PAIRS)
     @pytest.mark.parametrize("backend", Backend)
@@ -426,8 +431,8 @@ class TestArrayEqual:
         xp = get_namespace(backend)
         integers = make_array([integer], backend, dtype="i64")
         floats = make_array([floating], backend, dtype="f64")
-        result = (xp.array_equal(integers, floats), xp.array_equal(floats, integers))
-        assert result == (False, False)
+        assert not xp.array_equal(integers, floats)
+        assert not xp.array_equal(floats, integers)
 
     @pytest.mark.parametrize("backend", Backend.PANDAS)
     def test_pandas_index_labels(self, backend: Backend) -> None:
@@ -1309,10 +1314,6 @@ class TestItem:
 
 
 class TestToList:
-    ROUND_TRIP_CASES = {
-        f"{backend}-{name}": (backend, name) for backend, name in SAMPLE_CASES
-    }
-
     RANK_ONE_CASES = {
         "empty": ("i64", slice(0)),
         "singleton": ("i64", slice(-1, None)),
@@ -1321,11 +1322,10 @@ class TestToList:
         "booleans": ("bool", slice(None)),
     }
 
-    @pytest.mark.parametrize("case", ROUND_TRIP_CASES)
-    def test_native_round_trip(self, case: str) -> None:
-        backend, name = self.ROUND_TRIP_CASES[case]
-        expected = get_sample(backend, name)
-        array = make_array(expected, backend, dtype=name)
+    @pytest.mark.parametrize(("backend", "case"), SAMPLE_CASES)
+    def test_native_round_trip(self, backend: Backend, case: str) -> None:
+        expected = get_sample(backend, case)
+        array = make_array(expected, backend, dtype=case)
         actual = to_list(backend, array)
 
         assert py_array_equal(actual, expected), (actual, expected)
@@ -1563,14 +1563,8 @@ class TestNanReductions:
 
 
 class TestRemoveOutliers:
-    NULLABLE_ARRAYS: dict[Backend, Array] = {
-        backend: make_array([0.0, 2.0, 8.0, nan, -6.0, None], backend, dtype="f64")
-        for backend in Backend.NULLABLE
-    }
-    ARRAYS = {
-        backend: make_array([0.0, 1.0, 2.0, nan], backend, dtype="f32")
-        for backend in (Backend.numpy, Backend.torch)
-    }
+    NULLABLE_VALUES = (0.0, 2.0, 8.0, nan, -6.0, None)
+    VALUES = (0.0, 1.0, 2.0, nan)
     ORDERED_VALUES = {
         "timestamps": (
             "timestamp_ms_utc",
@@ -1583,7 +1577,7 @@ class TestRemoveOutliers:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_remove_outliers_with_nullable_values(self, backend: Backend) -> None:
         r"""Apply inclusive and exclusive bounds while preserving nulls and NaNs."""
-        array = self.NULLABLE_ARRAYS[backend]
+        array = make_array(self.NULLABLE_VALUES, backend, dtype="f64")
         xp = array_namespace(array)
         expected = xp.concat([array[:1], array[3:4], array[5:]])
         expected_masked = xp.concat([
@@ -1614,7 +1608,7 @@ class TestRemoveOutliers:
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_remove_outliers_with_one_bound(self, backend: Backend) -> None:
-        array = self.NULLABLE_ARRAYS[backend]
+        array = make_array(self.NULLABLE_VALUES, backend, dtype="f64")
         xp = array_namespace(array)
         expected = xp.concat([array[1:4], array[5:]])
         result = xp.remove_outliers(
@@ -1651,7 +1645,7 @@ class TestRemoveOutliers:
 
     @pytest.mark.parametrize("backend", Backend.IMPORTED)
     def test_remove_outliers(self, backend: Backend) -> None:
-        array = self.ARRAYS[backend]
+        array = make_array(self.VALUES, backend, dtype="f32")
         xp = array_namespace(array)
         remove = partial(
             xp.remove_outliers,
@@ -1673,7 +1667,7 @@ class TestRemoveOutliers:
 
     @pytest.mark.parametrize("backend", Backend.IMPORTED)
     def test_remove_outliers_requires_one_dimension(self, backend: Backend) -> None:
-        array = self.ARRAYS[backend]
+        array = make_array(self.VALUES, backend, dtype="f32")
         xp = array_namespace(array)
         for invalid in (array.reshape(2, 2), array[:1].reshape(())):
             for drop in (True, False):
