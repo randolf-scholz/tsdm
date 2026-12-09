@@ -38,6 +38,10 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             type `pytest.PytestWarning` and execution continues.
         raises: Exception class or sequence of exception classes that count as
             expected failures. Defaults to `(Exception, pytest.fail.Exception)`.
+        run: Whether to execute the function or block when xfail handling is
+            enabled. Defaults to `True`. If `False`, report XFAIL immediately,
+            even with `defer=True`. The `--runxfail` option forces execution.
+            Decorated tests check this option after pytest fixture setup.
         defer: Whether to record expected failures for later reporting via
             `any_failed()`. Defaults to `False`. Deferred reporting requires
             context-manager mode.
@@ -104,6 +108,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             Exception,
             pytest.fail.Exception,
         ),
+        run: bool = True,
         defer: bool = False,
     ) -> None:
         self.strict: bool = strict
@@ -113,6 +118,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             if isinstance(raises, type) and issubclass(raises, BaseException)
             else tuple(raises)
         )
+        self.run: bool = run
         self.defer: bool = defer
         self.condition: Callable[..., bool] | bool = condition
         self.num_failures: int = 0
@@ -145,6 +151,9 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
     def __enter__(self) -> Self:
         if callable(self.condition):
             raise TypeError("Callable conditions are only supported in decorator mode.")
+
+        if not self.run and self.condition:
+            pytest.xfail(f"[NOTRUN] {self.reason}")
 
         self._reset()
         return self

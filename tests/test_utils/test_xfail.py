@@ -74,6 +74,23 @@ def test_disabled_xfail_does_not_warn(recwarn: pytest.WarningsRecorder) -> None:
     assert not recwarn
 
 
+@pytest.mark.parametrize("defer", [False, True])
+def test_context_manager_run_false(defer: bool) -> None:
+    with (
+        pytest.raises(pytest.xfail.Exception, match=r"^\[NOTRUN\] known crash$"),
+        pytest_xfail(reason="known crash", raises=ValueError, run=False, defer=defer),
+    ):
+        pytest.fail("The block should not run")
+
+
+def test_context_manager_run_false_with_disabled_condition() -> None:
+    with (
+        pytest.raises(ValueError, match="The block ran"),
+        pytest_xfail(False, run=False),  # noqa: FBT003
+    ):
+        raise ValueError("The block ran")
+
+
 def test_context_manager_rejects_callable_condition() -> None:
     with (
         pytest.raises(TypeError, match="Callable conditions"),
@@ -130,3 +147,17 @@ def test_decorator_with_callable_condition() -> None:
         check(value=0)
 
     check(value=1)
+
+
+def test_decorator_run_false_with_callable_condition() -> None:
+    calls: list[int] = []
+
+    @pytest_xfail(lambda value: value < 0, reason="known crash", run=False)
+    def check(value: int) -> None:
+        calls.append(value)
+
+    with pytest.raises(pytest.xfail.Exception, match=r"^\[NOTRUN\] known crash$"):
+        check(-1)
+
+    check(1)
+    assert calls == [1]
