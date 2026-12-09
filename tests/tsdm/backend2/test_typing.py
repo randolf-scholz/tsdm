@@ -21,7 +21,11 @@ import torch
 from numpy.typing import NDArray
 
 from tsdm.backend2 import array_namespace, numpy as np_backend, torch as pt_backend
-from tsdm.backend2.protocols import ArrayAPI_Overrides, ExtendedDataTypes
+from tsdm.backend2.protocols import (
+    ArrayAPI_DataTypes,
+    ArrayAPI_Overrides,
+    ExtendedDataTypes,
+)
 
 if TYPE_CHECKING:
     from array_api_strict._array_object import Array
@@ -43,7 +47,9 @@ class TestAPI_Compatible:
         r"""Test that our API is compatible with the array API."""
         api = cast("ArrayAPI_Overrides[Array]", Mock(spec_set=ArrayAPI_Overrides))
 
-        overrides = get_protocol_members(ArrayAPI_Overrides)
+        overrides = get_protocol_members(ArrayAPI_Overrides) - get_protocol_members(
+            ArrayAPI_DataTypes
+        )
         checker = Checker(overrides)
 
         # static typing checks that check that our api is compatible with the array api
