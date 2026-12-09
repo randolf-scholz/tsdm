@@ -24,8 +24,8 @@ lazy import pyarrow as pa
 lazy import torch as pt
 lazy from numpy.typing import NDArray
 
+from .abstract import ArrayAPI_Extension
 from .common import DTypeError
-from .protocols import ArrayAPI_Extension
 lazy from . import (
     numpy as np_backend,
     pandas as pd_backend,

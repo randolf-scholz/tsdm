@@ -21,7 +21,7 @@ import torch
 from numpy.typing import NDArray
 
 from tsdm.backend2 import array_namespace, numpy as np_backend, torch as pt_backend
-from tsdm.backend2.protocols import (
+from tsdm.backend2.abstract import (
     ArrayAPI_DataTypes,
     ArrayAPI_Overrides,
     ExtendedDataTypes,

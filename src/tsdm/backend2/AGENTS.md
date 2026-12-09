@@ -1,6 +1,6 @@
 # Backend kernel conventions
 
-Follow the broadcasting contract in [protocols.py](protocols.py). Pandas
+Follow the broadcasting contract in [protocols.py](abstract.py). Pandas
 aligns Series operands by label when broadcasting to an index, including
 length-one Series. Broadcasting to a shape tuple repeats singletons by
 length.

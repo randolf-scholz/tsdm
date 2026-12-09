@@ -12,7 +12,7 @@ from collections.abc import Callable, Iterable, Sized
 from operator import gt
 from typing import Any, Protocol
 
-from .protocols import Axis, StandardDataTypes
+from .abstract import Axis, StandardDataTypes
 
 
 class BroadcastError(ValueError):

@@ -87,6 +87,7 @@ Example:
 """
 
 __all__ = [
+    "abstract",
     "kernels",
     "pandas",
     "polars",
@@ -95,7 +96,7 @@ __all__ = [
     "torch",
 ]
 
-from . import common, kernels
+from . import abstract, common, kernels
 from .common import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
 lazy from . import numpy, pandas, polars, pyarrow, torch

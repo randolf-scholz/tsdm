@@ -54,6 +54,12 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import Array, ChunkedArray
 
+from tsdm.backend2.abstract import (
+    ArrayAPI_Extension,
+    Axis,
+    ExtendedDataTypes,
+    PyScalar,
+)
 from tsdm.backend2.common import (
     BroadcastError,
     DTypeError,
@@ -63,12 +69,6 @@ from tsdm.backend2.common import (
     _lookup_dtype,
     _validate_interval_bounds,
     _validate_tabular_reduction,
-)
-from tsdm.backend2.protocols import (
-    ArrayAPI_Extension,
-    Axis,
-    ExtendedDataTypes,
-    PyScalar,
 )
 
 from . import data_types

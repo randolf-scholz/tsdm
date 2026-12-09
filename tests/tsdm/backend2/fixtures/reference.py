@@ -23,7 +23,7 @@ import polars as pl
 import pyarrow as pa
 import torch as pt
 
-from tsdm.backend2.protocols import PyScalar
+from tsdm.backend2.abstract import PyScalar
 
 from .backends import Array, Backend
 from .dtypes import DtypeName, get_dtype

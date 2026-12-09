@@ -14,7 +14,7 @@ from typing import Final, Literal
 
 import pandas as pd
 
-from tsdm.backend2.protocols import PyScalar
+from tsdm.backend2.abstract import PyScalar
 
 from .backends import Backend
 from .dtypes import DTYPE_ALIASES, NATIVE_DTYPES, DtypeName

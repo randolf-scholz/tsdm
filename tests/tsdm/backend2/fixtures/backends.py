@@ -15,8 +15,8 @@ from tsdm.backend2 import (
     pyarrow as pa_backend,
     torch as torch_backend,
 )
+from tsdm.backend2.abstract import ArrayAPI_Extension
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
-from tsdm.backend2.protocols import ArrayAPI_Extension
 
 type Array = Any
 

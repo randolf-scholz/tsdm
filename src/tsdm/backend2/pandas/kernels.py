@@ -64,6 +64,12 @@ from pandas.api.typing.aliases import (
 )
 from pandas.core.dtypes.cast import find_common_type
 
+from tsdm.backend2.abstract import (
+    ArrayAPI_Extension,
+    Axis,
+    ExtendedDataTypes,
+    PyScalar,
+)
 from tsdm.backend2.common import (
     BroadcastError,
     DTypeError,
@@ -72,12 +78,6 @@ from tsdm.backend2.common import (
     _validate_interval_bounds,
     _validate_tabular_reduction,
     map_optional,
-)
-from tsdm.backend2.protocols import (
-    ArrayAPI_Extension,
-    Axis,
-    ExtendedDataTypes,
-    PyScalar,
 )
 lazy from tsdm.backend2.pyarrow.kernels import (
     isfinite as arrow_isfinite,

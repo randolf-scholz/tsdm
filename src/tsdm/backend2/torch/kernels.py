@@ -35,18 +35,18 @@ import array_api_compat.torch as xp
 import torch
 from torch import Tensor
 
+from tsdm.backend2.abstract import (
+    ArrayAPI_Extension,
+    Axis,
+    PyScalar,
+    StandardDataTypes,
+)
 from tsdm.backend2.common import (
     DTypeError,
     ShapeError,
     UnsafeCastError,
     _lookup_dtype,
     _validate_interval_bounds,
-)
-from tsdm.backend2.protocols import (
-    ArrayAPI_Extension,
-    Axis,
-    PyScalar,
-    StandardDataTypes,
 )
 
 from . import data_types

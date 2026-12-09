@@ -33,18 +33,18 @@ from typing import Any, Literal, SupportsIndex, overload
 import numpy as np
 from numpy.typing import NDArray
 
+from tsdm.backend2.abstract import (
+    ArrayAPI_Extension,
+    Axis,
+    ExtendedDataTypes,
+    PyScalar,
+)
 from tsdm.backend2.common import (
     DTypeError,
     ShapeError,
     UnsafeCastError,
     _lookup_dtype,
     _validate_interval_bounds,
-)
-from tsdm.backend2.protocols import (
-    ArrayAPI_Extension,
-    Axis,
-    ExtendedDataTypes,
-    PyScalar,
 )
 
 from . import data_types

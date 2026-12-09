@@ -13,7 +13,7 @@ from enum import Flag, auto
 from math import nan
 from typing import Any, Final, NamedTuple
 
-from tsdm.backend2.protocols import PyScalar
+from tsdm.backend2.abstract import PyScalar
 
 from .backends import Backend
 from .reference import make_array

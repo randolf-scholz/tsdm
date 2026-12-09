@@ -49,7 +49,7 @@ from tsdm.backend2 import (
     UnsafeCastError,
     array_namespace,
 )
-from tsdm.backend2.protocols import PyScalar
+from tsdm.backend2.abstract import PyScalar
 from tsdm.types.aliases import Axis
 
 from .fixtures import (

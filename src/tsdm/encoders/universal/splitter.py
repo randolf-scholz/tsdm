@@ -11,7 +11,7 @@ from itertools import accumulate
 from typing import ClassVar
 
 from tsdm.backend2 import array_namespace
-from tsdm.backend2.protocols import ArrayAPI_Extension
+from tsdm.backend2.abstract import ArrayAPI_Extension
 from tsdm.encoders.base import UNDEFINED, FittableEncoder
 from tsdm.utils import pretty_repr
 
