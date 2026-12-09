@@ -29,7 +29,7 @@ from functools import partial
 from itertools import compress, product
 from math import inf, nan
 from operator import not_
-from typing import Any, Literal
+from typing import Literal
 from warnings import catch_warnings, filterwarnings, simplefilter
 
 import numpy as np
@@ -49,7 +49,6 @@ from tsdm.backend2 import (
     UnsafeCastError,
     array_namespace,
 )
-from tsdm.backend2.abstract import PyScalar
 from tsdm.types.aliases import Axis
 
 from .fixtures import (
@@ -447,39 +446,6 @@ class TestArrayEqual:
         assert not xp.array_equal(array[:1], array[1:], equal_nan=True)
 
 
-def _scalar_sample(backend: Backend, array: Any, /) -> Any:
-    r"""Select the first finite value, or the first value in a null-only sample."""
-    py_list = to_list(backend, array)
-    finite = py_is_finite(py_list)
-    position = next(compress(range(len(py_list)), finite), 0)
-    singleton = array[position : position + 1]
-    return (
-        singleton.reset_index(drop=True)
-        if isinstance(singleton, pd.Series)
-        else singleton
-    )
-
-
-def _get_cast_dtype(backend: Backend, target_dtype: str, /) -> Any:
-    r"""Resolve a dtype supported by the backend's native arrays."""
-    if target_dtype == "c64" and backend in {
-        Backend.polars,
-        Backend.pyarrow,
-        Backend.pandas_arrow,
-    }:
-        pytest.skip(f"{backend} has no native c64 dtype")
-    xp = get_namespace(backend)
-    return xp.get_dtype(target_dtype)
-
-
-def _make_cast_array(
-    backend: Backend, values: list[PyScalar], /, *, source_dtype: str
-) -> Any:
-    r"""Build a native input while keeping the source dtype from the cast case."""
-    _get_cast_dtype(backend, source_dtype)
-    return make_array(values, backend, dtype=source_dtype)
-
-
 @contextmanager
 def _check_cast_rejection(raises: bool, /, *, backend: Backend) -> Generator[None]:
     r"""Check cast rejection and xfail if the cast only warns about data loss."""
@@ -508,16 +474,15 @@ def _check_cast_rejection(raises: bool, /, *, backend: Backend) -> Generator[Non
 
 class TestAsarray:
     @pytest.mark.parametrize("input_form", ["scalar", "list", "array"])
-    @pytest.mark.parametrize("case", CAST_CASES)
-    @pytest.mark.parametrize("backend", Backend)
+    @pytest.mark.parametrize(("backend", "case"), CAST_CASES)
     def test_asarray_cast_safety(
         self, backend: Backend, case: str, *, input_form: str
     ) -> None:
         r"""Check which conversions raise for scalars, lists, and native arrays."""
-        cast_case = CAST_CASES[case]
-        values = cast_case.materialize(backend)
+        cast_case = CAST_CASES[backend, case]
+        values = cast_case.values
         xp = get_namespace(backend)
-        dtype = _get_cast_dtype(backend, cast_case.target_type)
+        dtype = get_dtype(backend, cast_case.target_type)
 
         match input_form:
             case "scalar":
@@ -527,9 +492,7 @@ class TestAsarray:
             case "list":
                 obj = values
             case "array":
-                obj = _make_cast_array(
-                    backend, values, source_dtype=cast_case.source_dtype
-                )
+                obj = make_array(values, backend, dtype=cast_case.source_dtype)
             case _:
                 raise AssertionError(f"Unsupported input form: {input_form}")
 
@@ -576,10 +539,10 @@ class TestAsarray:
         r"""Rebuild a typed array from an extracted scalar."""
         backend, name = case
         values = get_sample(backend, name)
-        array = make_array(values, backend, dtype=name)
+        value = next(compress(values, py_is_finite(values)), values[0])
+        expected = make_array([value], backend, dtype=name)
         xp = get_namespace(backend)
         dtype = xp.get_dtype(name)
-        expected = _scalar_sample(backend, array)
 
         match conversion:
             case "index":
@@ -595,15 +558,13 @@ class TestAsarray:
 
 
 class TestAstype:
-    @pytest.mark.parametrize("case", CAST_CASES)
-    @pytest.mark.parametrize("backend", Backend)
+    @pytest.mark.parametrize(("backend", "case"), CAST_CASES)
     def test_astype_cast_safety(self, backend: Backend, case: str) -> None:
         r"""Check which conversions raise when casting a native array."""
-        cast_case = CAST_CASES[case]
-        values = cast_case.materialize(backend)
+        cast_case = CAST_CASES[backend, case]
         xp = get_namespace(backend)
-        array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
-        dtype = _get_cast_dtype(backend, cast_case.target_type)
+        array = make_array(cast_case.values, backend, dtype=cast_case.source_dtype)
+        dtype = get_dtype(backend, cast_case.target_type)
 
         raises = bool(cast_case.expected & Casting.ASTYPE_OPTIONS)
         with _check_cast_rejection(raises, backend=backend):
@@ -635,15 +596,13 @@ class TestAstype:
 
 
 class TestSafeCast:
-    @pytest.mark.parametrize("case", CAST_CASES)
-    @pytest.mark.parametrize("backend", Backend)
+    @pytest.mark.parametrize(("backend", "case"), CAST_CASES)
     def test_safe_cast_same_value(self, backend: Backend, case: str) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
-        cast_case = CAST_CASES[case]
-        values = cast_case.materialize(backend)
+        cast_case = CAST_CASES[backend, case]
         xp = get_namespace(backend)
-        array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
-        dtype = _get_cast_dtype(backend, cast_case.target_type)
+        array = make_array(cast_case.values, backend, dtype=cast_case.source_dtype)
+        dtype = get_dtype(backend, cast_case.target_type)
 
         if cast_case.expected & Casting.SAME_VALUE_OPTIONS:
             with pytest.raises(UnsafeCastError):
@@ -651,17 +610,15 @@ class TestSafeCast:
         else:
             result = xp.safe_cast(array, dtype, same_value=True)
             assert xp.get_dtype(result) == dtype
-            np.testing.assert_equal(xp.to_list(result), values)
+            np.testing.assert_equal(xp.to_list(result), cast_case.values)
 
-    @pytest.mark.parametrize("case", CAST_CASES)
-    @pytest.mark.parametrize("backend", Backend)
+    @pytest.mark.parametrize(("backend", "case"), CAST_CASES)
     def test_safe_cast(self, backend: Backend, case: str) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
-        cast_case = CAST_CASES[case]
-        values = cast_case.materialize(backend)
+        cast_case = CAST_CASES[backend, case]
         xp = get_namespace(backend)
-        array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
-        dtype = _get_cast_dtype(backend, cast_case.target_type)
+        array = make_array(cast_case.values, backend, dtype=cast_case.source_dtype)
+        dtype = get_dtype(backend, cast_case.target_type)
 
         if cast_case.expected & Casting.SAFE_CAST_OPTIONS:
             with pytest.raises(UnsafeCastError):
@@ -670,7 +627,7 @@ class TestSafeCast:
             result = xp.safe_cast(array, dtype, same_value=False)
             assert xp.get_dtype(result) == dtype
             if cast_case.target_type != "bool":
-                np.testing.assert_allclose(xp.to_list(result), values)
+                np.testing.assert_allclose(xp.to_list(result), cast_case.values)
 
     def test_polars_rejects_timestamp_precision_loss(self) -> None:
         r"""Reject a nanosecond timestamp that rounds down to zero microseconds."""
@@ -1248,9 +1205,9 @@ class TestItem:
         r"""Rebuild a singleton array from its extracted scalar."""
         backend, name = case
         values = get_sample(backend, name)
-        sample = make_array(values, backend, dtype=name)
+        value = next(compress(values, py_is_finite(values)), values[0])
+        array = make_array([value], backend, dtype=name)
         xp = get_namespace(backend)
-        array = _scalar_sample(backend, sample)
         dtype = xp.get_dtype(name)
 
         result = xp.asarray(xp.item(array), dtype=dtype)

@@ -1,6 +1,6 @@
 r"""Casting cases."""
 
-__all__ = ["CAST_CASES", "Casting"]
+__all__ = ["CAST_CASES", "CAST_FIXTURES", "Casting"]
 
 from collections.abc import Mapping
 from enum import Flag, auto
@@ -10,8 +10,7 @@ from typing import ClassVar, Final, NamedTuple
 from tsdm.backend2.abstract import PyScalar
 
 from .backends import Backend
-from .dtypes import DtypeName
-from .reference import make_array
+from .dtypes import DtypeName, get_dtype
 
 
 class Casting(Flag):
@@ -100,11 +99,8 @@ class Case(NamedTuple):
     target_type: DtypeName
     expected: Casting
 
-    def materialize(self, backend: Backend, /) -> list:
-        return make_array(self.values, backend, dtype=self.source_dtype)
 
-
-CAST_CASES: Final[Mapping[str, Case]] = frozendict({
+CAST_FIXTURES: Final[Mapping[str, Case]] = frozendict({
     "i32-to-u32-negative"   : Case([      -1],  "i32",  "u32", Casting.UNSIGNED_UNDERFLOW),
     "u16-to-u8-overflow"    : Case([    1000],  "u16",   "u8", Casting.UNSIGNED_OVERFLOW),
     "i32-to-i8-overflow"    : Case([     128],  "i32",   "i8", Casting.INTEGER_OVERFLOW),
@@ -129,3 +125,12 @@ CAST_CASES: Final[Mapping[str, Case]] = frozendict({
     "f32-to-f64-nan"        : Case([     nan],  "f32",  "f64", Casting.NEVER),
     "f64-to-f32-nan"        : Case([     nan],  "f64",  "f32", Casting.NEVER),
 })  # fmt: skip
+
+
+CAST_CASES: Final[dict[tuple[Backend, str], Case]] = {
+    (backend, name): case
+    for backend in Backend
+    for name, case in CAST_FIXTURES.items()
+    if get_dtype(backend, case.source_dtype) is not None
+    and get_dtype(backend, case.target_type) is not None
+}

@@ -156,8 +156,8 @@ def make_array(
             with pd.option_context("future.distinguish_nan_and_na", True):  # noqa: FBT003
                 return pd.Series(values, dtype=native_dtype)
         case Backend.pandas_arrow:
-            data = pa.array(values, type=native_dtype, from_pandas=False)
-            return pd.Series(data, dtype=pd.ArrowDtype(native_dtype))
+            data = pa.array(values, type=native_dtype.pyarrow_dtype, from_pandas=False)
+            return pd.Series(data, dtype=native_dtype)
         case Backend.polars:
             return pl.Series(values, dtype=native_dtype)
         case Backend.pyarrow:
