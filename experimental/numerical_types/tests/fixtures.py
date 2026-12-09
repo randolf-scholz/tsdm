@@ -452,20 +452,16 @@ class PANDAS_PA:
         # fmt: on
 
     class TABLES:
-        FLOAT = pd.DataFrame(DICT_FLOAT).astype(
-            {
-                "x": DTYPES.PD_PA.FLOAT,
-                "y": DTYPES.PD_PA.FLOAT,
-                "z": DTYPES.PD_PA.FLOAT,
-            }
-        )
-        MIXED = pd.DataFrame(DICT_MIXED).astype(
-            {
-                "label": DTYPES.PD_PA.STRING,
-                "x": DTYPES.PD_PA.INT,
-                "y": DTYPES.PD_PA.FLOAT,
-            }
-        )
+        FLOAT = pd.DataFrame(DICT_FLOAT).astype({
+            "x": DTYPES.PD_PA.FLOAT,
+            "y": DTYPES.PD_PA.FLOAT,
+            "z": DTYPES.PD_PA.FLOAT,
+        })
+        MIXED = pd.DataFrame(DICT_MIXED).astype({
+            "label": DTYPES.PD_PA.STRING,
+            "x": DTYPES.PD_PA.INT,
+            "y": DTYPES.PD_PA.FLOAT,
+        })
 
 
 class PANDAS:
@@ -502,20 +498,16 @@ class PANDAS_NP:
         # fmt: on
 
     class TABLES:
-        FLOAT = pd.DataFrame(DICT_FLOAT).astype(
-            {
-                "x": DTYPES.PD_NP.FLOAT,
-                "y": DTYPES.PD_NP.FLOAT,
-                "z": DTYPES.PD_NP.FLOAT,
-            }
-        )
-        MIXED = pd.DataFrame(DICT_MIXED).astype(
-            {
-                "label": DTYPES.PD_NP.STRING,
-                "x": DTYPES.PD_NP.INT,
-                "y": DTYPES.PD_NP.FLOAT,
-            }
-        )
+        FLOAT = pd.DataFrame(DICT_FLOAT).astype({
+            "x": DTYPES.PD_NP.FLOAT,
+            "y": DTYPES.PD_NP.FLOAT,
+            "z": DTYPES.PD_NP.FLOAT,
+        })
+        MIXED = pd.DataFrame(DICT_MIXED).astype({
+            "label": DTYPES.PD_NP.STRING,
+            "x": DTYPES.PD_NP.INT,
+            "y": DTYPES.PD_NP.FLOAT,
+        })
 
 
 class NUMPY:
