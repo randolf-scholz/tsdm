@@ -63,13 +63,7 @@ from .fixtures import (
     get_namespace,
     get_sample,
 )
-from .fixtures.casting import (
-    ASARRAY_OPTIONS,
-    ASTYPE_OPTIONS,
-    CAST_CASES,
-    SAFE_CAST,
-    SAFE_CAST_SAME_VALUE,
-)
+from .fixtures.casting import CAST_CASES, Casting
 from .fixtures.reference import (
     make_array,
     py_array_equal,
@@ -539,7 +533,7 @@ class TestAsarray:
             case _:
                 raise AssertionError(f"Unsupported input form: {input_form}")
 
-        raises = bool(cast_case.expected & ASARRAY_OPTIONS)
+        raises = bool(cast_case.expected & Casting.ASARRAY_OPTIONS)
         with _check_cast_rejection(raises, backend=backend):
             xp.asarray(obj, dtype=dtype)
 
@@ -611,7 +605,7 @@ class TestAstype:
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
 
-        raises = bool(cast_case.expected & ASTYPE_OPTIONS)
+        raises = bool(cast_case.expected & Casting.ASTYPE_OPTIONS)
         with _check_cast_rejection(raises, backend=backend):
             xp.astype(array, dtype)
 
@@ -651,7 +645,7 @@ class TestSafeCast:
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
 
-        if cast_case.expected & SAFE_CAST_SAME_VALUE:
+        if cast_case.expected & Casting.SAME_VALUE_OPTIONS:
             with pytest.raises(UnsafeCastError):
                 xp.safe_cast(array, dtype, same_value=True)
         else:
@@ -669,7 +663,7 @@ class TestSafeCast:
         array = _make_cast_array(backend, values, source_dtype=cast_case.source_dtype)
         dtype = _get_cast_dtype(backend, cast_case.target_type)
 
-        if cast_case.expected & SAFE_CAST:
+        if cast_case.expected & Casting.SAFE_CAST_OPTIONS:
             with pytest.raises(UnsafeCastError):
                 xp.safe_cast(array, dtype, same_value=False)
         else:

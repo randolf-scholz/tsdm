@@ -1,29 +1,20 @@
-__all__ = [
-    "CastingOption",
-    "CAST_CASES",
-    "SAFE_CAST",
-    "SAFE_CAST_SAME_VALUE",
-    "ASARRAY_OPTIONS",
-    "ASTYPE_OPTIONS",
-    "Case",
-]
+r"""Casting cases."""
+
+__all__ = ["CAST_CASES", "Casting"]
 
 from collections.abc import Mapping
 from enum import Flag, auto
 from math import nan
-from typing import Any, Final, NamedTuple
+from typing import ClassVar, Final, NamedTuple
 
 from tsdm.backend2.abstract import PyScalar
 
 from .backends import Backend
+from .dtypes import DtypeName
 from .reference import make_array
 
-type Array = Any
-type DtypeName = str
-type Dtype = Any
 
-
-class CastingOption(Flag):
+class Casting(Flag):
     # switches
     UNSIGNED_OVERFLOW = auto()  # flags u16(1000) -> u8(232)
     UNSIGNED_UNDERFLOW = auto()  # flags i8(-1) -> u8(255)
@@ -41,7 +32,7 @@ class CastingOption(Flag):
 
     NEVER = 0  # flags nothing
 
-    def resolve(self) -> CastingOption:
+    def resolve(self) -> Casting:
         r"""Include the specific rejection rules implied by the generic checks.
 
         `SAME_KIND` includes losses that always cross dtype kinds. For
@@ -71,6 +62,32 @@ class CastingOption(Flag):
             )
         return resolved
 
+    ASTYPE_OPTIONS: ClassVar[Casting]
+    ASARRAY_OPTIONS: ClassVar[Casting]
+    SAFE_CAST_OPTIONS: ClassVar[Casting]
+    SAME_VALUE_OPTIONS: ClassVar[Casting]
+
+
+Casting.ASTYPE_OPTIONS = Casting.resolve(
+    Casting.UNSIGNED_OVERFLOW
+    | Casting.UNSIGNED_UNDERFLOW
+    | Casting.INTEGER_OVERFLOW
+    | Casting.INTEGER_UNDERFLOW
+    | Casting.FLOAT_TRUNCATION
+    # | Casting.FLOAT_OVERFLOW
+    # | Casting.FLOAT_UNDERFLOW
+    # | Casting.FLOAT_ROUNDING
+    | Casting.COMPLEX_TRUNCATION
+    # | Casting.BOOL_NON_BINARY
+)
+Casting.ASARRAY_OPTIONS = Casting.ASTYPE_OPTIONS
+Casting.SAFE_CAST_OPTIONS = Casting.resolve(
+    Casting.ASTYPE_OPTIONS | Casting.FLOAT_OVERFLOW | Casting.FLOAT_UNDERFLOW
+)
+Casting.SAME_VALUE_OPTIONS = Casting.resolve(
+    Casting.ASTYPE_OPTIONS | Casting.SAME_VALUE
+)
+
 
 class Case(NamedTuple):
     r"""Typed cast input and the single rule it exercises.
@@ -78,56 +95,37 @@ class Case(NamedTuple):
     `NEVER` marks a cast that violates none of the rules.
     """
 
-    value: PyScalar | list[PyScalar]
+    values: list[PyScalar]
     source_dtype: DtypeName
     target_type: DtypeName
-    expected: CastingOption
+    expected: Casting
 
-    def materialize(self, backend: Backend) -> list:
-        values = self.value if isinstance(self.value, list) else [self.value]
-        return make_array(values, backend, dtype=self.source_dtype)
+    def materialize(self, backend: Backend, /) -> list:
+        return make_array(self.values, backend, dtype=self.source_dtype)
 
-
-C = CastingOption
-ASTYPE_OPTIONS = (
-    C.UNSIGNED_OVERFLOW
-    | C.UNSIGNED_UNDERFLOW
-    | C.INTEGER_OVERFLOW
-    | C.INTEGER_UNDERFLOW
-    | C.FLOAT_TRUNCATION
-    # | C.FLOAT_OVERFLOW
-    # | C.FLOAT_UNDERFLOW
-    # | C.FLOAT_ROUNDING
-    | C.COMPLEX_TRUNCATION
-    # | C.BOOL_NON_BINARY
-).resolve()
-ASARRAY_OPTIONS = ASTYPE_OPTIONS.resolve()
-SAFE_CAST = ASTYPE_OPTIONS | C.FLOAT_OVERFLOW | C.FLOAT_UNDERFLOW
-SAFE_CAST_SAME_VALUE = (ASTYPE_OPTIONS | C.SAME_VALUE).resolve()
 
 CAST_CASES: Final[Mapping[str, Case]] = frozendict({
-    "i32-to-u32-negative"   : Case(-1, "i32", "u32", C.UNSIGNED_UNDERFLOW),
-    "u16-to-u8-overflow"    : Case(1000, "u16", "u8", C.UNSIGNED_OVERFLOW),
-    "i32-to-i8-overflow"    : Case(128, "i32", "i8", C.INTEGER_OVERFLOW),
-    "i32-to-i8-underflow"   : Case(-129, "i32", "i8", C.INTEGER_UNDERFLOW),
-    "u32-to-i32-overflow"   : Case(2 ** 31, "u32", "i32", C.INTEGER_OVERFLOW),
-    "f64-to-f32-overflow"   : Case(1e40, "f64", "f32", C.FLOAT_OVERFLOW),
-    "f64-to-f32-underflow"  : Case(1e-50, "f64", "f32", C.FLOAT_UNDERFLOW),
-    "i64-to-f64-rounding"   : Case(2 ** 53 + 1, "i64", "f64", C.FLOAT_ROUNDING),
-    "f64-to-f32-rounding"   : Case(1.1, "f64", "f32", C.FLOAT_ROUNDING),
-    "f32-to-i32-truncation" : Case(1.5, "f32", "i32", C.FLOAT_TRUNCATION),
-    "c64-to-f32-truncation" : Case(1 + 2j, "c64", "f32", C.COMPLEX_TRUNCATION),
-    "i8-to-bool-nonbinary"  : Case(2, "i8", "bool", C.BOOL_NON_BINARY),
-    "u8-to-bool-nonbinary"  : Case(2, "u8", "bool", C.BOOL_NON_BINARY),
-    "f32-to-bool-nonbinary" : Case(-0.5, "f32", "bool", C.BOOL_NON_BINARY),
-    "c64-to-bool-nonbinary" : Case(2j, "c64", "bool", C.BOOL_NON_BINARY),
-    "i64-to-f64-exact"      : Case(2 ** 53, "i64", "f64", C.SAME_KIND),
-    "bool-to-i8"            : Case(True, "bool", "i8", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "bool-to-u8"            : Case(True, "bool", "u8", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "bool-to-f32"           : Case(True, "bool", "f32", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "bool-to-c64"           : Case(True, "bool", "c64", C.SAME_KIND),  # ruff: ignore[FBT003]
-    "i8-to-i16-widening"    : Case(7, "i8", "i16", C.NEVER),
-    "f32-to-f64-nan"        : Case(nan, "f32", "f64", C.NEVER),
-    "f64-to-f32-nan"        : Case(nan, "f64", "f32", C.NEVER),
+    "i32-to-u32-negative"   : Case([      -1],  "i32",  "u32", Casting.UNSIGNED_UNDERFLOW),
+    "u16-to-u8-overflow"    : Case([    1000],  "u16",   "u8", Casting.UNSIGNED_OVERFLOW),
+    "i32-to-i8-overflow"    : Case([     128],  "i32",   "i8", Casting.INTEGER_OVERFLOW),
+    "i32-to-i8-underflow"   : Case([    -129],  "i32",   "i8", Casting.INTEGER_UNDERFLOW),
+    "u32-to-i32-overflow"   : Case([   2**31],  "u32",  "i32", Casting.INTEGER_OVERFLOW),
+    "f64-to-f32-overflow"   : Case([    1e40],  "f64",  "f32", Casting.FLOAT_OVERFLOW),
+    "f64-to-f32-underflow"  : Case([   1e-50],  "f64",  "f32", Casting.FLOAT_UNDERFLOW),
+    "i64-to-f64-rounding"   : Case([2*53 + 1],  "i64",  "f64", Casting.FLOAT_ROUNDING),
+    "f64-to-f32-rounding"   : Case([     1.1],  "f64",  "f32", Casting.FLOAT_ROUNDING),
+    "f32-to-i32-truncation" : Case([     1.5],  "f32",  "i32", Casting.FLOAT_TRUNCATION),
+    "c64-to-f32-truncation" : Case([  1 + 2j],  "c64",  "f32", Casting.COMPLEX_TRUNCATION),
+    "i8-to-bool-nonbinary"  : Case([       2],   "i8", "bool", Casting.BOOL_NON_BINARY),
+    "u8-to-bool-nonbinary"  : Case([       2],   "u8", "bool", Casting.BOOL_NON_BINARY),
+    "f32-to-bool-nonbinary" : Case([    -0.5],  "f32", "bool", Casting.BOOL_NON_BINARY),
+    "c64-to-bool-nonbinary" : Case([      2j],  "c64", "bool", Casting.BOOL_NON_BINARY),
+    "i64-to-f64-exact"      : Case([   2**53],  "i64",  "f64", Casting.SAME_KIND),
+    "bool-to-i8"            : Case([    True], "bool",   "i8", Casting.SAME_KIND),
+    "bool-to-u8"            : Case([    True], "bool",   "u8", Casting.SAME_KIND),
+    "bool-to-f32"           : Case([    True], "bool",  "f32", Casting.SAME_KIND),
+    "bool-to-c64"           : Case([    True], "bool",  "c64", Casting.SAME_KIND),
+    "i8-to-i16-widening"    : Case([       7],   "i8",  "i16", Casting.NEVER),
+    "f32-to-f64-nan"        : Case([     nan],  "f32",  "f64", Casting.NEVER),
+    "f64-to-f32-nan"        : Case([     nan],  "f64",  "f32", Casting.NEVER),
 })  # fmt: skip
-del C
