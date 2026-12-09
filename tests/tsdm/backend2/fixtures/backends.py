@@ -3,13 +3,11 @@ r"""Backend namespaces under test."""
 __all__ = [
     "Array",
     "Backend",
-    "BACKENDS",
-    "BACKENDS_WITH_NULL",
+    "get_namespace",
 ]
 
-from collections.abc import Mapping
 from enum import StrEnum
-from typing import Any, Final
+from typing import Any, ClassVar, Literal
 
 from tsdm.backend2 import (
     numpy as np_backend,
@@ -31,16 +29,50 @@ class Backend(StrEnum):
     polars = "polars"
     pyarrow = "pyarrow"
 
+    NULLABLE: ClassVar[
+        frozenset[
+            Literal[
+                Backend.pandas_numpy,
+                Backend.pandas_arrow,
+                Backend.polars,
+                Backend.pyarrow,
+            ]
+        ]
+    ]
+    IMPORTED: ClassVar[frozenset[Literal[Backend.numpy, Backend.torch]]]
+    PANDAS: ClassVar[frozenset[Literal[Backend.pandas_numpy, Backend.pandas_arrow]]]
 
-BACKENDS_WITH_NULL: Final[Mapping[Backend, ArrayAPI_Extension[Array]]] = frozendict({
-    Backend.pandas_numpy: pd_numpy_backend,
-    Backend.pandas_arrow: pd_arrow_backend,
-    Backend.polars: pl_backend,
-    Backend.pyarrow: pa_backend,
+
+Backend.NULLABLE = frozenset({
+    Backend.pandas_numpy,
+    Backend.pandas_arrow,
+    Backend.polars,
+    Backend.pyarrow,
 })
 
-BACKENDS: Final[Mapping[Backend, ArrayAPI_Extension[Array]]] = frozendict({
-    Backend.numpy: np_backend,
-    Backend.torch: torch_backend,
-    **BACKENDS_WITH_NULL,
+
+Backend.IMPORTED = frozenset({
+    Backend.numpy,
+    Backend.torch,
 })
+
+Backend.PANDAS = frozenset({
+    Backend.pandas_numpy,
+    Backend.pandas_arrow,
+})
+
+
+def get_namespace(backend: Backend) -> ArrayAPI_Extension[Array]:
+    match backend:
+        case Backend.pandas_numpy:
+            return pd_numpy_backend
+        case Backend.pandas_arrow:
+            return pd_arrow_backend
+        case Backend.polars:
+            return pl_backend
+        case Backend.pyarrow:
+            return pa_backend
+        case Backend.numpy:
+            return np_backend
+        case Backend.torch:
+            return torch_backend

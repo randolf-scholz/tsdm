@@ -18,7 +18,7 @@ import torch
 import tsdm.backend2 as B
 from tsdm.backend2 import array_namespace
 
-from .fixtures import ARRAY_SAMPLES, BACKENDS, FLOAT_SAMPLES, Backend
+from .fixtures import FLOAT_SAMPLES, Backend, get_namespace
 
 
 class TestImport:
@@ -48,11 +48,11 @@ class TestImport:
     def test_backend_import(self, backend: Backend) -> None:
         r"""Import the backend's library and keep unrelated libraries unloaded."""
         deps = self.BACKEND_DEPENDENCIES[backend]
-        namespace = BACKENDS[backend]
-        assert isinstance(namespace, ModuleType)
+        xp = get_namespace(backend)
+        assert isinstance(xp, ModuleType)
         script = f"""
             import sys
-            import {namespace.__name__}
+            import {xp.__name__}
 
             assert all(lib in sys.modules for lib in {deps})
             assert not any(lib in sys.modules for lib in {self.LIBS - deps})
@@ -133,13 +133,13 @@ class HoldsNamespace:
         self.xp = namespace
 
 
-@pytest.mark.parametrize("backend", ARRAY_SAMPLES)
+@pytest.mark.parametrize("backend", Backend)
 def test_pickle(backend: Backend) -> None:
-    namespace = array_namespace(ARRAY_SAMPLES[backend]["i64"])
-    assert isinstance(namespace, ModuleType)
-    assert namespace is BACKENDS[backend]
-    obj = HoldsNamespace(namespace)
+    xp = get_namespace(backend)
+
+    assert isinstance(xp, ModuleType)
+    obj = HoldsNamespace(xp)
 
     restored = pickle.loads(pickle.dumps(obj))
 
-    assert restored.xp is namespace
+    assert restored.xp is xp

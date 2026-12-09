@@ -24,13 +24,7 @@ from tsdm.backend2.common import DTypeError
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
 from tsdm.backend2.protocols import ArrayAPI_Extension
 
-from .fixtures import (
-    ARRAY_SAMPLES,
-    BACKENDS,
-    Backend,
-    DTypeNames,
-    get_dtype,
-)
+from .fixtures import ARRAY_SAMPLES, Backend, DTypeNames, get_dtype, get_namespace
 
 
 class TestGetDType:
@@ -84,16 +78,16 @@ class TestGetDType:
     def test_explicitly_unavailable_dtype(self, case: str) -> None:
         r"""Reject an explicit missing dtype even when its name is exported."""
         backend, name = self.UNAVAILABLE_DTYPES[case]
-        xp = BACKENDS[backend]
+        xp = get_namespace(backend)
         assert getattr(xp.data_types, name) is None
         with pytest.raises(DTypeError, match=name):
             xp.get_dtype(name)
 
-    @pytest.mark.parametrize("backend", BACKENDS)
     @pytest.mark.parametrize("name", ["c64", "c128"])
+    @pytest.mark.parametrize("backend", Backend)
     def test_complex_dtype(self, backend: Backend, name: str) -> None:
         r"""Resolve native complex dtypes and reject explicitly unavailable ones."""
-        xp = BACKENDS[backend]
+        xp = get_namespace(backend)
         dtype = getattr(xp.data_types, name)
 
         match backend:
@@ -172,8 +166,8 @@ class TestMissingValueSupport:
 
     NULL_DTYPE_CASES = {
         f"{backend}-{name}": (backend, name)
-        for backend, xp in BACKENDS.items()
-        if getattr(xp.data_types, "null", None) is not None
+        for backend in Backend
+        if get_dtype(backend, "null") is not None
         for name in DTypeNames
         if get_dtype(backend, name) is not None
     }
@@ -182,7 +176,7 @@ class TestMissingValueSupport:
     def test_null_dtype_compatibility(self, case: str) -> None:
         r"""Check that each dtype can store nulls and keeps its type in promotion."""
         backend, name = self.NULL_DTYPE_CASES[case]
-        xp = BACKENDS[backend]
+        xp = get_namespace(backend)
         dtype = xp.get_dtype(name)
         null = xp.get_dtype("null")
         assert xp.supports_null(dtype)
