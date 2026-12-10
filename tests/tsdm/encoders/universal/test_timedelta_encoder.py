@@ -96,7 +96,7 @@ r"""Example sparse timedelta data for testing timedelta encoders."""
 @pytest.mark.parametrize("rounding", [False, True], ids=["no_rounding", "rounding"])
 @pytest.mark.parametrize("sparse", [False, True], ids=["dense", "sparse"])
 @pytest.mark.parametrize("case", TD_TRAIN_ARRAYS)
-def test_timedelta_encoder(case, *, sparse: bool, rounding: bool) -> None:
+def test_timedelta_encoder(case, sparse: bool, rounding: bool) -> None:
     r"""Test DateTimeEncoder with different data types."""
     if sparse:
         train_data = TD_TRAIN_ARRAYS_SPARSE[case]

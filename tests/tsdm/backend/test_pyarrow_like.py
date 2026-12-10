@@ -38,7 +38,7 @@ def arr(request: pytest.FixtureRequest) -> pa.Array | pa.ChunkedArray:
         None,
     ],
 )
-def test_full_like(arr: pa.Array | pa.ChunkedArray, *, fill_value: Any) -> None:
+def test_full_like(arr: pa.Array | pa.ChunkedArray, fill_value: Any) -> None:
     r"""Fill every position without casting or retaining the input values."""
     original = arr.to_pylist()
     value = fill_value if isinstance(fill_value, pa.Scalar) else pa.scalar(fill_value)
@@ -70,7 +70,7 @@ def test_full_like(arr: pa.Array | pa.ChunkedArray, *, fill_value: Any) -> None:
     ],
 )
 @pytest.mark.parametrize("chunked", [False, True])
-def test_null_like(values: pa.Array, *, chunked: bool) -> None:
+def test_null_like(values: pa.Array, chunked: bool) -> None:
     r"""Return only nulls while preserving dtype and the container kind."""
     arr = pa.chunked_array([values[:1], values[1:]]) if chunked else values
     original = arr.to_pylist()

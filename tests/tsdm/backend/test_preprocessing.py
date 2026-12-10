@@ -156,9 +156,9 @@ class TestOutliers:
         if name != foreign_name
     }
 
-    @pytest.mark.parametrize("case", CASES)
     @pytest.mark.parametrize("registered", [False, True])
-    def test_remove_outliers(self, case: str, *, registered: bool) -> None:
+    @pytest.mark.parametrize("case", CASES)
+    def test_remove_outliers(self, case: str, registered: bool) -> None:
         r"""Remove outliers and preserve the input container type."""
         test_case = self.CASES[case]
         obj = test_case.factory()
@@ -170,7 +170,7 @@ class TestOutliers:
 
     @pytest.mark.parametrize("case", CASES)
     @pytest.mark.parametrize("registered", [False, True])
-    def test_select_outliers(self, case: str, *, registered: bool) -> None:
+    def test_select_outliers(self, case: str, registered: bool) -> None:
         r"""Select outliers with the backend's boolean mask container."""
         test_case = self.CASES[case]
         obj = test_case.factory()
@@ -217,7 +217,7 @@ class TestOutliers:
 
     @pytest.mark.parametrize("case", TABLE_FACTORIES)
     @pytest.mark.parametrize("operation", ["select_outliers", "remove_outliers"])
-    def test_missing_boundary_mappings(self, case: str, *, operation: str) -> None:
+    def test_missing_boundary_mappings(self, case: str, operation: str) -> None:
         r"""Reject table calls with incomplete boundary keywords."""
         factory = TABLE_FACTORIES[case]
         obj = factory(self.TABLE_DATA)
@@ -228,7 +228,7 @@ class TestOutliers:
 
     @pytest.mark.parametrize("case", FOREIGN_TABLE_FACTORIES)
     @pytest.mark.parametrize("operation", ["select_outliers", "remove_outliers"])
-    def test_foreign_limits_table(self, case: str, *, operation: str) -> None:
+    def test_foreign_limits_table(self, case: str, operation: str) -> None:
         r"""Require explicit conversion of limits tables from a different backend."""
         factory, foreign_factory = self.FOREIGN_TABLE_FACTORIES[case]
         obj = factory(self.TABLE_DATA)
@@ -245,9 +245,9 @@ class TestStripWhitespace:
     SELECTED_TRIMMED = {**DATA, "first": FIRST_TRIMMED}
     ALL_TRIMMED = {**SELECTED_TRIMMED, "second": ["b", "c"]}
 
-    @pytest.mark.parametrize("case", TABLE_FACTORIES)
     @pytest.mark.parametrize("registered", [False, True])
-    def test_strip_whitespace(self, case: str, *, registered: bool) -> None:
+    @pytest.mark.parametrize("case", TABLE_FACTORIES)
+    def test_strip_whitespace(self, case: str, registered: bool) -> None:
         r"""Trim selected or all string columns, retaining nulls and numeric values."""
         factory = TABLE_FACTORIES[case]
         obj = (

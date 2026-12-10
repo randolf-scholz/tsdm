@@ -425,7 +425,7 @@ class TestArrayEqual:
         reason="PyTorch promotion to float64 rounds large int64 values during comparison.",
         raises=AssertionError,
     )
-    def test_unequal_values_across_dtypes(self, backend: Backend, *, case: str) -> None:
+    def test_unequal_values_across_dtypes(self, backend: Backend, case: str) -> None:
         integer, floating = self.LOSSY_PAIRS[case]
         xp = get_namespace(backend)
         integers = make_array([integer], backend, dtype="i64")
@@ -491,7 +491,7 @@ class TestAsarray:
     @pytest.mark.parametrize("input_form", ["scalar", "list", "array"])
     @pytest.mark.parametrize(("backend", "case"), CAST_CASES)
     def test_asarray_cast_safety(
-        self, backend: Backend, case: str, *, input_form: str
+        self, backend: Backend, case: str, input_form: str
     ) -> None:
         r"""Check which conversions raise for scalars, lists, and native arrays."""
         cast_case = CAST_CASES[backend, case]
@@ -549,7 +549,7 @@ class TestAsarray:
     @pytest.mark.parametrize("conversion", ["item", "index"])
     @pytest.mark.parametrize("case", NULLABLE_FLOAT_SAMPLES, ids="-".join)
     def test_asarray_round_trip(
-        self, case: tuple[Backend, DtypeName], *, conversion: str
+        self, case: tuple[Backend, DtypeName], conversion: str
     ) -> None:
         r"""Rebuild a typed array from an extracted scalar."""
         backend, name = case
@@ -888,7 +888,7 @@ class TestBroadcastTo:
     )
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_incompatible_shape(
-        self, backend: Backend, *, size: int, shape: tuple[int, ...]
+        self, backend: Backend, size: int, shape: tuple[int, ...]
     ) -> None:
         xp = get_namespace(backend)
         values = get_sample(backend, "i64")
@@ -1264,7 +1264,7 @@ class TestItem:
     @pytest.mark.parametrize("data", [7, [[7]]], ids=("zero-dimensional", "matrix"))
     @pytest.mark.parametrize("backend", Backend.IMPORTED)
     def test_item_accepts_any_rank(
-        self, backend: Backend, *, data: int | list[list[int]]
+        self, backend: Backend, data: int | list[list[int]]
     ) -> None:
         array = np.array(data) if backend == Backend.numpy else torch.tensor(data)
         xp = array_namespace(array)
@@ -1339,7 +1339,7 @@ class TestPredicates:
     )
     @pytest.mark.parametrize("predicate", PREDICATES)
     @pytest.mark.parametrize(("backend", "dtype"), SAMPLE_CASES)
-    def test_samples(self, backend: Backend, dtype: str, *, predicate: str) -> None:
+    def test_samples(self, backend: Backend, dtype: str, predicate: str) -> None:
         r"""Match the Python predicate and return the namespace's boolean dtype."""
         xp = get_namespace(backend)
         values = get_sample(backend, dtype)
@@ -1387,7 +1387,7 @@ class TestPredicates:
     @pytest.mark.parametrize("case", SCALARS)
     @pytest.mark.parametrize("backend", Backend.IMPORTED)
     def test_zero_dimensional_array(
-        self, backend: Backend, *, predicate: str, case: str
+        self, backend: Backend, predicate: str, case: str
     ) -> None:
         r"""Preserve the shape and boolean dtype of a zero-dimensional array."""
         xp = get_namespace(backend)
@@ -1448,7 +1448,7 @@ class TestNanReductions:
     @pytest.mark.parametrize("keepdims", [False, True])
     @pytest.mark.parametrize("backend", Backend.IMPORTED)
     def test_multidimensional_nan_reductions(
-        self, backend: Backend, *, axis: Axis, keepdims: bool
+        self, backend: Backend, axis: Axis, keepdims: bool
     ) -> None:
         data = np.arange(24, dtype=np.float64).reshape(2, 3, 4)
         data[0] = np.nan
@@ -1468,7 +1468,7 @@ class TestNanReductions:
 
     @pytest.mark.parametrize("axis", [None, (), 0, (0,)])
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
-    def test_nan_reductions(self, backend: Backend, *, axis: Axis) -> None:
+    def test_nan_reductions(self, backend: Backend, axis: Axis) -> None:
         r"""Return native scalars for all supported tabular axes."""
         values = get_sample(backend, "f64")
         finite_mask = py_is_finite(values)
@@ -1508,7 +1508,7 @@ class TestNanReductions:
     @pytest.mark.parametrize("axis", [1, -1, (0, 0), (1,), (-1,)])
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_nan_reductions_reject_invalid_axes(
-        self, backend: Backend, *, axis: Axis
+        self, backend: Backend, axis: Axis
     ) -> None:
         values = get_sample(backend, "f64")
         array = make_array(values, backend, dtype="f64")
@@ -1689,7 +1689,7 @@ class TestMaskedReplace:
     @pytest.mark.parametrize("case", LOSSY_CASTS)
     @pytest.mark.parametrize("backend", Backend)
     def test_rejects_lossy_casts(
-        self, backend: Backend, case: str, *, replacement_form: str
+        self, backend: Backend, case: str, replacement_form: str
     ) -> None:
         r"""Reject replacements that would wrap, overflow, round, or truncate."""
         xp = get_namespace(backend)
@@ -1783,7 +1783,7 @@ class TestWhere:
         [("value", "value", "value"), ("yes", "no", None), ("yes", None, None)],
     )
     def test_pandas_series_branch_names(
-        self, *, yes_name: str, no_name: str | None, out_name: str | None
+        self, yes_name: str, no_name: str | None, out_name: str | None
     ) -> None:
         cond = pd.Series([True, False])
         yes = pd.Series([1, 2], name=yes_name, dtype="int64")

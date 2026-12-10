@@ -418,7 +418,7 @@ class TestRandomPartitions(TestPartitions):
 
     @pytest.mark.parametrize("named", [True, False])
     @pytest.mark.parametrize("num", [1, 2])
-    def test_explicit_sizes_skip_error_check(self, num: int, *, named: bool) -> None:
+    def test_explicit_sizes_skip_error_check(self, num: int, named: bool) -> None:
         sizes = {"train": 9, "test": 1} if named else [9, 1]
         partitions = random_partitions(
             range(10), num=num, sizes=sizes, rng=0, max_error=0
@@ -466,7 +466,7 @@ class TestRandomPartitions(TestPartitions):
 
     @pytest.mark.parametrize("sizes", [(-1, 3), (1, 0), (1.5, 0.5)])
     @pytest.mark.parametrize("named", [True, False])
-    def test_invalid_sizes(self, sizes, *, named: bool) -> None:
+    def test_invalid_sizes(self, sizes, named: bool) -> None:
         with pytest.raises(ValueError, match="sizes"):
             random_partitions(
                 range(2), num=1, sizes=dict(enumerate(sizes)) if named else sizes, rng=0
@@ -476,7 +476,7 @@ class TestRandomPartitions(TestPartitions):
         "ratios", [(), (0, 0), (-1, 2), (float("nan"), 1), (float("inf"), 1)]
     )
     @pytest.mark.parametrize("named", [True, False])
-    def test_invalid_ratios(self, ratios, *, named: bool) -> None:
+    def test_invalid_ratios(self, ratios, named: bool) -> None:
         with pytest.raises(ValueError, match="ratios"):
             random_partitions(
                 range(2),
@@ -527,7 +527,7 @@ class TestRandomPartitions(TestPartitions):
 
     @pytest.mark.parametrize("parameter", ["sizes", "ratios"])
     @pytest.mark.parametrize("named", [True, False])
-    def test_group_allocation(self, parameter: str, *, named: bool) -> None:
+    def test_group_allocation(self, parameter: str, named: bool) -> None:
         r"""Group counts determine assignments regardless of the number of samples."""
         labels = [(1, "red"), (2, "red"), (1, "red"), (3, "blue"), (1, "red")]
         items = [[index] for index in range(len(labels))]
@@ -778,7 +778,7 @@ class TestRandomPartitions(TestPartitions):
         ],
     )
     @pytest.mark.parametrize("named", [True, False])
-    def test_invalid_ratio_messages(self, ratios, message: str, *, named: bool) -> None:
+    def test_invalid_ratio_messages(self, ratios, message: str, named: bool) -> None:
         with pytest.raises(ValueError, match=message):
             random_partitions(
                 [], ratios=ratios if named else list(ratios.values()), num=1, rng=0
@@ -794,7 +794,7 @@ class TestRotatatingPartition(TestPartitions):
 
     @pytest.mark.parametrize("named", [True, False])
     @pytest.mark.parametrize("grouped", [True, False])
-    def test_without_shuffling(self, *, named: bool, grouped: bool) -> None:
+    def test_without_shuffling(self, named: bool, grouped: bool) -> None:
         r"""Omitted and explicit None RNGs preserve group order and global RNG state."""
         items = range(8) if grouped else range(4)
         labels = ["a", "b", "a", "c", "b", "d", "c", "d"] if grouped else None
@@ -855,7 +855,7 @@ class TestRotatatingPartition(TestPartitions):
 
     @pytest.mark.parametrize("named", [True, False])
     @pytest.mark.parametrize("grouped", [True, False])
-    def test_rotating_single_partition(self, *, named: bool, grouped: bool) -> None:
+    def test_rotating_single_partition(self, named: bool, grouped: bool) -> None:
         r"""An explicit count of one returns a list that supports partition unpacking."""
         marker = object()
         chunks = frozendict({marker: 1, "test": 1, "empty": 0}) if named else [1, 1, 0]
@@ -887,7 +887,7 @@ class TestRotatatingPartition(TestPartitions):
             assert single[-1] == []
 
     @pytest.mark.parametrize("named", [True, False])
-    def test_rotating_single_empty_partition(self, *, named: bool) -> None:
+    def test_rotating_single_empty_partition(self, named: bool) -> None:
         chunks = {"train": 1, "test": 1} if named else [1, 1]
         expected = {"train": [], "test": []} if named else ([], [])
         assert rotating_partitions([], num=1, chunks=chunks, rng=0) == [expected]
@@ -938,7 +938,7 @@ class TestRotatatingPartition(TestPartitions):
         ],
     )
     @pytest.mark.parametrize("named", [True, False])
-    def test_invalid_chunk_counts(self, chunks, message: str, *, named: bool) -> None:
+    def test_invalid_chunk_counts(self, chunks, message: str, named: bool) -> None:
         with pytest.raises(ValueError, match=message):
             rotating_partitions(
                 [], chunks=chunks if named else list(chunks.values()), num=2, rng=0

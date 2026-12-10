@@ -106,7 +106,7 @@ r"""Example data for testing datetime encoders."""
 @pytest.mark.parametrize("rounding", [False, True], ids=["no_rounding", "rounding"])
 @pytest.mark.parametrize("sparse", [False, True], ids=["dense", "sparse"])
 @pytest.mark.parametrize("case", DT_TRAIN_ARRAYS)
-def test_datetime_encoder(case, *, sparse: bool, rounding: bool) -> None:
+def test_datetime_encoder(case, sparse: bool, rounding: bool) -> None:
     r"""Test DateTimeEncoder with different data types."""
     if sparse:
         train_data = DT_TRAIN_ARRAYS_SPARSE[case]
