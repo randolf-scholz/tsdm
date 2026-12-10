@@ -21,6 +21,7 @@ def _xfail_enabled() -> bool:
     return False
 
 
+# Note; in principle this should be generic [**CondP=...], but type system lacks features
 class pytest_xfail(AbstractContextManager["pytest_xfail"]):
     r"""Mark a test function or a block of code as expected to fail.
 
@@ -130,6 +131,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         self.traceback: TracebackType | None = None
         self.triggered: bool = False
 
+    # TODO: We can't really do better than this right now
     def __call__[**P](self, func: Callable[P, None], /) -> Callable[P, None]:
         r"""Decorator version of the context manager."""
         if self.defer:
