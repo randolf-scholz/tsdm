@@ -34,9 +34,12 @@ def test_xfail_raises_success() -> None:
 def test_xfail_raises_failed() -> None:
     with (
         pytest.raises(AssertionError),
-        pytest_xfail(reason="lib/#1234", raises=ValueError, strict=True),
+        pytest_xfail(reason="lib/#1234", raises=ValueError, strict=True) as rule,
     ):
         raises_assertionerror()
+
+    assert rule.num_entries == 1
+    assert rule.outcomes == {"failed": 1}
 
 
 def test_xfail_match_deferred() -> None:
@@ -100,13 +103,18 @@ def test_context_manager_xpass_warning(
 def test_context_manager_xpass_failure(strict: bool | Literal["fail"]) -> None:
     with (
         pytest.raises(AssertionError, match=r"^\[XPASS\(strict\)\] block passed$"),
-        pytest_xfail(reason="block passed", strict=strict),
+        pytest_xfail(reason="block passed", strict=strict) as rule,
     ):
         pass
 
+    assert rule.num_entries == 1
+    assert rule.outcomes == {"xpassed": 1}
+
 
 def test_decorator_strict_pass(recwarn: pytest.WarningsRecorder) -> None:
-    @pytest_xfail(raises=ValueError, match="known bug", strict="pass")
+    rule = pytest_xfail(raises=ValueError, match="known bug", strict="pass")
+
+    @rule
     def run(*, fail: bool) -> None:
         if fail:
             raises_valueerror()
@@ -116,6 +124,10 @@ def test_decorator_strict_pass(recwarn: pytest.WarningsRecorder) -> None:
 
     with pytest.raises(pytest.xfail.Exception, match="known bug"):
         run(fail=True)
+
+    assert rule.num_entries == 2
+    assert rule.num_matches == 1
+    assert rule.outcomes == {"passed": 1, "xfailed": 1}
 
 
 def test_decorator_xpass_warning() -> None:
@@ -128,19 +140,43 @@ def test_decorator_xpass_warning() -> None:
 
 
 def test_disabled_xfail_does_not_warn(recwarn: pytest.WarningsRecorder) -> None:
-    with pytest_xfail(False, strict=False):  # noqa: FBT003
+    with pytest_xfail(False, strict=False) as rule:  # noqa: FBT003
         pass
 
     assert not recwarn
+    assert rule.num_entries == 1
+    assert not rule.outcomes
+
+
+@pytest.mark.parametrize(
+    "exception_type",
+    [pytest.exit.Exception, pytest.skip.Exception, pytest.xfail.Exception],
+)
+def test_control_flow_is_counted_as_bypassed(
+    exception_type: type[BaseException],
+) -> None:
+    with pytest.raises(exception_type, match="control flow"), pytest_xfail() as rule:
+        raise exception_type("control flow")
+
+    assert rule.outcomes == {"bypassed": 1}
 
 
 @pytest.mark.parametrize("defer", [False, True])
-def test_context_manager_run_false(defer: bool) -> None:
-    with (
-        pytest.raises(pytest.xfail.Exception, match=r"^\[NOTRUN\] known crash$"),
-        pytest_xfail(reason="known crash", raises=ValueError, run=False, defer=defer),
-    ):
-        pytest.fail("The block should not run")
+def test_context_manager_run_false(defer: bool, pytestconfig: pytest.Config) -> None:
+    rule = pytest_xfail(reason="known crash", raises=ValueError, run=False, defer=defer)
+    if pytestconfig.getoption("runxfail"):
+        with rule:
+            pass
+        assert not rule.outcomes
+    else:
+        with (
+            pytest.raises(pytest.xfail.Exception, match=r"^\[NOTRUN\] known crash$"),
+            rule,
+        ):
+            pytest.fail("The block should not run")
+        assert rule.outcomes == {"bypassed": 1}
+
+    assert rule.num_entries == 1
 
 
 def test_context_manager_run_false_with_disabled_condition() -> None:

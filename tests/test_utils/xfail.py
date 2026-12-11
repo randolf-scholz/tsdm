@@ -3,9 +3,10 @@ r"""Decorator and context manager for expected pytest failures."""
 __all__ = ["pytest_xfail", "pytest_skipif"]
 
 import re
+from collections import Counter
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
-from enum import IntEnum
+from enum import IntEnum, StrEnum
 from functools import wraps
 from types import TracebackType
 from typing import Literal, Protocol, Self
@@ -41,6 +42,20 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
 
     Instances support repeated sequential use, but not nested, recursive,
     or concurrent use of the same instance.
+
+    Attributes:
+        num_entries: Number of calls to `__enter__`, including disabled rules.
+        outcomes: Counts by rule outcome.
+
+    The rule records these outcomes when XFAIL handling is enabled.
+
+    | Outcome    | When it is counted                                                 |
+    |------------|--------------------------------------------------------------------|
+    | `passed`   | The body completes successfully in `strict="pass"` mode.           |
+    | `xpassed`  | The body completes successfully in warn or fail mode.              |
+    | `xfailed`  | An exception satisfies the `raises`, `match`, and `check` filters. |
+    | `failed`   | An exception fails an expected-failure filter and propagates.      |
+    | `bypassed` | The body was skipped or a pytest control-flow exception raised.    |
 
     Args:
         condition: `True` (the default) enables xfail handling.
@@ -132,6 +147,13 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
                 return None
             return cls.__members__.get(value.upper())
 
+    class outcome(StrEnum):
+        PASSED = "passed"
+        XPASSED = "xpassed"
+        XFAILED = "xfailed"
+        FAILED = "failed"
+        BYPASSED = "bypassed"
+
     def __init__(
         self,
         condition: Callable[..., bool] | bool = True,  # ruff: ignore[FBT002]
@@ -161,8 +183,16 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         self.run: bool = run
         self.defer: bool = defer
         self.condition: Callable[..., bool] | bool = condition
-        self.num_failures: int = 0
+        self.num_entries: int = 0
+        self.outcomes: Counter[
+            Literal["passed", "bypassed", "failed", "xpassed", "xfailed"]
+        ] = Counter()
         self._reset()
+
+    @property
+    def num_matches(self) -> int:
+        r"""Count the exceptions matched by this rule."""
+        return self.outcomes["xfailed"]
 
     def _reset(self) -> None:
         self.exc_type: type[BaseException] | None = None
@@ -187,14 +217,21 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             finally:
                 self.condition = condition
 
+        wrapper.__dict__["pytest_xfail"] = self
         return wrapper
 
     def __enter__(self) -> Self:
         if callable(self.condition):
             raise TypeError("Callable conditions are only supported in decorator mode.")
 
+        self.num_entries += 1
+
         if not self.run and self.condition:
-            pytest.xfail(f"[NOTRUN] {self.reason}")
+            try:
+                pytest.xfail(f"[NOTRUN] {self.reason}")
+            except pytest.xfail.Exception:
+                self.outcomes["bypassed"] += 1
+                raise
 
         self._reset()
         return self
@@ -214,37 +251,49 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         self.traceback = traceback
 
         if exc_type is None:
+            if self.strict is self.on_pass.PASS:
+                self.outcomes["passed"] += 1
+                return False
+
             if self.strict is self.on_pass.FAIL:
+                self.outcomes["xpassed"] += 1
                 self.triggered = True
                 raise AssertionError(f"[XPASS(strict)] {self.reason}")
-            if self.strict is self.on_pass.WARN:
-                warn(f"[XPASS] {self.reason}", pytest.PytestWarning, stacklevel=2)
+
+            self.outcomes["xpassed"] += 1
+            warn(f"[XPASS] {self.reason}", pytest.PytestWarning, stacklevel=2)
             return False
 
         assert exc_value is not None  # for type checker
 
+        # Let pytest's own control-flow exceptions propagate.
+        if issubclass(exc_type, _PYTEST_CONTROL_FLOW):
+            self.outcomes["bypassed"] += 1
+            return False
+
         if (
-            # Let pytest's own control-flow exceptions propagate.
-            not issubclass(exc_type, _PYTEST_CONTROL_FLOW)
-            and issubclass(exc_type, self.raises)
+            issubclass(exc_type, self.raises)
             and (self.match is None or self.match.search(_stringify_error(exc_value)))
             and (self.check is None or self.check(exc_value))
         ):
             self.triggered = True
-            self.num_failures += 1
+            self.outcomes["xfailed"] += 1
+
             if self.defer:
                 # Suppress the exception so any_failed() can report it later.
                 return True
 
             pytest.xfail(f"{self.reason}\n Due to: {exc_type.__name__}: {exc_value}")
+
+        self.outcomes["failed"] += 1
         return False
 
     def any_failed(self, /, *cms: pytest_xfail) -> None:
         if r := "\n".join(
             f"{i}: {cm.reason}"
-            + (f" (×{cm.num_failures})" if cm.num_failures > 1 else "")
+            + (f" (×{cm.num_matches})" if cm.num_matches > 1 else "")
             for i, cm in enumerate((self, *cms))
-            if cm.num_failures
+            if cm.num_matches
         ):
             pytest.xfail(r)
 
