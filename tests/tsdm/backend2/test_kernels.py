@@ -428,10 +428,28 @@ class TestArrayEqual:
     @pytest_xfail(
         lambda _, backend, case: (
             backend == Backend.torch
-            and case.source_dtype in ("u8", "u16", "u32", "u64")
+            and case.target_dtype in {"u16", "u32", "u64"}
+            and case.source_dtype not in {"f32", "f64"}
         ),
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
+    )
+    @pytest_xfail(
+        lambda _, backend, case: (
+            backend == Backend.pyarrow
+            and (case.source_dtype == "bool" or case.target_dtype == "bool")
+            and case.source_dtype != case.target_dtype
+        ),
+        raises=pa.lib.ArrowNotImplementedError,
+    )
+    @pytest_xfail(
+        lambda _, backend, case: (
+            backend == Backend.pandas_arrow
+            and (case.source_dtype == "bool" or case.target_dtype == "bool")
+            and case.source_dtype != case.target_dtype
+        ),
+        raises=AssertionError,
+        reason="https://github.com/pandas-dev/pandas/issues/72964",
     )
     @pytest.mark.parametrize(("backend", "case"), SAFE_CONVERSIONS, ids=str)
     def test_equal_values_after_safe_conversion(
