@@ -360,7 +360,7 @@ class TestBetweenOutside:
 
 
 class TestArrayEqual:
-    VALUE_PAIRS = [
+    FLOAT_PAIRS = [
         (None, None, True),
         (None, inf, False),
         (None, nan, False),
@@ -380,7 +380,7 @@ class TestArrayEqual:
     }
 
     @pytest.mark.parametrize("equal_nan", [False, True], ids=lambda x: f"equal_nan={x}")
-    @pytest.mark.parametrize(("x", "y", "expected"), VALUE_PAIRS, ids=str)
+    @pytest.mark.parametrize(("x", "y", "expected"), FLOAT_PAIRS, ids=str)
     @pytest.mark.parametrize("backend", Backend)
     def test_value_pairs(
         self,
