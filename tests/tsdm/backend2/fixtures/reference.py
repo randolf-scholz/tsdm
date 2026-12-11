@@ -14,7 +14,6 @@ __all__ = [
 ]
 
 import datetime as dt
-from cmath import isfinite, isinf, isnan
 from collections.abc import Sequence
 
 import numpy as np
@@ -23,7 +22,15 @@ import polars as pl
 import pyarrow as pa
 import torch as pt
 
-from tsdm.backend2.abstract import PyScalar
+from tsdm.backend2.python import (
+    Scalar as PyScalar,
+    array_equal as py_array_equal,
+    astype as py_astype,
+    is_finite as py_is_finite,
+    is_inf as py_is_inf,
+    is_nan as py_is_nan,
+    is_null as py_is_null,
+)
 
 from .backends import Array, Backend
 from .dtypes import DtypeName, get_dtype
@@ -41,83 +48,6 @@ _PYTHON_SCALAR_TYPES = frozenset({
     dt.time,
     dt.timedelta,
 })
-
-
-def _eq(x: PyScalar, y: PyScalar, /) -> bool:
-    r"""Compare scalars of the same type, matching NaNs component by component."""
-    # assert type(x) is type(y)
-    return (
-        x == y
-        or (isinstance(x, float) and isnan(x) and isnan(y))
-        or (isinstance(x, complex) and _eq(x.real, y.real) and _eq(x.imag, y.imag))
-    )
-
-
-def py_array_equal(x: list, y: list, /) -> bool:
-    r"""Check that corresponding Python elements have the same type and value."""
-    return (
-        len(x) == len(y)
-        and all(
-            isinstance(value, type(other)) or isinstance(other, type(value))
-            for value, other in zip(x, y, strict=True)
-        )
-        and all(_eq(value, other) for value, other in zip(x, y, strict=True))
-    )
-
-
-def py_astype(values: Sequence[PyScalar], /, *, dtype: DtypeName) -> list[PyScalar]:
-    r"""Convert values with the Python scalar constructor for a numeric dtype.
-
-    The array constructor applies the target dtype's width and precision.
-    """
-    match dtype:
-        case "bool":
-            convert = bool
-        case "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64":
-            convert = int
-        case "f16" | "f32" | "f64":
-            convert = float
-        case "c32" | "c64" | "c128":
-            convert = complex
-        case _:
-            raise ValueError(f"Unsupported numeric dtype: {dtype}")
-    return [convert(value) for value in values]
-
-
-def py_is_nan(arg: list[PyScalar], /) -> list[None | bool]:
-    r"""Detect NaNs and NaTs while preserving stored nulls."""
-    return [
-        None
-        if value is None or value is pd.NA
-        else value is pd.NaT or (isinstance(value, (float, complex)) and isnan(value))
-        for value in arg
-    ]
-
-
-def py_is_null(arg: list[PyScalar], /) -> list[bool]:
-    r"""Detect Python None and pandas NA."""
-    return [value is None or value is pd.NA for value in arg]
-
-
-def py_is_finite(arg: list[PyScalar], /) -> list[bool | None]:
-    r"""Check finiteness while preserving stored nulls."""
-    return [
-        None
-        if value is None or value is pd.NA
-        else value is not pd.NaT
-        and (not isinstance(value, (float, complex)) or isfinite(value))
-        for value in arg
-    ]
-
-
-def py_is_inf(arg: list[PyScalar], /) -> list[bool | None]:
-    r"""Detect infinite real or imaginary components and preserve stored nulls."""
-    return [
-        None
-        if value is None or value is pd.NA
-        else isinstance(value, (float, complex)) and isinf(value)
-        for value in arg
-    ]
 
 
 def to_list(backend: Backend, array: Array, /) -> list[PyScalar]:
