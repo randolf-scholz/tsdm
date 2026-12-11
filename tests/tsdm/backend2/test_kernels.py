@@ -485,21 +485,20 @@ class TestAsarray:
             case _:
                 raise AssertionError(f"Unsupported input form: {input_form}")
 
-        if not cast_case.expected & Casting.ASARRAY_OPTIONS:
-            xp.asarray(obj, dtype=dtype)
-            return
-
-        with (
-            pytest_xfail(
-                backend in {Backend.numpy, Backend.torch}
-                and case == "c64-to-f32-truncation"
-                and input_form == "array",
-                reason="Complex-to-real array conversion warns and returns.",
-                raises=pytest.fail.Exception,
-                strict=True,
-            ),
-            pytest.raises(CAST_REJECTION_ERRORS),
-        ):
+        if cast_case.rule in Casting.ASARRAY_OPTIONS:
+            with (
+                pytest_xfail(
+                    backend in {Backend.numpy, Backend.torch}
+                    and case == "c64-to-f32-truncation"
+                    and input_form == "array",
+                    reason="Complex-to-real array conversion warns and returns.",
+                    raises=pytest.fail.Exception,
+                    strict=True,
+                ),
+                pytest.raises(CAST_REJECTION_ERRORS),
+            ):
+                xp.asarray(obj, dtype=dtype)
+        else:
             xp.asarray(obj, dtype=dtype)
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
@@ -568,20 +567,19 @@ class TestAstype:
         array = make_array(cast_case.values, backend, dtype=cast_case.source_dtype)
         dtype = get_dtype(backend, cast_case.target_type)
 
-        if not cast_case.expected & Casting.ASTYPE_OPTIONS:
-            xp.astype(array, dtype)
-            return
-
-        with (
-            pytest_xfail(
-                backend in {Backend.numpy, Backend.torch}
-                and case == "c64-to-f32-truncation",
-                reason="Complex-to-real casting warns and returns.",
-                raises=pytest.fail.Exception,
-                strict=True,
-            ),
-            pytest.raises(CAST_REJECTION_ERRORS),
-        ):
+        if cast_case.rule in Casting.ASARRAY_OPTIONS:
+            with (
+                pytest_xfail(
+                    backend in {Backend.numpy, Backend.torch}
+                    and case == "c64-to-f32-truncation",
+                    reason="Complex-to-real casting warns and returns.",
+                    raises=pytest.fail.Exception,
+                    strict=True,
+                ),
+                pytest.raises(CAST_REJECTION_ERRORS),
+            ):
+                xp.astype(array, dtype)
+        else:
             xp.astype(array, dtype)
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
@@ -618,7 +616,7 @@ class TestSafeCast:
         array = make_array(cast_case.values, backend, dtype=cast_case.source_dtype)
         dtype = get_dtype(backend, cast_case.target_type)
 
-        if cast_case.expected & Casting.SAME_VALUE_OPTIONS:
+        if cast_case.rule in Casting.SAME_VALUE_OPTIONS:
             with pytest.raises(UnsafeCastError):
                 xp.safe_cast(array, dtype, same_value=True)
         else:
@@ -634,7 +632,7 @@ class TestSafeCast:
         array = make_array(cast_case.values, backend, dtype=cast_case.source_dtype)
         dtype = get_dtype(backend, cast_case.target_type)
 
-        if cast_case.expected & Casting.SAFE_CAST_OPTIONS:
+        if cast_case.rule in Casting.SAFE_CAST_OPTIONS:
             with pytest.raises(UnsafeCastError):
                 xp.safe_cast(array, dtype, same_value=False)
         else:

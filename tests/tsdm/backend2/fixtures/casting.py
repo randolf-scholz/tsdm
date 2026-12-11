@@ -5,7 +5,7 @@ __all__ = ["CAST_CASES", "CAST_FIXTURES", "Casting"]
 from collections.abc import Mapping
 from enum import Flag, auto
 from math import nan
-from typing import ClassVar, Final, NamedTuple
+from typing import ClassVar, Final, NamedTuple, Self
 
 from tsdm.backend2.abstract import PyScalar
 
@@ -14,7 +14,15 @@ from .dtypes import DtypeName, get_dtype
 
 
 class Casting(Flag):
+    r"""Rejection rules ordered by inclusion.
+
+    `NONE` enables zero rules, and `ALL` enables every rule.
+    A cast is rejected when its rule mask overlaps the policy mask.
+    """
+
     # switches
+    NONE = 0  # no rules enabled.
+
     UNSIGNED_OVERFLOW = auto()  # flags u16(1000) -> u8(232)
     UNSIGNED_UNDERFLOW = auto()  # flags i8(-1) -> u8(255)
     INTEGER_OVERFLOW = auto()  # flags i32(1000) -> i8(-24)
@@ -29,7 +37,10 @@ class Casting(Flag):
     SAME_KIND = auto()  # flags x.dtype.kind != y.dtype.kind
     SAME_VALUE = auto()  # flags any(x != y) (up to null/NaN)
 
-    NEVER = 0  # flags nothing
+    ALL = -1  # all rules enabled
+
+    def __contains__(self, other: Self | None) -> bool:
+        return False if other is None else super().__contains__(other)
 
     def resolve(self) -> Casting:
         r"""Include the specific rejection rules implied by the generic checks.
@@ -89,15 +100,15 @@ Casting.SAME_VALUE_OPTIONS = Casting.resolve(
 
 
 class Case(NamedTuple):
-    r"""Typed cast input and the single rule it exercises.
+    r"""Typed cast input and the rejection rule it exercises, if any.
 
-    `NEVER` marks a cast that violates none of the rules.
+    `None` marks a cast that violates none of the rules.
     """
 
     values: list[PyScalar]
     source_dtype: DtypeName
     target_type: DtypeName
-    expected: Casting
+    rule: Casting | None
 
 
 CAST_FIXTURES: Final[Mapping[str, Case]] = frozendict({
@@ -121,9 +132,9 @@ CAST_FIXTURES: Final[Mapping[str, Case]] = frozendict({
     "bool-to-u8"            : Case([    True], "bool",   "u8", Casting.SAME_KIND),
     "bool-to-f32"           : Case([    True], "bool",  "f32", Casting.SAME_KIND),
     "bool-to-c64"           : Case([    True], "bool",  "c64", Casting.SAME_KIND),
-    "i8-to-i16-widening"    : Case([       7],   "i8",  "i16", Casting.NEVER),
-    "f32-to-f64-nan"        : Case([     nan],  "f32",  "f64", Casting.NEVER),
-    "f64-to-f32-nan"        : Case([     nan],  "f64",  "f32", Casting.NEVER),
+    "i8-to-i16-widening"    : Case([       7],   "i8",  "i16", None),
+    "f32-to-f64-nan"        : Case([     nan],  "f32",  "f64", None),
+    "f64-to-f32-nan"        : Case([     nan],  "f64",  "f32", None),
 })  # fmt: skip
 
 
