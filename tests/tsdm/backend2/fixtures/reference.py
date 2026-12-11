@@ -3,6 +3,7 @@ r"""Reference implementation on python scalar lists."""
 __all__ = [
     # reference implementations
     "py_array_equal",
+    "py_astype",
     "py_is_nan",
     "py_is_null",
     "py_is_finite",
@@ -62,6 +63,25 @@ def py_array_equal(x: list, y: list, /) -> bool:
         )
         and all(_eq(value, other) for value, other in zip(x, y, strict=True))
     )
+
+
+def py_astype(values: Sequence[PyScalar], /, *, dtype: DtypeName) -> list[PyScalar]:
+    r"""Convert values with the Python scalar constructor for a numeric dtype.
+
+    The array constructor applies the target dtype's width and precision.
+    """
+    match dtype:
+        case "bool":
+            convert = bool
+        case "i8" | "i16" | "i32" | "i64" | "u8" | "u16" | "u32" | "u64":
+            convert = int
+        case "f16" | "f32" | "f64":
+            convert = float
+        case "c32" | "c64" | "c128":
+            convert = complex
+        case _:
+            raise ValueError(f"Unsupported numeric dtype: {dtype}")
+    return [convert(value) for value in values]
 
 
 def py_is_nan(arg: list[PyScalar], /) -> list[None | bool]:
