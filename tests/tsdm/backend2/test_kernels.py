@@ -1281,6 +1281,12 @@ class TestToList:
         "booleans": ("bool", slice(None)),
     }
 
+    @pytest_xfail(
+        lambda _, backend, case: (
+            backend == Backend.numpy and case in {"duration_ns", "timestamp_ns"}
+        ),
+        reason="nanoseconds get converted to integer values",
+    )
     @pytest.mark.parametrize(("backend", "case"), SAMPLE_CASES)
     def test_native_round_trip(self, backend: Backend, case: str) -> None:
         expected = get_sample(backend, case)

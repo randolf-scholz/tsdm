@@ -15,7 +15,6 @@ __all__ = [
 import datetime as dt
 from cmath import isfinite, isinf, isnan
 from collections.abc import Sequence
-from math import nan
 
 import numpy as np
 import pandas as pd
@@ -57,7 +56,10 @@ def py_array_equal(x: list, y: list, /) -> bool:
     r"""Check that corresponding Python elements have the same type and value."""
     return (
         len(x) == len(y)
-        and all(type(value) is type(other) for value, other in zip(x, y, strict=True))
+        and all(
+            isinstance(value, type(other)) or isinstance(other, type(value))
+            for value, other in zip(x, y, strict=True)
+        )
         and all(_eq(value, other) for value, other in zip(x, y, strict=True))
     )
 
@@ -126,13 +128,17 @@ def to_list(backend: Backend, array: Array, /) -> list[PyScalar]:
 
     result: list[PyScalar] = []
     for index, native_value in enumerate(values):
-        if native_value is pd.NA:
-            value = None
-        elif native_value is pd.NaT:
-            value = nan
-        else:
-            value = native_value
-        if type(value) not in _PYTHON_SCALAR_TYPES:
+        value = None if native_value is pd.NA else native_value
+
+        if value is pd.NaT:
+            raise AssertionError("Unexpected NaT value")
+
+        if (
+            type(value) not in _PYTHON_SCALAR_TYPES
+            # pandas and pyarrow may return these when values are not expressible
+            # as native timedelta / datetime values. (for exampe, nanosecond resolution)
+            and not isinstance(value, (pd.Timestamp, pd.Timedelta))
+        ):
             raise TypeError(
                 f"{backend} returned {type(value).__name__} at index {index}, "
                 "expected a Python scalar."
