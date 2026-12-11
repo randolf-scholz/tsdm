@@ -414,7 +414,7 @@ def clip(
 
         update = compare(values, limit)
         if is_floating:
-            update = pc.or_(update, isnan(limit))
+            update = pc.or_(update, pc.is_nan(limit))  # also works for scalars
         values = pc.if_else(pc.fill_null(update, fill_value=False), limit, values)
 
     # A non-singleton array bound broadcasts a scalar input back to an array.
