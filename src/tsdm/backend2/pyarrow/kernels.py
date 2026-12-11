@@ -159,8 +159,8 @@ def isnan(x: ChunkedArray, /) -> ChunkedArray: ...
 def isnan(x: Array | ChunkedArray, /) -> pa.BooleanArray | ChunkedArray:
     r"""Detect NaNs while preserving stored nulls."""
     if supports_nan(x.type):
-        return pc.is_nan(x)
-    return pc.if_else(pc.is_valid(x), False, None)
+        return x.is_nan()
+    return pc.if_else(x.is_null(), None, False)
 
 
 def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
@@ -174,12 +174,15 @@ def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
     if len(x) != len(y):
         return False
 
-    equal = pc.equal(x, y)
+    # pc.equal returns null for null and compares NaN False.
+    same = pc.equal(x, y)  # null for null position
+
     if equal_nan:
-        equal = pc.or_(equal, pc.and_(isnan(x), isnan(y)))
-    equal = pc.coalesce(equal, pc.and_(is_null(x), is_null(y)))
-    assert equal.null_count == 0
-    return pc.all(equal, min_count=0).as_py()
+        same = pc.or_(same, pc.and_(x.is_nan(), y.is_nan()))
+
+    same = same.fill_null(pc.and_(x.is_null(), y.is_null()))
+    assert same.null_count == 0
+    return bool(pc.all(same, min_count=0))
 
 
 def asarray(

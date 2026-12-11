@@ -138,20 +138,14 @@ def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
 
     See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
     """
-    if not (x.dtype.is_float() or y.dtype.is_float()):
+    if len(x) != len(y):
+        return False
+
+    # Series.equals compares NaN True.
+    if equal_nan:
         return x.equals(y, null_equal=True)
 
-    x_mask, y_mask = (
-        s.is_not_nan().fill_null(True)
-        if s.dtype.is_float()
-        else ones_like(s, dtype=pl.Boolean)
-        for s in (x, y)
-    )
-    return (
-        x_mask.equals(y_mask)
-        and (equal_nan or x_mask.all())
-        and x.filter(x_mask).equals(y.filter(y_mask), null_equal=True)
-    )
+    return x.equals(y, null_equal=True) and not (isnan(x) | isnan(y)).any()
 
 
 def supports_null(_dtype: DType, /) -> bool:

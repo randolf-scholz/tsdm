@@ -590,10 +590,11 @@ class ArrayAPI_Extension[
 
         Returns:
             bool: Whether the arrays are equal.
-                Arrays with different shapes are not equal.
-                Otherwise, returns `all(flatten(x) == flatten(y))`, up to null and NaN
-                comparison as detailed below.
-                In particular, arrays with different dtypes can be equal.
+
+        Arrays with different shapes are not equal.
+        Pandas series also compare the index, but not the name.
+        Values are compared element-wise, up to null and NaN comparison as detailed below.
+        In particular, arrays with different dtypes can be equal.
 
         | Values at one position                     | Result            |
         |--------------------------------------------|-------------------|

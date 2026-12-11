@@ -153,15 +153,31 @@ def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
 
     See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
     """
-    if len(x) != len(y) or not x.index.equals(y.index):
+    if len(x) != len(y):
         return False
 
-    x_mask, y_mask = ~isnan(x).fillna(False), ~isnan(y).fillna(False)
-    return (
-        x_mask.equals(y_mask)
-        and (equal_nan or bool(x_mask.all()))
-        and x[x_mask].equals(y[y_mask])
-    )
+    # pandas specific conditions
+    if not x.index.equals(y.index):
+        return False
+
+    # Note: not trusting x.equals(y), it was weird semantics around NaN and Nulls
+    x_null = is_null(x)
+    y_null = is_null(y)
+
+    if (x_null != y_null).any():
+        return False
+
+    if not equal_nan:
+        return bool((x[~x_null] == y[~y_null]).all())
+
+    x_nan = isnan(x).fillna(False)
+    y_nan = isnan(y).fillna(False)
+
+    if not (x_nan == y_nan).all():
+        return False
+
+    valid = ~(x_null | x_nan)
+    return bool((x[valid] == y[valid]).all())
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)
