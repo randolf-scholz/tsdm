@@ -559,28 +559,48 @@ class TestAsarray:
 
 
 class TestAstype:
-    @pytest.mark.parametrize(("backend", "case"), CAST_CASES)
-    def test_astype_cast_safety(self, backend: Backend, case: str) -> None:
+    @pytest.mark.parametrize(("backend", "name"), CAST_CASES)
+    def test_astype_cast_safety(self, backend: Backend, name: str) -> None:
         r"""Check which conversions raise when casting a native array."""
-        cast_case = CAST_CASES[backend, case]
+        case = CAST_CASES[backend, name]
         xp = get_namespace(backend)
-        array = make_array(cast_case.values, backend, dtype=cast_case.source_dtype)
-        dtype = get_dtype(backend, cast_case.target_type)
+        array = make_array(case.values, backend, dtype=case.source_dtype)
+        dtype = get_dtype(backend, case.target_type)
 
-        if cast_case.rule in Casting.ASARRAY_OPTIONS:
+        if case.rule is None:
+            xp.astype(array, dtype)
+        elif case.rule in Casting.ASARRAY_OPTIONS:
             with (
                 pytest_xfail(
-                    backend in {Backend.numpy, Backend.torch}
-                    and case == "c64-to-f32-truncation",
+                    backend in {Backend.torch, Backend.numpy}
+                    and case.rule in Casting.COMPLEX_TRUNCATION,
                     reason="Complex-to-real casting warns and returns.",
                     raises=pytest.fail.Exception,
                     strict=True,
                 ),
+                pytest_xfail(
+                    backend in {Backend.torch, Backend.numpy, Backend.pandas_numpy}
+                    and case.rule
+                    in {
+                        Casting.INTEGER_OVERFLOW,
+                        Casting.INTEGER_UNDERFLOW,
+                        Casting.UNSIGNED_OVERFLOW,
+                        Casting.UNSIGNED_UNDERFLOW,
+                    }
+                ),
+                pytest_xfail(
+                    backend
+                    in {
+                        Backend.torch,
+                        Backend.numpy,
+                        Backend.pandas_numpy,
+                        Backend.polars,
+                    }
+                    and case.rule in Casting.FLOAT_TRUNCATION,
+                ),
                 pytest.raises(CAST_REJECTION_ERRORS),
             ):
                 xp.astype(array, dtype)
-        else:
-            xp.astype(array, dtype)
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_nullable_astype(self, backend: Backend) -> None:

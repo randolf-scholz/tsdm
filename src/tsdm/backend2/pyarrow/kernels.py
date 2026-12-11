@@ -222,13 +222,7 @@ def astype(
     r"""Cast a CPU array to the requested Arrow type."""
     if not copy or device is not None:
         raise NotImplementedError("PyArrow astype requires copy=True and device=None.")
-    if not x.is_cpu:
-        raise ValueError("PyArrow casting requires a CPU array.")
 
-    if isinstance(dtype, str):
-        dtype = pa.type_for_alias(dtype)
-    if x.type == dtype:
-        return x.copy_to(pa.default_cpu_memory_manager())
     return x.cast(dtype)
 
 
