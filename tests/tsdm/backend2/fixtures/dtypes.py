@@ -2,7 +2,7 @@ __all__ = [
     # types
     "Dtype",
     "DtypeName",
-    "DTypeNames",
+    "DTypes",
     # constants
     "NATIVE_DTYPES",
     "DTYPE_ALIASES",
@@ -12,7 +12,7 @@ __all__ = [
 
 from collections.abc import Mapping
 from enum import StrEnum
-from typing import Any, Final, Literal
+from typing import Any, ClassVar, Final
 
 import numpy as np
 import pandas as pd
@@ -25,21 +25,8 @@ from .backends import Backend
 type Dtype = Any
 type DtypeName = str
 
-type _DtypeName = (
-    DTypeNames | Literal[
-        "bool",
-        "i8", "i16", "i32", "i64",
-        "u8", "u16", "u32", "u64",
-        "f16", "f32", "f64",
-        "c32", "c64", "c128",
-        "duration_ms", "duration_us", "duration_ns",
-        "timestamp_ms", "timestamp_us", "timestamp_ns",
-        "null", "string",
-    ]
-)  # fmt: skip
 
-
-class DTypeNames(StrEnum):
+class DTypes(StrEnum):
     bool = "bool"
     i8 = "i8"
     i16 = "i16"
@@ -63,6 +50,47 @@ class DTypeNames(StrEnum):
     timestamp_ns = "timestamp_ns"
     null = "null"
     string = "string"
+
+    NULL: ClassVar[frozenset[DTypes]]
+    BOOL: ClassVar[frozenset[DTypes]]
+    STRING: ClassVar[frozenset[DTypes]]
+    INTS: ClassVar[frozenset[DTypes]]
+    FLOATS: ClassVar[frozenset[DTypes]]
+    UINTS: ClassVar[frozenset[DTypes]]
+    COMPLEX: ClassVar[frozenset[DTypes]]
+    DURATIONS: ClassVar[frozenset[DTypes]]
+    TIMESTAMPS: ClassVar[frozenset[DTypes]]
+
+    INTEGRAL: ClassVar[frozenset[DTypes]]
+    FLOATING: ClassVar[frozenset[DTypes]]
+    NUMERIC: ClassVar[frozenset[DTypes]]
+    TEMPORAL: ClassVar[frozenset[DTypes]]
+
+
+DTypes.NULL = frozenset({DTypes.null})
+DTypes.STRING = frozenset({DTypes.string})
+
+DTypes.BOOL = frozenset({DTypes.bool})
+DTypes.INTS = frozenset({DTypes.i8, DTypes.i16, DTypes.i32, DTypes.i64})
+DTypes.UINTS = frozenset({DTypes.u8, DTypes.u16, DTypes.u32, DTypes.u64})
+DTypes.FLOATS = frozenset({DTypes.f16, DTypes.f32, DTypes.f64})
+DTypes.COMPLEX = frozenset({DTypes.c32, DTypes.c64, DTypes.c128})
+
+DTypes.FLOATING = DTypes.FLOATS | DTypes.COMPLEX
+DTypes.INTEGRAL = DTypes.UINTS | DTypes.INTS
+DTypes.NUMERIC = DTypes.BOOL | DTypes.INTEGRAL | DTypes.FLOATING
+
+DTypes.DURATIONS = frozenset({
+    DTypes.duration_ms,
+    DTypes.duration_us,
+    DTypes.duration_ns,
+})
+DTypes.TIMESTAMPS = frozenset({
+    DTypes.timestamp_ms,
+    DTypes.timestamp_us,
+    DTypes.timestamp_ns,
+})
+DTypes.TEMPORAL = DTypes.DURATIONS | DTypes.TIMESTAMPS
 
 
 # Define sample dtypes with native libraries so the backend code under test
