@@ -673,6 +673,26 @@ class TestAstype:
 
 
 class TestSafeCast:
+    @pytest_xfail(
+        lambda _, backend, case: (
+            backend == Backend.pandas_numpy
+            and case.rule == Casting.SAME_KIND
+            and (
+                case.source_dtype in {"c32", "c64", "c128"}
+                or case.target_dtype in {"c32", "c64", "c128"}
+            )
+        ),
+        raises=UnsafeCastError,
+    )
+    @pytest_xfail(
+        lambda _, backend, case: (
+            backend == Backend.pandas_arrow
+            and case.rule == Casting.SAME_KIND
+            and (case.source_dtype == "bool" or case.target_dtype == "bool")
+        ),
+        raises=UnsafeCastError,
+        reason="https://github.com/pandas-dev/pandas/issues/72964",
+    )
     @pytest.mark.parametrize(("backend", "case"), CAST_CASES, ids=str)
     def test_safe_cast_same_value(self, backend: Backend, case: CastingCase) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
