@@ -152,7 +152,7 @@ CAST_FIXTURES: Final[Sequence[CastingCase]] = [
     CastingCase("bool-to-c64"   , [False, True], "bool",  "c64", Casting.SAME_KIND),
     CastingCase("bool-to-c128"  , [False, True], "bool", "c128", Casting.SAME_KIND),
     # unsigned integer conversion
-    CastingCase("u8-to-bool", [    0,    1],   "u8", "bool", None),
+    CastingCase("u8-to-bool", [    0,    1],   "u8", "bool", Casting.SAME_KIND),
     CastingCase("u8-to-u8"  , [    0,    1],   "u8",   "u8", None),
     CastingCase("u8-to-u16" , [    0,    1],   "u8",  "u16", None),
     CastingCase("u8-to-u32" , [    0,    1],   "u8",  "u32", None),
