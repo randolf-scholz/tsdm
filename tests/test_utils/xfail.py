@@ -5,9 +5,10 @@ __all__ = ["pytest_xfail", "pytest_skipif"]
 import re
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
+from enum import IntEnum
 from functools import wraps
 from types import TracebackType
-from typing import Protocol, Self
+from typing import Literal, Protocol, Self
 from warnings import warn
 
 import pytest
@@ -47,15 +48,19 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             whether to enable it using the wrapped function's arguments.
         reason: Explanation included in XFAIL and XPASS messages. Defaults to
             an empty string.
-        strict: If `True` (the default), an unexpected pass raises
-            `AssertionError`. If `False`, it emits an `[XPASS]` warning of
-            type `pytest.PytestWarning` and execution continues.
+        strict: What happens when the test succeeds while xfail handling is
+            enabled. `True` (the default) and `"fail"` raise `AssertionError`.
+            `False` and `"warn"` emit a `pytest.PytestWarning` with `[XPASS]`.
+            `"pass"` allows an ordinary pass.
         raises: Exception class or sequence of exception classes that count as
             expected failures. Defaults to `(Exception, pytest.fail.Exception)`.
         match: String or compiled regular expression tested with `re.search()`
             against the string representation of the exception and its PEP 678
             `__notes__`, joined by newlines. For exception groups, use the
             group's `message` followed by its notes.
+        check: Optional predicate called with the exception after its type and
+            any regex match succeed. The exception counts as an expected failure
+            only if the predicate returns `True`.
         run: Whether to execute the function or block when xfail handling is
             enabled. Defaults to `True`. If `False`, report XFAIL immediately,
             even with `defer=True`. The `--runxfail` option forces execution.
@@ -116,21 +121,33 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         [Pytest `pytest.mark.xfail`](https://docs.pytest.org/en/stable/reference/reference.html#pytest-mark-xfail)
     """
 
+    class on_pass(IntEnum):
+        WARN = 0
+        FAIL = 1
+        PASS = 2
+
+        @classmethod
+        def _missing_(cls, value: object) -> Self | None:
+            if not isinstance(value, str):
+                return None
+            return cls.__members__.get(value.upper())
+
     def __init__(
         self,
         condition: Callable[..., bool] | bool = True,  # ruff: ignore[FBT002]
         *,
         reason: str = "",
-        strict: bool = True,
+        strict: bool | on_pass | Literal["pass", "warn", "fail"] = True,
         raises: Sequence[type[BaseException]] | type[BaseException] = (
             Exception,
             pytest.fail.Exception,
         ),
         match: str | re.Pattern[str] | None = None,
+        check: Callable[[BaseException], bool] | None = None,
         run: bool = True,
         defer: bool = False,
     ) -> None:
-        self.strict: bool = strict
+        self.strict: pytest_xfail.on_pass = self.on_pass(strict)
         self.reason: str = reason
         self.raises: tuple[type[BaseException], ...] = (
             (raises,)
@@ -140,6 +157,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         self.match: re.Pattern[str] | None = (
             None if match is None else re.compile(match)
         )
+        self.check: Callable[[BaseException], bool] | None = check
         self.run: bool = run
         self.defer: bool = defer
         self.condition: Callable[..., bool] | bool = condition
@@ -196,11 +214,11 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
         self.traceback = traceback
 
         if exc_type is None:
-            if self.strict:
+            if self.strict is self.on_pass.FAIL:
                 self.triggered = True
                 raise AssertionError(f"[XPASS(strict)] {self.reason}")
-
-            warn(f"[XPASS] {self.reason}", pytest.PytestWarning, stacklevel=2)
+            if self.strict is self.on_pass.WARN:
+                warn(f"[XPASS] {self.reason}", pytest.PytestWarning, stacklevel=2)
             return False
 
         assert exc_value is not None  # for type checker
@@ -210,6 +228,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             not issubclass(exc_type, _PYTEST_CONTROL_FLOW)
             and issubclass(exc_type, self.raises)
             and (self.match is None or self.match.search(_stringify_error(exc_value)))
+            and (self.check is None or self.check(exc_value))
         ):
             self.triggered = True
             self.num_failures += 1

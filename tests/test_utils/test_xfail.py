@@ -4,6 +4,7 @@ NOTE: We use ``/tests/tsdm/...`` layout to ensure that the tests are not importe
 """
 
 import re
+from typing import Literal
 
 import pytest
 
@@ -82,14 +83,39 @@ def test_xfail_late_capture() -> None:
 
 
 @pytest.mark.parametrize("defer", [False, True])
-def test_context_manager_xpass_warning(defer: bool) -> None:
+@pytest.mark.parametrize("strict", [False, "warn"])
+def test_context_manager_xpass_warning(
+    defer: bool, strict: bool | Literal["warn"]
+) -> None:
     with (
         pytest.warns(pytest.PytestWarning, match=r"^\[XPASS\] block passed$"),
-        pytest_xfail(reason="block passed", strict=False, defer=defer) as check,
+        pytest_xfail(reason="block passed", strict=strict, defer=defer) as check,
     ):
         pass
 
     pytest_xfail.any_failed(check)
+
+
+@pytest.mark.parametrize("strict", [True, "fail"])
+def test_context_manager_xpass_failure(strict: bool | Literal["fail"]) -> None:
+    with (
+        pytest.raises(AssertionError, match=r"^\[XPASS\(strict\)\] block passed$"),
+        pytest_xfail(reason="block passed", strict=strict),
+    ):
+        pass
+
+
+def test_decorator_strict_pass(recwarn: pytest.WarningsRecorder) -> None:
+    @pytest_xfail(raises=ValueError, match="known bug", strict="pass")
+    def run(*, fail: bool) -> None:
+        if fail:
+            raises_valueerror()
+
+    run(fail=False)
+    assert not recwarn
+
+    with pytest.raises(pytest.xfail.Exception, match="known bug"):
+        run(fail=True)
 
 
 def test_decorator_xpass_warning() -> None:
@@ -183,6 +209,36 @@ def test_decorator_match_compiled_pattern() -> None:
 
     with pytest.raises(TypeError, match=r"known bug: lib/#4567"):
         check(TypeError("known bug: lib/#4567"))
+
+
+def test_decorator_check_runs_after_type_and_regex_match() -> None:
+    expected_error = ValueError("known bug")
+    rejected_error = ValueError("known bug")
+    checked_errors: list[BaseException] = []
+
+    def is_expected_error(error: BaseException, /) -> bool:
+        checked_errors.append(error)
+        return error is expected_error
+
+    @pytest_xfail(raises=ValueError, match=r"^known bug$", check=is_expected_error)
+    def run(error: BaseException, /) -> None:
+        raise error
+
+    with pytest.raises(TypeError, match="known bug"):
+        run(TypeError("known bug"))
+
+    with pytest.raises(ValueError, match="unexpected message"):
+        run(ValueError("unexpected message"))
+
+    with pytest.raises(ValueError, match="known bug") as caught:
+        run(rejected_error)
+
+    assert caught.value is rejected_error
+
+    with pytest.raises(pytest.xfail.Exception, match="known bug"):
+        run(expected_error)
+
+    assert checked_errors == [rejected_error, expected_error]
 
 
 def test_decorator_with_callable_condition() -> None:
