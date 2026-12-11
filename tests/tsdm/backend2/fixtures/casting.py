@@ -1,8 +1,13 @@
 r"""Casting cases."""
 
-__all__ = ["CAST_CASES", "CAST_FIXTURES", "Casting"]
+__all__ = [
+    "CAST_CASES",
+    "CAST_FIXTURES",
+    "Casting",
+    "CastingCase",
+]
 
-from collections.abc import Mapping
+from collections.abc import Sequence
 from enum import Flag, auto
 from math import nan
 from typing import ClassVar, Final, NamedTuple, Self
@@ -99,140 +104,144 @@ Casting.SAME_VALUE_OPTIONS = Casting.resolve(
 )
 
 
-class Case(NamedTuple):
+class CastingCase(NamedTuple):
     r"""Typed cast input and the rejection rule it exercises, if any.
 
     `None` marks a cast that violates none of the rules.
     """
 
+    name: str
     values: list[PyScalar]
     source_dtype: DtypeName
-    target_type: DtypeName
+    target_dtype: DtypeName
     rule: Casting | None
 
+    def __str__(self) -> str:
+        return self.name
 
-CAST_FIXTURES: Final[Mapping[str, Case]] = frozendict({
-    "i32-to-u32-negative"   : Case([      -1],  "i32",  "u32", Casting.UNSIGNED_UNDERFLOW),
-    "u16-to-u8-overflow"    : Case([    1000],  "u16",   "u8", Casting.UNSIGNED_OVERFLOW),
-    "i32-to-i8-overflow"    : Case([     128],  "i32",   "i8", Casting.INTEGER_OVERFLOW),
-    "i32-to-i8-underflow"   : Case([    -129],  "i32",   "i8", Casting.INTEGER_UNDERFLOW),
-    "u32-to-i32-overflow"   : Case([   2**31],  "u32",  "i32", Casting.INTEGER_OVERFLOW),
-    "f64-to-f32-overflow"   : Case([    1e40],  "f64",  "f32", Casting.FLOAT_OVERFLOW),
-    "f64-to-f32-underflow"  : Case([   1e-50],  "f64",  "f32", Casting.FLOAT_UNDERFLOW),
-    "i64-to-f64-rounding"   : Case([2**53 +1],  "i64",  "f64", Casting.FLOAT_ROUNDING),
-    "f64-to-f32-rounding"   : Case([     1.1],  "f64",  "f32", Casting.FLOAT_ROUNDING),
-    "f32-to-i32-truncation" : Case([     1.5],  "f32",  "i32", Casting.FLOAT_TRUNCATION),
-    "c64-to-f32-truncation" : Case([  1 + 2j],  "c64",  "f32", Casting.COMPLEX_TRUNCATION),
-    "i8-to-bool-nonbinary"  : Case([       2],   "i8", "bool", Casting.BOOL_NON_BINARY),
-    "u8-to-bool-nonbinary"  : Case([       2],   "u8", "bool", Casting.BOOL_NON_BINARY),
-    "f32-to-bool-nonbinary" : Case([    -0.5],  "f32", "bool", Casting.BOOL_NON_BINARY),
-    "c64-to-bool-nonbinary" : Case([      2j],  "c64", "bool", Casting.BOOL_NON_BINARY),
-    "i64-to-f64-exact"      : Case([   2**53],  "i64",  "f64", Casting.SAME_KIND),
+
+CAST_FIXTURES: Final[Sequence[CastingCase]] = [
+    CastingCase("i32-to-u32-negative"  , [      -1],  "i32",  "u32", Casting.UNSIGNED_UNDERFLOW),
+    CastingCase("u16-to-u8-overflow"   , [    1000],  "u16",   "u8", Casting.UNSIGNED_OVERFLOW),
+    CastingCase("i32-to-i8-overflow"   , [     128],  "i32",   "i8", Casting.INTEGER_OVERFLOW),
+    CastingCase("i32-to-i8-underflow"  , [    -129],  "i32",   "i8", Casting.INTEGER_UNDERFLOW),
+    CastingCase("u32-to-i32-overflow"  , [   2**31],  "u32",  "i32", Casting.INTEGER_OVERFLOW),
+    CastingCase("f64-to-f32-overflow"  , [    1e40],  "f64",  "f32", Casting.FLOAT_OVERFLOW),
+    CastingCase("f64-to-f32-underflow" , [   1e-50],  "f64",  "f32", Casting.FLOAT_UNDERFLOW),
+    CastingCase("i64-to-f64-rounding"  , [2**53 +1],  "i64",  "f64", Casting.FLOAT_ROUNDING),
+    CastingCase("f64-to-f32-rounding"  , [     1.1],  "f64",  "f32", Casting.FLOAT_ROUNDING),
+    CastingCase("f32-to-i32-truncation", [     1.5],  "f32",  "i32", Casting.FLOAT_TRUNCATION),
+    CastingCase("c64-to-f32-truncation", [  1 + 2j],  "c64",  "f32", Casting.COMPLEX_TRUNCATION),
+    CastingCase("i8-to-bool-nonbinary" , [       2],   "i8", "bool", Casting.BOOL_NON_BINARY),
+    CastingCase("u8-to-bool-nonbinary" , [       2],   "u8", "bool", Casting.BOOL_NON_BINARY),
+    CastingCase("f32-to-bool-nonbinary", [    -0.5],  "f32", "bool", Casting.BOOL_NON_BINARY),
+    CastingCase("c64-to-bool-nonbinary", [      2j],  "c64", "bool", Casting.BOOL_NON_BINARY),
+    CastingCase("i64-to-f64-exact"     , [   2**53],  "i64",  "f64", Casting.SAME_KIND),
     # boolean conversion
-    "bool-to-bool"   : Case([False, True], "bool", "bool", None),
-    "bool-to-u8"     : Case([False, True], "bool",   "u8", Casting.SAME_KIND),
-    "bool-to-u16"    : Case([False, True], "bool",  "u16", Casting.SAME_KIND),
-    "bool-to-u32"    : Case([False, True], "bool",  "u32", Casting.SAME_KIND),
-    "bool-to-u64"    : Case([False, True], "bool",  "u64", Casting.SAME_KIND),
-    "bool-to-i8"     : Case([False, True], "bool",   "i8", Casting.SAME_KIND),
-    "bool-to-i16"    : Case([False, True], "bool",  "i16", Casting.SAME_KIND),
-    "bool-to-i32"    : Case([False, True], "bool",  "i32", Casting.SAME_KIND),
-    "bool-to-i64"    : Case([False, True], "bool",  "i64", Casting.SAME_KIND),
-    "bool-to-f32"    : Case([False, True], "bool",  "f32", Casting.SAME_KIND),
-    "bool-to-f64"    : Case([False, True], "bool",  "f64", Casting.SAME_KIND),
-    "bool-to-c64"    : Case([False, True], "bool",  "c64", Casting.SAME_KIND),
-    "bool-to-c128"   : Case([False, True], "bool", "c128", Casting.SAME_KIND),
+    CastingCase("bool-to-bool"  , [False, True], "bool", "bool", None),
+    CastingCase("bool-to-u8"    , [False, True], "bool",   "u8", Casting.SAME_KIND),
+    CastingCase("bool-to-u16"   , [False, True], "bool",  "u16", Casting.SAME_KIND),
+    CastingCase("bool-to-u32"   , [False, True], "bool",  "u32", Casting.SAME_KIND),
+    CastingCase("bool-to-u64"   , [False, True], "bool",  "u64", Casting.SAME_KIND),
+    CastingCase("bool-to-i8"    , [False, True], "bool",   "i8", Casting.SAME_KIND),
+    CastingCase("bool-to-i16"   , [False, True], "bool",  "i16", Casting.SAME_KIND),
+    CastingCase("bool-to-i32"   , [False, True], "bool",  "i32", Casting.SAME_KIND),
+    CastingCase("bool-to-i64"   , [False, True], "bool",  "i64", Casting.SAME_KIND),
+    CastingCase("bool-to-f32"   , [False, True], "bool",  "f32", Casting.SAME_KIND),
+    CastingCase("bool-to-f64"   , [False, True], "bool",  "f64", Casting.SAME_KIND),
+    CastingCase("bool-to-c64"   , [False, True], "bool",  "c64", Casting.SAME_KIND),
+    CastingCase("bool-to-c128"  , [False, True], "bool", "c128", Casting.SAME_KIND),
     # unsigned integer conversion
-    "u8-to-bool"     : Case([    0,    1],   "u8", "bool", None),
-    "u8-to-u8"       : Case([    0,    1],   "u8",   "u8", None),
-    "u8-to-u16"      : Case([    0,    1],   "u8",  "u16", None),
-    "u8-to-u32"      : Case([    0,    1],   "u8",  "u32", None),
-    "u8-to-u64"      : Case([    0,    1],   "u8",  "u64", None),
-    "u8-to-i8"       : Case([    0,    1],   "u8",   "i8", Casting.SAME_KIND),
-    "u8-to-i16"      : Case([    0,    1],   "u8",  "i16", Casting.SAME_KIND),
-    "u8-to-i32"      : Case([    0,    1],   "u8",  "i32", Casting.SAME_KIND),
-    "u8-to-i64"      : Case([    0,    1],   "u8",  "i64", Casting.SAME_KIND),
-    "u8-to-f32"      : Case([    0,    1],   "u8",  "f32", Casting.SAME_KIND),
-    "u8-to-f64"      : Case([    0,    1],   "u8",  "f64", Casting.SAME_KIND),
-    "u8-to-c64"      : Case([    0,    1],   "u8",  "c64", Casting.SAME_KIND),
-    "u8-to-c128"     : Case([    0,    1],   "u8", "c128", Casting.SAME_KIND),
+    CastingCase("u8-to-bool", [    0,    1],   "u8", "bool", None),
+    CastingCase("u8-to-u8"  , [    0,    1],   "u8",   "u8", None),
+    CastingCase("u8-to-u16" , [    0,    1],   "u8",  "u16", None),
+    CastingCase("u8-to-u32" , [    0,    1],   "u8",  "u32", None),
+    CastingCase("u8-to-u64" , [    0,    1],   "u8",  "u64", None),
+    CastingCase("u8-to-i8"  , [    0,    1],   "u8",   "i8", Casting.SAME_KIND),
+    CastingCase("u8-to-i16" , [    0,    1],   "u8",  "i16", Casting.SAME_KIND),
+    CastingCase("u8-to-i32" , [    0,    1],   "u8",  "i32", Casting.SAME_KIND),
+    CastingCase("u8-to-i64" , [    0,    1],   "u8",  "i64", Casting.SAME_KIND),
+    CastingCase("u8-to-f32" , [    0,    1],   "u8",  "f32", Casting.SAME_KIND),
+    CastingCase("u8-to-f64" , [    0,    1],   "u8",  "f64", Casting.SAME_KIND),
+    CastingCase("u8-to-c64" , [    0,    1],   "u8",  "c64", Casting.SAME_KIND),
+    CastingCase("u8-to-c128", [    0,    1],   "u8", "c128", Casting.SAME_KIND),
     # signed integer conversion
-    "i8-to-bool"     : Case([    0,    1],   "i8", "bool", Casting.SAME_KIND),
-    "i8-to-u8"       : Case([    0,    1],   "i8",   "u8", Casting.SAME_KIND),
-    "i8-to-u16"      : Case([    0,    1],   "i8",  "u16", Casting.SAME_KIND),
-    "i8-to-u32"      : Case([    0,    1],   "i8",  "u32", Casting.SAME_KIND),
-    "i8-to-u64"      : Case([    0,    1],   "i8",  "u64", Casting.SAME_KIND),
-    "i8-to-i8"       : Case([    0,    1],   "i8",   "i8", None),
-    "i8-to-i16"      : Case([    0,    1],   "i8",  "i16", None),
-    "i8-to-i32"      : Case([    0,    1],   "i8",  "i32", None),
-    "i8-to-i64"      : Case([    0,    1],   "i8",  "i64", None),
-    "i8-to-f32"      : Case([    0,    1],   "i8",  "f32", Casting.SAME_KIND),
-    "i8-to-f64"      : Case([    0,    1],   "i8",  "f64", Casting.SAME_KIND),
-    "i8-to-c64"      : Case([    0,    1],   "i8",  "c64", Casting.SAME_KIND),
-    "i8-to-c128"     : Case([    0,    1],   "i8", "c128", Casting.SAME_KIND),
+    CastingCase("i8-to-bool", [    0,    1],   "i8", "bool", Casting.SAME_KIND),
+    CastingCase("i8-to-u8"  , [    0,    1],   "i8",   "u8", Casting.SAME_KIND),
+    CastingCase("i8-to-u16" , [    0,    1],   "i8",  "u16", Casting.SAME_KIND),
+    CastingCase("i8-to-u32" , [    0,    1],   "i8",  "u32", Casting.SAME_KIND),
+    CastingCase("i8-to-u64" , [    0,    1],   "i8",  "u64", Casting.SAME_KIND),
+    CastingCase("i8-to-i8"  , [    0,    1],   "i8",   "i8", None),
+    CastingCase("i8-to-i16" , [    0,    1],   "i8",  "i16", None),
+    CastingCase("i8-to-i32" , [    0,    1],   "i8",  "i32", None),
+    CastingCase("i8-to-i64" , [    0,    1],   "i8",  "i64", None),
+    CastingCase("i8-to-f32" , [    0,    1],   "i8",  "f32", Casting.SAME_KIND),
+    CastingCase("i8-to-f64" , [    0,    1],   "i8",  "f64", Casting.SAME_KIND),
+    CastingCase("i8-to-c64" , [    0,    1],   "i8",  "c64", Casting.SAME_KIND),
+    CastingCase("i8-to-c128", [    0,    1],   "i8", "c128", Casting.SAME_KIND),
     # f32 conversion
-    "f32-to-bool"    : Case([     0.0, 1.0],  "f32", "bool", Casting.SAME_KIND),
-    "f32-to-u8"      : Case([     0.0, 1.0],  "f32",   "u8", Casting.SAME_KIND),
-    "f32-to-u16"     : Case([     0.0, 1.0],  "f32",  "u16", Casting.SAME_KIND),
-    "f32-to-u32"     : Case([     0.0, 1.0],  "f32",  "u32", Casting.SAME_KIND),
-    "f32-to-u64"     : Case([     0.0, 1.0],  "f32",  "u64", Casting.SAME_KIND),
-    "f32-to-i8"      : Case([     0.0, 1.0],  "f32",   "i8", Casting.SAME_KIND),
-    "f32-to-i16"     : Case([     0.0, 1.0],  "f32",  "i16", Casting.SAME_KIND),
-    "f32-to-i32"     : Case([     0.0, 1.0],  "f32",  "i32", Casting.SAME_KIND),
-    "f32-to-i64"     : Case([     0.0, 1.0],  "f32",  "i64", Casting.SAME_KIND),
-    "f32-to-f32"     : Case([nan, 0.0, 1.0],  "f32",  "f32", None),
-    "f32-to-f64"     : Case([nan, 0.0, 1.0],  "f32",  "f64", None),
-    "f32-to-c64"     : Case([nan, 0.0, 1.0],  "f32",  "c64", Casting.SAME_KIND),
-    "f32-to-c128"    : Case([nan, 0.0, 1.0],  "f32", "c128", Casting.SAME_KIND),
+    CastingCase("f32-to-bool", [     0.0, 1.0],  "f32", "bool", Casting.SAME_KIND),
+    CastingCase("f32-to-u8"  , [     0.0, 1.0],  "f32",   "u8", Casting.SAME_KIND),
+    CastingCase("f32-to-u16" , [     0.0, 1.0],  "f32",  "u16", Casting.SAME_KIND),
+    CastingCase("f32-to-u32" , [     0.0, 1.0],  "f32",  "u32", Casting.SAME_KIND),
+    CastingCase("f32-to-u64" , [     0.0, 1.0],  "f32",  "u64", Casting.SAME_KIND),
+    CastingCase("f32-to-i8"  , [     0.0, 1.0],  "f32",   "i8", Casting.SAME_KIND),
+    CastingCase("f32-to-i16" , [     0.0, 1.0],  "f32",  "i16", Casting.SAME_KIND),
+    CastingCase("f32-to-i32" , [     0.0, 1.0],  "f32",  "i32", Casting.SAME_KIND),
+    CastingCase("f32-to-i64" , [     0.0, 1.0],  "f32",  "i64", Casting.SAME_KIND),
+    CastingCase("f32-to-f32" , [nan, 0.0, 1.0],  "f32",  "f32", None),
+    CastingCase("f32-to-f64" , [nan, 0.0, 1.0],  "f32",  "f64", None),
+    CastingCase("f32-to-c64" , [nan, 0.0, 1.0],  "f32",  "c64", Casting.SAME_KIND),
+    CastingCase("f32-to-c128", [nan, 0.0, 1.0],  "f32", "c128", Casting.SAME_KIND),
     # f64 conversion
-    "f64-to-bool"    : Case([     0.0, 1.0],  "f64", "bool", Casting.SAME_KIND),
-    "f64-to-u8"      : Case([     0.0, 1.0],  "f64",   "u8", Casting.SAME_KIND),
-    "f64-to-u16"     : Case([     0.0, 1.0],  "f64",  "u16", Casting.SAME_KIND),
-    "f64-to-u32"     : Case([     0.0, 1.0],  "f64",  "u32", Casting.SAME_KIND),
-    "f64-to-u64"     : Case([     0.0, 1.0],  "f64",  "u64", Casting.SAME_KIND),
-    "f64-to-i8"      : Case([     0.0, 1.0],  "f64",   "i8", Casting.SAME_KIND),
-    "f64-to-i16"     : Case([     0.0, 1.0],  "f64",  "i16", Casting.SAME_KIND),
-    "f64-to-i32"     : Case([     0.0, 1.0],  "f64",  "i32", Casting.SAME_KIND),
-    "f64-to-i64"     : Case([     0.0, 1.0],  "f64",  "i64", Casting.SAME_KIND),
-    "f64-to-f32"     : Case([nan, 0.0, 1.0],  "f64",  "f32", None),
-    "f64-to-f64"     : Case([nan, 0.0, 1.0],  "f64",  "f64", None),
-    "f64-to-c64"     : Case([nan, 0.0, 1.0],  "f64",  "c64", Casting.SAME_KIND),
-    "f64-to-c128"    : Case([nan, 0.0, 1.0],  "f64", "c128", Casting.SAME_KIND),
+    CastingCase("f64-to-bool", [     0.0, 1.0],  "f64", "bool", Casting.SAME_KIND),
+    CastingCase("f64-to-u8"  , [     0.0, 1.0],  "f64",   "u8", Casting.SAME_KIND),
+    CastingCase("f64-to-u16" , [     0.0, 1.0],  "f64",  "u16", Casting.SAME_KIND),
+    CastingCase("f64-to-u32" , [     0.0, 1.0],  "f64",  "u32", Casting.SAME_KIND),
+    CastingCase("f64-to-u64" , [     0.0, 1.0],  "f64",  "u64", Casting.SAME_KIND),
+    CastingCase("f64-to-i8"  , [     0.0, 1.0],  "f64",   "i8", Casting.SAME_KIND),
+    CastingCase("f64-to-i16" , [     0.0, 1.0],  "f64",  "i16", Casting.SAME_KIND),
+    CastingCase("f64-to-i32" , [     0.0, 1.0],  "f64",  "i32", Casting.SAME_KIND),
+    CastingCase("f64-to-i64" , [     0.0, 1.0],  "f64",  "i64", Casting.SAME_KIND),
+    CastingCase("f64-to-f32" , [nan, 0.0, 1.0],  "f64",  "f32", None),
+    CastingCase("f64-to-f64" , [nan, 0.0, 1.0],  "f64",  "f64", None),
+    CastingCase("f64-to-c64" , [nan, 0.0, 1.0],  "f64",  "c64", Casting.SAME_KIND),
+    CastingCase("f64-to-c128", [nan, 0.0, 1.0],  "f64", "c128", Casting.SAME_KIND),
     # c64 conversion
-    "c64-to-bool"    : Case([     0.0, 1.0],  "c64", "bool", Casting.SAME_KIND),
-    "c64-to-u8"      : Case([     0.0, 1.0],  "c64",   "u8", Casting.SAME_KIND),
-    "c64-to-u16"     : Case([     0.0, 1.0],  "c64",  "u16", Casting.SAME_KIND),
-    "c64-to-u32"     : Case([     0.0, 1.0],  "c64",  "u32", Casting.SAME_KIND),
-    "c64-to-u64"     : Case([     0.0, 1.0],  "c64",  "u64", Casting.SAME_KIND),
-    "c64-to-i8"      : Case([     0.0, 1.0],  "c64",   "i8", Casting.SAME_KIND),
-    "c64-to-i16"     : Case([     0.0, 1.0],  "c64",  "i16", Casting.SAME_KIND),
-    "c64-to-i32"     : Case([     0.0, 1.0],  "c64",  "i32", Casting.SAME_KIND),
-    "c64-to-i64"     : Case([     0.0, 1.0],  "c64",  "i64", Casting.SAME_KIND),
-    "c64-to-f32"     : Case([nan, 0.0, 1.0],  "c64",  "f32", Casting.SAME_KIND),
-    "c64-to-f64"     : Case([nan, 0.0, 1.0],  "c64",  "f64", Casting.SAME_KIND),
-    "c64-to-c64"     : Case([nan, 0.0, 1.0],  "c64",  "c64", None),
-    "c64-to-c128"    : Case([nan, 0.0, 1.0],  "c64", "c128", None),
+    CastingCase("c64-to-bool", [     0.0, 1.0],  "c64", "bool", Casting.SAME_KIND),
+    CastingCase("c64-to-u8"  , [     0.0, 1.0],  "c64",   "u8", Casting.SAME_KIND),
+    CastingCase("c64-to-u16" , [     0.0, 1.0],  "c64",  "u16", Casting.SAME_KIND),
+    CastingCase("c64-to-u32" , [     0.0, 1.0],  "c64",  "u32", Casting.SAME_KIND),
+    CastingCase("c64-to-u64" , [     0.0, 1.0],  "c64",  "u64", Casting.SAME_KIND),
+    CastingCase("c64-to-i8"  , [     0.0, 1.0],  "c64",   "i8", Casting.SAME_KIND),
+    CastingCase("c64-to-i16" , [     0.0, 1.0],  "c64",  "i16", Casting.SAME_KIND),
+    CastingCase("c64-to-i32" , [     0.0, 1.0],  "c64",  "i32", Casting.SAME_KIND),
+    CastingCase("c64-to-i64" , [     0.0, 1.0],  "c64",  "i64", Casting.SAME_KIND),
+    CastingCase("c64-to-f32" , [nan, 0.0, 1.0],  "c64",  "f32", Casting.SAME_KIND),
+    CastingCase("c64-to-f64" , [nan, 0.0, 1.0],  "c64",  "f64", Casting.SAME_KIND),
+    CastingCase("c64-to-c64" , [nan, 0.0, 1.0],  "c64",  "c64", None),
+    CastingCase("c64-to-c128", [nan, 0.0, 1.0],  "c64", "c128", None),
     # c128 conversion
-    "c128-to-bool"   : Case([     0.0, 1.0], "c128", "bool", Casting.SAME_KIND),
-    "c128-to-u8"     : Case([     0.0, 1.0], "c128",   "u8", Casting.SAME_KIND),
-    "c128-to-u16"    : Case([     0.0, 1.0], "c128",  "u16", Casting.SAME_KIND),
-    "c128-to-u32"    : Case([     0.0, 1.0], "c128",  "u32", Casting.SAME_KIND),
-    "c128-to-u64"    : Case([     0.0, 1.0], "c128",  "u64", Casting.SAME_KIND),
-    "c128-to-i8"     : Case([     0.0, 1.0], "c128",   "i8", Casting.SAME_KIND),
-    "c128-to-i16"    : Case([     0.0, 1.0], "c128",  "i16", Casting.SAME_KIND),
-    "c128-to-i32"    : Case([     0.0, 1.0], "c128",  "i32", Casting.SAME_KIND),
-    "c128-to-i64"    : Case([     0.0, 1.0], "c128",  "i64", Casting.SAME_KIND),
-    "c128-to-f32"    : Case([nan, 0.0, 1.0], "c128",  "f32", Casting.SAME_KIND),
-    "c128-to-f64"    : Case([nan, 0.0, 1.0], "c128",  "f64", Casting.SAME_KIND),
-    "c128-to-c64"    : Case([nan, 0.0, 1.0], "c128",  "c64", None),
-    "c128-to-c128"   : Case([nan, 0.0, 1.0], "c128", "c128", None),
-})  # fmt: skip
+    CastingCase("c128-to-bool", [     0.0, 1.0], "c128", "bool", Casting.SAME_KIND),
+    CastingCase("c128-to-u8"  , [     0.0, 1.0], "c128",   "u8", Casting.SAME_KIND),
+    CastingCase("c128-to-u16" , [     0.0, 1.0], "c128",  "u16", Casting.SAME_KIND),
+    CastingCase("c128-to-u32" , [     0.0, 1.0], "c128",  "u32", Casting.SAME_KIND),
+    CastingCase("c128-to-u64" , [     0.0, 1.0], "c128",  "u64", Casting.SAME_KIND),
+    CastingCase("c128-to-i8"  , [     0.0, 1.0], "c128",   "i8", Casting.SAME_KIND),
+    CastingCase("c128-to-i16" , [     0.0, 1.0], "c128",  "i16", Casting.SAME_KIND),
+    CastingCase("c128-to-i32" , [     0.0, 1.0], "c128",  "i32", Casting.SAME_KIND),
+    CastingCase("c128-to-i64" , [     0.0, 1.0], "c128",  "i64", Casting.SAME_KIND),
+    CastingCase("c128-to-f32" , [nan, 0.0, 1.0], "c128",  "f32", Casting.SAME_KIND),
+    CastingCase("c128-to-f64" , [nan, 0.0, 1.0], "c128",  "f64", Casting.SAME_KIND),
+    CastingCase("c128-to-c64" , [nan, 0.0, 1.0], "c128",  "c64", None),
+    CastingCase("c128-to-c128", [nan, 0.0, 1.0], "c128", "c128", None),
+]  # fmt: skip
 
 
-CAST_CASES: Final[dict[tuple[Backend, str], Case]] = {
-    (backend, name): case
+CAST_CASES: Final[Sequence[tuple[Backend, CastingCase]]] = [
+    (backend, case)
     for backend in Backend
-    for name, case in CAST_FIXTURES.items()
+    for case in CAST_FIXTURES
     if get_dtype(backend, case.source_dtype) is not None
-    and get_dtype(backend, case.target_type) is not None
-}
+    and get_dtype(backend, case.target_dtype) is not None
+]
