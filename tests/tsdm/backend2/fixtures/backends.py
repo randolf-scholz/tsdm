@@ -41,7 +41,16 @@ class Backend(StrEnum):
     ]
     IMPORTED: ClassVar[frozenset[Literal[Backend.numpy, Backend.torch]]]
     PANDAS: ClassVar[frozenset[Literal[Backend.pandas_numpy, Backend.pandas_arrow]]]
+    ARROW_BASED: ClassVar[
+        frozenset[Literal[Backend.pandas_arrow, Backend.pyarrow, Backend.polars]]
+    ]
 
+
+Backend.ARROW_BASED = frozenset({
+    Backend.pandas_arrow,
+    Backend.pyarrow,
+    Backend.polars,
+})
 
 Backend.NULLABLE = frozenset({
     Backend.pandas_numpy,
@@ -49,7 +58,6 @@ Backend.NULLABLE = frozenset({
     Backend.polars,
     Backend.pyarrow,
 })
-
 
 Backend.IMPORTED = frozenset({
     Backend.numpy,

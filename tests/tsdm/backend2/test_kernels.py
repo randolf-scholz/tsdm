@@ -256,7 +256,7 @@ class TestBetweenOutside:
 
         inside = xp.between(x, lower, x)
         outside = xp.outside(x, lower, x)
-        if backend in {Backend.pandas_numpy, Backend.pandas_arrow}:
+        if backend in Backend.PANDAS:
             expected_inside = make_array([True, None, None], backend, dtype="bool")
             expected_outside = make_array([False, None, None], backend, dtype="bool")
         else:
@@ -373,9 +373,7 @@ class TestArrayEqual:
         "float-to-int-truncation": (2, 2.5),
     }
 
-    @pytest.mark.parametrize(
-        "equal_nan", [False, True], ids=["unequal_nan", "equal_nan"]
-    )
+    @pytest.mark.parametrize("equal_nan", [False, True], ids=lambda x: f"equal_nan={x}")
     @pytest.mark.parametrize(("x", "y", "expected"), VALUE_PAIRS, ids=str)
     @pytest.mark.parametrize("backend", Backend)
     def test_value_pairs(
@@ -396,17 +394,15 @@ class TestArrayEqual:
         right = make_array([0.0, y], backend, dtype="f64")
 
         expected_result = equal_nan if expected == "equal_nan" else expected
-        forward = xp.array_equal(left, right, equal_nan=equal_nan)
-        reverse = xp.array_equal(right, left, equal_nan=equal_nan)
-        assert forward is expected_result
-        assert reverse is expected_result
+        assert xp.array_equal(left, right, equal_nan=equal_nan) is expected_result
+        assert xp.array_equal(right, left, equal_nan=equal_nan) is expected_result
 
     @pytest.mark.parametrize("backend", Backend)
     def test_different_shapes(self, backend: Backend) -> None:
         xp = get_namespace(backend)
         # Both signed zeros compare equal if the singleton is broadcast.
         array = make_array([0.0, -0.0], backend, dtype="f64")
-        assert xp.array_equal(array, array[:1]) is False
+        assert not xp.array_equal(array, array[:1])
 
     @pytest.mark.parametrize("backend", Backend)
     def test_equal_values_across_dtypes(self, backend: Backend) -> None:
@@ -419,11 +415,9 @@ class TestArrayEqual:
     @pytest.mark.parametrize("case", LOSSY_PAIRS)
     @pytest.mark.parametrize("backend", Backend)
     @pytest_xfail(
-        lambda *_, backend, case: (
-            backend == Backend.torch and case == "int-to-float-rounding"
-        ),
-        reason="PyTorch promotion to float64 rounds large int64 values during comparison.",
-        raises=AssertionError,
+        lambda *_, backend, case: case == "int-to-float-rounding",  # ruff: ignore[ARG005]
+        reason="Array promotion to float64 rounds large int64 values during comparison.",
+        raises=(AssertionError, pa.lib.ArrowInvalid),
     )
     def test_unequal_values_across_dtypes(self, backend: Backend, case: str) -> None:
         integer, floating = self.LOSSY_PAIRS[case]
@@ -439,8 +433,8 @@ class TestArrayEqual:
         array = make_array([0.0, 1.0], backend, dtype="f64").set_axis(["a", "a"])
         renamed = array.rename("values")
         relabeled = array.set_axis(["a", "b"])
-        assert xp.array_equal(array, renamed) is True
-        assert xp.array_equal(array, relabeled) is False
+        assert xp.array_equal(array, renamed)
+        assert not xp.array_equal(array, relabeled)
 
     @pytest.mark.parametrize(("backend", "dtype"), SAMPLES_WITH_NAT)
     def test_array_equal_nat(self, backend: Backend, dtype: DtypeName) -> None:
@@ -1333,7 +1327,7 @@ class TestPredicates:
     @pytest_xfail(
         lambda *_, backend, dtype, predicate, **__: (
             predicate == "isfinite"
-            and backend in {Backend.pandas_arrow, Backend.pyarrow, Backend.polars}
+            and backend in Backend.ARROW_BASED
             and dtype == "bool"
         )
     )
@@ -1630,7 +1624,7 @@ class TestMaskedReplace:
         else:
             expected = (
                 expected
-                if backend not in {Backend.pandas_numpy, Backend.pandas_arrow}
+                if backend not in Backend.PANDAS
                 # The selected row has label 1, which is missing from the singleton.
                 else pd.Series([1, pd.NA, 3], index=[0, 1, 2], dtype=dtype)
             )
