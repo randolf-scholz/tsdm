@@ -22,15 +22,13 @@ __all__ = [
     "TestWhere",
 ]
 
-from collections.abc import Generator
-from contextlib import ExitStack, contextmanager
 from datetime import date, datetime, timedelta
 from functools import partial
 from itertools import compress, product
 from math import inf, nan
 from operator import not_
 from typing import Literal
-from warnings import catch_warnings, filterwarnings, simplefilter
+from warnings import catch_warnings, simplefilter
 
 import numpy as np
 import pandas as pd
@@ -71,6 +69,14 @@ from .fixtures.reference import (
     py_is_nan,
     py_is_null,
     to_list,
+)
+
+CAST_REJECTION_ERRORS = (
+    TypeError,
+    ValueError,
+    OverflowError,
+    RuntimeError,
+    pl.exceptions.InvalidOperationError,
 )
 
 
@@ -447,32 +453,6 @@ class TestArrayEqual:
         assert not xp.array_equal(array[:1], array[1:], equal_nan=True)
 
 
-@contextmanager
-def _check_cast_rejection(raises: bool, /, *, backend: Backend) -> Generator[None]:
-    r"""Check cast rejection and xfail if the cast only warns about data loss."""
-    COMPLEX_CAST_WARNING = "Casting complex values to real discards the imaginary part"
-
-    if not raises:
-        yield
-        return
-
-    with ExitStack() as stack, catch_warnings(record=True) as caught:
-        if backend == Backend.torch:
-            stack.callback(torch.set_warn_always, torch.is_warn_always_enabled())
-            torch.set_warn_always(True)
-        filterwarnings("always", message=COMPLEX_CAST_WARNING)
-        try:
-            yield
-        except Warning:
-            raise
-        except Exception:
-            return
-
-    if any(str(warning.message).startswith(COMPLEX_CAST_WARNING) for warning in caught):
-        pytest.xfail(COMPLEX_CAST_WARNING)
-    pytest.fail("conversion returned without raising")
-
-
 class TestAsarray:
     @pytest.mark.parametrize(("backend", "dtype"), SAMPLE_CASES)
     def test_samples(self, backend: Backend, dtype: str) -> None:
@@ -505,8 +485,21 @@ class TestAsarray:
             case _:
                 raise AssertionError(f"Unsupported input form: {input_form}")
 
-        raises = bool(cast_case.expected & Casting.ASARRAY_OPTIONS)
-        with _check_cast_rejection(raises, backend=backend):
+        if not cast_case.expected & Casting.ASARRAY_OPTIONS:
+            xp.asarray(obj, dtype=dtype)
+            return
+
+        with (
+            pytest_xfail(
+                backend in {Backend.numpy, Backend.torch}
+                and case == "c64-to-f32-truncation"
+                and input_form == "array",
+                reason="Complex-to-real array conversion warns and returns.",
+                raises=pytest.fail.Exception,
+                strict=True,
+            ),
+            pytest.raises(CAST_REJECTION_ERRORS),
+        ):
             xp.asarray(obj, dtype=dtype)
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
@@ -575,8 +568,20 @@ class TestAstype:
         array = make_array(cast_case.values, backend, dtype=cast_case.source_dtype)
         dtype = get_dtype(backend, cast_case.target_type)
 
-        raises = bool(cast_case.expected & Casting.ASTYPE_OPTIONS)
-        with _check_cast_rejection(raises, backend=backend):
+        if not cast_case.expected & Casting.ASTYPE_OPTIONS:
+            xp.astype(array, dtype)
+            return
+
+        with (
+            pytest_xfail(
+                backend in {Backend.numpy, Backend.torch}
+                and case == "c64-to-f32-truncation",
+                reason="Complex-to-real casting warns and returns.",
+                raises=pytest.fail.Exception,
+                strict=True,
+            ),
+            pytest.raises(CAST_REJECTION_ERRORS),
+        ):
             xp.astype(array, dtype)
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
