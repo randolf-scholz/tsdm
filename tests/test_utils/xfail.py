@@ -2,6 +2,7 @@ r"""Decorator and context manager for expected pytest failures."""
 
 __all__ = ["pytest_xfail", "pytest_skipif"]
 
+import re
 from collections.abc import Callable, Sequence
 from contextlib import AbstractContextManager
 from functools import wraps
@@ -11,6 +12,12 @@ from warnings import warn
 
 import pytest
 
+_PYTEST_CONTROL_FLOW = (
+    pytest.exit.Exception,
+    pytest.skip.Exception,
+    pytest.xfail.Exception,
+)
+
 
 def _xfail_enabled() -> bool:
     # Under --runxfail, pytest.xfail() returns normally.
@@ -19,6 +26,12 @@ def _xfail_enabled() -> bool:
     except pytest.xfail.Exception:
         return True
     return False
+
+
+def _stringify_error(exc: BaseException, /) -> str:
+    notes = getattr(exc, "__notes__", ())
+    message = exc.message if isinstance(exc, BaseExceptionGroup) else str(exc)
+    return "\n".join([message, *notes])
 
 
 # Note; in principle this should be generic [**CondP=...], but type system lacks features
@@ -39,6 +52,10 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             type `pytest.PytestWarning` and execution continues.
         raises: Exception class or sequence of exception classes that count as
             expected failures. Defaults to `(Exception, pytest.fail.Exception)`.
+        match: String or compiled regular expression tested with `re.search()`
+            against the string representation of the exception and its PEP 678
+            `__notes__`, joined by newlines. For exception groups, use the
+            group's `message` followed by its notes.
         run: Whether to execute the function or block when xfail handling is
             enabled. Defaults to `True`. If `False`, report XFAIL immediately,
             even with `defer=True`. The `--runxfail` option forces execution.
@@ -109,6 +126,7 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             Exception,
             pytest.fail.Exception,
         ),
+        match: str | re.Pattern[str] | None = None,
         run: bool = True,
         defer: bool = False,
     ) -> None:
@@ -118,6 +136,9 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             (raises,)
             if isinstance(raises, type) and issubclass(raises, BaseException)
             else tuple(raises)
+        )
+        self.match: re.Pattern[str] | None = (
+            None if match is None else re.compile(match)
         )
         self.run: bool = run
         self.defer: bool = defer
@@ -182,14 +203,14 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
             warn(f"[XPASS] {self.reason}", pytest.PytestWarning, stacklevel=2)
             return False
 
-        # Preserve pytest's own control flow before applying the raises filter.
-        if issubclass(
-            exc_type,
-            (pytest.exit.Exception, pytest.skip.Exception, pytest.xfail.Exception),
-        ):
-            return False
+        assert exc_value is not None  # for type checker
 
-        if issubclass(exc_type, self.raises):
+        if (
+            # Let pytest's own control-flow exceptions propagate.
+            not issubclass(exc_type, _PYTEST_CONTROL_FLOW)
+            and issubclass(exc_type, self.raises)
+            and (self.match is None or self.match.search(_stringify_error(exc_value)))
+        ):
             self.triggered = True
             self.num_failures += 1
             if self.defer:
@@ -197,8 +218,6 @@ class pytest_xfail(AbstractContextManager["pytest_xfail"]):
                 return True
 
             pytest.xfail(f"{self.reason}\n Due to: {exc_type.__name__}: {exc_value}")
-
-        assert exc_value is not None
         return False
 
     def any_failed(self, /, *cms: pytest_xfail) -> None:

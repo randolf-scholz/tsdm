@@ -3,6 +3,8 @@ r"""Tests for tsdm.
 NOTE: We use ``/tests/tsdm/...`` layout to ensure that the tests are not imported.
 """
 
+import re
+
 import pytest
 
 from . import pytest_xfail
@@ -34,6 +36,38 @@ def test_xfail_raises_failed() -> None:
         pytest_xfail(reason="lib/#1234", raises=ValueError, strict=True),
     ):
         raises_assertionerror()
+
+
+def test_xfail_match_deferred() -> None:
+    check = pytest_xfail(raises=ValueError, match=r"#\d+$", defer=True)
+    error = ValueError("unexpected message")
+
+    with pytest.raises(ValueError, match="unexpected message") as caught, check:
+        raise error
+
+    assert caught.value is error
+    check.any_failed()
+
+    with check:
+        raises_valueerror()
+
+    with pytest.raises(pytest.xfail.Exception):
+        check.any_failed()
+
+
+@pytest.mark.parametrize("grouped", [False, True])
+def test_xfail_match_exception_notes(grouped: bool) -> None:
+    error: Exception = ValueError("known bug")
+    if grouped:
+        error = ExceptionGroup("known bug", [error])
+    error.add_note("backend: pandas")
+    error.add_note("issue: #4567")
+
+    with (
+        pytest.raises(pytest.xfail.Exception),
+        pytest_xfail(match=r"^known bug\nbackend: pandas\nissue: #\d+$"),
+    ):
+        raise error
 
 
 def test_xfail_late_capture() -> None:
@@ -132,6 +166,23 @@ def test_decorator_usage() -> None:
 
     with pytest.raises(RuntimeError):
         test_func2()
+
+
+def test_decorator_match_compiled_pattern() -> None:
+    @pytest_xfail(
+        raises=ValueError, match=re.compile(r"known bug: LIB/", re.IGNORECASE)
+    )
+    def check(error: BaseException) -> None:
+        raise error
+
+    with pytest.raises(pytest.xfail.Exception, match=r"known bug: lib/#4567"):
+        check(ValueError("prefix: known bug: lib/#4567"))
+
+    with pytest.raises(ValueError, match="unexpected message"):
+        check(ValueError("unexpected message"))
+
+    with pytest.raises(TypeError, match=r"known bug: lib/#4567"):
+        check(TypeError("known bug: lib/#4567"))
 
 
 def test_decorator_with_callable_condition() -> None:
