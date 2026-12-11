@@ -178,7 +178,7 @@ def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
     same = pc.equal(x, y)  # null for null position
 
     if equal_nan:
-        same = pc.or_(same, pc.and_(x.is_nan(), y.is_nan()))
+        same = pc.or_(same, pc.and_(isnan(x), isnan(y)))
 
     same = same.fill_null(pc.and_(x.is_null(), y.is_null()))
     assert same.null_count == 0
@@ -414,7 +414,7 @@ def clip(
 
         update = compare(values, limit)
         if is_floating:
-            update = pc.or_(update, pc.is_nan(limit))
+            update = pc.or_(update, isnan(limit))
         values = pc.if_else(pc.fill_null(update, fill_value=False), limit, values)
 
     # A non-singleton array bound broadcasts a scalar input back to an array.
