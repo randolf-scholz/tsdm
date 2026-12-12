@@ -26,7 +26,7 @@ from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_ba
 
 from .fixtures import (
     Backend,
-    DTypeNames,
+    DTypes,
     get_dtype,
     get_namespace,
     get_sample,
@@ -176,7 +176,7 @@ class TestMissingValueSupport:
         f"{backend}-{name}": (backend, name)
         for backend in Backend
         if get_dtype(backend, "null") is not None
-        for name in DTypeNames
+        for name in DTypes
         if get_dtype(backend, name) is not None
     }
 
