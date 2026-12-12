@@ -56,6 +56,7 @@ from .fixtures import (
     Array,
     Backend,
     DtypeName,
+    DTypes,
     get_dtype,
     get_namespace,
     get_sample,
@@ -675,20 +676,45 @@ class TestAstype:
 class TestSafeCast:
     @pytest_xfail(
         lambda _, backend, case: (
-            backend == Backend.pandas_numpy
-            and case.rule == Casting.SAME_KIND
+            backend == Backend.torch
             and (
-                case.source_dtype in {"c32", "c64", "c128"}
-                or case.target_dtype in {"c32", "c64", "c128"}
+                (
+                    case.target_dtype in {"u16", "u32", "u64"}  # u8 OK
+                    and case.source_dtype not in DTypes.FLOATS
+                )
+                or (
+                    case.source_dtype in {"u16", "u32", "u64"}  # u8 OK
+                    and case.target_dtype not in DTypes.FLOATS
+                )
+            )
+            and case.source_dtype != case.target_dtype
+        ),
+        raises=RuntimeError,
+        match="Promotion for uint16, uint32, uint64 types is not supported",
+    )
+    @pytest_xfail(
+        lambda _, backend, case: (
+            backend == Backend.pandas_numpy
+            and case.rule is None
+            and (
+                (
+                    case.source_dtype in DTypes.COMPLEX
+                    and case.target_dtype not in DTypes.COMPLEX | DTypes.BOOL
+                )
+                or (
+                    case.target_dtype in DTypes.COMPLEX
+                    and case.source_dtype not in DTypes.COMPLEX | DTypes.BOOL
+                )
             )
         ),
         raises=UnsafeCastError,
+        reason="numpy does not support casting complex to non-complex types",
     )
     @pytest_xfail(
         lambda _, backend, case: (
             backend == Backend.pandas_arrow
-            and case.rule == Casting.SAME_KIND
-            and (case.source_dtype == "bool" or case.target_dtype == "bool")
+            and case.rule is None
+            and ((case.source_dtype == "bool") ^ (case.target_dtype == "bool"))
         ),
         raises=UnsafeCastError,
         reason="https://github.com/pandas-dev/pandas/issues/72964",
