@@ -646,47 +646,74 @@ class TestAsarray:
 
 
 class TestAstype:
+    @xfail(
+        lambda *_, backend, case: (
+            backend == Backend.pandas_numpy and case.name == "bool-from-c64-nonbinary"
+        ),
+        raises=TypeError,
+        match="Need to pass bool-like values",
+    )
+    @xfail(
+        lambda *_, backend, case: (
+            backend == Backend.pandas_numpy and case.name == "c64-to-f32-truncation"
+        ),
+        raises=TypeError,
+        match="complex64 cannot be converted to FloatingDtype",
+    )
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
-    def test_astype_cast_safety(self, backend: Backend, case: CastingCase) -> None:
+    def test_astype_cast(self, backend: Backend, case: CastingCase) -> None:
         r"""Check which conversions raise when casting a native array."""
         xp = get_namespace(backend)
         array = make_array(case.values, backend, dtype=case.source_dtype)
-        dtype = get_dtype(backend, case.target_dtype)
+        target_dtype = get_dtype(backend, case.target_dtype)
 
-        if case.rule is None:
-            xp.astype(array, dtype)
-        elif case.rule in Casting.ASARRAY_OPTIONS:
-            with (
-                xfail(
-                    backend in {Backend.torch, Backend.numpy}
-                    and case.rule in Casting.COMPLEX_TO_FLOAT_TRUNCATION,
-                    reason="Complex-to-real casting warns and returns.",
-                    raises=pytest.fail.Exception,
-                    strict=True,
-                ),
-                xfail(
-                    backend in {Backend.torch, Backend.numpy, Backend.pandas_numpy}
-                    and case.rule
-                    in {
-                        Casting.INT_TO_INT_OVERFLOW,
-                        Casting.INT_TO_INT_UNDERFLOW,
-                        Casting.UINT_TO_UINT_OVERFLOW,
-                        Casting.INT_TO_UINT_UNDERFLOW,
-                    }
-                ),
-                xfail(
-                    backend
-                    in {
-                        Backend.torch,
-                        Backend.numpy,
-                        Backend.pandas_numpy,
-                        Backend.polars,
-                    }
-                    and case.rule in Casting.FLOAT_TO_INT_TRUNCATION,
-                ),
-                pytest.raises(CAST_REJECTION_ERRORS),
-            ):
-                xp.astype(array, dtype)
+        if case.rule in Casting.ASARRAY_OPTIONS:
+            with pytest.raises(CAST_REJECTION_ERRORS):
+                xp.astype(array, target_dtype)
+        else:
+            result = xp.astype(array, target_dtype)
+            assert xp.get_dtype(result) == target_dtype
+
+    @xfail(
+        lambda *_, backend, case: (
+            backend == Backend.pandas_numpy
+            and (
+                (case.source_dtype in DTypes.COMPLEX)
+                and (case.target_dtype not in DTypes.COMPLEX | DTypes.BOOL)
+            )
+        ),
+        raises=TypeError,
+        match="cannot be converted to",
+    )
+    @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_NEGATIVES, ids=str)
+    def test_astype_cast_negatives(self, backend: Backend, case: CastingCase) -> None:
+        r"""Check which conversions raise when casting a native array."""
+        xp = get_namespace(backend)
+        array = make_array(case.values, backend, dtype=case.source_dtype)
+        target_dtype = get_dtype(backend, case.target_dtype)
+
+        result = xp.astype(array, target_dtype)
+        assert xp.get_dtype(result) == target_dtype
+
+    def test_arrow_cast_preserves_series_metadata(self) -> None:
+        r"""Apply Arrow overflow behavior to a Series built from multiple chunks."""
+        values = pa.chunked_array([[128, None], [256]], type=pa.int32())
+        index = pd.Index(["b", "a", "c"], name="row")
+        series = pd.Series(
+            values, dtype=pd.ArrowDtype(pa.int32()), index=index, name="x"
+        )
+        series.attrs["units"] = ["count"]
+        series.flags.allows_duplicate_labels = False
+        xp = array_namespace(series)
+        target = pd.ArrowDtype(pa.int8())
+
+        result = xp.astype(series, target)
+
+        expected = pd.Series([-128, pd.NA, 0], dtype=target, index=index, name="x")
+        expected.flags.allows_duplicate_labels = False
+        pd.testing.assert_series_equal(result, expected)
+        assert result.attrs == series.attrs
+        assert result.attrs["units"] is not series.attrs["units"]
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_nullable_astype(self, backend: Backend) -> None:
@@ -752,9 +779,9 @@ class TestSafeCast:
         assert case.rule is None
         xp = get_namespace(backend)
         array = make_array(case.values, backend, dtype=case.source_dtype)
-        dtype = get_dtype(backend, case.target_dtype)
-        result = xp.safe_cast(array, dtype)
-        assert xp.get_dtype(result) == dtype
+        target_dtype = get_dtype(backend, case.target_dtype)
+        result = xp.safe_cast(array, target_dtype)
+        assert xp.get_dtype(result) == target_dtype
         np.testing.assert_equal(xp.to_list(result), case.values)
 
     def test_polars_rejects_timestamp_precision_loss(self) -> None:
