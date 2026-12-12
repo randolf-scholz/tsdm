@@ -126,6 +126,19 @@ def _pandas_arrow_bool_cast_unsupported(
     )
 
 
+def _arrow_bool_cast_unsupported(
+    *_: object, backend: Backend, case: CastingCase, **__: object
+) -> bool:
+    r"""Check for unsupported casts between bool and other Arrow-backed pandas dtypes."""
+    dtypes = {case.source_dtype, case.target_dtype}
+    return (
+        backend == Backend.pyarrow
+        and case.rule is None
+        and len(dtypes) == 2
+        and "bool" in dtypes
+    )
+
+
 class TestBetweenOutside:
     BOUNDS = {
         "closed": ((0, 1), {}, [False, True, True, False, False]),
@@ -464,11 +477,36 @@ class TestArrayEqual:
         assert xp.array_equal(integers, floats)
         assert xp.array_equal(floats, integers)
 
-    SAFE_CONVERSIONS = [
-        (backend, case)
-        for backend, case in CAST_FIXTURES_TRUE_POSITIVES
-        if case.rule is None or case.rule in Casting.SAME_KIND_OPTIONS
-    ]
+    @xfail(
+        _torch_uint_promotion_unsupported,
+        raises=RuntimeError,
+        match="Promotion for uint16, uint32, uint64 types is not supported",
+    )
+    @xfail(
+        _arrow_bool_cast_unsupported,
+        raises=NotImplementedError,
+        reason="https://github.com/apache/arrow/issues/56160",
+    )
+    @xfail(
+        _pandas_arrow_bool_cast_unsupported,
+        raises=AssertionError,
+        reason="https://github.com/pandas-dev/pandas/issues/72964",
+    )
+    @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
+    def test_array_equal_with_unsafe_conversion(
+        self, backend: Backend, case: CastingCase
+    ) -> None:
+        r"""Compare values in both dtypes of an exact conversion."""
+        xp = get_namespace(backend)
+
+        target_values = py_astype(case.values, dtype=case.target_dtype)
+        source = make_array(case.values, backend, dtype=case.source_dtype)
+        target = make_array(target_values, backend, dtype=case.target_dtype)
+
+        with pytest.raises(Exception):
+            xp.array_equal(source, target, equal_nan=True)
+        with pytest.raises(Exception):
+            xp.array_equal(target, source, equal_nan=True)
 
     @xfail(
         _torch_uint_promotion_unsupported,
@@ -476,24 +514,17 @@ class TestArrayEqual:
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
     @xfail(
-        lambda _, backend, case: (
-            backend == Backend.pyarrow
-            and (case.source_dtype == "bool" or case.target_dtype == "bool")
-            and case.source_dtype != case.target_dtype
-        ),
-        raises=pa.lib.ArrowNotImplementedError,
+        _arrow_bool_cast_unsupported,
+        raises=NotImplementedError,
+        reason="https://github.com/apache/arrow/issues/56160",
     )
     @xfail(
-        lambda _, backend, case: (
-            backend == Backend.pandas_arrow
-            and (case.source_dtype == "bool" or case.target_dtype == "bool")
-            and case.source_dtype != case.target_dtype
-        ),
+        _pandas_arrow_bool_cast_unsupported,
         raises=AssertionError,
         reason="https://github.com/pandas-dev/pandas/issues/72964",
     )
-    @pytest.mark.parametrize(("backend", "case"), SAFE_CONVERSIONS, ids=str)
-    def test_equal_values_after_safe_conversion(
+    @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_NEGATIVES, ids=str)
+    def test_array_equal_with_safe_conversion(
         self, backend: Backend, case: CastingCase
     ) -> None:
         r"""Compare values in both dtypes of an exact conversion."""
