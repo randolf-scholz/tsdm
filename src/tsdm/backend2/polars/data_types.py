@@ -16,7 +16,7 @@ __all__ = [
     "timestamp_ms", "timestamp_us", "timestamp_ns",
     "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc",
     # extra types
-    "null", "string", "uint128", "int128"
+    "null", "string", "uint128", "int128", "u128", "i128"
 ]  # fmt: skip
 
 import polars as pl
@@ -52,7 +52,7 @@ timestamp_ns_utc = pl.Datetime("ns", time_zone="UTC")
 # extra types
 null = pl.Null()
 string = pl.String()
-int128 = pl.Int128()
-uint128 = pl.UInt128()
+int128 = i128 = pl.Int128()
+uint128 = u128 = pl.UInt128()
 
 del pl
