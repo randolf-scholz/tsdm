@@ -8,7 +8,7 @@ from typing import Literal
 
 import pytest
 
-from . import pytest_xfail
+from . import xfail
 
 
 def raises_assertionerror() -> None:
@@ -26,7 +26,7 @@ def raises_runtimeerror() -> None:
 def test_xfail_raises_success() -> None:
     with (
         pytest.raises(pytest.xfail.Exception),
-        pytest_xfail(reason="lib/#1234", raises=AssertionError, strict=True),
+        xfail(reason="lib/#1234", raises=AssertionError, strict=True),
     ):
         raises_assertionerror()
 
@@ -34,7 +34,7 @@ def test_xfail_raises_success() -> None:
 def test_xfail_raises_failed() -> None:
     with (
         pytest.raises(AssertionError),
-        pytest_xfail(reason="lib/#1234", raises=ValueError, strict=True) as rule,
+        xfail(reason="lib/#1234", raises=ValueError, strict=True) as rule,
     ):
         raises_assertionerror()
 
@@ -43,7 +43,7 @@ def test_xfail_raises_failed() -> None:
 
 
 def test_xfail_match_deferred() -> None:
-    check = pytest_xfail(raises=ValueError, match=r"#\d+$", defer=True)
+    check = xfail(raises=ValueError, match=r"#\d+$", defer=True)
     error = ValueError("unexpected message")
 
     with pytest.raises(ValueError, match="unexpected message") as caught, check:
@@ -69,20 +69,20 @@ def test_xfail_match_exception_notes(grouped: bool) -> None:
 
     with (
         pytest.raises(pytest.xfail.Exception),
-        pytest_xfail(match=r"^known bug\nbackend: pandas\nissue: #\d+$"),
+        xfail(match=r"^known bug\nbackend: pandas\nissue: #\d+$"),
     ):
         raise error
 
 
 def test_xfail_late_capture() -> None:
-    with pytest_xfail(reason="lib/#1234", raises=AssertionError, defer=True) as check1:
+    with xfail(reason="lib/#1234", raises=AssertionError, defer=True) as check1:
         raises_assertionerror()
 
-    with pytest_xfail(reason="lib/#4567", raises=ValueError, defer=True) as check2:
+    with xfail(reason="lib/#4567", raises=ValueError, defer=True) as check2:
         raises_valueerror()
 
     with pytest.raises(pytest.xfail.Exception):
-        pytest_xfail.any_failed(check1, check2)
+        xfail.any_failed(check1, check2)
 
 
 @pytest.mark.parametrize("defer", [False, True])
@@ -92,18 +92,18 @@ def test_context_manager_xpass_warning(
 ) -> None:
     with (
         pytest.warns(pytest.PytestWarning, match=r"^\[XPASS\] block passed$"),
-        pytest_xfail(reason="block passed", strict=strict, defer=defer) as check,
+        xfail(reason="block passed", strict=strict, defer=defer) as check,
     ):
         pass
 
-    pytest_xfail.any_failed(check)
+    xfail.any_failed(check)
 
 
 @pytest.mark.parametrize("strict", [True, "fail"])
 def test_context_manager_xpass_failure(strict: bool | Literal["fail"]) -> None:
     with (
         pytest.raises(AssertionError, match=r"^\[XPASS\(strict\)\] block passed$"),
-        pytest_xfail(reason="block passed", strict=strict) as rule,
+        xfail(reason="block passed", strict=strict) as rule,
     ):
         pass
 
@@ -112,7 +112,7 @@ def test_context_manager_xpass_failure(strict: bool | Literal["fail"]) -> None:
 
 
 def test_decorator_strict_pass(recwarn: pytest.WarningsRecorder) -> None:
-    rule = pytest_xfail(raises=ValueError, match="known bug", strict="pass")
+    rule = xfail(raises=ValueError, match="known bug", strict="pass")
 
     @rule
     def run(*, fail: bool) -> None:
@@ -131,7 +131,7 @@ def test_decorator_strict_pass(recwarn: pytest.WarningsRecorder) -> None:
 
 
 def test_decorator_xpass_warning() -> None:
-    @pytest_xfail(reason="decorated test passed", strict=False)
+    @xfail(reason="decorated test passed", strict=False)
     def test_function() -> None:
         pass
 
@@ -140,7 +140,7 @@ def test_decorator_xpass_warning() -> None:
 
 
 def test_disabled_xfail_does_not_warn(recwarn: pytest.WarningsRecorder) -> None:
-    with pytest_xfail(False, strict=False) as rule:  # noqa: FBT003
+    with xfail(False, strict=False) as rule:  # noqa: FBT003
         pass
 
     assert not recwarn
@@ -155,7 +155,7 @@ def test_disabled_xfail_does_not_warn(recwarn: pytest.WarningsRecorder) -> None:
 def test_control_flow_is_counted_as_bypassed(
     exception_type: type[BaseException],
 ) -> None:
-    with pytest.raises(exception_type, match="control flow"), pytest_xfail() as rule:
+    with pytest.raises(exception_type, match="control flow"), xfail() as rule:
         raise exception_type("control flow")
 
     assert rule.outcomes == {"bypassed": 1}
@@ -163,7 +163,7 @@ def test_control_flow_is_counted_as_bypassed(
 
 @pytest.mark.parametrize("defer", [False, True])
 def test_context_manager_run_false(defer: bool, pytestconfig: pytest.Config) -> None:
-    rule = pytest_xfail(reason="known crash", raises=ValueError, run=False, defer=defer)
+    rule = xfail(reason="known crash", raises=ValueError, run=False, defer=defer)
     if pytestconfig.getoption("runxfail"):
         with rule:
             pass
@@ -182,7 +182,7 @@ def test_context_manager_run_false(defer: bool, pytestconfig: pytest.Config) -> 
 def test_context_manager_run_false_with_disabled_condition() -> None:
     with (
         pytest.raises(ValueError, match="The block ran"),
-        pytest_xfail(False, run=False),  # noqa: FBT003
+        xfail(False, run=False),  # noqa: FBT003
     ):
         raise ValueError("The block ran")
 
@@ -190,19 +190,19 @@ def test_context_manager_run_false_with_disabled_condition() -> None:
 def test_context_manager_rejects_callable_condition() -> None:
     with (
         pytest.raises(TypeError, match="Callable conditions"),
-        pytest_xfail(lambda: False),
+        xfail(lambda: False),
     ):
         pass
 
 
 def test_decorator_rejects_deferred_xfail() -> None:
     with pytest.raises(ValueError, match="Deferred xfail"):
-        pytest_xfail(defer=True)(raises_assertionerror)
+        xfail(defer=True)(raises_assertionerror)
 
 
 def test_xpass_warning_before_later_failure() -> None:
     def run() -> None:
-        with pytest_xfail(reason="block passed", strict=False):
+        with xfail(reason="block passed", strict=False):
             pass
 
         raise AssertionError("unrelated failure")
@@ -215,11 +215,11 @@ def test_xpass_warning_before_later_failure() -> None:
 
 
 def test_decorator_usage() -> None:
-    @pytest_xfail(reason="lib/#1234", raises=AssertionError)
+    @xfail(reason="lib/#1234", raises=AssertionError)
     def test_func1() -> None:
         raises_assertionerror()
 
-    @pytest_xfail(reason="lib/#4567", raises=ValueError)
+    @xfail(reason="lib/#4567", raises=ValueError)
     def test_func2() -> None:
         raises_runtimeerror()
 
@@ -231,9 +231,7 @@ def test_decorator_usage() -> None:
 
 
 def test_decorator_match_compiled_pattern() -> None:
-    @pytest_xfail(
-        raises=ValueError, match=re.compile(r"known bug: LIB/", re.IGNORECASE)
-    )
+    @xfail(raises=ValueError, match=re.compile(r"known bug: LIB/", re.IGNORECASE))
     def check(error: BaseException) -> None:
         raise error
 
@@ -256,7 +254,7 @@ def test_decorator_check_runs_after_type_and_regex_match() -> None:
         checked_errors.append(error)
         return error is expected_error
 
-    @pytest_xfail(raises=ValueError, match=r"^known bug$", check=is_expected_error)
+    @xfail(raises=ValueError, match=r"^known bug$", check=is_expected_error)
     def run(error: BaseException, /) -> None:
         raise error
 
@@ -278,7 +276,7 @@ def test_decorator_check_runs_after_type_and_regex_match() -> None:
 
 
 def test_decorator_with_callable_condition() -> None:
-    @pytest_xfail(lambda value: value < 0, reason="known negative input bug")
+    @xfail(lambda value: value < 0, reason="known negative input bug")
     def check(*, value: int) -> None:
         if value <= 0:
             raise ValueError(f"invalid value {value}")
@@ -295,7 +293,7 @@ def test_decorator_with_callable_condition() -> None:
 def test_decorator_run_false_with_callable_condition() -> None:
     calls: list[int] = []
 
-    @pytest_xfail(lambda value: value < 0, reason="known crash", run=False)
+    @xfail(lambda value: value < 0, reason="known crash", run=False)
     def check(value: int) -> None:
         calls.append(value)
 

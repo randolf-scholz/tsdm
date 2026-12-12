@@ -39,7 +39,7 @@ import pytest
 import torch
 
 import tsdm.backend2 as B
-from tests.test_utils.xfail import pytest_skipif, pytest_xfail
+from tests.test_utils.xfail import skipif, xfail
 from tsdm.backend2 import (
     BroadcastError,
     DTypeError,
@@ -470,12 +470,12 @@ class TestArrayEqual:
         if case.rule is None or case.rule in Casting.SAME_KIND_OPTIONS
     ]
 
-    @pytest_xfail(
+    @xfail(
         _torch_uint_promotion_unsupported,
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
-    @pytest_xfail(
+    @xfail(
         lambda _, backend, case: (
             backend == Backend.pyarrow
             and (case.source_dtype == "bool" or case.target_dtype == "bool")
@@ -483,7 +483,7 @@ class TestArrayEqual:
         ),
         raises=pa.lib.ArrowNotImplementedError,
     )
-    @pytest_xfail(
+    @xfail(
         lambda _, backend, case: (
             backend == Backend.pandas_arrow
             and (case.source_dtype == "bool" or case.target_dtype == "bool")
@@ -508,7 +508,7 @@ class TestArrayEqual:
 
     @pytest.mark.parametrize("case", LOSSY_PAIRS)
     @pytest.mark.parametrize("backend", Backend)
-    @pytest_xfail(
+    @xfail(
         lambda *_, backend, case: case == "int-to-float-rounding",  # ruff: ignore[ARG005]
         reason="Array promotion to float64 rounds large int64 values during comparison.",
         raises=(AssertionError, pa.lib.ArrowInvalid),
@@ -574,7 +574,7 @@ class TestAsarray:
 
         if case.rule in Casting.ASARRAY_OPTIONS:
             with (
-                pytest_xfail(
+                xfail(
                     backend in {Backend.numpy, Backend.torch}
                     and case == "c64-to-f32-truncation"
                     and input_form == "array",
@@ -657,14 +657,14 @@ class TestAstype:
             xp.astype(array, dtype)
         elif case.rule in Casting.ASARRAY_OPTIONS:
             with (
-                pytest_xfail(
+                xfail(
                     backend in {Backend.torch, Backend.numpy}
                     and case.rule in Casting.COMPLEX_TO_FLOAT_TRUNCATION,
                     reason="Complex-to-real casting warns and returns.",
                     raises=pytest.fail.Exception,
                     strict=True,
                 ),
-                pytest_xfail(
+                xfail(
                     backend in {Backend.torch, Backend.numpy, Backend.pandas_numpy}
                     and case.rule
                     in {
@@ -674,7 +674,7 @@ class TestAstype:
                         Casting.INT_TO_UINT_UNDERFLOW,
                     }
                 ),
-                pytest_xfail(
+                xfail(
                     backend
                     in {
                         Backend.torch,
@@ -726,7 +726,7 @@ class TestSafeCast:
         with pytest.raises(UnsafeCastError):
             xp.safe_cast(array, dtype)
 
-    @pytest_xfail(
+    @xfail(
         _torch_uint_promotion_unsupported,
         raises=UnsafeCastError,
         reason="PyTorch cannot verify casts that require unsigned promotion",
@@ -736,12 +736,12 @@ class TestSafeCast:
             in str(exc.__cause__)
         ),
     )
-    @pytest_xfail(
+    @xfail(
         _pandas_numpy_complex_cast_unsupported,
         raises=UnsafeCastError,
         reason="numpy does not support casting complex to non-complex types",
     )
-    @pytest_xfail(
+    @xfail(
         _pandas_arrow_bool_cast_unsupported,
         raises=UnsafeCastError,
         reason="https://github.com/pandas-dev/pandas/issues/72964",
@@ -1341,7 +1341,7 @@ class TestItem:
         result = xp.asarray(xp.item(array), dtype=dtype)
 
         assert xp.get_dtype(result) == dtype
-        with pytest_xfail(
+        with xfail(
             case == (Backend.pyarrow, "null"),
             reason="https://github.com/apache/arrow/issues/55996",
             raises=pa.ArrowNotImplementedError,
@@ -1400,7 +1400,7 @@ class TestToList:
         "booleans": ("bool", slice(None)),
     }
 
-    @pytest_xfail(
+    @xfail(
         lambda _, backend, case: (
             backend == Backend.numpy and case in {"duration_ns", "timestamp_ns"}
         ),
@@ -1448,8 +1448,8 @@ class TestLikeCreation:
 class TestPredicates:
     PREDICATES = ["isfinite", "isinf", "isnan", "is_null"]
 
-    @pytest_skipif(lambda *_, dtype, **__: dtype == "string")
-    @pytest_xfail(
+    @skipif(lambda *_, dtype, **__: dtype == "string")
+    @xfail(
         lambda *_, backend, dtype, predicate, **__: (
             predicate == "isfinite"
             and backend in Backend.ARROW_BASED
@@ -1824,7 +1824,7 @@ class TestMaskedReplace:
             else value
         )
         with (
-            pytest_xfail(
+            xfail(
                 case in self.XFAIL_CASTS.get((backend, replacement_form), ()),
                 reason=f"{backend} accepts this lossy {replacement_form} replacement",
                 raises=pytest.fail.Exception,
