@@ -4,6 +4,7 @@ build-backend = "uv_build"
 
 
 [project]
+requires-python = ">=3.15,<3.16"
 authors = [{ name = "Randolf Scholz", email = "randolf.scholz@gmail.com" }]
 name = "tsdm"
 version = "0.8.1"
@@ -25,7 +26,6 @@ classifiers = [
     "Typing :: Typed",
 ]
 
-requires-python = ">=3.15,<3.16"
 dependencies = [
     "array-api-compat>=1.16.0",
     "httpx2>=2.18.1",
@@ -40,7 +40,6 @@ dependencies = [
     "torch>=2.15.0",
     "tqdm>=4.70.1",
 ]
-
 
 [dependency-groups]
 dev = [
@@ -321,6 +320,8 @@ replace-imports-with-any = [
 [tool.pyrefly]
 # XREF: https://pyrefly.org/en/docs/configuration/
 python-version = "3.15"
+preset = "strict"
+treat-all-caps-as-final = true
 output-format = "min-text"
 search-path = ["src/", "."]
 replace_imports_with_any = [
@@ -329,10 +330,6 @@ replace_imports_with_any = [
     "pytest_benchmark.*",
     "sklearn.*",
 ]
-
-preset = "strict"
-treat-all-caps-as-final = true
-
 
 [tool.pyrefly.errors]
 unused-ignore = "error"
@@ -366,11 +363,11 @@ unreachable = "warn"
 
 [tool.mypy]
 # SEE: https://mypy.readthedocs.io/en/stable/config_file.html
+python_version = "3.15"
 follow_imports = "silent"
 files = ["src/", "tests/"]
 platform = "linux"
 plugins = []
-python_version = "3.15"
 disable_error_code = [
     "func-returns-value", # SEE: https://github.com/python/mypy/issues/6549
     "method-assign", # SEE: https://github.com/python/mypy/issues/2427#issuecomment-1419206807
@@ -425,18 +422,21 @@ show_error_context = true
 
 
 [[tool.mypy.overrides]]
+ignore_missing_imports = true
 module = [
     "pandas.*",
     "pyarrow.*",
     "pytest_benchmark.*",
     "sklearn.*",
 ]
-ignore_missing_imports = true
 
 
 [tool.pyright]
 # SEE: https://microsoft.github.io/pyright/#/configuration
-# Environment Options
+pythonVersion = "3.15"
+pythonPlatform = "Linux"
+typeCheckingMode = "standard"  # "off", "basic", "strict", "standard"
+useLibraryCodeForTypes = false  # pandas and pyarrow lack proper type hints
 include = ["src/", "tests/"]
 exclude = []
 strict = []
@@ -446,13 +446,9 @@ defineConstant = { "__debug__" = true }
 # stubPath = ""
 venvPath = ".venv"
 # venv = ".venv"
-pythonVersion = "3.15"
-pythonPlatform = "Linux"
 # executionEnvironments = []
-useLibraryCodeForTypes = false  # pandas and pyarrow lack proper type hints
 
 # Type Check Diagnostics Settings
-typeCheckingMode = "standard"  # "off", "basic", "strict", "standard"
 ignore = []
 
 # Type Evaluation Settings
