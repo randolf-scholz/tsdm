@@ -130,7 +130,68 @@ def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
     raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
-def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
+def astype(
+    x: Series,
+    dtype: DType,
+    /,
+    *,
+    copy: bool = True,
+    device: Device | None = None,
+) -> Series:
+    r"""Cast a series while preserving its name."""
+    if not copy or device is not None:
+        raise NotImplementedError("Polars astype requires copy=True and device=None.")
+
+    return x.cast(dtype, strict=False)
+
+
+def safe_cast(
+    x: Series,
+    dtype: DType,
+    /,
+    *,
+    copy: bool = True,
+    device: Device | None = None,
+) -> Series:
+    r"""Cast to the requested dtype and check that values are preserved."""
+    if not copy or device is not None:
+        raise NotImplementedError("Polars astype requires copy=True and device=None.")
+
+    try:
+        casted = x.cast(dtype, strict=True)
+        roundtripped = casted.cast(x.dtype, strict=True)
+        matches = _equal_values(x, roundtripped, equal_nan=True)
+    except pl.exceptions.InvalidOperationError as exc:
+        raise UnsafeCastError(f"Failed to cast Series[{x.dtype}] to {dtype}.") from exc
+
+    if not matches:
+        msg = f"Casting Series[{x.dtype}] to {dtype} did not preserve values."
+        raise UnsafeCastError(msg)
+    return casted
+
+
+def _equal_values(
+    x: Series,
+    y: Series,
+    /,
+    *,
+    equal_nan: bool = False,
+) -> bool:
+    # Series.equals compares NaN True.
+    if equal_nan:
+        return x.equals(y, null_equal=True)
+
+    return x.equals(y, null_equal=True) and not (isnan(x) | isnan(y)).any()
+
+
+def array_equal(
+    x: Series,
+    y: Series,
+    /,
+    *,
+    equal_nan: bool = False,
+    strict: bool = True,
+) -> bool:
     r"""Compare series values, matching nulls and optionally NaNs.
 
     Compare NaN positions separately, then compare the remaining values with
@@ -141,11 +202,15 @@ def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
     if len(x) != len(y):
         return False
 
-    # Series.equals compares NaN True.
-    if equal_nan:
-        return x.equals(y, null_equal=True)
+    if strict and x.dtype != y.dtype:
+        target_dtype = result_type(x, y)
+        try:
+            x = safe_cast(x, target_dtype)
+            y = safe_cast(y, target_dtype)
+        except UnsafeCastError:
+            return False
 
-    return x.equals(y, null_equal=True) and not (isnan(x) | isnan(y)).any()
+    return _equal_values(x, y, equal_nan=equal_nan)
 
 
 def supports_null(_dtype: DType, /) -> bool:
@@ -229,46 +294,6 @@ def broadcast_to(x: Series, /, shape: tuple[int, ...]) -> Series:
             raise BroadcastError(
                 f"Cannot broadcast a series of shape {x.shape} to {shape}."
             )
-
-
-def astype(
-    x: Series,
-    dtype: DType,
-    /,
-    *,
-    copy: bool = True,
-    device: Device | None = None,
-) -> Series:
-    r"""Cast a series while preserving its name."""
-    if not copy or device is not None:
-        raise NotImplementedError("Polars astype requires copy=True and device=None.")
-
-    return x.cast(dtype, strict=False)
-
-
-def safe_cast(
-    x: Series,
-    dtype: DType,
-    /,
-    *,
-    copy: bool = True,
-    device: Device | None = None,
-) -> Series:
-    r"""Cast to the requested dtype and check that values are preserved."""
-    if not copy or device is not None:
-        raise NotImplementedError("Polars astype requires copy=True and device=None.")
-
-    error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
-    try:
-        casted = x.cast(dtype, strict=True)
-        restored = casted.cast(x.dtype, strict=True)
-        matches = array_equal(x, restored, equal_nan=True)
-    except Exception as exc:
-        raise error from exc
-
-    if not matches:
-        raise error
-    return casted
 
 
 def result_type(*arrays_and_dtypes: Series | DType) -> DType:
