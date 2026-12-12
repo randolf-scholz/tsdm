@@ -46,6 +46,7 @@ __all__ = [
 
 
 from collections.abc import Sequence
+from copy import deepcopy
 from itertools import pairwise
 from math import sqrt
 from operator import ge, gt, le, lt
@@ -53,6 +54,8 @@ from typing import Any, Never, cast, overload
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
+import pyarrow.compute as pc
 from pandas import Index, Series
 from pandas.api.extensions import ExtensionDtype
 from pandas.api.types import is_object_dtype, pandas_dtype
@@ -78,10 +81,6 @@ from tsdm.backend2.common import (
     _validate_interval_bounds,
     _validate_tabular_reduction,
     map_optional,
-)
-lazy from tsdm.backend2.pyarrow.kernels import (
-    isfinite as arrow_isfinite,
-    isinf as arrow_isinf,
 )
 
 from . import data_types_arrow, data_types_numpy
@@ -215,9 +214,22 @@ def asarray(
 def astype(
     x: Series, dtype: DType, /, *, copy: bool = True, device: Device | None = None
 ) -> Series:
-    r"""Cast a series while preserving its index and name."""
+    r"""Cast a series while preserving its index and name.
+
+    Cast between Arrow dtypes using PyArrow directly.
+    """
     if not copy or device is not None:
         raise NotImplementedError("pandas astype requires copy=True and device=None.")
+
+    if (
+        isinstance(target_dtype := get_dtype(dtype), pd.ArrowDtype)  # fmt
+        and isinstance(values := x.array, pd.arrays.ArrowExtensionArray)
+    ):
+        casted = values.__arrow_array__().cast(target_dtype.pyarrow_dtype, safe=False)
+        result = Series(casted, dtype=target_dtype, index=x.index, name=x.name)
+        result.attrs = deepcopy(x.attrs)
+        result.flags.allows_duplicate_labels = x.flags.allows_duplicate_labels
+        return result
 
     return x.astype(dtype)
 
@@ -545,30 +557,34 @@ def supports_nan(dtype: DType | str, /) -> bool:
     return dtype.kind in "fcmM" or isinstance(dtype, pd.PeriodDtype)
 
 
-def isnan(x: Series, /) -> Series:
-    r"""Detect floating-point NaNs and temporal NaTs while preserving stored nulls."""
-    dtype = _get_dtypes(x.dtype).bool
-    if supports_nan(x.dtype):
-        return (x != x).astype(dtype)
-
-    mask = asarray(False, index=x.index, dtype=dtype, name=x.name)
-    return mask.mask(x.isna())
-
-
 def is_null(x: Series, /) -> Series:
     r"""Detect stored nulls while excluding NaNs and NaTs."""
     nan_mask = isnan(x)
     return nan_mask.isna().astype(nan_mask.dtype)
 
 
+def isnan(x: Series, /) -> Series:
+    r"""Detect floating-point NaNs and temporal NaTs while preserving stored nulls."""
+    target_dtype = _get_dtypes(x.dtype).bool
+    if supports_nan(x.dtype):
+        return (x != x).astype(target_dtype)
+
+    mask = asarray(False, index=x.index, dtype=target_dtype, name=x.name)
+    return mask.mask(x.isna())
+
+
 def isfinite(x: Series, /) -> Series:
     r"""Detect finite values while preserving stored nulls and index labels."""
-    dtype = _get_dtypes(x.dtype).bool
+    target_dtype = _get_dtypes(x.dtype).bool
     if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
-        finite = arrow_isfinite(values.__arrow_array__())
-        return asarray(finite, index=x.index, dtype=dtype, name=x.name)
-    finite = x.notna() if isinstance(x.dtype, pd.PeriodDtype) else np.isfinite(x)
-    return finite.astype(dtype)
+        arrow = values.__arrow_array__()
+        finite = (
+            pc.if_else(pc.is_valid(arrow), True, None)
+            if pa.types.is_temporal(arrow.type)
+            else pc.is_finite(arrow)
+        )
+        return asarray(finite, index=x.index, dtype=target_dtype, name=x.name)
+    return np.isfinite(x).astype(target_dtype)
 
 
 def isinf(x: Series, /) -> Series:
@@ -577,11 +593,16 @@ def isinf(x: Series, /) -> Series:
         nulls = is_null(x)
         return nulls.mask(nulls)
 
-    dtype = _get_dtypes(x.dtype).bool
+    target_dtype = _get_dtypes(x.dtype).bool
     if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
-        infinite = arrow_isinf(values.__arrow_array__())
-        return asarray(infinite, index=x.index, dtype=dtype, name=x.name)
-    return np.isinf(x).astype(dtype)
+        arrow = values.__arrow_array__()
+        infinite = (
+            pc.is_inf(arrow)
+            if pa.types.is_floating(arrow.type)
+            else pc.if_else(pc.is_valid(arrow), False, None)
+        )
+        return asarray(infinite, index=x.index, dtype=target_dtype, name=x.name)
+    return np.isinf(x).astype(target_dtype)
 
 
 def _interval_mask(
