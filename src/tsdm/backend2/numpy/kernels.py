@@ -78,17 +78,17 @@ def safe_cast(
     if device is not None:
         raise NotImplementedError("NumPy safe_cast requires device=None.")
 
-    error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
     try:
-        y = x.astype(dtype, copy=copy, casting="same_value")
-        restored = y.astype(x.dtype, copy=copy, casting="same_value")
-        matches = np.array_equal(x, restored, equal_nan=True)
-    except Exception as exc:
-        raise error from exc
+        casted = x.astype(dtype, copy=copy, casting="same_value")
+        roundtripped = casted.astype(x.dtype, copy=copy, casting="same_value")
+        matches = np.array_equal(x, roundtripped, equal_nan=True)
+    except (ValueError, TypeError) as exc:
+        raise UnsafeCastError(f"Failed to cast ndarray[{x.dtype}] to {dtype}.") from exc
 
     if not matches:
-        raise error
-    return y
+        msg = f"Casting ndarray[{x.dtype}] to {dtype} did not preserve values."
+        raise UnsafeCastError(msg)
+    return casted
 
 
 def array_equal(
