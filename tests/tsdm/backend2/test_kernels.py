@@ -61,7 +61,12 @@ from .fixtures import (
     get_namespace,
     get_sample,
 )
-from .fixtures.casting import CAST_CASES, Casting, CastingCase
+from .fixtures.casting import (
+    CAST_FIXTURES_TRUE_NEGATIVES,
+    CAST_FIXTURES_TRUE_POSITIVES,
+    Casting,
+    CastingCase,
+)
 from .fixtures.reference import (
     make_array,
     py_array_equal,
@@ -422,7 +427,7 @@ class TestArrayEqual:
 
     SAFE_CONVERSIONS = [
         (backend, case)
-        for backend, case in CAST_CASES
+        for backend, case in CAST_FIXTURES_TRUE_POSITIVES
         if case.rule in {Casting.SAME_KIND, None}
     ]
 
@@ -511,7 +516,7 @@ class TestAsarray:
         assert xp.array_equal(array, array, equal_nan=True)
 
     @pytest.mark.parametrize("input_form", ["scalar", "list", "array"])
-    @pytest.mark.parametrize(("backend", "case"), CAST_CASES, ids=str)
+    @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
     def test_asarray_cast_safety(
         self, backend: Backend, case: CastingCase, input_form: str
     ) -> None:
@@ -606,7 +611,7 @@ class TestAsarray:
 
 
 class TestAstype:
-    @pytest.mark.parametrize(("backend", "case"), CAST_CASES, ids=str)
+    @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
     def test_astype_cast_safety(self, backend: Backend, case: CastingCase) -> None:
         r"""Check which conversions raise when casting a native array."""
         xp = get_namespace(backend)
@@ -619,7 +624,7 @@ class TestAstype:
             with (
                 pytest_xfail(
                     backend in {Backend.torch, Backend.numpy}
-                    and case.rule in Casting.COMPLEX_TRUNCATION,
+                    and case.rule in Casting.COMPLEX_TO_FLOAT_TRUNCATION,
                     reason="Complex-to-real casting warns and returns.",
                     raises=pytest.fail.Exception,
                     strict=True,
@@ -628,10 +633,10 @@ class TestAstype:
                     backend in {Backend.torch, Backend.numpy, Backend.pandas_numpy}
                     and case.rule
                     in {
-                        Casting.INTEGER_OVERFLOW,
-                        Casting.INTEGER_UNDERFLOW,
-                        Casting.UNSIGNED_OVERFLOW,
-                        Casting.UNSIGNED_UNDERFLOW,
+                        Casting.INT_TO_INT_OVERFLOW,
+                        Casting.INT_TO_INT_UNDERFLOW,
+                        Casting.UINT_TO_UINT_OVERFLOW,
+                        Casting.INT_TO_UINT_UNDERFLOW,
                     }
                 ),
                 pytest_xfail(
@@ -642,7 +647,7 @@ class TestAstype:
                         Backend.pandas_numpy,
                         Backend.polars,
                     }
-                    and case.rule in Casting.FLOAT_TRUNCATION,
+                    and case.rule in Casting.FLOAT_TO_INT_TRUNCATION,
                 ),
                 pytest.raises(CAST_REJECTION_ERRORS),
             ):
@@ -692,6 +697,36 @@ class TestSafeCast:
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
+    @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
+    def test_same_value_positive(self, backend: Backend, case: CastingCase) -> None:
+        r"""Reject value changes and preserve the target dtype for exact casts."""
+        assert case.rule in Casting.SAME_VALUE_OPTIONS
+
+        xp = get_namespace(backend)
+        array = make_array(case.values, backend, dtype=case.source_dtype)
+        dtype = get_dtype(backend, case.target_dtype)
+
+        with pytest.raises(UnsafeCastError):
+            xp.safe_cast(array, dtype, same_value=True)
+
+    @pytest_xfail(
+        lambda _, backend, case: (
+            backend == Backend.torch
+            and (
+                (
+                    case.target_dtype in {"u16", "u32", "u64"}  # u8 OK
+                    and case.source_dtype not in DTypes.FLOATS
+                )
+                or (
+                    case.source_dtype in {"u16", "u32", "u64"}  # u8 OK
+                    and case.target_dtype not in DTypes.FLOATS
+                )
+            )
+            and case.source_dtype != case.target_dtype
+        ),
+        raises=RuntimeError,
+        match="Promotion for uint16, uint32, uint64 types is not supported",
+    )
     @pytest_xfail(
         lambda _, backend, case: (
             backend == Backend.pandas_numpy
@@ -719,36 +754,46 @@ class TestSafeCast:
         raises=UnsafeCastError,
         reason="https://github.com/pandas-dev/pandas/issues/72964",
     )
-    @pytest.mark.parametrize(("backend", "case"), CAST_CASES, ids=str)
-    def test_safe_cast_same_value(self, backend: Backend, case: CastingCase) -> None:
+    @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_NEGATIVES, ids=str)
+    def test_same_value_negative(self, backend: Backend, case: CastingCase) -> None:
+        assert case.rule is None
+        xp = get_namespace(backend)
+        array = make_array(case.values, backend, dtype=case.source_dtype)
+        dtype = get_dtype(backend, case.target_dtype)
+        result = xp.safe_cast(array, dtype, same_value=True)
+        assert xp.get_dtype(result) == dtype
+        np.testing.assert_equal(xp.to_list(result), case.values)
+
+    @pytest.mark.parametrize(
+        ("backend", "case"),
+        [
+            (b, c)
+            for b, c in CAST_FIXTURES_TRUE_POSITIVES
+            if c.rule in Casting.SAFE_CAST_OPTIONS
+        ],
+        ids=str,
+    )
+    def test_safe_cast_positives(self, backend: Backend, case: CastingCase) -> None:
+        r"""Reject value changes and preserve the target dtype for exact casts."""
+        assert case.rule in Casting.SAFE_CAST_OPTIONS
+
+        xp = get_namespace(backend)
+        array = make_array(case.values, backend, dtype=case.source_dtype)
+        dtype = get_dtype(backend, case.target_dtype)
+        with pytest.raises(UnsafeCastError):
+            xp.safe_cast(array, dtype, same_value=False)
+
+    @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_NEGATIVES, ids=str)
+    def test_safe_cast_negatives(self, backend: Backend, case: CastingCase) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
         xp = get_namespace(backend)
         array = make_array(case.values, backend, dtype=case.source_dtype)
         dtype = get_dtype(backend, case.target_dtype)
 
-        if case.rule in Casting.SAME_VALUE_OPTIONS:
-            with pytest.raises(UnsafeCastError):
-                xp.safe_cast(array, dtype, same_value=True)
-        else:
-            result = xp.safe_cast(array, dtype, same_value=True)
-            assert xp.get_dtype(result) == dtype
-            np.testing.assert_equal(xp.to_list(result), case.values)
-
-    @pytest.mark.parametrize(("backend", "case"), CAST_CASES, ids=str)
-    def test_safe_cast(self, backend: Backend, case: CastingCase) -> None:
-        r"""Reject value changes and preserve the target dtype for exact casts."""
-        xp = get_namespace(backend)
-        array = make_array(case.values, backend, dtype=case.source_dtype)
-        dtype = get_dtype(backend, case.target_dtype)
-
-        if case.rule in Casting.SAFE_CAST_OPTIONS:
-            with pytest.raises(UnsafeCastError):
-                xp.safe_cast(array, dtype, same_value=False)
-        else:
-            result = xp.safe_cast(array, dtype, same_value=False)
-            assert xp.get_dtype(result) == dtype
-            if case.target_dtype != "bool":
-                np.testing.assert_allclose(xp.to_list(result), case.values)
+        result = xp.safe_cast(array, dtype, same_value=False)
+        assert xp.get_dtype(result) == dtype
+        if case.target_dtype != "bool":
+            np.testing.assert_allclose(xp.to_list(result), case.values)
 
     def test_polars_rejects_timestamp_precision_loss(self) -> None:
         r"""Reject a nanosecond timestamp that rounds down to zero microseconds."""

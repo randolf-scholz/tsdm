@@ -1,8 +1,8 @@
 r"""Casting cases."""
 
 __all__ = [
-    "CAST_CASES",
-    "CAST_FIXTURES",
+    "CAST_FIXTURES_TRUE_POSITIVES",
+    "CAST_FIXTURES_TRUE_NEGATIVES",
     "Casting",
     "CastingCase",
 ]
@@ -175,7 +175,7 @@ class CastingCase(NamedTuple):
         return self.name
 
 
-CAST_FIXTURES: Final[Sequence[CastingCase]] = [
+_CAST_FIXTURES_TRUE_POSITIVES: Final[Sequence[CastingCase]] = [
     # boolean conversion (lossy)
     CastingCase("bool-from-i8-nonbinary", [       2],   "i8", "bool", Casting.BOOL_FROM_NONBINARY),
     CastingCase("bool-from-u8-nonbinary", [       2],   "u8", "bool", Casting.BOOL_FROM_NONBINARY),
@@ -200,6 +200,10 @@ CAST_FIXTURES: Final[Sequence[CastingCase]] = [
     CastingCase("f64-to-f32-underflow",  [   1e-50],  "f64",  "f32", Casting.FLOAT_TO_FLOAT_UNDERFLOW),
     # complex conversion (lossy)
     CastingCase("c64-to-f32-truncation", [  1 + 2j],  "c64",  "f32", Casting.COMPLEX_TO_FLOAT_TRUNCATION),
+]  # fmt: skip
+
+
+_CAST_FIXTURES_TRUE_NEGATIVES: Final[Sequence[CastingCase]] = [
     # boolean conversion (safe)
     *(CastingCase(f"bool-to-{typ}", [False, True], "bool", typ, None) for typ in DTypes.NUMERIC),
     # unsigned integer conversion (safe)
@@ -229,10 +233,18 @@ CAST_FIXTURES: Final[Sequence[CastingCase]] = [
 ]  # fmt: skip
 
 
-CAST_CASES: Final[Sequence[tuple[Backend, CastingCase]]] = [
+CAST_FIXTURES_TRUE_POSITIVES: Final[Sequence[tuple[Backend, CastingCase]]] = [
     (backend, case)
     for backend in Backend
-    for case in CAST_FIXTURES
+    for case in _CAST_FIXTURES_TRUE_POSITIVES
+    if get_dtype(backend, case.source_dtype) is not None
+    and get_dtype(backend, case.target_dtype) is not None
+]
+
+CAST_FIXTURES_TRUE_NEGATIVES: Final[Sequence[tuple[Backend, CastingCase]]] = [
+    (backend, case)
+    for backend in Backend
+    for case in _CAST_FIXTURES_TRUE_NEGATIVES
     if get_dtype(backend, case.source_dtype) is not None
     and get_dtype(backend, case.target_dtype) is not None
 ]
