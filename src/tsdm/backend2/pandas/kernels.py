@@ -144,72 +144,6 @@ def _to_nullable(s: Series, /) -> Series:
     return s if _is_nullable(s.dtype) else s.convert_dtypes(dtype_backend="pyarrow")
 
 
-def array_equal(x: Series, y: Series, /, *, equal_nan: bool = False) -> bool:
-    r"""Compare series indexes, dtypes, and values, optionally matching NaNs and NaTs.
-
-    Compare NaN and NaT positions separately, then compare the remaining values
-    with pandas' native null-aware equality.
-
-    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
-    """
-    if len(x) != len(y):
-        return False
-
-    # pandas specific conditions
-    if not x.index.equals(y.index):
-        return False
-
-    # Note: not trusting x.equals(y), it was weird semantics around NaN and Nulls
-    x_null = is_null(x)
-    y_null = is_null(y)
-
-    if (x_null != y_null).any():
-        return False
-
-    if not equal_nan:
-        return bool((x[~x_null] == y[~y_null]).all())
-
-    x_nan = isnan(x).fillna(False)
-    y_nan = isnan(y).fillna(False)
-
-    if not (x_nan == y_nan).all():
-        return False
-
-    valid = ~(x_null | x_nan)
-    return bool((x[valid] == y[valid]).all())
-
-
-@pd.option_context("future.distinguish_nan_and_na", True)
-def asarray(
-    obj: Any,
-    /,
-    *,
-    name: str | None = None,
-    index: Index | None = None,
-    dtype: DType | None = None,
-    device: Device | None = None,
-    copy: bool | None = None,
-) -> Series:
-    r"""Convert input to a series, preserving series index labels and name."""
-    if device is not None:
-        raise NotImplementedError(
-            "pandas asarray requires copy!=False and device=None."
-        )
-
-    if obj is None or obj is pd.NA:
-        # None: pandas creates zero element series
-        obj = pd.NA
-        # pd.NA: pandas has no storage agnostic "null" dtype.
-        dtype = dtype if dtype is not None else data_types_arrow.null
-    if obj is pd.NaT and dtype is None:
-        # pd.NaT: used as NaN value for both datetime and timedelta.
-        raise DTypeError(f"Explicit dtype required for singleton '{obj}'.")
-    if isinstance(obj, Series) and index is not None:
-        obj = Series(obj, dtype=dtype, copy=copy, name=name)
-        return broadcast_to(obj, index)
-    return Series(obj, dtype=dtype, copy=copy, index=index, name=name)
-
-
 @pd.option_context("future.distinguish_nan_and_na", True)
 def astype(
     x: Series, dtype: DType, /, *, copy: bool = True, device: Device | None = None
@@ -246,19 +180,107 @@ def safe_cast(
     if not copy or device is not None:
         raise NotImplementedError("pandas astype requires copy=True and device=None.")
 
-    error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
     try:
         casted = x.astype(dtype)
+        roundtripped = casted.astype(x.dtype)
         # A signedness change can round-trip even when the cast changes values.
-        matches = array_equal(casted, x, equal_nan=True) and array_equal(
-            x, casted.astype(x.dtype), equal_nan=True
+        matches = (  # fmt
+            _equal_values(casted, x, equal_nan=True)
+            and _equal_values(roundtripped, x, equal_nan=True)
         )
-    except Exception as exc:
-        raise error from exc
+    except (ValueError, TypeError) as exc:
+        raise UnsafeCastError(f"Failed to cast Series[{x.dtype}] to {dtype}.") from exc
 
     if not matches:
-        raise error
+        msg = f"Casting Series[{x.dtype}] to {dtype} did not preserve values."
+        raise UnsafeCastError(msg)
     return casted
+
+
+def _equal_values(x: Series, y: Series, /, *, equal_nan: bool) -> bool:
+    r"""Compare values of identically indexed series using native operations."""
+    # Compare stored nulls and NaNs separately.
+    x_null = is_null(x)
+    y_null = is_null(y)
+
+    if (x_null != y_null).any():
+        return False
+
+    if not equal_nan:
+        return bool((x[~x_null] == y[~y_null]).all())
+
+    x_nan = isnan(x).fillna(False)
+    y_nan = isnan(y).fillna(False)
+
+    if not (x_nan == y_nan).all():
+        return False
+
+    valid = ~(x_null | x_nan)
+    return bool((x[valid] == y[valid]).all())
+
+
+def array_equal(
+    x: Series,
+    y: Series,
+    /,
+    *,
+    equal_nan: bool = False,
+    strict: bool = True,
+) -> bool:
+    r"""Compare series indexes, dtypes, and values, optionally matching NaNs and NaTs.
+
+    Compare NaN and NaT positions separately, then compare the remaining values
+    with pandas' native null-aware equality.
+
+    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
+    """
+    if len(x) != len(y):
+        return False
+
+    # pandas specific conditions
+    if not x.index.equals(y.index):
+        return False
+
+    if strict and x.dtype != y.dtype:
+        target_dtype = result_type(x, y)
+        try:
+            x = safe_cast(x, target_dtype)
+            y = safe_cast(y, target_dtype)
+        except UnsafeCastError:
+            return False
+
+    return _equal_values(x, y, equal_nan=equal_nan)
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)
+def asarray(
+    obj: Any,
+    /,
+    *,
+    name: str | None = None,
+    index: Index | None = None,
+    dtype: DType | None = None,
+    device: Device | None = None,
+    copy: bool | None = None,
+) -> Series:
+    r"""Convert input to a series, preserving series index labels and name."""
+    if device is not None:
+        raise NotImplementedError(
+            "pandas asarray requires copy!=False and device=None."
+        )
+
+    if obj is None or obj is pd.NA:
+        # None: pandas creates zero element series
+        obj = pd.NA
+        # pd.NA: pandas has no storage agnostic "null" dtype.
+        dtype = dtype if dtype is not None else data_types_arrow.null
+    if obj is pd.NaT and dtype is None:
+        # pd.NaT: used as NaN value for both datetime and timedelta.
+        raise DTypeError(f"Explicit dtype required for singleton '{obj}'.")
+    if isinstance(obj, Series) and index is not None:
+        obj = Series(obj, dtype=dtype, copy=copy, name=name)
+        return broadcast_to(obj, index)
+    return Series(obj, dtype=dtype, copy=copy, index=index, name=name)
 
 
 def _assert_broadcastable(x: Series, index: Index):
