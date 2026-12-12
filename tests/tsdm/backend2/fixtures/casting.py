@@ -30,6 +30,7 @@ class Casting(Flag):
     ASARRAY_OPTIONS: ClassVar[Casting]
     SAFE_CAST_OPTIONS: ClassVar[Casting]
     SAME_VALUE_OPTIONS: ClassVar[Casting]
+    SAME_KIND_OPTIONS: ClassVar[Casting]
 
     # switches
     NONE = 0  # no rules enabled.
@@ -62,60 +63,8 @@ class Casting(Flag):
     def __contains__(self, other: Self | None) -> bool:
         return False if other is None else super().__contains__(other)
 
-    def resolve(self) -> Casting:
-        r"""Include the specific rejection rules implied by the generic checks.
 
-        `SAME_KIND` includes losses that always cross dtype kinds. For
-        losses that can also occur within one kind, the source and target
-        dtypes determine whether that rule applies.
-        """
-        resolved = self
-        if self.SAME_KIND in self:
-            resolved = resolved | (
-                self.NONE
-                | self.BOOL_FROM_NONBINARY
-                | self.UINT_TO_INT_OVERFLOW
-                # | self.UINT_TO_UINT_OVERFLOW
-                # int conversion
-                | self.INT_TO_UINT_UNDERFLOW
-                | self.INT_TO_UINT_OVERFLOW
-                # | self.INT_TO_INT_OVERFLOW
-                # | self.INT_TO_INT_UNDERFLOW
-                | self.INT_TO_FLOAT_OVERFLOW
-                | self.INT_TO_FLOAT_TRUNCATION
-                # float conversion
-                | self.FLOAT_TO_INT_INVALID
-                | self.FLOAT_TO_INT_TRUNCATION
-                # | self.FLOAT_TO_FLOAT_OVERFLOW
-                # | self.FLOAT_TO_FLOAT_UNDERFLOW
-                # | self.FLOAT_TO_FLOAT_ROUNDING
-                | self.COMPLEX_TO_FLOAT_TRUNCATION
-            )
-        if self.SAME_VALUE in self:
-            resolved = resolved | (
-                self.NONE
-                | self.BOOL_FROM_NONBINARY
-                | self.UINT_TO_INT_OVERFLOW
-                | self.UINT_TO_UINT_OVERFLOW
-                # int conversion
-                | self.INT_TO_UINT_UNDERFLOW
-                | self.INT_TO_UINT_OVERFLOW
-                | self.INT_TO_INT_OVERFLOW
-                | self.INT_TO_INT_UNDERFLOW
-                | self.INT_TO_FLOAT_OVERFLOW
-                | self.INT_TO_FLOAT_TRUNCATION
-                # float conversion
-                | self.FLOAT_TO_INT_INVALID
-                | self.FLOAT_TO_INT_TRUNCATION
-                | self.FLOAT_TO_FLOAT_OVERFLOW
-                | self.FLOAT_TO_FLOAT_UNDERFLOW
-                | self.FLOAT_TO_FLOAT_ROUNDING
-                | self.COMPLEX_TO_FLOAT_TRUNCATION
-            )
-        return resolved
-
-
-Casting.ASTYPE_OPTIONS = Casting.resolve(
+Casting.ASTYPE_OPTIONS = (
     Casting.NONE
     | Casting.BOOL_FROM_NONBINARY  # flags i8(2) -> b1(True)
     | Casting.UINT_TO_UINT_OVERFLOW  # flags u16(1000) -> u8(232)
@@ -138,7 +87,7 @@ Casting.ASTYPE_OPTIONS = Casting.resolve(
 Casting.ASARRAY_OPTIONS = Casting.ASTYPE_OPTIONS
 
 
-Casting.SAFE_CAST_OPTIONS = Casting.resolve(
+Casting.SAFE_CAST_OPTIONS = (
     Casting.NONE
     # | Casting.BOOL_FROM_NONBINARY  # flags i8(2) -> b1(True)
     | Casting.UINT_TO_UINT_OVERFLOW  # flags u16(1000) -> u8(232)
@@ -158,8 +107,71 @@ Casting.SAFE_CAST_OPTIONS = Casting.resolve(
     # | Casting.FLOAT_TO_FLOAT_ROUNDING  # flags f64(1.1) -> f32(1.1)
     | Casting.COMPLEX_TO_FLOAT_TRUNCATION  # flags c64(1.0j) -> f32(0.0)
 )
-Casting.SAME_VALUE_OPTIONS = Casting.resolve(
-    Casting.SAME_VALUE | Casting.SAFE_CAST_OPTIONS
+
+
+Casting.SAME_KIND_OPTIONS = (
+    Casting.SAME_KIND
+    | Casting.BOOL_FROM_NONBINARY  # flags i8(2) -> b1(True)
+    # | Casting.UINT_TO_UINT_OVERFLOW  # flags u16(1000) -> u8(232)
+    | Casting.UINT_TO_INT_OVERFLOW  # flags u8(255) -> i8(-1)
+    # int conversions
+    | Casting.INT_TO_UINT_UNDERFLOW  # flags i8(-1) -> u8(255)
+    | Casting.INT_TO_UINT_OVERFLOW  # flags i32(1000) -> u8(232)
+    # | Casting.INT_TO_INT_OVERFLOW  # flags i32(1000) -> i8(-24)
+    # | Casting.INT_TO_INT_UNDERFLOW  # flags i32(-1000) -> i8(24)
+    | Casting.INT_TO_FLOAT_OVERFLOW  # flags i32(100_000) -> f16(INF)
+    | Casting.INT_TO_FLOAT_TRUNCATION  # flags i32(2**24 +1) -> f32(1.6777216e+07)
+    # float conversions
+    | Casting.FLOAT_TO_INT_INVALID  # flags f32(INF), f(NaN) -> i32(-2147483648)
+    | Casting.FLOAT_TO_INT_TRUNCATION  # flags f32(1.4) -> i32(1)
+    # | Casting.FLOAT_TO_FLOAT_OVERFLOW  # flags f64(1e40) -> INF
+    # | Casting.FLOAT_TO_FLOAT_UNDERFLOW  # flags f64(1e-50) -> f32(0)
+    # | Casting.FLOAT_TO_FLOAT_ROUNDING  # flags f64(1.1) -> f32(1.1)
+    | Casting.COMPLEX_TO_FLOAT_TRUNCATION  # flags c64(1.0j) -> f32(0.0)
+)
+
+
+Casting.SAFE_CAST_OPTIONS = (
+    Casting.NONE
+    # | Casting.BOOL_FROM_NONBINARY  # flags i8(2) -> b1(True)
+    | Casting.UINT_TO_UINT_OVERFLOW  # flags u16(1000) -> u8(232)
+    | Casting.UINT_TO_INT_OVERFLOW  # flags u8(255) -> i8(-1)
+    # int conversions
+    | Casting.INT_TO_UINT_UNDERFLOW  # flags i8(-1) -> u8(255)
+    | Casting.INT_TO_UINT_OVERFLOW  # flags i32(1000) -> u8(232)
+    | Casting.INT_TO_INT_OVERFLOW  # flags i32(1000) -> i8(-24)
+    | Casting.INT_TO_INT_UNDERFLOW  # flags i32(-1000) -> i8(24)
+    | Casting.INT_TO_FLOAT_OVERFLOW  # flags i32(100_000) -> f16(INF)
+    | Casting.INT_TO_FLOAT_TRUNCATION  # flags i32(2**24 +1) -> f32(1.6777216e+07)
+    # float conversions
+    | Casting.FLOAT_TO_INT_INVALID  # flags f32(INF), f(NaN) -> i32(-2147483648)
+    | Casting.FLOAT_TO_INT_TRUNCATION  # flags f32(1.4) -> i32(1)
+    | Casting.FLOAT_TO_FLOAT_OVERFLOW  # flags f64(1e40) -> INF
+    | Casting.FLOAT_TO_FLOAT_UNDERFLOW  # flags f64(1e-50) -> f32(0)
+    # | Casting.FLOAT_TO_FLOAT_ROUNDING  # flags f64(1.1) -> f32(1.1)
+    | Casting.COMPLEX_TO_FLOAT_TRUNCATION  # flags c64(1.0j) -> f32(0.0)
+)
+
+
+Casting.SAME_VALUE_OPTIONS = (
+    Casting.SAME_VALUE
+    | Casting.BOOL_FROM_NONBINARY  # flags i8(2) -> b1(True)
+    | Casting.UINT_TO_UINT_OVERFLOW  # flags u16(1000) -> u8(232)
+    | Casting.UINT_TO_INT_OVERFLOW  # flags u8(255) -> i8(-1)
+    # int conversions
+    | Casting.INT_TO_UINT_UNDERFLOW  # flags i8(-1) -> u8(255)
+    | Casting.INT_TO_UINT_OVERFLOW  # flags i32(1000) -> u8(232)
+    | Casting.INT_TO_INT_OVERFLOW  # flags i32(1000) -> i8(-24)
+    | Casting.INT_TO_INT_UNDERFLOW  # flags i32(-1000) -> i8(24)
+    | Casting.INT_TO_FLOAT_OVERFLOW  # flags i32(100_000) -> f16(INF)
+    | Casting.INT_TO_FLOAT_TRUNCATION  # flags i32(2**24 +1) -> f32(1.6777216e+07)
+    # float conversions
+    | Casting.FLOAT_TO_INT_INVALID  # flags f32(INF), f(NaN) -> i32(-2147483648)
+    | Casting.FLOAT_TO_INT_TRUNCATION  # flags f32(1.4) -> i32(1)
+    | Casting.FLOAT_TO_FLOAT_OVERFLOW  # flags f64(1e40) -> INF
+    | Casting.FLOAT_TO_FLOAT_UNDERFLOW  # flags f64(1e-50) -> f32(0)
+    | Casting.FLOAT_TO_FLOAT_ROUNDING  # flags f64(1.1) -> f32(1.1)
+    | Casting.COMPLEX_TO_FLOAT_TRUNCATION  # flags c64(1.0j) -> f32(0.0)
 )
 
 

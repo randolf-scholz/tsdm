@@ -467,7 +467,7 @@ class TestArrayEqual:
     SAFE_CONVERSIONS = [
         (backend, case)
         for backend, case in CAST_FIXTURES_TRUE_POSITIVES
-        if case.rule in Casting.SAME_KIND or case.rule is None
+        if case.rule is None or case.rule in Casting.SAME_KIND_OPTIONS
     ]
 
     @pytest_xfail(
