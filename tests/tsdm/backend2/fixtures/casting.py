@@ -72,7 +72,8 @@ class Casting(Flag):
         resolved = self
         if self.SAME_KIND in self:
             resolved = resolved | (
-                self.BOOL_FROM_NONBINARY
+                self.NONE
+                | self.BOOL_FROM_NONBINARY
                 | self.UINT_TO_INT_OVERFLOW
                 # | self.UINT_TO_UINT_OVERFLOW
                 # int conversion
@@ -92,7 +93,8 @@ class Casting(Flag):
             )
         if self.SAME_VALUE in self:
             resolved = resolved | (
-                self.BOOL_FROM_NONBINARY
+                self.NONE
+                | self.BOOL_FROM_NONBINARY
                 | self.UINT_TO_INT_OVERFLOW
                 | self.UINT_TO_UINT_OVERFLOW
                 # int conversion
@@ -114,7 +116,8 @@ class Casting(Flag):
 
 
 Casting.ASTYPE_OPTIONS = Casting.resolve(
-    Casting.BOOL_FROM_NONBINARY  # flags i8(2) -> b1(True)
+    Casting.NONE
+    | Casting.BOOL_FROM_NONBINARY  # flags i8(2) -> b1(True)
     | Casting.UINT_TO_UINT_OVERFLOW  # flags u16(1000) -> u8(232)
     | Casting.UINT_TO_INT_OVERFLOW  # flags u8(255) -> i8(-1)
     # int conversions
@@ -136,7 +139,8 @@ Casting.ASARRAY_OPTIONS = Casting.ASTYPE_OPTIONS
 
 
 Casting.SAFE_CAST_OPTIONS = Casting.resolve(
-    Casting.BOOL_FROM_NONBINARY  # flags i8(2) -> b1(True)
+    Casting.NONE
+    # | Casting.BOOL_FROM_NONBINARY  # flags i8(2) -> b1(True)
     | Casting.UINT_TO_UINT_OVERFLOW  # flags u16(1000) -> u8(232)
     | Casting.UINT_TO_INT_OVERFLOW  # flags u8(255) -> i8(-1)
     # int conversions
