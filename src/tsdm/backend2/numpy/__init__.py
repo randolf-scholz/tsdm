@@ -11,7 +11,6 @@ if TYPE_CHECKING:
     # array-api-compat clones these exports dynamically.
     from numpy import (
         abs as abs,  # ruff: ignore[A004]]
-        array_equal as array_equal,
         broadcast_arrays as broadcast_arrays,
         broadcast_to as broadcast_to,
         isfinite as isfinite,

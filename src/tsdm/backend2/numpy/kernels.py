@@ -7,6 +7,7 @@ __all__ = [
     "Device",
     "Namespace",
     # kernels
+    "array_equal",
     "between",
     "drop_nan",
     "drop_null",
@@ -88,6 +89,28 @@ def safe_cast(
     if not matches:
         raise error
     return y
+
+
+def array_equal(
+    x: NDArray,
+    y: NDArray,
+    /,
+    *,
+    equal_nan: bool = False,
+    strict: bool = True,
+) -> bool:
+    if x.shape != y.shape:
+        return False
+
+    if strict and x.dtype != y.dtype:
+        target_dtype = np.result_type(x, y)
+        try:
+            x = safe_cast(x, target_dtype)
+            y = safe_cast(y, target_dtype)
+        except UnsafeCastError:
+            return False
+
+    return np.array_equal(x, y, equal_nan=equal_nan)
 
 
 def item(x: NDArray, /) -> PyScalar:

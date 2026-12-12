@@ -65,13 +65,28 @@ type Namespace = ArrayAPI_Extension[
 type DTypeArg = DType
 
 
-def array_equal(x: Tensor, y: Tensor, /, *, equal_nan: bool = False) -> bool:
+def array_equal(
+    x: Tensor,
+    y: Tensor,
+    /,
+    *,
+    equal_nan: bool = False,
+    strict: bool = True,
+) -> bool:
     r"""Compare tensor shapes and values, optionally matching NaNs.
 
     See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
     """
     if x.shape != y.shape:
         return False
+
+    if strict and x.dtype != y.dtype:
+        target_dtype = torch.result_type(x, y)
+        try:
+            x = safe_cast(x, target_dtype)
+            y = safe_cast(y, target_dtype)
+        except UnsafeCastError:
+            return False
 
     if not equal_nan:
         return torch.equal(x, y)
