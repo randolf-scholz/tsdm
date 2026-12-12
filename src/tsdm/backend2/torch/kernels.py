@@ -65,6 +65,42 @@ type Namespace = ArrayAPI_Extension[
 type DTypeArg = DType
 
 
+def safe_cast(
+    x: Tensor,
+    dtype: DType,
+    /,
+    *,
+    copy: bool = True,
+    device: Device | None = None,
+) -> Tensor:
+    r"""Cast to the requested dtype and check that values are preserved."""
+    try:
+        casted = xp.astype(x, dtype, copy=copy, device=device)
+        roundtripped = xp.astype(casted, x.dtype, copy=copy, device=device)
+        # A signedness change can round-trip even when the cast changes values.
+        matches = (  # fmt
+            _equal_values(x, casted, equal_nan=True)
+            and _equal_values(roundtripped, x, equal_nan=True)
+        )
+    except (ValueError, TypeError) as exc:
+        raise UnsafeCastError(f"Failed to cast Tensor[{x.dtype}] to {dtype}.") from exc
+
+    if not matches:
+        msg = f"Casting Tensor[{x.dtype}] to {dtype} did not preserve values."
+        raise UnsafeCastError(msg)
+    return casted
+
+
+def _equal_values(x: Tensor, y: Tensor, /, *, equal_nan: bool) -> bool:
+    r"""Compare same-shaped tensors using native dtype promotion."""
+    if not equal_nan:
+        return torch.equal(x, y)
+
+    matches = (x == y) | (x.isnan() & y.isnan())
+
+    return bool(matches.all())
+
+
 def array_equal(
     x: Tensor,
     y: Tensor,
@@ -88,37 +124,7 @@ def array_equal(
         except UnsafeCastError:
             return False
 
-    if not equal_nan:
-        return torch.equal(x, y)
-
-    matches = (x == y) | (x.isnan() & y.isnan())
-
-    return bool(matches.all())
-
-
-def safe_cast(
-    x: Tensor,
-    dtype: DType,
-    /,
-    *,
-    copy: bool = True,
-    device: Device | None = None,
-) -> Tensor:
-    r"""Cast to the requested dtype and check that values are preserved."""
-    error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
-
-    try:
-        y = xp.astype(x, dtype, copy=copy, device=device)
-        # A signedness change can round-trip even when the cast changes values.
-        matches = array_equal(x, y, equal_nan=True) and array_equal(
-            x, xp.astype(y, x.dtype, copy=copy, device=device), equal_nan=True
-        )
-    except Exception as exc:
-        raise error from exc
-
-    if not matches:
-        raise error
-    return y
+    return _equal_values(x, y, equal_nan=equal_nan)
 
 
 def item(x: Tensor, /) -> PyScalar:
