@@ -499,9 +499,8 @@ class TestArrayEqual:
         r"""Compare values in both dtypes of an exact conversion."""
         xp = get_namespace(backend)
 
-        target_values = py_astype(case.values, dtype=case.target_dtype)
-        source = make_array(case.values, backend, dtype=case.source_dtype)
-        target = make_array(target_values, backend, dtype=case.target_dtype)
+        source = make_array(case.source_values, backend, dtype=case.source_dtype)
+        target = make_array(case.expected_values, backend, dtype=case.target_dtype)
 
         with pytest.raises(Exception):
             xp.array_equal(source, target, equal_nan=True)
@@ -530,8 +529,8 @@ class TestArrayEqual:
         r"""Compare values in both dtypes of an exact conversion."""
         xp = get_namespace(backend)
 
-        target_values = py_astype(case.values, dtype=case.target_dtype)
-        source = make_array(case.values, backend, dtype=case.source_dtype)
+        target_values = py_astype(case.source_values, dtype=case.target_dtype)
+        source = make_array(case.source_values, backend, dtype=case.source_dtype)
         target = make_array(target_values, backend, dtype=case.target_dtype)
 
         assert xp.array_equal(source, target, equal_nan=True)
@@ -587,7 +586,7 @@ class TestAsarray:
         self, backend: Backend, case: CastingCase, input_form: str
     ) -> None:
         r"""Check which conversions raise for scalars, lists, and native arrays."""
-        values = case.values
+        values = case.source_values
         xp = get_namespace(backend)
         dtype = get_dtype(backend, case.target_dtype)
 
@@ -695,7 +694,7 @@ class TestAstype:
     def test_astype_cast(self, backend: Backend, case: CastingCase) -> None:
         r"""Check which conversions raise when casting a native array."""
         xp = get_namespace(backend)
-        array = make_array(case.values, backend, dtype=case.source_dtype)
+        array = make_array(case.source_values, backend, dtype=case.source_dtype)
         target_dtype = get_dtype(backend, case.target_dtype)
 
         if case.rule in Casting.ASARRAY_OPTIONS:
@@ -720,7 +719,7 @@ class TestAstype:
     def test_astype_cast_negatives(self, backend: Backend, case: CastingCase) -> None:
         r"""Check which conversions raise when casting a native array."""
         xp = get_namespace(backend)
-        array = make_array(case.values, backend, dtype=case.source_dtype)
+        array = make_array(case.source_values, backend, dtype=case.source_dtype)
         target_dtype = get_dtype(backend, case.target_dtype)
 
         result = xp.astype(array, target_dtype)
@@ -778,7 +777,7 @@ class TestSafeCast:
         assert case.rule in Casting.SAFE_CAST_OPTIONS
 
         xp = get_namespace(backend)
-        array = make_array(case.values, backend, dtype=case.source_dtype)
+        array = make_array(case.source_values, backend, dtype=case.source_dtype)
         dtype = get_dtype(backend, case.target_dtype)
 
         with pytest.raises(UnsafeCastError):
@@ -809,11 +808,11 @@ class TestSafeCast:
         r"""Preserve values and return the requested dtype for exact casts."""
         assert case.rule is None
         xp = get_namespace(backend)
-        array = make_array(case.values, backend, dtype=case.source_dtype)
+        array = make_array(case.source_values, backend, dtype=case.source_dtype)
         target_dtype = get_dtype(backend, case.target_dtype)
         result = xp.safe_cast(array, target_dtype)
         assert xp.get_dtype(result) == target_dtype
-        np.testing.assert_equal(xp.to_list(result), case.values)
+        np.testing.assert_equal(xp.to_list(result), case.source_values)
 
     def test_polars_rejects_timestamp_precision_loss(self) -> None:
         r"""Reject a nanosecond timestamp that rounds down to zero microseconds."""

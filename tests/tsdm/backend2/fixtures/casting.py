@@ -16,6 +16,7 @@ from tsdm.backend2.abstract import PyScalar
 
 from .backends import Backend
 from .dtypes import DtypeName, DTypes, get_dtype
+from .reference import py_astype
 
 
 class Casting(Flag):
@@ -136,12 +137,15 @@ class CastingCase(NamedTuple):
     r"""Typed cast input and the rejection rule it exercises, if any.
 
     `None` marks a cast that violates none of the rules.
+    For lossy casts, `expected_values` records an unchecked NumPy result
+    for use as a comparison operand.
     """
 
     name: str
-    values: list[PyScalar]
     source_dtype: DtypeName
+    source_values: list[PyScalar]
     target_dtype: DtypeName
+    expected_values: list[PyScalar]
     rule: Casting | None
 
     def __str__(self) -> str:
@@ -150,59 +154,65 @@ class CastingCase(NamedTuple):
 
 _CAST_FIXTURES_TRUE_POSITIVES: Final[Sequence[CastingCase]] = [
     # boolean conversion (lossy)
-    CastingCase("bool-from-i8-nonbinary", [       2],   "i8", "bool", Casting.BOOL_FROM_NONBINARY),
-    CastingCase("bool-from-u8-nonbinary", [       2],   "u8", "bool", Casting.BOOL_FROM_NONBINARY),
-    CastingCase("bool-from-f32-nonbinary", [    -0.5],  "f32", "bool", Casting.BOOL_FROM_NONBINARY),
-    CastingCase("bool-from-c64-nonbinary", [      2j],  "c64", "bool", Casting.BOOL_FROM_NONBINARY),
+    CastingCase("bool-from-i8-nonbinary",   "i8", [      2], "bool", [True], Casting.BOOL_FROM_NONBINARY),
+    CastingCase("bool-from-u8-nonbinary",   "u8", [      2], "bool", [True], Casting.BOOL_FROM_NONBINARY),
+    CastingCase("bool-from-f32-nonbinary", "f32", [   -0.5], "bool", [True], Casting.BOOL_FROM_NONBINARY),
+    CastingCase("bool-from-c64-nonbinary", "c64", [ 1 + 2j], "bool", [True], Casting.BOOL_FROM_NONBINARY),
     # unsigned integer conversion (lossy)
-    CastingCase("u32-to-i32-overflow",   [   2**31],  "u32",  "i32", Casting.UINT_TO_INT_OVERFLOW),
-    CastingCase("u32-to-u8-overflow",    [    1000],  "u32",   "u8", Casting.UINT_TO_UINT_OVERFLOW),
+    CastingCase("u32-to-i32-overflow",   "u32", [    2**31],  "i32", [    -2**31], Casting.UINT_TO_INT_OVERFLOW),
+    CastingCase("u32-to-u8-overflow",    "u32", [     1000],   "u8", [       232], Casting.UINT_TO_UINT_OVERFLOW),
     # signed integer conversion (lossy)
-    CastingCase("i32-to-i8-overflow",    [     128],  "i32",   "i8", Casting.INT_TO_INT_OVERFLOW),
-    CastingCase("i32-to-i8-underflow",   [    -129],  "i32",   "i8", Casting.INT_TO_INT_UNDERFLOW),
-    CastingCase("i32-to-u32-underflow",  [      -1],  "i32",  "u32", Casting.INT_TO_UINT_UNDERFLOW),
-    CastingCase("i32-to-u8-overflow",    [    1000],  "i32",   "u8", Casting.INT_TO_UINT_OVERFLOW),
-    CastingCase("i32-to-f16-overflow",   [ 100_000],  "i32",  "f16", Casting.INT_TO_FLOAT_OVERFLOW),
-    CastingCase("i64-to-f64-truncation", [2**24 +1],  "i32",  "f32", Casting.INT_TO_FLOAT_TRUNCATION),
+    CastingCase("i32-to-i8-overflow",    "i32", [      128],   "i8", [      -128], Casting.INT_TO_INT_OVERFLOW),
+    CastingCase("i32-to-i8-underflow",   "i32", [     -129],   "i8", [       127], Casting.INT_TO_INT_UNDERFLOW),
+    CastingCase("i32-to-u32-underflow",  "i32", [       -1],  "u32", [ 2**32 - 1], Casting.INT_TO_UINT_UNDERFLOW),
+    CastingCase("i32-to-u8-overflow",    "i32", [     1000],   "u8", [       232], Casting.INT_TO_UINT_OVERFLOW),
+    CastingCase("i32-to-f16-overflow",   "i32", [  100_000],  "f16", [       inf], Casting.INT_TO_FLOAT_OVERFLOW),
+    CastingCase("i64-to-f64-truncation", "i32", [2**24 + 1],  "f32", [   2.0**24], Casting.INT_TO_FLOAT_TRUNCATION),
     # float conversions (lossy)
-    CastingCase("f32-to-i32-inf",        [     inf],  "f32",  "i32", Casting.FLOAT_TO_INT_INVALID),
-    CastingCase("f32-to-i32-nan",        [     nan],  "f32",  "i32", Casting.FLOAT_TO_INT_INVALID),
-    CastingCase("f32-to-i32-truncation", [     1.5],  "f32",  "i32", Casting.FLOAT_TO_INT_TRUNCATION),
-    CastingCase("f64-to-f32-overflow",   [    1e40],  "f64",  "f32", Casting.FLOAT_TO_FLOAT_OVERFLOW),
-    CastingCase("f64-to-f32-rounding",   [     1.1],  "f64",  "f32", Casting.FLOAT_TO_FLOAT_ROUNDING),
-    CastingCase("f64-to-f32-underflow",  [   1e-50],  "f64",  "f32", Casting.FLOAT_TO_FLOAT_UNDERFLOW),
+    CastingCase("f32-to-i32-inf",        "f32", [      inf],  "i32", [    -2**31], Casting.FLOAT_TO_INT_INVALID),
+    CastingCase("f32-to-i32-nan",        "f32", [      nan],  "i32", [    -2**31], Casting.FLOAT_TO_INT_INVALID),
+    CastingCase("f32-to-i32-truncation", "f32", [      1.5],  "i32", [         1], Casting.FLOAT_TO_INT_TRUNCATION),
+    CastingCase("f64-to-f32-overflow",   "f64", [     1e40],  "f32", [       inf], Casting.FLOAT_TO_FLOAT_OVERFLOW),
+    CastingCase("f64-to-f32-underflow",  "f64", [    1e-50],  "f32", [       0.0], Casting.FLOAT_TO_FLOAT_UNDERFLOW),
+    CastingCase("f64-to-f32-rounding",   "f64", [1.1], "f32", [1.100000023841858], Casting.FLOAT_TO_FLOAT_ROUNDING),
     # complex conversion (lossy)
-    CastingCase("c64-to-f32-truncation", [  1 + 2j],  "c64",  "f32", Casting.COMPLEX_TO_FLOAT_TRUNCATION),
+    CastingCase("c64-to-f32-truncation", "c64", [   1 + 2j],  "f32", [       1.0], Casting.COMPLEX_TO_FLOAT_TRUNCATION),
 ]  # fmt: skip
 
 
 _CAST_FIXTURES_TRUE_NEGATIVES: Final[Sequence[CastingCase]] = [
-    # boolean conversion (safe)
-    *(CastingCase(f"bool-to-{typ}", [False, True], "bool", typ, None) for typ in DTypes.NUMERIC),
-    # unsigned integer conversion (safe)
-    *(CastingCase(f"u8-to-{typ}", [0, 1], "u8", typ, None) for typ in DTypes.NUMERIC),
-    *(CastingCase(f"u16-to-{typ}", [0, 1], "u16", typ, None) for typ in DTypes.NUMERIC),
-    *(CastingCase(f"u32-to-{typ}", [0, 1], "u32", typ, None) for typ in DTypes.NUMERIC),
-    *(CastingCase(f"u64-to-{typ}", [0, 1], "u64", typ, None) for typ in DTypes.NUMERIC),
-    # signed integer conversion (safe)
-    *(CastingCase(f"i8-to-{typ}", [0, 1], "i8", typ, None) for typ in DTypes.NUMERIC),
-    *(CastingCase(f"i16-to-{typ}", [0, 1], "i16", typ, None) for typ in DTypes.NUMERIC),
-    *(CastingCase(f"i32-to-{typ}", [0, 1], "i32", typ, None) for typ in DTypes.NUMERIC),
-    *(CastingCase(f"i64-to-{typ}", [0, 1], "i64", typ, None) for typ in DTypes.NUMERIC),
-    # float conversion (safe)
-    *(CastingCase(f"f32-to-{typ}", [     0.0, 1.0], "f32", typ, None) for typ in DTypes.BOOL),
-    *(CastingCase(f"f32-to-{typ}", [     0.0, 1.0], "f32", typ, None) for typ in DTypes.INTEGRAL),
-    *(CastingCase(f"f32-to-{typ}", [nan, 0.0, 1.0], "f32", typ, None) for typ in DTypes.FLOATING),
-    *(CastingCase(f"f64-to-{typ}", [     0.0, 1.0], "f64", typ, None) for typ in DTypes.BOOL),
-    *(CastingCase(f"f64-to-{typ}", [     0.0, 1.0], "f64", typ, None) for typ in DTypes.INTEGRAL),
-    *(CastingCase(f"f64-to-{typ}", [nan, 0.0, 1.0], "f64", typ, None) for typ in DTypes.FLOATING),
-    # complex conversion (safe)
-    *(CastingCase(f"c64-to-{typ}", [     0.0, 1.0], "c64", typ, None) for typ in DTypes.BOOL),
-    *(CastingCase(f"c64-to-{typ}", [     0.0, 1.0], "c64", typ, None) for typ in DTypes.INTEGRAL),
-    *(CastingCase(f"c64-to-{typ}", [nan, 0.0, 1.0], "c64", typ, None) for typ in DTypes.FLOATING),
-    *(CastingCase(f"c128-to-{typ}", [     0.0, 1.0], "c128", typ, None) for typ in DTypes.BOOL),
-    *(CastingCase(f"c128-to-{typ}", [     0.0, 1.0], "c128", typ, None) for typ in DTypes.INTEGRAL),
-    *(CastingCase(f"c128-to-{typ}", [nan, 0.0, 1.0], "c128", typ, None) for typ in DTypes.FLOATING),
+    CastingCase(
+        f"{source}-to-{target}",
+        source,
+        py_astype(values, dtype=source),
+        target,
+        py_astype(values, dtype=target),
+        None
+    )
+    for source, values, targets in [
+        ("bool", [False, True], DTypes.NUMERIC),
+        ("u8",   [0, 1], DTypes.NUMERIC),
+        ("u16",  [0, 1], DTypes.NUMERIC),
+        ("u32",  [0, 1], DTypes.NUMERIC),
+        ("u64",  [0, 1], DTypes.NUMERIC),
+        ("i8",   [0, 1], DTypes.NUMERIC),
+        ("i16",  [0, 1], DTypes.NUMERIC),
+        ("i32",  [0, 1], DTypes.NUMERIC),
+        ("i64",  [0, 1], DTypes.NUMERIC),
+        ("f32",  [     0.0, 1.0], DTypes.BOOL),
+        ("f32",  [     0.0, 1.0], DTypes.INTEGRAL),
+        ("f32",  [nan, 0.0, 1.0], DTypes.FLOATING),
+        ("f64",  [     0.0, 1.0], DTypes.BOOL),
+        ("f64",  [     0.0, 1.0], DTypes.INTEGRAL),
+        ("f64",  [nan, 0.0, 1.0], DTypes.FLOATING),
+        ("c64",  [     0.0, 1.0], DTypes.BOOL),
+        ("c64",  [     0.0, 1.0], DTypes.INTEGRAL),
+        ("c64",  [nan, 0.0, 1.0], DTypes.FLOATING),
+        ("c128", [     0.0, 1.0], DTypes.BOOL),
+        ("c128", [     0.0, 1.0], DTypes.INTEGRAL),
+        ("c128", [nan, 0.0, 1.0], DTypes.FLOATING),
+    ]
+    for target in targets
 ]  # fmt: skip
 
 
