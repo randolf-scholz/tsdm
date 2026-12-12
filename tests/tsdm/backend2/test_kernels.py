@@ -87,6 +87,45 @@ CAST_REJECTION_ERRORS = (
 )
 
 
+def _torch_uint_promotion_unsupported(
+    *_: object, backend: Backend, case: CastingCase, **__: object
+) -> bool:
+    r"""Check whether a cast requires unsupported unsigned promotion in PyTorch."""
+    dtypes = {case.source_dtype, case.target_dtype}
+    return (
+        backend == Backend.torch
+        and len(dtypes) == 2
+        and bool(dtypes & {"u16", "u32", "u64"})  # u8 OK
+        and dtypes.isdisjoint(DTypes.FLOATS)
+    )
+
+
+def _pandas_numpy_complex_cast_unsupported(
+    *_: object, backend: Backend, case: CastingCase, **__: object
+) -> bool:
+    r"""Check whether NumPy-backed pandas rejects an otherwise valid complex cast."""
+    dtypes = {case.source_dtype, case.target_dtype}
+    return (
+        backend == Backend.pandas_numpy
+        and case.rule is None
+        and bool(dtypes & DTypes.COMPLEX)
+        and bool(dtypes - (DTypes.COMPLEX | DTypes.BOOL))
+    )
+
+
+def _pandas_arrow_bool_cast_unsupported(
+    *_: object, backend: Backend, case: CastingCase, **__: object
+) -> bool:
+    r"""Check for unsupported casts between bool and other Arrow-backed pandas dtypes."""
+    dtypes = {case.source_dtype, case.target_dtype}
+    return (
+        backend == Backend.pandas_arrow
+        and case.rule is None
+        and len(dtypes) == 2
+        and "bool" in dtypes
+    )
+
+
 class TestBetweenOutside:
     BOUNDS = {
         "closed": ((0, 1), {}, [False, True, True, False, False]),
@@ -428,15 +467,11 @@ class TestArrayEqual:
     SAFE_CONVERSIONS = [
         (backend, case)
         for backend, case in CAST_FIXTURES_TRUE_POSITIVES
-        if case.rule in {Casting.SAME_KIND, None}
+        if case.rule in Casting.SAME_KIND or case.rule is None
     ]
 
     @pytest_xfail(
-        lambda _, backend, case: (
-            backend == Backend.torch
-            and case.target_dtype in {"u16", "u32", "u64"}
-            and case.source_dtype not in {"f32", "f64"}
-        ),
+        _torch_uint_promotion_unsupported,
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
@@ -612,20 +647,7 @@ class TestAsarray:
 
 class TestAstype:
     @pytest_xfail(
-        lambda _, backend, case: (
-            backend == Backend.torch
-            and (
-                (
-                    case.target_dtype in {"u16", "u32", "u64"}  # u8 OK
-                    and case.source_dtype not in DTypes.FLOATS
-                )
-                or (
-                    case.source_dtype in {"u16", "u32", "u64"}  # u8 OK
-                    and case.target_dtype not in DTypes.FLOATS
-                )
-            )
-            and case.source_dtype != case.target_dtype
-        ),
+        _torch_uint_promotion_unsupported,
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
@@ -650,47 +672,17 @@ class TestAstype:
             xp.safe_cast(array, dtype, same_value=True)
 
     @pytest_xfail(
-        lambda _, backend, case: (
-            backend == Backend.torch
-            and (
-                (
-                    case.target_dtype in {"u16", "u32", "u64"}  # u8 OK
-                    and case.source_dtype not in DTypes.FLOATS
-                )
-                or (
-                    case.source_dtype in {"u16", "u32", "u64"}  # u8 OK
-                    and case.target_dtype not in DTypes.FLOATS
-                )
-            )
-            and case.source_dtype != case.target_dtype
-        ),
+        _torch_uint_promotion_unsupported,
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
     @pytest_xfail(
-        lambda _, backend, case: (
-            backend == Backend.pandas_numpy
-            and case.rule is None
-            and (
-                (
-                    case.source_dtype in DTypes.COMPLEX
-                    and case.target_dtype not in DTypes.COMPLEX | DTypes.BOOL
-                )
-                or (
-                    case.target_dtype in DTypes.COMPLEX
-                    and case.source_dtype not in DTypes.COMPLEX | DTypes.BOOL
-                )
-            )
-        ),
+        _pandas_numpy_complex_cast_unsupported,
         raises=UnsafeCastError,
         reason="numpy does not support casting complex to non-complex types",
     )
     @pytest_xfail(
-        lambda _, backend, case: (
-            backend == Backend.pandas_arrow
-            and case.rule is None
-            and ((case.source_dtype == "bool") ^ (case.target_dtype == "bool"))
-        ),
+        _pandas_arrow_bool_cast_unsupported,
         raises=UnsafeCastError,
         reason="https://github.com/pandas-dev/pandas/issues/72964",
     )
@@ -808,20 +800,7 @@ class TestAstype:
 
 class TestSafeCast:
     @pytest_xfail(
-        lambda _, backend, case: (
-            backend == Backend.torch
-            and (
-                (
-                    case.target_dtype in {"u16", "u32", "u64"}  # u8 OK
-                    and case.source_dtype not in DTypes.FLOATS
-                )
-                or (
-                    case.source_dtype in {"u16", "u32", "u64"}  # u8 OK
-                    and case.target_dtype not in DTypes.FLOATS
-                )
-            )
-            and case.source_dtype != case.target_dtype
-        ),
+        _torch_uint_promotion_unsupported,
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
@@ -838,47 +817,17 @@ class TestSafeCast:
             xp.safe_cast(array, dtype, same_value=True)
 
     @pytest_xfail(
-        lambda _, backend, case: (
-            backend == Backend.torch
-            and (
-                (
-                    case.target_dtype in {"u16", "u32", "u64"}  # u8 OK
-                    and case.source_dtype not in DTypes.FLOATS
-                )
-                or (
-                    case.source_dtype in {"u16", "u32", "u64"}  # u8 OK
-                    and case.target_dtype not in DTypes.FLOATS
-                )
-            )
-            and case.source_dtype != case.target_dtype
-        ),
+        _torch_uint_promotion_unsupported,
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
     @pytest_xfail(
-        lambda _, backend, case: (
-            backend == Backend.pandas_numpy
-            and case.rule is None
-            and (
-                (
-                    case.source_dtype in DTypes.COMPLEX
-                    and case.target_dtype not in DTypes.COMPLEX | DTypes.BOOL
-                )
-                or (
-                    case.target_dtype in DTypes.COMPLEX
-                    and case.source_dtype not in DTypes.COMPLEX | DTypes.BOOL
-                )
-            )
-        ),
+        _pandas_numpy_complex_cast_unsupported,
         raises=UnsafeCastError,
         reason="numpy does not support casting complex to non-complex types",
     )
     @pytest_xfail(
-        lambda _, backend, case: (
-            backend == Backend.pandas_arrow
-            and case.rule is None
-            and ((case.source_dtype == "bool") ^ (case.target_dtype == "bool"))
-        ),
+        _pandas_arrow_bool_cast_unsupported,
         raises=UnsafeCastError,
         reason="https://github.com/pandas-dev/pandas/issues/72964",
     )
