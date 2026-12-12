@@ -163,54 +163,6 @@ def isnan(x: Array | ChunkedArray, /) -> pa.BooleanArray | ChunkedArray:
     return pc.if_else(x.is_null(), None, False)
 
 
-def array_equal(x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
-    r"""Compare Arrow arrays, optionally matching NaNs in floating-point arrays.
-
-    Compare null positions separately from NaN positions. Other Arrow types
-    use the native equality rules.
-
-    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
-    """
-    if len(x) != len(y):
-        return False
-
-    # pc.equal returns null for null and compares NaN False.
-    same = pc.equal(x, y)  # null for null position
-
-    if equal_nan:
-        same = pc.or_(same, pc.and_(isnan(x), isnan(y)))
-
-    same = same.fill_null(pc.and_(x.is_null(), y.is_null()))
-    assert same.null_count == 0
-    return bool(pc.all(same, min_count=0))
-
-
-def asarray(
-    obj: Any,
-    /,
-    *,
-    dtype: DType | None = None,
-    device: Device | None = None,
-    copy: bool | None = None,
-) -> Array:
-    r"""Convert input to an Arrow array, combining any chunks."""
-    if copy is not None or device is not None:
-        raise NotImplementedError(
-            "PyArrow asarray requires copy!=False and device=None."
-        )
-    return (
-        # FIXME: https://github.com/apache/arrow/issues/55985
-        # FIXME: https://github.com/apache/arrow/issues/36202
-        #   pa.array can silenty truncate data.
-        pa.array([obj], type=dtype, from_pandas=False, safe=True)
-        if obj is None  # ruff: ignore[SIM101]
-        or isinstance(obj, (int, float, complex, str, bytes))
-        or isinstance(obj, (dt.date, dt.datetime, dt.time, dt.timedelta))
-        or isinstance(obj, pa.Scalar)
-        else pa.array(obj, type=dtype, from_pandas=False, safe=True)
-    )
-
-
 def astype(
     x: Array,
     dtype: DType,
@@ -238,17 +190,90 @@ def safe_cast(
     if not copy or device is not None:
         raise NotImplementedError("PyArrow astype requires copy=True and device=None.")
 
-    error = UnsafeCastError(f"Could not safely cast array[{x.type}] to {dtype}.")
     try:
         casted = x.cast(dtype, safe=True)
-        restored = casted.cast(x.type, safe=True)
-        matches = array_equal(x, restored, equal_nan=True)
-    except Exception as exc:
-        raise error from exc
+        roundtripped = casted.cast(x.type, safe=True)
+        matches = _equal_values(x, roundtripped, equal_nan=True)
+    except (ValueError, TypeError) as exc:
+        raise UnsafeCastError(f"Failed to cast Array[{x.type}] to {dtype}.") from exc
 
     if not matches:
-        raise error
+        msg = f"Casting Array[{x.type}] to {dtype} did not preserve values."
+        raise UnsafeCastError(msg)
     return casted
+
+
+def _equal_values(
+    x: Array,
+    y: Array,
+    /,
+    *,
+    equal_nan: bool = False,
+) -> bool:
+    # pc.equal returns null for null and compares NaN False.
+    same = pc.equal(x, y)  # null for null position
+
+    if equal_nan:
+        same = pc.or_(same, pc.and_(isnan(x), isnan(y)))
+
+    same = same.fill_null(pc.and_(x.is_null(), y.is_null()))
+    assert same.null_count == 0
+    return bool(pc.all(same, min_count=0))
+
+
+def array_equal(
+    x: Array,
+    y: Array,
+    /,
+    *,
+    equal_nan: bool = False,
+    strict: bool = True,
+) -> bool:
+    r"""Compare Arrow arrays, optionally matching NaNs in floating-point arrays.
+
+    Compare null positions separately from NaN positions. Other Arrow types
+    use the native equality rules.
+
+    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
+    """
+    if len(x) != len(y):
+        return False
+
+    if strict and x.type != y.type:
+        target_dtype = result_type(x, y)
+        try:
+            x = safe_cast(x, target_dtype)
+            y = safe_cast(y, target_dtype)
+        except UnsafeCastError:
+            return False
+
+    return _equal_values(x, y, equal_nan=equal_nan)
+
+
+def asarray(
+    obj: Any,
+    /,
+    *,
+    dtype: DType | None = None,
+    device: Device | None = None,
+    copy: bool | None = None,
+) -> Array:
+    r"""Convert input to an Arrow array, combining any chunks."""
+    if copy is not None or device is not None:
+        raise NotImplementedError(
+            "PyArrow asarray requires copy!=False and device=None."
+        )
+    return (
+        # FIXME: https://github.com/apache/arrow/issues/55985
+        # FIXME: https://github.com/apache/arrow/issues/36202
+        #   pa.array can silenty truncate data.
+        pa.array([obj], type=dtype, from_pandas=False, safe=True)
+        if obj is None  # ruff: ignore[SIM101]
+        or isinstance(obj, (int, float, complex, str, bytes))
+        or isinstance(obj, (dt.date, dt.datetime, dt.time, dt.timedelta))
+        or isinstance(obj, pa.Scalar)
+        else pa.array(obj, type=dtype, from_pandas=False, safe=True)
+    )
 
 
 def broadcast_arrays(*arrays: Array) -> tuple[Array, ...]:
