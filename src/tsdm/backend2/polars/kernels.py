@@ -243,7 +243,7 @@ def astype(
     if not copy or device is not None:
         raise NotImplementedError("Polars astype requires copy=True and device=None.")
 
-    return x.cast(dtype)
+    return x.cast(dtype, strict=False)
 
 
 def safe_cast(

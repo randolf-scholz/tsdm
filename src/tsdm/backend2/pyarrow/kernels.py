@@ -223,7 +223,7 @@ def astype(
     if not copy or device is not None:
         raise NotImplementedError("PyArrow astype requires copy=True and device=None.")
 
-    return x.cast(dtype)
+    return x.cast(dtype, safe=False)
 
 
 def safe_cast(
