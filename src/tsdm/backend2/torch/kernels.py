@@ -86,7 +86,6 @@ def safe_cast(
     dtype: DType,
     /,
     *,
-    same_value: bool = True,
     copy: bool = True,
     device: Device | None = None,
 ) -> Tensor:
@@ -95,38 +94,15 @@ def safe_cast(
 
     try:
         y = xp.astype(x, dtype, copy=copy, device=device)
+        # A signedness change can round-trip even when the cast changes values.
+        matches = array_equal(x, y, equal_nan=True) and array_equal(
+            x, xp.astype(y, x.dtype, copy=copy, device=device), equal_nan=True
+        )
     except Exception as exc:
         raise error from exc
 
-    if (
-        not same_value
-        and (dtype.is_floating_point or dtype.is_complex)
-        and (x.dtype.is_floating_point or x.dtype.is_complex)
-    ):
-        # check for overflow and underflow ( finite -> inf and finite -> 0 )
-        if not torch.all(
-            ((x.real == 0.0) == (y.real == 0.0))
-            & (x.real.isfinite() == y.real.isfinite())
-            & (
-                (x.imag == 0.0 if x.dtype.is_complex else True)
-                == (y.imag == 0.0 if y.dtype.is_complex else True)
-            )
-            & (
-                (x.imag.isfinite() if x.dtype.is_complex else True)
-                == (y.imag.isfinite() if y.dtype.is_complex else True)
-            )
-        ).item():
-            raise error
-
-    elif same_value or dtype != torch.bool:
-        try:
-            restored = xp.astype(y, x.dtype, copy=copy, device=device)
-        except Exception as exc:
-            raise error from exc
-
-        if not array_equal(x, restored, equal_nan=True):
-            raise error
-
+    if not matches:
+        raise error
     return y
 
 

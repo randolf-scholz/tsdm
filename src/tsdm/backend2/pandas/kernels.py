@@ -227,7 +227,6 @@ def safe_cast(
     dtype: DType,
     /,
     *,
-    same_value: bool = True,
     copy: bool = True,
     device: Device | None = None,
 ) -> Series:
@@ -238,18 +237,15 @@ def safe_cast(
     error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
     try:
         casted = x.astype(dtype)
+        # A signedness change can round-trip even when the cast changes values.
+        matches = array_equal(casted, x, equal_nan=True) and array_equal(
+            x, casted.astype(x.dtype), equal_nan=True
+        )
     except Exception as exc:
         raise error from exc
 
-    if same_value:
-        try:
-            restored = casted.astype(x.dtype)
-        except Exception as exc:
-            raise error from exc
-
-        if not array_equal(x, restored, equal_nan=True):
-            raise error
-
+    if not matches:
+        raise error
     return casted
 
 

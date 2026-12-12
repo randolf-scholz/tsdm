@@ -231,7 +231,6 @@ def safe_cast(
     dtype: DType,
     /,
     *,
-    same_value: bool = True,
     copy: bool = True,
     device: Device | None = None,
 ) -> Array:
@@ -242,18 +241,13 @@ def safe_cast(
     error = UnsafeCastError(f"Could not safely cast array[{x.type}] to {dtype}.")
     try:
         casted = x.cast(dtype, safe=True)
+        restored = casted.cast(x.type, safe=True)
+        matches = array_equal(x, restored, equal_nan=True)
     except Exception as exc:
         raise error from exc
 
-    if same_value:
-        try:
-            restored = casted.cast(x.type, safe=True)
-        except Exception as exc:
-            raise error from exc
-
-        if not array_equal(x, restored, equal_nan=True):
-            raise error
-
+    if not matches:
+        raise error
     return casted
 
 

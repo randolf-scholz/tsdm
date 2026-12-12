@@ -70,40 +70,23 @@ def safe_cast(
     dtype: DType,
     /,
     *,
-    same_value: bool = True,
     copy: bool = True,
     device: Device | None = None,
 ) -> NDArray:
     r"""Cast to the requested dtype and check that values are preserved."""
     if device is not None:
-        raise NotImplementedError("pandas astype requires copy=True and device=None.")
+        raise NotImplementedError("NumPy safe_cast requires device=None.")
 
-    casting = "same_value" if same_value else "unsafe"
     error = UnsafeCastError(f"Could not safely cast array[{x.dtype}] to {dtype}.")
     try:
-        y = x.astype(dtype, copy=copy, casting=casting)
+        y = x.astype(dtype, copy=copy, casting="same_value")
+        restored = y.astype(x.dtype, copy=copy, casting="same_value")
+        matches = np.array_equal(x, restored, equal_nan=True)
     except Exception as exc:
         raise error from exc
 
-    if not same_value and x.dtype.kind in {"f", "c"} and y.dtype.kind in {"f", "c"}:
-        # check for overflow and underflow ( finite -> inf and finite -> 0 )
-        if not np.all(
-            ((x.real == 0.0) == (y.real == 0.0))
-            & (np.isfinite(x.real) == np.isfinite(y.real))
-            & ((x.imag == 0.0) == (y.imag == 0.0))
-            & ((np.isfinite(x.imag)) == (np.isfinite(y.imag)))
-        ).item():
-            raise error
-
-    elif same_value or dtype != np.bool_:
-        try:
-            restored = y.astype(x.dtype, copy=copy, casting="same_value")
-        except Exception as exc:
-            raise error from exc
-
-        if not np.array_equal(x, restored, equal_nan=True):
-            raise error
-
+    if not matches:
+        raise error
     return y
 
 

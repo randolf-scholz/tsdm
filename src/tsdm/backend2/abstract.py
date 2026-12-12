@@ -618,17 +618,14 @@ class ArrayAPI_Extension[
         dtype: DataType,
         /,
         *,
-        same_value: bool = True,
         copy: bool = True,
         device: Device | None = None,
     ) -> A:
         r"""Cast an array to a dtype and check that its values are preserved.
 
-        Use the backend's regular `astype` with the requested `copy` and
-        `device`. With `same_value=True`, compare the original and cast
-        values as returned by the backend's `to_list`, treating matching NaNs
-        as equal. The initial implementation delegates directly to `astype`
-        when `same_value=False`.
+        Check the actual array values, so narrowing is allowed when every
+        value is exactly representable in the target dtype. Treat matching
+        NaNs as equal. The backend determines support for `copy` and `device`.
 
         Raises:
             UnsafeCastError(ValueError): If the checked cast fails, changes values,
