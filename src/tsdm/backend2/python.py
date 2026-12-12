@@ -32,6 +32,31 @@ type Device = Never
 type DtypeName = str
 
 
+def _cast_null(arg: object, /) -> None:
+    if arg is not None:
+        raise ValueError("Cannot convert non-null value to null.")
+
+
+_DTYPES_CONSTRUCTORS: Mapping[str, Callable[[Any], Scalar]] = {
+    **dict.fromkeys(["null"], _cast_null),
+    **dict.fromkeys(["bool"], bool),
+    **dict.fromkeys(["str"], str),
+    **dict.fromkeys(["u8", "u16", "u32", "u64"], int),
+    **dict.fromkeys(["i8", "i16", "i32", "i64"], int),
+    **dict.fromkeys(["f16", "f32", "f64"], float),
+    **dict.fromkeys(["c32", "c64", "c128"], complex),
+}
+
+
+def astype(values: Sequence[Scalar], /, *, dtype: DtypeName) -> list[Scalar]:
+    r"""Convert values with the Python scalar constructor for a numeric dtype.
+
+    The array constructor applies the target dtype's width and precision.
+    """
+    convert = _DTYPES_CONSTRUCTORS[dtype]
+    return [convert(value) for value in values]
+
+
 def is_null(arg: list[Scalar], /) -> list[bool]:
     r"""Detect Python None and pandas NA."""
     return [value is None for value in arg]
@@ -90,28 +115,3 @@ def array_equal(xs: list, ys: list, /) -> bool:
         )
         and all(_eq(x, y) for x, y in zip(xs, ys, strict=True))
     )
-
-
-def _cast_null(arg: object, /) -> None:
-    if arg is not None:
-        raise ValueError("Cannot convert non-null value to null.")
-
-
-_DTYPES_CONSTRUCTORS: Mapping[str, Callable[[Any], Scalar]] = {
-    **dict.fromkeys(["null"], _cast_null),
-    **dict.fromkeys(["bool"], bool),
-    **dict.fromkeys(["str"], str),
-    **dict.fromkeys(["u8", "u16", "u32", "u64"], int),
-    **dict.fromkeys(["i8", "i16", "i32", "i64"], int),
-    **dict.fromkeys(["f16", "f32", "f64"], float),
-    **dict.fromkeys(["c32", "c64", "c128"], complex),
-}
-
-
-def astype(values: Sequence[Scalar], /, *, dtype: DtypeName) -> list[Scalar]:
-    r"""Convert values with the Python scalar constructor for a numeric dtype.
-
-    The array constructor applies the target dtype's width and precision.
-    """
-    convert = _DTYPES_CONSTRUCTORS[dtype]
-    return [convert(value) for value in values]
