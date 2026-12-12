@@ -502,10 +502,8 @@ class TestArrayEqual:
         source = make_array(case.source_values, backend, dtype=case.source_dtype)
         target = make_array(case.expected_values, backend, dtype=case.target_dtype)
 
-        with pytest.raises(Exception):
-            xp.array_equal(source, target, equal_nan=True)
-        with pytest.raises(Exception):
-            xp.array_equal(target, source, equal_nan=True)
+        assert not xp.array_equal(source, target, equal_nan=True)
+        assert not xp.array_equal(target, source, equal_nan=True)
 
     @xfail(
         _torch_uint_promotion_unsupported,
