@@ -580,16 +580,22 @@ class ArrayAPI_Extension[
         """
 
     # comparison
-    def array_equal(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool:
+    def array_equal(
+        self, x: A, y: A, /, *, equal_nan: bool = False, strict: bool = True
+    ) -> bool:
         r"""Compare whole arrays with matching nulls and optional matching NaNs.
 
         Args:
             x: The first array.
             y: The second array.
-            equal_nan: Whether to consider NaNs equal.
+            equal_nan (default=False): Whether to consider NaNs equal.
+            strict (default=True): Whether to use `safe_cast` when comparing arrays of different data types.
 
         Returns:
             bool: Whether the arrays are equal.
+
+        Raises:
+            UnsafeCastError(ValueError): If `strict` is `True` and the arrays can not be casted to the same dtype.
 
         Arrays with different shapes are not equal.
         Pandas series also compare the index, but not the name.
