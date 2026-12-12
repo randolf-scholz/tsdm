@@ -864,6 +864,24 @@ class TestSafeCast:
         with pytest.raises(UnsafeCastError):
             xp.safe_cast(array, target_dtype, same_value=False)
 
+    @pytest_xfail(
+        _torch_uint_promotion_unsupported,
+        raises=RuntimeError,
+        match="Promotion for uint16, uint32, uint64 types is not supported",
+        strict=False,
+    )
+    @pytest_xfail(
+        _pandas_numpy_complex_cast_unsupported,
+        raises=UnsafeCastError,
+        reason="numpy does not support casting complex to non-complex types",
+        strict=False,
+    )
+    @pytest_xfail(
+        _pandas_arrow_bool_cast_unsupported,
+        raises=UnsafeCastError,
+        reason="https://github.com/pandas-dev/pandas/issues/72964",
+        strict=False,
+    )
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_NEGATIVES, ids=str)
     def test_safe_cast_negatives(self, backend: Backend, case: CastingCase) -> None:
         r"""Reject value changes and preserve the target dtype for exact casts."""
