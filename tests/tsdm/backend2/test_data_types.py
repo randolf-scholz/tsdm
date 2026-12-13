@@ -99,7 +99,12 @@ class TestGetDType:
         dtype = getattr(xp.data_types, name)
 
         match backend:
-            case Backend.polars | Backend.pyarrow | Backend.pandas_arrow:
+            case (
+                Backend.polars
+                | Backend.pyarrow
+                | Backend.pandas_arrow
+                | Backend.pandas_numpy
+            ):
                 assert dtype is None
                 with pytest.raises(DTypeError, match=name):
                     xp.get_dtype(name)

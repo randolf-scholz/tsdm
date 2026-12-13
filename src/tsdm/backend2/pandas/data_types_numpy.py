@@ -35,8 +35,8 @@ float16 = f16 = None
 float32 = f32 = pandas_dtype("Float32")
 float64 = f64 = pandas_dtype("Float64")
 complex32 = c32 = None
-complex64 = c64 = pandas_dtype("complex64")
-complex128 = c128 = pandas_dtype("complex128")
+complex64 = c64 = None  # there is no nullable Complex64
+complex128 = c128 = None  # there is no nullable Complex128
 
 # temporal types
 duration_ms = pandas_dtype("timedelta64[ms]")

@@ -17,7 +17,7 @@ import pandas as pd
 from tsdm.backend2.abstract import PyScalar
 
 from .backends import Backend
-from .dtypes import DTYPE_ALIASES, NATIVE_DTYPES, DtypeName
+from .dtypes import DTYPE_ALIASES, DtypeName, DTypes, get_dtype
 
 _EPOCH = datetime(1970, 1, 1)
 _EPOCH_UTC = _EPOCH.replace(tzinfo=UTC)
@@ -82,9 +82,10 @@ def get_sample(backend: Backend, name: DtypeName, /) -> list[PyScalar]:
     r"""Return the raw sample, omitting the leading null for non-nullable dtypes."""
     name = DTYPE_ALIASES.get(name, name)
     values = RAW_DATA_SAMPLES[name]
+    dtype = get_dtype(backend, name)
+    assert dtype is not None
     assert values is not None
-    dtype = NATIVE_DTYPES[backend][name]
-    nullable = backend in {Backend.pyarrow, Backend.pandas_arrow, Backend.polars} or (
+    nullable = backend in Backend.NULLABLE or (
         isinstance(dtype, pd.api.extensions.ExtensionDtype) and dtype.kind not in "mM"
     )
     return values if nullable else values[1:]
@@ -92,9 +93,9 @@ def get_sample(backend: Backend, name: DtypeName, /) -> list[PyScalar]:
 
 SAMPLE_CASES: Final[Sequence[tuple[Backend, DtypeName]]] = [
     (backend, name)
-    for backend, dtypes in NATIVE_DTYPES.items()
-    for name, dtype in dtypes.items()
-    if dtype is not None
+    for backend in Backend
+    for name in DTypes
+    if (get_dtype(backend, name)) is not None
 ]
 
 

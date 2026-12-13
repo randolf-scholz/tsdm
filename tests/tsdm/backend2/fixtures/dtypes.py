@@ -32,10 +32,12 @@ class DTypes(StrEnum):
     i16 = "i16"
     i32 = "i32"
     i64 = "i64"
+    i128 = "i128"
     u8 = "u8"
     u16 = "u16"
     u32 = "u32"
     u64 = "u64"
+    u128 = "u128"
     f16 = "f16"
     f32 = "f32"
     f64 = "f64"
@@ -152,8 +154,8 @@ NATIVE_DTYPES: Final[Mapping[Backend, Mapping[DtypeName, Dtype | None]]] = froze
         "f32": pd.Float32Dtype(),
         "f64": pd.Float64Dtype(),
         "c32": None,
-        "c64": np.dtype(np.complex64),
-        "c128": np.dtype(np.complex128),
+        "c64": None,
+        "c128": None,
         "duration_ms": np.dtype("timedelta64[ms]"),
         "duration_us": np.dtype("timedelta64[us]"),
         "duration_ns": np.dtype("timedelta64[ns]"),
@@ -258,10 +260,12 @@ DTYPE_ALIASES: Final = frozendict({
     "int16": "i16",
     "int32": "i32",
     "int64": "i64",
+    "int128": "i128",
     "uint8": "u8",
     "uint16": "u16",
     "uint32": "u32",
     "uint64": "u64",
+    "uint128": "u128",
     "float16": "f16",
     "float32": "f32",
     "float64": "f64",
@@ -271,7 +275,7 @@ DTYPE_ALIASES: Final = frozendict({
 })
 
 
-def get_dtype(backend: Backend, name: DtypeName) -> Dtype | None:
+def get_dtype(backend: Backend, name: DtypeName, /) -> Dtype | None:
+    alias = DTYPE_ALIASES.get(name, name)
     dtypes = NATIVE_DTYPES[backend]
-    name = DTYPE_ALIASES.get(name, name)
-    return dtypes.get(name)
+    return dtypes.get(alias)
