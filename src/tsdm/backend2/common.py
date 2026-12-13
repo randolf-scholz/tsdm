@@ -148,6 +148,18 @@ def _cast_msg(
             raise ValueError(f"Invalid reason: {reason}")
 
 
+def _make_exc[E: Exception](
+    kind: type[E],
+    msg: str,
+    origin: Exception | None = None,
+    /,
+) -> E:
+    error = kind(msg)
+    if origin is not None:
+        error.add_note(f"from {type(origin).__name__}: {origin!s}")
+    return error
+
+
 def generic_safe_cast[ArrayT, DTypeT, DeviceT](
     x: ArrayT,
     src_type: DTypeT,
@@ -170,40 +182,45 @@ def generic_safe_cast[ArrayT, DTypeT, DeviceT](
     raise `NotImplementedError` on the forward cast and are logged on the reverse
     cast, where the direct comparison has already passed.
     """
+    # cast to the target dtype
     try:
-        # cast to the target dtype
         casted = cast_fn(x, tgt_type, copy=copy, device=device)
     except cast_unsupported as exc:
         msg = _cast_msg("cast_unsupported", type(x), src_type, tgt_type)
-        raise NotImplementedError(msg) from exc
+        err = _make_exc(NotImplementedError, msg, exc)
+        raise err from exc
     except cast_failed as exc:
         msg = _cast_msg("cast_failed", type(x), src_type, tgt_type)
-        raise UnsafeCastError(msg) from exc
+        err = _make_exc(UnsafeCastError, msg, exc)
+        raise err from exc
 
+    # validate the result
     try:
-        # validate the result
         equal = equal_fn(x, casted, equal_nan=True)
     except equal_unsupported as exc:
         msg = _cast_msg("equal_unsupported", type(x), src_type, tgt_type)
-        raise NotImplementedError(msg) from exc
+        err = _make_exc(NotImplementedError, msg, exc)
+        raise err from exc
     else:
         if not equal:
             msg = _cast_msg("cast_unsafe", type(x), src_type, tgt_type)
-            raise UnsafeCastError(msg)
+            err = _make_exc(UnsafeCastError, msg)
+            raise err
 
+    # A signedness change can round-trip even when the cast changes values.
+    # validate by round-tripping.
     try:
-        # A signedness change can round-trip even when the cast changes values.
-        # validate by round-tripping.
         roundtripped = cast_fn(casted, src_type, copy=copy, device=device)
     except cast_unsupported:
         msg = _cast_msg("cast_unsupported", type(casted), tgt_type, src_type)
         logging.getLogger(__name__).exception(msg)
     except cast_failed as exc:
         msg = _cast_msg("cast_failed", type(casted), tgt_type, src_type)
-        raise UnsafeCastError(msg) from exc
+        err = _make_exc(UnsafeCastError, msg, exc)
+        raise err from exc
     else:
+        # we only validate roundtrip if the back-cast is supported.
         try:
-            # we only validate roundtrip if the back-cast is supported.
             equal = equal_fn(x, roundtripped, equal_nan=True)
         except equal_unsupported:
             msg = _cast_msg("equal_unsupported", type(x), src_type, tgt_type)
