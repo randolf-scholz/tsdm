@@ -572,7 +572,7 @@ class ArrayAPI_Extension[
             - The dtype itself if the input is a dtype object.
             - The array's dtype if the input is an array.
             - For strings, the dtype from `data_types`, falling back to the
-              backend's native dtype lookup only if the name is absent.
+                backend's native dtype lookup only if the name is absent.
 
         Raises:
             TypeError: If the name maps to None in `data_types` or
