@@ -380,7 +380,7 @@ def result_type(*arrays_and_dtypes: Series | DType) -> DType:
 
     result_dtype = find_common_type(dtypes)
     if is_object_dtype(result_dtype):
-        raise ValueError(f"Cannot combine {dtypes=}")
+        raise DTypeError(f"Pandas found no supported common dtype for {dtypes!r}.")
     return result_dtype
 
 
