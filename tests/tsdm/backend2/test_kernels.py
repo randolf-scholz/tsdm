@@ -796,12 +796,18 @@ class TestAstype:
 class TestSafeCast:
     @xfail(
         _numpy_bool_comparison_lossy,
+        raises=pytest.fail.Exception,
         reason="https://github.com/numpy/numpy/issues/33608",
     )
     @xfail(
         _torch_uint_promotion_unsupported,
-        raises=RuntimeError,
-        reason="Promotion for uint16, uint32, uint64 types is not supported",
+        raises=NotImplementedError,
+        match="Promotion for uint16, uint32, uint64 types is not supported",
+    )
+    @xfail(
+        _pandas_numpy_cast_complex_to_numeric_unsupported,
+        raises=NotImplementedError,
+        match=r"complex\d+ cannot be converted to|Need to pass bool-like values",
     )
     @xfail(
         _arrow_bool_comparison_unsupported,
@@ -822,13 +828,13 @@ class TestSafeCast:
 
     @xfail(
         _torch_uint_promotion_unsupported,
-        raises=RuntimeError,
-        reason="PyTorch cannot verify casts that require unsigned promotion",
+        raises=NotImplementedError,
+        match="Promotion for uint16, uint32, uint64 types is not supported",
     )
     @xfail(
         _pandas_numpy_cast_complex_to_numeric_unsupported,
         raises=NotImplementedError,
-        reason="pandas[numpy] does not support casting numeric to complex types",
+        match=r"complex\d+ cannot be converted to|Need to pass bool-like values",
     )
     @xfail(
         _pandas_arrow_bool_cast_unsupported,
@@ -864,6 +870,13 @@ class TestSafeCast:
         xp = array_namespace(array)
         with pytest.raises(UnsafeCastError):
             xp.safe_cast(array, xp.data_types.timestamp_us)
+
+    def test_polars_rejects_round_trip_overflow(self) -> None:
+        r"""Reject an Int64 value that rounds outside the Int64 range in Float64."""
+        array = pl.Series([2**63 - 1], dtype=pl.Int64)
+        xp = array_namespace(array)
+        with pytest.raises(UnsafeCastError):
+            xp.safe_cast(array, xp.get_dtype("f64"))
 
 
 class TestBroadcastArrays:
