@@ -369,8 +369,19 @@ def broadcast_arrays[*Ts](*series: *Ts) -> tuple[*Ts]:
 
 
 def result_type(*arrays_and_dtypes: Series | DType) -> DType:
-    r"""Returns the dtype that results from applying type promotion rules."""
-    return find_common_type([get_dtype(dt) for dt in arrays_and_dtypes])
+    r"""Return the common dtype for operands from a single pandas dtype catalog."""
+    dtypes = [get_dtype(dt) for dt in arrays_and_dtypes]
+    if len({_get_dtypes(dtype) for dtype in dtypes}) > 1:
+        raise DTypeError(f"Cannot mix pandas dtype catalogs: {dtypes}.")
+
+    kinds = {dtype.kind for dtype in dtypes if dtype != data_types_arrow.null}
+    if {"b"} < kinds <= {"b", "i", "u", "f", "c"}:
+        dtypes = [dtype for dtype in dtypes if dtype.kind != "b"]
+
+    result_dtype = find_common_type(dtypes)
+    if is_object_dtype(result_dtype):
+        raise ValueError(f"Cannot combine {dtypes=}")
+    return result_dtype
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)
