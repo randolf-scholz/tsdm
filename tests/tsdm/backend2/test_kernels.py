@@ -105,40 +105,6 @@ def _torch_uint_promotion_unsupported(
     )
 
 
-def _pandas_numpy_complex_cast_unsupported(
-    *_: object, backend: Backend, case: CastingCase, **__: object
-) -> bool:
-    r"""Check whether NumPy-backed pandas rejects an otherwise valid complex cast."""
-    dtypes = {case.source_dtype, case.target_dtype}
-    return (
-        backend == Backend.pandas_numpy
-        and bool(dtypes & DTypes.COMPLEX)
-        and bool(dtypes - (DTypes.COMPLEX | DTypes.BOOL))
-    )
-
-
-# def _pandas_numpy_cast_numeric_to_complex_unsupported(
-#     *_: object, backend: Backend, case: CastingCase, **__: object
-# ) -> bool:
-#     r"""Check whether NumPy-backed pandas rejects an otherwise valid complex cast."""
-#     return (
-#         backend == Backend.pandas_numpy
-#         and case.target_dtype in DTypes.COMPLEX
-#         and case.source_dtype not in DTypes.COMPLEX | DTypes.BOOL
-#     )
-
-
-def _pandas_numpy_cast_complex_to_numeric_unsupported(
-    *_: object, backend: Backend, case: CastingCase, **__: object
-) -> bool:
-    r"""Check whether NumPy-backed pandas rejects the complex cast."""
-    return (
-        backend == Backend.pandas_numpy
-        and case.source_dtype in DTypes.COMPLEX
-        and case.target_dtype not in DTypes.COMPLEX
-    )
-
-
 def _pandas_arrow_bool_cast_unsupported(
     *_: object, backend: Backend, case: CastingCase, **__: object
 ) -> bool:
@@ -258,11 +224,6 @@ class TestResultType:
 
 
 class TestAstype:
-    @xfail(
-        _pandas_numpy_cast_complex_to_numeric_unsupported,
-        raises=TypeError,
-        match="complex64 cannot be converted to FloatingDtype|Need to pass bool-like values",
-    )
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
     def test_astype_cast(self, backend: Backend, case: CastingCase) -> None:
         r"""Check which conversions raise when casting a native array."""
@@ -277,11 +238,6 @@ class TestAstype:
             result = xp.astype(array, target_dtype)
             assert xp.get_dtype(result) == target_dtype
 
-    @xfail(
-        _pandas_numpy_cast_complex_to_numeric_unsupported,
-        raises=TypeError,
-        match="complex64 cannot be converted to FloatingDtype|Need to pass bool-like values",
-    )
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_NEGATIVES, ids=str)
     def test_astype_cast_negatives(self, backend: Backend, case: CastingCase) -> None:
         r"""Check which conversions raise when casting a native array."""
@@ -349,11 +305,6 @@ class TestSafeCast:
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
     @xfail(
-        _pandas_numpy_cast_complex_to_numeric_unsupported,
-        raises=NotImplementedError,
-        match=r"complex\d+ cannot be converted to|Need to pass bool-like values",
-    )
-    @xfail(
         _arrow_bool_comparison_unsupported,
         raises=NotImplementedError,
         reason="https://github.com/apache/arrow/issues/56160",
@@ -374,12 +325,6 @@ class TestSafeCast:
         _torch_uint_promotion_unsupported,
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
-    )
-    @xfail(
-        _pandas_numpy_cast_complex_to_numeric_unsupported,
-        raises=NotImplementedError,
-        match=r"complex\d+ cannot be converted to|Need to pass bool-like values",
-        strict=False,  # complex64 -> boolean works, but complex128 -> Float32 fails
     )
     @xfail(
         _pandas_arrow_bool_cast_unsupported,
@@ -489,12 +434,6 @@ class TestArrayEqual:
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
     @xfail(
-        _pandas_numpy_cast_complex_to_numeric_unsupported,
-        raises=TypeError,
-        match="Pandas found no supported common dtype",
-        strict=False,  # complex64 -> boolean works, but complex128 -> Float32 fails
-    )
-    @xfail(
         _arrow_bool_comparison_unsupported,
         raises=NotImplementedError,
         reason="https://github.com/apache/arrow/issues/56160",
@@ -516,11 +455,6 @@ class TestArrayEqual:
         _torch_uint_promotion_unsupported,
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
-    )
-    @xfail(
-        _pandas_numpy_cast_complex_to_numeric_unsupported,
-        raises=TypeError,
-        match="Pandas found no supported common dtype",
     )
     @xfail(
         _pandas_arrow_bool_cast_unsupported,
