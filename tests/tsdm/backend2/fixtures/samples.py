@@ -1,7 +1,7 @@
 __all__ = [
     "NULLABLE_FLOAT_SAMPLES",
     "RAW_DATA_SAMPLES",
-    "SAMPLE_CASES",
+    "SAMPLE_DATA",
     "SAMPLES_WITH_NAT",
     # functions
     "get_sample",
@@ -92,7 +92,7 @@ def get_sample(backend: Backend, name: DtypeName, /) -> list[PyScalar]:
     return values if nullable else values[1:]
 
 
-SAMPLE_CASES: Final[Sequence[tuple[Backend, DtypeName]]] = [
+SAMPLE_DATA: Final[Sequence[tuple[Backend, DtypeName]]] = [
     (backend, name)
     for backend in Backend
     for name in DTypes
@@ -101,7 +101,7 @@ SAMPLE_CASES: Final[Sequence[tuple[Backend, DtypeName]]] = [
 
 
 NULLABLE_FLOAT_SAMPLES: Final[list[tuple[Backend, DtypeName]]] = [
-    (backend, dtype) for backend, dtype in SAMPLE_CASES if backend in Backend.NULLABLE
+    (backend, dtype) for backend, dtype in SAMPLE_DATA if backend in Backend.NULLABLE
 ]
 
 

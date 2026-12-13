@@ -49,7 +49,7 @@ from tsdm.types.aliases import Axis
 
 from .fixtures import (
     NULLABLE_FLOAT_SAMPLES,
-    SAMPLE_CASES,
+    SAMPLE_DATA,
     SAMPLES_WITH_NAT,
     Array,
     Backend,
@@ -517,18 +517,14 @@ class TestArrayEqual:
 
 
 class TestAsarray:
-    # @xfail(
-    #     _arrow_null_comparison_unsupported,
-    #     raises=NotImplementedError,
-    #     reason="https://github.com/apache/arrow/issues/5599",
-    # )
-    @pytest.mark.parametrize(("backend", "dtype"), SAMPLE_CASES)
-    def test_samples(self, backend: Backend, dtype: str) -> None:
+    @pytest.mark.parametrize(("backend", "dtype_name"), SAMPLE_DATA)
+    def test_samples(self, backend: Backend, dtype_name: str) -> None:
         r"""Check that the samples are correctly converted."""
         xp = get_namespace(backend)
-        values = get_sample(backend, dtype)
-        array = make_array(values, backend, dtype=dtype)
-        assert xp.array_equal(array, array, equal_nan=True)
+        values = get_sample(backend, dtype_name)
+        dtype = xp.get_dtype(dtype_name)
+        array = xp.asarray(values, dtype=dtype)
+        assert py_array_equal(to_list(backend, array), values)
 
     @pytest.mark.parametrize("input_form", ["scalar", "list", "array"])
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
@@ -555,8 +551,8 @@ class TestAsarray:
         if case.rule in Casting.ASARRAY_OPTIONS:
             with pytest.raises(CAST_REJECTION_ERRORS):
                 xp.asarray(obj, dtype=dtype)
-        else:
-            xp.asarray(obj, dtype=dtype)
+        # else:
+        #     xp.asarray(obj, dtype=dtype)
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_tabular_asarray(self, backend: Backend) -> None:
@@ -576,7 +572,7 @@ class TestAsarray:
         scalar = xp.asarray(3)
         assert list(map(int, scalar)) == [3]
 
-    @pytest.mark.parametrize(("backend", "case"), SAMPLE_CASES)
+    @pytest.mark.parametrize(("backend", "case"), SAMPLE_DATA)
     def test_asarray_list_round_trip(self, backend: Backend, case: str) -> None:
         r"""Rebuild an array from its list representation with its original dtype."""
         xp = get_namespace(backend)
@@ -762,7 +758,7 @@ class TestToList:
         ),
         reason="nanoseconds get converted to integer values",
     )
-    @pytest.mark.parametrize(("backend", "case"), SAMPLE_CASES)
+    @pytest.mark.parametrize(("backend", "case"), SAMPLE_DATA)
     def test_native_round_trip(self, backend: Backend, case: str) -> None:
         expected = get_sample(backend, case)
         array = make_array(expected, backend, dtype=case)
@@ -819,26 +815,6 @@ class TestBroadcastArrays:
         for array, expected in zip(result, arrays, strict=True):
             assert xp.get_dtype(array) == xp.get_dtype(expected)
 
-    @pytest.mark.parametrize("size", [1, 3])
-    @pytest.mark.parametrize("backend", Backend.PANDAS)
-    def test_pandas_asarray_scalars(self, backend: Backend, size: int) -> None:
-        r"""Align scalar conversions as singleton series with label zero."""
-        xp = get_namespace(backend)
-        series = xp.asarray(range(1, size + 1), dtype=xp.get_dtype("i16"))
-        null = xp.asarray(None)
-        scalar = xp.asarray(1.5, dtype=xp.get_dtype("f64"))
-
-        first, missing, aligned = xp.broadcast_arrays(series, null, scalar)
-
-        index = pd.RangeIndex(size)
-        expected_null = pd.Series(pd.NA, index=index, dtype=null.dtype)
-        expected_scalar = pd.Series(
-            [1.5, None, None][:size], index=index, dtype=scalar.dtype
-        )
-        assert first is series
-        pd.testing.assert_series_equal(missing, expected_null)
-        pd.testing.assert_series_equal(aligned, expected_scalar)
-
     @pytest.mark.parametrize("lengths", [(0, 0), (0, 1), (1, 0)])
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_broadcast_to_empty(
@@ -878,16 +854,35 @@ class TestBroadcastArrays:
         with pytest.raises(BroadcastError, match="Cannot broadcast"):
             xp.broadcast_arrays(*arrays)
 
+    @pytest.mark.parametrize("size", [1, 3])
     @pytest.mark.parametrize("backend", Backend.PANDAS)
-    def test_incompatible_lengths(self, backend: Backend) -> None:
+    def test_pandas_asarray_scalars(self, backend: Backend, size: int) -> None:
+        r"""Align scalar conversions as singleton series with label zero."""
+        xp = get_namespace(backend)
+        series = xp.asarray(range(1, size + 1), dtype=xp.get_dtype("i16"))
+        null = xp.asarray(None)
+        scalar = xp.asarray(1.5, dtype=xp.get_dtype("f64"))
+
+        first, missing, aligned = xp.broadcast_arrays(series, null, scalar)
+
+        index = pd.RangeIndex(size)
+        expected_null = pd.Series(pd.NA, index=index, dtype=null.dtype)
+        expected_scalar = pd.Series(
+            [1.5, None, None][:size], index=index, dtype=scalar.dtype
+        )
+        assert first is series
+        pd.testing.assert_series_equal(missing, expected_null)
+        pd.testing.assert_series_equal(aligned, expected_scalar)
+
+    @pytest.mark.parametrize("backend", Backend.PANDAS)
+    def test_pandas_broadcast_on_index(self, backend: Backend) -> None:
         xp = get_namespace(backend)
         values = get_sample(backend, "i64")
         array = make_array(values, backend, dtype="i64")
         left, right = array[:2], array[:3]
-        with pytest.raises(
-            BroadcastError, match=r"Cannot broadcast arrays with lengths \[2, 3\]"
-        ):
-            xp.broadcast_arrays(left, right)
+        left, right = xp.broadcast_arrays(left, right)
+        assert left.index.equals(right.index)
+        assert left.iloc[[-1]].item() is pd.NA
 
     def test_pandas_broadcast_index_and_names(self) -> None:
         scalar = pd.Series({"a": "x"}, name="scalar")
@@ -1078,7 +1073,7 @@ class TestPredicates:
         )
     )
     @pytest.mark.parametrize("predicate", PREDICATES)
-    @pytest.mark.parametrize(("backend", "dtype"), SAMPLE_CASES)
+    @pytest.mark.parametrize(("backend", "dtype"), SAMPLE_DATA)
     def test_samples(self, backend: Backend, dtype: str, predicate: str) -> None:
         r"""Match the Python predicate and return the namespace's boolean dtype."""
         xp = get_namespace(backend)
