@@ -44,7 +44,7 @@ __all__ = [
     "zeros_like",
 ]
 
-
+import logging
 from collections.abc import Sequence
 from copy import deepcopy
 from itertools import pairwise
@@ -180,20 +180,32 @@ def safe_cast(
     if not copy or device is not None:
         raise NotImplementedError("pandas astype requires copy=True and device=None.")
 
+    UNSUPPORTED = "Pandas does not support casting Series[{}] to {}."
+    UNSAFE = "Casting Series[{}] to {} did not preserve values."
+    FAILED = "Failed to cast Series[{}] to {}."
+
     try:
         casted = x.astype(dtype)
-        roundtripped = casted.astype(x.dtype)
-        # A signedness change can round-trip even when the cast changes values.
-        matches = (  # fmt
-            _equal_values(casted, x, equal_nan=True)
-            and _equal_values(roundtripped, x, equal_nan=True)
-        )
-    except (ValueError, TypeError) as exc:
-        raise UnsafeCastError(f"Failed to cast Series[{x.dtype}] to {dtype}.") from exc
+    except (TypeError, NotImplementedError) as exc:
+        raise NotImplementedError(UNSUPPORTED.format(x.dtype, dtype)) from exc
+    except ValueError as exc:
+        raise UnsafeCastError(FAILED.format(x.dtype, dtype)) from exc
+    if not _equal_values(x, casted, equal_nan=True):
+        raise UnsafeCastError(UNSAFE.format(x.dtype, dtype))
 
-    if not matches:
-        msg = f"Casting Series[{x.dtype}] to {dtype} did not preserve values."
-        raise UnsafeCastError(msg)
+    try:
+        # Note: A signedness change can round-trip even when the cast changes values.
+        roundtripped = casted.astype(x.dtype)
+    except TypeError, NotImplementedError:
+        # WORKAROUND: do not raise when round trip is not implemented (e.g. int32 -> null)
+        logger = logging.getLogger(__name__)
+        logger.exception(UNSUPPORTED.format(x.dtype, dtype))
+    except ValueError as exc:
+        raise UnsafeCastError(FAILED.format(x.dtype, dtype)) from exc
+    else:
+        if not _equal_values(x, roundtripped, equal_nan=True):
+            raise UnsafeCastError(UNSAFE.format(casted.dtype, x.dtype))
+
     return casted
 
 
