@@ -225,7 +225,7 @@ class TestResultType:
 
 class TestAstype:
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
-    def test_astype_cast(self, backend: Backend, case: CastingCase) -> None:
+    def test_astype_unsafe_cases(self, backend: Backend, case: CastingCase) -> None:
         r"""Check which conversions raise when casting a native array."""
         xp = get_namespace(backend)
         array = make_array(case.source_values, backend, dtype=case.source_dtype)
@@ -239,7 +239,9 @@ class TestAstype:
             assert xp.get_dtype(result) == target_dtype
 
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_NEGATIVES, ids=str)
-    def test_astype_cast_negatives(self, backend: Backend, case: CastingCase) -> None:
+    def test_astype_cast_true_negatives(
+        self, backend: Backend, case: CastingCase
+    ) -> None:
         r"""Check which conversions raise when casting a native array."""
         xp = get_namespace(backend)
         array = make_array(case.source_values, backend, dtype=case.source_dtype)
@@ -515,11 +517,11 @@ class TestArrayEqual:
 
 
 class TestAsarray:
-    @xfail(
-        _arrow_null_comparison_unsupported,
-        raises=NotImplementedError,
-        reason="https://github.com/apache/arrow/issues/5599",
-    )
+    # @xfail(
+    #     _arrow_null_comparison_unsupported,
+    #     raises=NotImplementedError,
+    #     reason="https://github.com/apache/arrow/issues/5599",
+    # )
     @pytest.mark.parametrize(("backend", "dtype"), SAMPLE_CASES)
     def test_samples(self, backend: Backend, dtype: str) -> None:
         r"""Check that the samples are correctly converted."""
