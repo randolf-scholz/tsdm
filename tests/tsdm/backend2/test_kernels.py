@@ -486,6 +486,11 @@ class TestArrayEqual:
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
     @xfail(
+        _pandas_numpy_complex_cast_unsupported,
+        raises=TypeError,
+        match="Pandas found no supported common dtype",
+    )
+    @xfail(
         _pandas_arrow_bool_cast_unsupported,
         raises=AssertionError,
         reason="https://github.com/pandas-dev/pandas/issues/72964",
@@ -1686,6 +1691,18 @@ class TestResultType:
             pa.int16(),
         ),
     }
+    PANDAS_BOOLEAN_CASES = {
+        "nullable-signed": (("boolean", "Int8"), "Int8"),
+        "numpy-complex": (("boolean", "complex64"), "complex64"),
+        "nullable-unsigned": (("UInt8", "boolean"), "UInt8"),
+        "arrow-unsigned": (("bool[pyarrow]", "uint8[pyarrow]"), "uint8[pyarrow]"),
+        "arrow-float": (("bool[pyarrow]", "float32[pyarrow]"), "float32[pyarrow]"),
+        "arrow-mixed-integers": (
+            ("bool[pyarrow]", "int8[pyarrow]", "uint8[pyarrow]", "null[pyarrow]"),
+            "int16[pyarrow]",
+        ),
+        "arrow-boolean-and-null": (("bool[pyarrow]", "null[pyarrow]"), "bool[pyarrow]"),
+    }
 
     @pytest.mark.parametrize("case", PROMOTION_CASES)
     @pytest.mark.parametrize("backend", Backend)
@@ -1712,6 +1729,29 @@ class TestResultType:
         xp = get_namespace(Backend.pyarrow)
         dtypes, expected = self.ARROW_BOOLEAN_CASES[case]
         assert xp.result_type(*dtypes) == expected
+
+    @pytest.mark.parametrize("case", PANDAS_BOOLEAN_CASES)
+    def test_pandas_boolean_promotion(self, case: str) -> None:
+        r"""Promote booleans while preserving the common numeric dtype and nullability."""
+        xp = get_namespace(Backend.pandas_numpy)
+        names, expected_name = self.PANDAS_BOOLEAN_CASES[case]
+        dtypes = [pd.api.types.pandas_dtype(name) for name in names]
+        expected = pd.api.types.pandas_dtype(expected_name)
+        array = pd.Series(dtype=dtypes[0])
+
+        assert xp.result_type(*dtypes) == expected
+        assert xp.result_type(array, *dtypes[1:]) == expected
+
+    def test_pandas_rejects_mixed_dtype_catalogs(self) -> None:
+        r"""Reject mixes of NumPy-backed and Arrow-backed pandas operands."""
+        numpy = get_namespace(Backend.pandas_numpy)
+        arrow = get_namespace(Backend.pandas_arrow)
+        array = pd.Series([1], dtype=arrow.data_types.int8)
+
+        with pytest.raises(DTypeError, match="Cannot mix pandas dtype catalogs"):
+            numpy.result_type(numpy.data_types.int8, array)
+        with pytest.raises(DTypeError, match="Cannot mix pandas dtype catalogs"):
+            arrow.result_type(array, arrow.data_types.uint8, numpy.data_types.bool)
 
 
 class TestSplit:
