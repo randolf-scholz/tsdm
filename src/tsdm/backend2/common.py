@@ -143,7 +143,7 @@ def _cast_msg(
         case "cast_unsafe":
             return f"{pkg}: Casting {name}[{src}] to {tgt} did not preserve values."
         case "equal_unsupported":
-            return f"{pkg}: Failed to compare {name}[{src}] to {tgt}."
+            return f"{pkg}: Failed to compare {name}[{src}] with {tgt}."
         case _:
             raise ValueError(f"Invalid reason: {reason}")
 
