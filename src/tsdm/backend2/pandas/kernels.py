@@ -155,8 +155,8 @@ def astype(
     if not copy or device is not None:
         raise NotImplementedError("pandas astype requires copy=True and device=None.")
 
-    if (
-        isinstance(target_dtype := get_dtype(dtype), pd.ArrowDtype)  # fmt
+    if (  # fmt
+        isinstance(target_dtype := get_dtype(dtype), pd.ArrowDtype)
         and isinstance(values := x.array, pd.arrays.ArrowExtensionArray)
     ):
         casted = values.__arrow_array__().cast(target_dtype.pyarrow_dtype, safe=False)
@@ -184,7 +184,9 @@ def safe_cast(
         x,
         x.dtype,
         dtype,
-        cast_fn=lambda series, target: series.astype(target),
+        copy=copy,
+        device=device,
+        cast_fn=lambda series, target, **_: series.astype(target),
         equal_fn=_equal_values,
     )
 

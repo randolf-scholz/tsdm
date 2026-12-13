@@ -79,9 +79,9 @@ def safe_cast(
         x,
         x.dtype,
         dtype,
-        cast_fn=lambda tensor, target: xp.astype(
-            tensor, target, copy=copy, device=device
-        ),
+        copy=copy,
+        device=device,
+        cast_fn=xp.astype,
         equal_fn=_equal_values,
     )
 

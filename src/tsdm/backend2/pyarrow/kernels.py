@@ -195,7 +195,9 @@ def safe_cast(
         x,
         x.type,
         dtype,
-        cast_fn=lambda array, target: array.cast(target, safe=True),
+        copy=copy,
+        device=device,
+        cast_fn=lambda array, target, **_: array.cast(target, safe=True),
         equal_fn=_equal_values,
     )
 

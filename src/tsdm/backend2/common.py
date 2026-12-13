@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable, Sized
 from operator import gt
 from typing import Any, Literal, Protocol
 
-from .abstract import Axis, EqualFn, StandardDataTypes
+from .abstract import AstypeFn, Axis, EqualFn, StandardDataTypes
 
 
 class BroadcastError(ValueError):
@@ -140,13 +140,15 @@ def _cast_msg(
             raise ValueError(f"Invalid reason: {reason}")
 
 
-def generic_safe_cast[ArrayT, DTypeT](
+def generic_safe_cast[ArrayT, DTypeT, DeviceT](
     x: ArrayT,
     src_type: DTypeT,
     tgt_type: DTypeT,
     /,
     *,
-    cast_fn: Callable[[ArrayT, DTypeT], ArrayT],
+    copy: bool,
+    device: DeviceT | None,
+    cast_fn: AstypeFn[ArrayT, DTypeT, DeviceT],
     equal_fn: EqualFn[ArrayT],
     cast_failure_errors: type[Exception] | tuple[type[Exception], ...] = ValueError,
     cast_unsupported_errors: type[Exception] | tuple[type[Exception], ...] = (
@@ -162,7 +164,7 @@ def generic_safe_cast[ArrayT, DTypeT](
     cast, where the direct comparison has already passed.
     """
     try:
-        casted = cast_fn(x, tgt_type)
+        casted = cast_fn(x, tgt_type, copy=copy, device=device)
     except cast_unsupported_errors as exc:
         msg = _cast_msg("unsupported", type(x), src_type, tgt_type)
         raise NotImplementedError(msg) from exc
@@ -175,7 +177,7 @@ def generic_safe_cast[ArrayT, DTypeT](
             raise UnsafeCastError(_cast_msg("unsafe", type(x), src_type, tgt_type))
 
     try:
-        roundtripped = cast_fn(casted, src_type)
+        roundtripped = cast_fn(casted, src_type, copy=copy, device=device)
     except cast_unsupported_errors:
         msg = _cast_msg("unsupported", type(casted), tgt_type, src_type)
         logging.getLogger(__name__).exception(msg)
