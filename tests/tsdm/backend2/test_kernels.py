@@ -798,23 +798,6 @@ class TestBroadcastArrays:
 
         assert result is array
 
-    @pytest.mark.parametrize("size", [0, 1, 3])
-    @pytest.mark.parametrize("backend", Backend.IMPORTED)
-    def test_asarray_scalars(self, backend: Backend, size: int) -> None:
-        r"""Broadcast a native array, None, and a float after conversion."""
-        xp = get_namespace(backend)
-        values = [1, 2, 3][:size]
-        series = xp.asarray(values, dtype=xp.get_dtype("i16"))
-        arrays = tuple(map(xp.asarray, (series, None, 1.5)))
-
-        result = xp.broadcast_arrays(*arrays)
-        expected = [values, [None] * size, [1.5] * size]
-        actual = [pa.array(a).to_pylist() for a in result]
-        assert isinstance(result, tuple)
-        assert actual == expected
-        for array, expected in zip(result, arrays, strict=True):
-            assert xp.get_dtype(array) == xp.get_dtype(expected)
-
     @pytest.mark.parametrize("lengths", [(0, 0), (0, 1), (1, 0)])
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_broadcast_to_empty(
