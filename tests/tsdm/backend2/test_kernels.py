@@ -2,17 +2,16 @@ __all__ = [
     "TestArrayEqual",
     "TestAsarray",
     "TestAstype",
+    "TestBetweenOutside",
     "TestBroadcastArrays",
     "TestBroadcastTo",
     "TestClip",
     "TestConcat",
     "TestDropMissing",
-    "TestFullLike",
-    "TestBetweenOutside",
     "TestItem",
-    "TestLikeCreation",
     "TestMaskedReplace",
     "TestNanReductions",
+    "TestNewLikeMethods",
     "TestPredicates",
     "TestResultType",
     "TestSafeCast",
@@ -680,9 +679,17 @@ class TestAsarray:
         assert xp.array_equal(result, expected, equal_nan=True)
 
 
-class TestLikeCreation:
+class TestNewLikeMethods:
+    INCOMPATIBLE_FILLS = {
+        "numpy-integer-nan": ("int8", nan),
+        "numpy-boolean-null": ("bool", None),
+        "nullable-integer-fraction": ("Int8", 1.5),
+        "arrow-integer-fraction": ("int8[pyarrow]", 1.5),
+        "arrow-boolean-out-of-range": ("bool[pyarrow]", 2),
+    }
+
     @pytest.mark.parametrize("backend", Backend)
-    def test_boolean_creation(self, backend: Backend) -> None:
+    def test_ones_like_and_zeros_like(self, backend: Backend) -> None:
         r"""Create boolean fills and distinguish input NaNs from nulls."""
         values = get_sample(backend, "f64")
         array = make_array(values, backend, dtype="f64")
@@ -694,16 +701,6 @@ class TestLikeCreation:
             assert list(map(bool, result)) == [value] * len(array)
         expected_null = py_is_null(values)
         assert list(map(bool, xp.is_null(array))) == expected_null
-
-
-class TestFullLike:
-    INCOMPATIBLE_FILLS = {
-        "numpy-integer-nan": ("int8", nan),
-        "numpy-boolean-null": ("bool", None),
-        "nullable-integer-fraction": ("Int8", 1.5),
-        "arrow-integer-fraction": ("int8[pyarrow]", 1.5),
-        "arrow-boolean-out-of-range": ("bool[pyarrow]", 2),
-    }
 
     @pytest.mark.parametrize("backend", Backend)
     def test_full_like(self, backend: Backend) -> None:
