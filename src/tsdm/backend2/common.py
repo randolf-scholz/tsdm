@@ -5,8 +5,8 @@ __all__ = [
     "DTypeError",
     "ShapeError",
     "UnsafeCastError",
-    "map_optional",
     "generic_safe_cast",
+    "map_optional",
 ]
 
 import logging
@@ -14,7 +14,7 @@ from collections.abc import Callable, Iterable, Sized
 from operator import gt
 from typing import Any, Literal, Protocol
 
-from .abstract import Axis, StandardDataTypes
+from .abstract import Axis, EqualFn, StandardDataTypes
 
 
 class BroadcastError(ValueError):
@@ -140,38 +140,46 @@ def _cast_msg(
             raise ValueError(f"Invalid reason: {reason}")
 
 
-class EqualFn[ArrayT](Protocol):
-    def __call__(self, x: ArrayT, y: ArrayT, *, equal_nan: bool = True) -> bool: ...
-
-
 def generic_safe_cast[ArrayT, DTypeT](
     x: ArrayT,
     src_type: DTypeT,
     tgt_type: DTypeT,
+    /,
     *,
     cast_fn: Callable[[ArrayT, DTypeT], ArrayT],
     equal_fn: EqualFn[ArrayT],
+    cast_failure_errors: type[Exception] | tuple[type[Exception], ...] = ValueError,
+    cast_unsupported_errors: type[Exception] | tuple[type[Exception], ...] = (
+        TypeError,
+        RuntimeError,
+    ),
 ) -> ArrayT:
+    r"""Check value preservation directly and by casting back to the source dtype.
+
+    Both exception arguments accept a single exception class or a tuple of classes.
+    Cast failures raise `UnsafeCastError` in either direction. Unsupported casts
+    raise `NotImplementedError` on the forward cast and are logged on the reverse
+    cast, where the direct comparison has already passed.
+    """
     try:
         casted = cast_fn(x, tgt_type)
-    except (NotImplementedError, TypeError, RuntimeError) as exc:
+    except cast_unsupported_errors as exc:
         msg = _cast_msg("unsupported", type(x), src_type, tgt_type)
         raise NotImplementedError(msg) from exc
-    except ValueError as exc:
+    except cast_failure_errors as exc:
         msg = _cast_msg("failed", type(x), src_type, tgt_type)
         raise UnsafeCastError(msg) from exc
     else:
+        # A signedness change can round-trip even when the cast changes values.
         if not equal_fn(x, casted, equal_nan=True):
             raise UnsafeCastError(_cast_msg("unsafe", type(x), src_type, tgt_type))
 
     try:
-        # Note: A signedness change can round-trip even when the cast changes values.
         roundtripped = cast_fn(casted, src_type)
-    except NotImplementedError, TypeError, RuntimeError:
-        # WORKAROUND: do not raise when round trip is not implemented (e.g. int32 -> null)
+    except cast_unsupported_errors:
         msg = _cast_msg("unsupported", type(casted), tgt_type, src_type)
         logging.getLogger(__name__).exception(msg)
-    except ValueError as exc:
+    except cast_failure_errors as exc:
         msg = _cast_msg("failed", type(casted), tgt_type, src_type)
         raise UnsafeCastError(msg) from exc
     else:

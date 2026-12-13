@@ -40,6 +40,9 @@ __all__ = [
     # Protocols
     "ArrayAPI_Extension",
     "ArrayAPI_Overrides",
+    # function protocols
+    "AstypeFn",
+    "EqualFn",
     # data types
     "RustAliases",
     "ArrayAPI_DataTypes",
@@ -214,6 +217,26 @@ class UTC_DataTypes[DataType](Protocol):
     def timestamp_ns_utc(self) -> DataType: ...
 
 
+class EqualFn[ArrayT](Protocol):
+    r"""Compare arrays with a specified NaN equality policy."""
+
+    def __call__(self, x: ArrayT, y: ArrayT, /, *, equal_nan: bool) -> bool: ...
+
+
+class AstypeFn[ArrayT, DTypeT, DeviceT](Protocol):
+    r"""Cast arrays to a specified dtype."""
+
+    def __call__(
+        self,
+        x: ArrayT,
+        dtype: DTypeT,
+        /,
+        *,
+        copy: bool = True,
+        device: DeviceT | None = None,
+    ) -> ArrayT: ...
+
+
 class ArrayAPI_Overrides[
     A,
     Scalar = Any,
@@ -236,6 +259,32 @@ class ArrayAPI_Overrides[
     @property
     def abs(self) -> Callable[[A], A]:
         r"""Kernel that returns the absolute value of each element in the array."""
+
+    def astype(
+        self,
+        x: A,
+        dtype: DataType,
+        /,
+        *,
+        copy: bool = True,
+        device: Device | None = None,
+    ) -> A:
+        r"""Cast an array to the requested dtype while retaining its shape.
+
+        Args:
+            x: Input array.
+            dtype: Target dtype. Supported conversions follow the backend's rules.
+            copy: Return a new array by default. NumPy and PyTorch can reuse
+                `x` with `copy=False` when the dtype and device already match.
+            device: Output device, inferred from `x` by default.
+
+        Raises:
+            NotImplementedError: If pandas, Polars, or PyArrow receives
+                `copy=False` or a device other than `None`.
+
+        References:
+            - [Array API `astype`][array_api.astype]
+        """
 
     def asarray(
         self,
@@ -336,32 +385,6 @@ class ArrayAPI_Overrides[
     def zeros_like(
         self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
     ) -> A: ...
-
-    def astype(
-        self,
-        x: A,
-        dtype: DataType,
-        /,
-        *,
-        copy: bool = True,
-        device: Device | None = None,
-    ) -> A:
-        r"""Cast an array to the requested dtype while retaining its shape.
-
-        Args:
-            x: Input array.
-            dtype: Target dtype. Supported conversions follow the backend's rules.
-            copy: Return a new array by default. NumPy and PyTorch can reuse
-                `x` with `copy=False` when the dtype and device already match.
-            device: Output device, inferred from `x` by default.
-
-        Raises:
-            NotImplementedError: If pandas, Polars, or PyArrow receives
-                `copy=False` or a device other than `None`.
-
-        References:
-            - [Array API `astype`][array_api.astype]
-        """
 
     def result_type(self, *arrays_and_dtypes: A | DataType) -> DataType:
         r"""Return the common dtype for one or more arrays or dtype objects.

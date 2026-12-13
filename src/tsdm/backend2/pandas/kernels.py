@@ -44,7 +44,6 @@ __all__ = [
     "zeros_like",
 ]
 
-import logging
 from collections.abc import Sequence
 from copy import deepcopy
 from itertools import pairwise
@@ -80,6 +79,7 @@ from tsdm.backend2.common import (
     UnsafeCastError,
     _validate_interval_bounds,
     _validate_tabular_reduction,
+    generic_safe_cast,
     map_optional,
 )
 
@@ -180,36 +180,13 @@ def safe_cast(
     if not copy or device is not None:
         raise NotImplementedError("pandas astype requires copy=True and device=None.")
 
-    UNSUPPORTED = "Pandas does not support casting Series[{}] to {}."
-    UNSAFE = "Casting Series[{}] to {} did not preserve values."
-    FAILED = "Failed to cast Series[{}] to {}."
-    src_type = x.dtype
-    tgt_type = dtype
-
-    try:
-        casted = x.astype(dtype)
-    except (NotImplementedError, TypeError, RuntimeError) as exc:
-        raise NotImplementedError(UNSUPPORTED.format(src_type, tgt_type)) from exc
-    except ValueError as exc:
-        raise UnsafeCastError(FAILED.format(src_type, tgt_type)) from exc
-    else:
-        if not _equal_values(x, casted, equal_nan=True):
-            raise UnsafeCastError(UNSAFE.format(src_type, tgt_type))
-
-    try:
-        # Note: A signedness change can round-trip even when the cast changes values.
-        roundtripped = casted.astype(x.dtype)
-    except NotImplementedError, TypeError, RuntimeError:
-        # WORKAROUND: do not raise when round trip is not implemented (e.g. int32 -> null)
-        logger = logging.getLogger(__name__)
-        logger.exception(UNSUPPORTED.format(tgt_type, src_type))
-    except ValueError as exc:
-        raise UnsafeCastError(FAILED.format(tgt_type, src_type)) from exc
-    else:
-        if not _equal_values(x, roundtripped, equal_nan=True):
-            raise UnsafeCastError(UNSAFE.format(tgt_type, src_type))
-
-    return casted
+    return generic_safe_cast(
+        x,
+        x.dtype,
+        dtype,
+        cast_fn=lambda series, target: series.astype(target),
+        equal_fn=_equal_values,
+    )
 
 
 def _equal_values(x: Series, y: Series, /, *, equal_nan: bool) -> bool:
