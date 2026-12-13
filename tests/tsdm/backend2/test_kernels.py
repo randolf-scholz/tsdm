@@ -462,11 +462,11 @@ class TestArrayEqual:
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
-    # @xfail(
-    #     _pandas_arrow_bool_cast_unsupported,
-    #     raises=AssertionError,
-    #     reason="https://github.com/pandas-dev/pandas/issues/72964",
-    # )
+    @xfail(
+        _pandas_numpy_complex_cast_unsupported,
+        raises=TypeError,
+        match="Pandas found no supported common dtype",
+    )
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
     def test_array_equal_with_unsafe_conversion(
         self, backend: Backend, case: CastingCase
