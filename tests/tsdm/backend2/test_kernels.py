@@ -86,6 +86,14 @@ CAST_REJECTION_ERRORS = (
 )
 
 
+def _numpy_bool_comparison_lossy(
+    *_: object, backend: Backend, case: CastingCase, **__: object
+) -> bool:
+    r"""Check for lossy comparisons between bool and other NumPy-backed pandas dtypes."""
+    dtypes = {case.source_dtype, case.target_dtype}
+    return backend == Backend.numpy and len(dtypes) == 2 and "bool" in dtypes
+
+
 def _torch_uint_promotion_unsupported(
     *_: object, backend: Backend, case: CastingCase, **__: object
 ) -> bool:
@@ -111,12 +119,60 @@ def _pandas_numpy_complex_cast_unsupported(
     )
 
 
+def _pandas_numpy_cast_numeric_to_complex_unsupported(
+    *_: object, backend: Backend, case: CastingCase, **__: object
+) -> bool:
+    r"""Check whether NumPy-backed pandas rejects an otherwise valid complex cast."""
+    return (
+        backend == Backend.pandas_numpy
+        and case.target_dtype in DTypes.COMPLEX
+        and case.source_dtype not in DTypes.COMPLEX | DTypes.BOOL
+    )
+
+
+def _pandas_numpy_cast_complex_to_numeric_unsupported(
+    *_: object, backend: Backend, case: CastingCase, **__: object
+) -> bool:
+    r"""Check whether NumPy-backed pandas rejects an otherwise valid complex cast."""
+    return (
+        backend == Backend.pandas_numpy
+        and case.source_dtype in DTypes.COMPLEX
+        and case.target_dtype not in DTypes.COMPLEX | DTypes.BOOL
+    )
+
+
 def _pandas_arrow_bool_cast_unsupported(
     *_: object, backend: Backend, case: CastingCase, **__: object
 ) -> bool:
     r"""Check for unsupported casts between bool and other Arrow-backed pandas dtypes."""
     dtypes = {case.source_dtype, case.target_dtype}
-    return backend == Backend.pandas_arrow and len(dtypes) == 2 and "bool" in dtypes
+    return (
+        backend == Backend.pandas_arrow
+        and len(dtypes) == 2
+        and "bool" in dtypes
+        and "null" not in dtypes
+    )
+
+
+def _arrow_bool_comparison_unsupported(
+    *_: object, backend: Backend, case: CastingCase, **__: object
+) -> bool:
+    r"""Check for unsupported comparisons between bool and other Arrow-backed pandas dtypes."""
+    dtypes = {case.source_dtype, case.target_dtype}
+    return (
+        backend == Backend.pyarrow
+        and len(dtypes) == 2
+        and "bool" in dtypes
+        and "null" not in dtypes
+    )
+
+
+def _arrow_null_comparison_unsupported(
+    *_: object, backend: Backend, case: CastingCase, **__: object
+) -> bool:
+    r"""Check for unsupported comparisons between bool and other Arrow-backed pandas dtypes."""
+    dtypes = {case.source_dtype, case.target_dtype}
+    return backend == Backend.pyarrow and dtypes == {"null"}
 
 
 class TestBetweenOutside:
@@ -739,15 +795,18 @@ class TestAstype:
 
 class TestSafeCast:
     @xfail(
+        _numpy_bool_comparison_lossy,
+        reason="https://github.com/numpy/numpy/issues/33608",
+    )
+    @xfail(
         _torch_uint_promotion_unsupported,
         raises=RuntimeError,
         reason="Promotion for uint16, uint32, uint64 types is not supported",
     )
     @xfail(
-        lambda *_, backend, case: (
-            backend == Backend.numpy and case.target_dtype == "bool"
-        ),
-        reason="https://github.com/numpy/numpy/issues/33608",
+        _arrow_bool_comparison_unsupported,
+        raises=NotImplementedError,
+        reason="https://github.com/apache/arrow/issues/56160",
     )
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
     def test_rejects_value_changes(self, backend: Backend, case: CastingCase) -> None:
@@ -767,14 +826,24 @@ class TestSafeCast:
         reason="PyTorch cannot verify casts that require unsigned promotion",
     )
     @xfail(
-        _pandas_numpy_complex_cast_unsupported,
-        raises=UnsafeCastError,
-        reason="numpy does not support casting complex to non-complex types",
+        _pandas_numpy_cast_complex_to_numeric_unsupported,
+        raises=NotImplementedError,
+        reason="pandas[numpy] does not support casting numeric to complex types",
     )
     @xfail(
         _pandas_arrow_bool_cast_unsupported,
         raises=UnsafeCastError,
         reason="https://github.com/pandas-dev/pandas/issues/72964",
+    )
+    @xfail(
+        _arrow_bool_comparison_unsupported,
+        raises=NotImplementedError,
+        reason="https://github.com/apache/arrow/issues/56160",
+    )
+    @xfail(
+        _arrow_null_comparison_unsupported,
+        raises=NotImplementedError,
+        reason="https://github.com/apache/arrow/issues/55996",
     )
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_NEGATIVES, ids=str)
     def test_preserves_values(self, backend: Backend, case: CastingCase) -> None:
@@ -785,7 +854,9 @@ class TestSafeCast:
         target_dtype = get_dtype(backend, case.target_dtype)
         result = xp.safe_cast(array, target_dtype)
         assert xp.get_dtype(result) == target_dtype
-        np.testing.assert_equal(xp.to_list(result), case.source_values)
+
+        expected = make_array(case.expected_values, backend, dtype=case.target_dtype)
+        assert py_array_equal(to_list(backend, result), to_list(backend, expected))
 
     def test_polars_rejects_timestamp_precision_loss(self) -> None:
         r"""Reject a nanosecond timestamp that rounds down to zero microseconds."""
