@@ -657,8 +657,12 @@ class ArrayAPI_Extension[
         NaNs as equal. The backend determines support for `copy` and `device`.
 
         Raises:
-            UnsafeCastError(ValueError): If the checked cast fails, changes values,
-                or cannot be verified.
+            NotImplementedError:
+                If the backend cannot perform the requested cast or does not
+                support comparing the casted array with the original.
+            UnsafeCastError(ValueError):
+                If a cast rejects the given values or either comparison detects
+                a change in values.
 
         References:
             - [Array API `astype`][array_api.astype]

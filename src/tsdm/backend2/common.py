@@ -122,20 +122,28 @@ def _validate_outlier_bounds(
 
 
 def _cast_msg(
-    reason: Literal["unsupported", "unsafe", "failed"],
+    reason: Literal[
+        "cast_unsupported",
+        "cast_unsafe",
+        "cast_failed",
+        "comparison_failed",
+    ],
     cls: type,
     src: object,
     tgt: object,
+    /,
 ) -> str:
     pkg = cls.__module__.partition(".")[0]
     name = cls.__name__
     match reason:
-        case "unsupported":
+        case "cast_unsupported":
             return f"{pkg}: casting {name}[{src}] to {tgt} unsupported."
-        case "failed":
+        case "cast_failed":
             return f"{pkg}: Failed to cast {name}[{src}] to {tgt}."
-        case "unsafe":
+        case "cast_unsafe":
             return f"{pkg}: Casting {name}[{src}] to {tgt} did not preserve values."
+        case "comparison_failed":
+            return f"{pkg}: Failed to compare {name}[{src}] to {tgt}."
         case _:
             raise ValueError(f"Invalid reason: {reason}")
 
@@ -150,15 +158,13 @@ def generic_safe_cast[ArrayT, DTypeT, DeviceT](
     device: DeviceT | None,
     cast_fn: AstypeFn[ArrayT, DTypeT, DeviceT],
     equal_fn: EqualFn[ArrayT],
-    cast_failure_errors: type[Exception] | tuple[type[Exception], ...] = ValueError,
-    cast_unsupported_errors: type[Exception] | tuple[type[Exception], ...] = (
-        TypeError,
-        RuntimeError,
-    ),
+    cast_failure_errors: type[Exception] | tuple[type[Exception], ...],
+    cast_unsupported_errors: type[Exception] | tuple[type[Exception], ...],
 ) -> ArrayT:
     r"""Check value preservation directly and by casting back to the source dtype.
 
     Both exception arguments accept a single exception class or a tuple of classes.
+    An empty tuple matches no exceptions.
     Cast failures raise `UnsafeCastError` in either direction. Unsupported casts
     raise `NotImplementedError` on the forward cast and are logged on the reverse
     cast, where the direct comparison has already passed.
@@ -166,27 +172,28 @@ def generic_safe_cast[ArrayT, DTypeT, DeviceT](
     try:
         casted = cast_fn(x, tgt_type, copy=copy, device=device)
     except cast_unsupported_errors as exc:
-        msg = _cast_msg("unsupported", type(x), src_type, tgt_type)
+        msg = _cast_msg("cast_unsupported", type(x), src_type, tgt_type)
         raise NotImplementedError(msg) from exc
     except cast_failure_errors as exc:
-        msg = _cast_msg("failed", type(x), src_type, tgt_type)
+        msg = _cast_msg("cast_failed", type(x), src_type, tgt_type)
         raise UnsafeCastError(msg) from exc
     else:
         # A signedness change can round-trip even when the cast changes values.
         if not equal_fn(x, casted, equal_nan=True):
-            raise UnsafeCastError(_cast_msg("unsafe", type(x), src_type, tgt_type))
+            msg = _cast_msg("cast_unsafe", type(x), src_type, tgt_type)
+            raise UnsafeCastError(msg)
 
     try:
         roundtripped = cast_fn(casted, src_type, copy=copy, device=device)
     except cast_unsupported_errors:
-        msg = _cast_msg("unsupported", type(casted), tgt_type, src_type)
+        msg = _cast_msg("cast_unsupported", type(casted), tgt_type, src_type)
         logging.getLogger(__name__).exception(msg)
     except cast_failure_errors as exc:
-        msg = _cast_msg("failed", type(casted), tgt_type, src_type)
+        msg = _cast_msg("cast_failed", type(casted), tgt_type, src_type)
         raise UnsafeCastError(msg) from exc
     else:
         if not equal_fn(x, roundtripped, equal_nan=True):
-            msg = _cast_msg("unsafe", type(casted), tgt_type, src_type)
+            msg = _cast_msg("cast_unsafe", type(casted), tgt_type, src_type)
             raise UnsafeCastError(msg)
 
     return casted

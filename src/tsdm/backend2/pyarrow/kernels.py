@@ -199,6 +199,8 @@ def safe_cast(
         device=device,
         cast_fn=lambda array, target, **_: array.cast(target, safe=True),
         equal_fn=_equal_values,
+        cast_failure_errors=pa.ArrowInvalid,
+        cast_unsupported_errors=pa.ArrowNotImplementedError,
     )
 
 

@@ -188,6 +188,8 @@ def safe_cast(
         device=device,
         cast_fn=lambda series, target, **_: series.astype(target),
         equal_fn=_equal_values,
+        cast_failure_errors=ValueError,
+        cast_unsupported_errors=(TypeError, NotImplementedError),
     )
 
 
