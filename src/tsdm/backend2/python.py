@@ -37,14 +37,18 @@ def _cast_null(arg: object, /) -> None:
         raise ValueError("Cannot convert non-null value to null.")
 
 
+def _with_null(fn):
+    return lambda x: None if x is None else fn(x)
+
+
 _DTYPES_CONSTRUCTORS: Mapping[str, Callable[[Any], Scalar]] = {
     **dict.fromkeys(["null"], _cast_null),
-    **dict.fromkeys(["bool"], bool),
-    **dict.fromkeys(["str"], str),
-    **dict.fromkeys(["u8", "u16", "u32", "u64"], int),
-    **dict.fromkeys(["i8", "i16", "i32", "i64"], int),
-    **dict.fromkeys(["f16", "f32", "f64"], float),
-    **dict.fromkeys(["c32", "c64", "c128"], complex),
+    **dict.fromkeys(["bool"], _with_null(bool)),
+    **dict.fromkeys(["str"], _with_null(str)),
+    **dict.fromkeys(["u8", "u16", "u32", "u64"], _with_null(int)),
+    **dict.fromkeys(["i8", "i16", "i32", "i64"], _with_null(int)),
+    **dict.fromkeys(["f16", "f32", "f64"], _with_null(float)),
+    **dict.fromkeys(["c32", "c64", "c128"], _with_null(complex)),
 }
 
 

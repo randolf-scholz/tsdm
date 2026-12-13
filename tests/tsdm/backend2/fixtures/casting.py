@@ -190,6 +190,7 @@ _CAST_FIXTURES_TRUE_NEGATIVES: Final[Sequence[CastingCase]] = [
         None
     )
     for source, values, targets in [
+        ("null", [None], DTypes.NULL | DTypes.NUMERIC),
         ("bool", [False, True], DTypes.NUMERIC),
         ("u8",   [0, 1], DTypes.NUMERIC),
         ("u16",  [0, 1], DTypes.NUMERIC),
@@ -199,17 +200,13 @@ _CAST_FIXTURES_TRUE_NEGATIVES: Final[Sequence[CastingCase]] = [
         ("i16",  [0, 1], DTypes.NUMERIC),
         ("i32",  [0, 1], DTypes.NUMERIC),
         ("i64",  [0, 1], DTypes.NUMERIC),
-        ("f32",  [     0.0, 1.0], DTypes.BOOL),
-        ("f32",  [     0.0, 1.0], DTypes.INTEGRAL),
+        ("f32",  [     0.0, 1.0], DTypes.BOOL | DTypes.INTEGRAL),
         ("f32",  [nan, 0.0, 1.0], DTypes.FLOATING),
-        ("f64",  [     0.0, 1.0], DTypes.BOOL),
-        ("f64",  [     0.0, 1.0], DTypes.INTEGRAL),
+        ("f64",  [     0.0, 1.0], DTypes.BOOL | DTypes.INTEGRAL),
         ("f64",  [nan, 0.0, 1.0], DTypes.FLOATING),
-        ("c64",  [     0.0, 1.0], DTypes.BOOL),
-        ("c64",  [     0.0, 1.0], DTypes.INTEGRAL),
+        ("c64",  [     0.0, 1.0], DTypes.BOOL | DTypes.INTEGRAL),
         ("c64",  [nan, 0.0, 1.0], DTypes.FLOATING),
-        ("c128", [     0.0, 1.0], DTypes.BOOL),
-        ("c128", [     0.0, 1.0], DTypes.INTEGRAL),
+        ("c128", [     0.0, 1.0], DTypes.BOOL | DTypes.INTEGRAL),
         ("c128", [nan, 0.0, 1.0], DTypes.FLOATING),
     ]
     for target in targets
