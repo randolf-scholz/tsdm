@@ -183,28 +183,31 @@ def safe_cast(
     UNSUPPORTED = "Pandas does not support casting Series[{}] to {}."
     UNSAFE = "Casting Series[{}] to {} did not preserve values."
     FAILED = "Failed to cast Series[{}] to {}."
+    src_type = x.dtype
+    tgt_type = dtype
 
     try:
         casted = x.astype(dtype)
-    except (TypeError, NotImplementedError) as exc:
-        raise NotImplementedError(UNSUPPORTED.format(x.dtype, dtype)) from exc
+    except (NotImplementedError, TypeError, RuntimeError) as exc:
+        raise NotImplementedError(UNSUPPORTED.format(src_type, tgt_type)) from exc
     except ValueError as exc:
-        raise UnsafeCastError(FAILED.format(x.dtype, dtype)) from exc
-    if not _equal_values(x, casted, equal_nan=True):
-        raise UnsafeCastError(UNSAFE.format(x.dtype, dtype))
+        raise UnsafeCastError(FAILED.format(src_type, tgt_type)) from exc
+    else:
+        if not _equal_values(x, casted, equal_nan=True):
+            raise UnsafeCastError(UNSAFE.format(src_type, tgt_type))
 
     try:
         # Note: A signedness change can round-trip even when the cast changes values.
         roundtripped = casted.astype(x.dtype)
-    except TypeError, NotImplementedError:
+    except NotImplementedError, TypeError, RuntimeError:
         # WORKAROUND: do not raise when round trip is not implemented (e.g. int32 -> null)
         logger = logging.getLogger(__name__)
-        logger.exception(UNSUPPORTED.format(x.dtype, dtype))
+        logger.exception(UNSUPPORTED.format(tgt_type, src_type))
     except ValueError as exc:
-        raise UnsafeCastError(FAILED.format(x.dtype, dtype)) from exc
+        raise UnsafeCastError(FAILED.format(tgt_type, src_type)) from exc
     else:
         if not _equal_values(x, roundtripped, equal_nan=True):
-            raise UnsafeCastError(UNSAFE.format(casted.dtype, x.dtype))
+            raise UnsafeCastError(UNSAFE.format(tgt_type, src_type))
 
     return casted
 

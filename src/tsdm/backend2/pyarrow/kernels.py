@@ -45,6 +45,7 @@ __all__ = [
 ]
 
 import datetime as dt
+import logging
 from collections.abc import Callable, Sequence
 from itertools import pairwise
 from math import sqrt
@@ -190,16 +191,35 @@ def safe_cast(
     if not copy or device is not None:
         raise NotImplementedError("PyArrow astype requires copy=True and device=None.")
 
-    try:
-        casted = x.cast(dtype, safe=True)
-        roundtripped = casted.cast(x.type, safe=True)
-        matches = _equal_values(x, roundtripped, equal_nan=True)
-    except (ValueError, TypeError) as exc:
-        raise UnsafeCastError(f"Failed to cast Array[{x.type}] to {dtype}.") from exc
+    UNSUPPORTED = "PyArrow does not support casting Array[{}] to {}."
+    UNSAFE = "Casting Array[{}] to {} did not preserve values."
+    FAILED = "Failed to cast Array[{}] to {}."
+    src_type = x.type
+    tgt_type = dtype
 
-    if not matches:
-        msg = f"Casting Array[{x.type}] to {dtype} did not preserve values."
-        raise UnsafeCastError(msg)
+    try:
+        casted = x.cast(tgt_type, safe=True)
+    except (NotImplementedError, TypeError, RuntimeError) as exc:
+        raise NotImplementedError(UNSUPPORTED.format(src_type, tgt_type)) from exc
+    except ValueError as exc:
+        raise UnsafeCastError(FAILED.format(src_type, tgt_type)) from exc
+    else:
+        if not _equal_values(x, casted, equal_nan=True):
+            raise UnsafeCastError(UNSAFE.format(src_type, tgt_type))
+
+    try:
+        # Note: A signedness change can round-trip even when the cast changes values.
+        roundtripped = casted.cast(src_type, safe=True)
+    except NotImplementedError, TypeError, RuntimeError:
+        # WORKAROUND: do not raise when round trip is not implemented (e.g. int32 -> null)
+        logger = logging.getLogger(__name__)
+        logger.exception(UNSUPPORTED.format(tgt_type, src_type))
+    except ValueError as exc:
+        raise UnsafeCastError(FAILED.format(tgt_type, src_type)) from exc
+    else:
+        if not _equal_values(x, roundtripped, equal_nan=True):
+            raise UnsafeCastError(UNSAFE.format(tgt_type, src_type))
+
     return casted
 
 

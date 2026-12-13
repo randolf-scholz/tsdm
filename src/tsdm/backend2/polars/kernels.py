@@ -48,6 +48,7 @@ __all__ = [
     "zeros_like",
 ]
 
+import logging
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from itertools import pairwise
@@ -157,14 +158,34 @@ def safe_cast(
     if not copy or device is not None:
         raise NotImplementedError("Polars astype requires copy=True and device=None.")
 
-    try:
-        casted = x.cast(dtype, strict=True)
-    except pl.exceptions.InvalidOperationError as exc:
-        raise UnsafeCastError(f"Failed to cast Series[{x.dtype}] to {dtype}.") from exc
+    UNSUPPORTED = "Polars does not support casting Series[{}] to {}."
+    UNSAFE = "Casting Series[{}] to {} did not preserve values."
+    FAILED = "Failed to cast Series[{}] to {}."
+    src_type = x.dtype
+    tgt_type = dtype
 
-    if not _equal_values(x, casted, equal_nan=True):
-        msg = f"Casting Series[{x.dtype}] to {dtype} did not preserve values."
-        raise UnsafeCastError(msg)
+    try:
+        casted = x.cast(tgt_type, strict=True)
+    except (NotImplementedError, TypeError) as exc:
+        raise NotImplementedError(UNSUPPORTED.format(src_type, tgt_type)) from exc
+    except (ValueError, pl.exceptions.InvalidOperationError) as exc:
+        raise UnsafeCastError(FAILED.format(src_type, tgt_type)) from exc
+    else:
+        if not _equal_values(x, casted, equal_nan=True):
+            raise UnsafeCastError(UNSAFE.format(src_type, tgt_type))
+
+    try:
+        # Note: A signedness change can round-trip even when the cast changes values.
+        roundtripped = casted.cast(src_type, strict=True)
+    except NotImplementedError, TypeError:
+        # WORKAROUND: do not raise when round trip is not implemented (e.g. int32 -> null)
+        logger = logging.getLogger(__name__)
+        logger.exception(UNSUPPORTED.format(tgt_type, src_type))
+    except ValueError as exc:
+        raise UnsafeCastError(FAILED.format(tgt_type, src_type)) from exc
+    else:
+        if not _equal_values(x, roundtripped, equal_nan=True):
+            raise UnsafeCastError(UNSAFE.format(tgt_type, src_type))
 
     return casted
 

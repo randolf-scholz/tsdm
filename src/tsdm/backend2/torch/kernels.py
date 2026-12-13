@@ -28,6 +28,7 @@ __all__ = [
     "to_list",
 ]
 
+import logging
 from operator import ge, gt, le, lt
 from typing import Any, overload
 
@@ -74,20 +75,35 @@ def safe_cast(
     device: Device | None = None,
 ) -> Tensor:
     r"""Cast to the requested dtype and check that values are preserved."""
-    try:
-        casted = xp.astype(x, dtype, copy=copy, device=device)
-        roundtripped = xp.astype(casted, x.dtype, copy=copy, device=device)
-        # A signedness change can round-trip even when the cast changes values.
-        matches = (  # fmt
-            _equal_values(x, casted, equal_nan=True)
-            and _equal_values(roundtripped, x, equal_nan=True)
-        )
-    except (ValueError, TypeError) as exc:
-        raise UnsafeCastError(f"Failed to cast Tensor[{x.dtype}] to {dtype}.") from exc
+    UNSUPPORTED = "torch does not support casting Tensor[{}] to {}."
+    UNSAFE = "Casting Tensor[{}] to {} did not preserve values."
+    FAILED = "Failed to cast Tensor[{}] to {}."
+    src_type = x.dtype
+    tgt_type = dtype
 
-    if not matches:
-        msg = f"Casting Tensor[{x.dtype}] to {dtype} did not preserve values."
-        raise UnsafeCastError(msg)
+    try:
+        casted = xp.astype(x, tgt_type, copy=copy, device=device)
+    except (NotImplementedError, TypeError, RuntimeError) as exc:
+        raise NotImplementedError(UNSUPPORTED.format(src_type, tgt_type)) from exc
+    except ValueError as exc:
+        raise UnsafeCastError(FAILED.format(src_type, tgt_type)) from exc
+    else:
+        if not _equal_values(x, casted, equal_nan=True):
+            raise UnsafeCastError(UNSAFE.format(src_type, tgt_type))
+
+    try:
+        # Note: A signedness change can round-trip even when the cast changes values.
+        roundtripped = xp.astype(casted, src_type, copy=copy, device=device)
+    except NotImplementedError, TypeError, RuntimeError:
+        # WORKAROUND: do not raise when round trip is not implemented (e.g. int32 -> null)
+        logger = logging.getLogger(__name__)
+        logger.exception(UNSUPPORTED.format(tgt_type, src_type))
+    except ValueError as exc:
+        raise UnsafeCastError(FAILED.format(tgt_type, src_type)) from exc
+    else:
+        if not _equal_values(x, roundtripped, equal_nan=True):
+            raise UnsafeCastError(UNSAFE.format(tgt_type, src_type))
+
     return casted
 
 
