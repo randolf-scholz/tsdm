@@ -166,8 +166,9 @@ def safe_cast(
         device=device,
         cast_fn=lambda series, target, **_: series.cast(target, strict=True),
         equal_fn=_equal_values,
-        cast_failure_errors=pl.exceptions.InvalidOperationError,
-        cast_unsupported_errors=NotImplementedError,
+        cast_failed=pl.exceptions.InvalidOperationError,
+        cast_unsupported=NotImplementedError,
+        equal_unsupported=NotImplementedError,
     )
 
 

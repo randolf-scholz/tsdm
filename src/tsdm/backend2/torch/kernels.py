@@ -83,6 +83,9 @@ def safe_cast(
         device=device,
         cast_fn=xp.astype,
         equal_fn=_equal_values,
+        cast_failed=ValueError,
+        cast_unsupported=NotImplementedError,
+        equal_unsupported=NotImplementedError,
     )
 
 
