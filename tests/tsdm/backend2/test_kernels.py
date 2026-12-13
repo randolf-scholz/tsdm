@@ -70,7 +70,6 @@ from .fixtures.casting import (
 from .fixtures.reference import (
     make_array,
     py_array_equal,
-    py_astype,
     py_is_finite,
     py_is_inf,
     py_is_nan,
@@ -107,7 +106,6 @@ def _pandas_numpy_complex_cast_unsupported(
     dtypes = {case.source_dtype, case.target_dtype}
     return (
         backend == Backend.pandas_numpy
-        and case.rule is None
         and bool(dtypes & DTypes.COMPLEX)
         and bool(dtypes - (DTypes.COMPLEX | DTypes.BOOL))
     )
@@ -118,25 +116,7 @@ def _pandas_arrow_bool_cast_unsupported(
 ) -> bool:
     r"""Check for unsupported casts between bool and other Arrow-backed pandas dtypes."""
     dtypes = {case.source_dtype, case.target_dtype}
-    return (
-        backend == Backend.pandas_arrow
-        and case.rule is None
-        and len(dtypes) == 2
-        and "bool" in dtypes
-    )
-
-
-def _arrow_bool_cast_unsupported(
-    *_: object, backend: Backend, case: CastingCase, **__: object
-) -> bool:
-    r"""Check for unsupported casts between bool and other Arrow-backed pandas dtypes."""
-    dtypes = {case.source_dtype, case.target_dtype}
-    return (
-        backend == Backend.pyarrow
-        and case.rule is None
-        and len(dtypes) == 2
-        and "bool" in dtypes
-    )
+    return backend == Backend.pandas_arrow and len(dtypes) == 2 and "bool" in dtypes
 
 
 class TestBetweenOutside:
@@ -482,16 +462,11 @@ class TestArrayEqual:
         raises=RuntimeError,
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
-    @xfail(
-        _arrow_bool_cast_unsupported,
-        raises=NotImplementedError,
-        reason="https://github.com/apache/arrow/issues/56160",
-    )
-    @xfail(
-        _pandas_arrow_bool_cast_unsupported,
-        raises=AssertionError,
-        reason="https://github.com/pandas-dev/pandas/issues/72964",
-    )
+    # @xfail(
+    #     _pandas_arrow_bool_cast_unsupported,
+    #     raises=AssertionError,
+    #     reason="https://github.com/pandas-dev/pandas/issues/72964",
+    # )
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
     def test_array_equal_with_unsafe_conversion(
         self, backend: Backend, case: CastingCase
@@ -511,11 +486,6 @@ class TestArrayEqual:
         match="Promotion for uint16, uint32, uint64 types is not supported",
     )
     @xfail(
-        _arrow_bool_cast_unsupported,
-        raises=NotImplementedError,
-        reason="https://github.com/apache/arrow/issues/56160",
-    )
-    @xfail(
         _pandas_arrow_bool_cast_unsupported,
         raises=AssertionError,
         reason="https://github.com/pandas-dev/pandas/issues/72964",
@@ -527,20 +497,14 @@ class TestArrayEqual:
         r"""Compare values in both dtypes of an exact conversion."""
         xp = get_namespace(backend)
 
-        target_values = py_astype(case.source_values, dtype=case.target_dtype)
         source = make_array(case.source_values, backend, dtype=case.source_dtype)
-        target = make_array(target_values, backend, dtype=case.target_dtype)
+        target = make_array(case.expected_values, backend, dtype=case.target_dtype)
 
         assert xp.array_equal(source, target, equal_nan=True)
         assert xp.array_equal(target, source, equal_nan=True)
 
     @pytest.mark.parametrize("case", LOSSY_PAIRS)
     @pytest.mark.parametrize("backend", Backend)
-    @xfail(
-        lambda *_, backend, case: case == "int-to-float-rounding",  # ruff: ignore[ARG005]
-        reason="Array promotion to float64 rounds large int64 values during comparison.",
-        raises=(AssertionError, pa.lib.ArrowInvalid),
-    )
     def test_unequal_values_across_dtypes(self, backend: Backend, case: str) -> None:
         integer, floating = self.LOSSY_PAIRS[case]
         xp = get_namespace(backend)
@@ -769,6 +733,11 @@ class TestAstype:
 
 
 class TestSafeCast:
+    @xfail(
+        _torch_uint_promotion_unsupported,
+        raises=RuntimeError,
+        reason="Promotion for uint16, uint32, uint64 types is not supported",
+    )
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
     def test_rejects_value_changes(self, backend: Backend, case: CastingCase) -> None:
         r"""Reject casts that change values."""
@@ -783,13 +752,8 @@ class TestSafeCast:
 
     @xfail(
         _torch_uint_promotion_unsupported,
-        raises=UnsafeCastError,
+        raises=RuntimeError,
         reason="PyTorch cannot verify casts that require unsigned promotion",
-        check=lambda exc: (
-            isinstance(exc.__cause__, RuntimeError)
-            and "Promotion for uint16, uint32, uint64 types is not supported"
-            in str(exc.__cause__)
-        ),
     )
     @xfail(
         _pandas_numpy_complex_cast_unsupported,
@@ -1712,6 +1676,16 @@ class TestResultType:
         "three-operands": (("i8", "u8", "i32"), "i32"),
     }
     BACKEND_EXPECTATIONS = {(Backend.torch, "wide-integer-and-float"): "f32"}
+    ARROW_BOOLEAN_CASES = {
+        "boolean-and-null": ((pa.bool_(), pa.null()), pa.bool_()),
+        "boolean-and-signed": ((pa.bool_(), pa.int8()), pa.int8()),
+        "unsigned-and-boolean": ((pa.uint8(), pa.bool_()), pa.uint8()),
+        "boolean-and-float": ((pa.bool_(), pa.float32()), pa.float32()),
+        "boolean-and-mixed-integers": (
+            (pa.bool_(), pa.int8(), pa.uint8(), pa.null()),
+            pa.int16(),
+        ),
+    }
 
     @pytest.mark.parametrize("case", PROMOTION_CASES)
     @pytest.mark.parametrize("backend", Backend)
@@ -1731,6 +1705,13 @@ class TestResultType:
         assert xp.result_type(*dtypes) == expected
         assert xp.result_type(*arrays) == expected
         assert xp.result_type(arrays[0], *dtypes[1:]) == expected
+
+    @pytest.mark.parametrize("case", ARROW_BOOLEAN_CASES)
+    def test_arrow_boolean_promotion(self, case: str) -> None:
+        r"""Preserve the common numeric dtype when Arrow booleans are present."""
+        xp = get_namespace(Backend.pyarrow)
+        dtypes, expected = self.ARROW_BOOLEAN_CASES[case]
+        assert xp.result_type(*dtypes) == expected
 
 
 class TestSplit:
