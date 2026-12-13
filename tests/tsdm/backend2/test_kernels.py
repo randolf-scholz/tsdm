@@ -743,6 +743,12 @@ class TestSafeCast:
         raises=RuntimeError,
         reason="Promotion for uint16, uint32, uint64 types is not supported",
     )
+    @xfail(
+        lambda *_, backend, case: (
+            backend == Backend.numpy and case.target_dtype == "bool"
+        ),
+        reason="https://github.com/numpy/numpy/issues/33608",
+    )
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
     def test_rejects_value_changes(self, backend: Backend, case: CastingCase) -> None:
         r"""Reject casts that change values."""

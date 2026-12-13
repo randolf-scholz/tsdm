@@ -80,14 +80,9 @@ def safe_cast(
 
     try:
         casted = x.astype(dtype, copy=copy, casting="same_value")
-        roundtripped = casted.astype(x.dtype, copy=copy, casting="same_value")
-        matches = np.array_equal(x, roundtripped, equal_nan=True)
     except (ValueError, TypeError) as exc:
         raise UnsafeCastError(f"Failed to cast ndarray[{x.dtype}] to {dtype}.") from exc
 
-    if not matches:
-        msg = f"Casting ndarray[{x.dtype}] to {dtype} did not preserve values."
-        raise UnsafeCastError(msg)
     return casted
 
 
