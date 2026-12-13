@@ -85,7 +85,8 @@ def get_sample(backend: Backend, name: DtypeName, /) -> list[PyScalar]:
     dtype = get_dtype(backend, name)
     assert dtype is not None
     assert values is not None
-    nullable = backend in Backend.NULLABLE or (
+    # NumPy-backed pandas temporal dtypes store missing values as NaT.
+    nullable = backend in Backend.ARROW_BASED or (
         isinstance(dtype, pd.api.extensions.ExtensionDtype) and dtype.kind not in "mM"
     )
     return values if nullable else values[1:]
