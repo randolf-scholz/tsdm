@@ -159,14 +159,13 @@ def safe_cast(
 
     try:
         casted = x.cast(dtype, strict=True)
-        roundtripped = casted.cast(x.dtype, strict=True)
-        matches = _equal_values(x, roundtripped, equal_nan=True)
+        matches = _equal_values(x, casted, equal_nan=True)
     except pl.exceptions.InvalidOperationError as exc:
         raise UnsafeCastError(f"Failed to cast Series[{x.dtype}] to {dtype}.") from exc
-
     if not matches:
         msg = f"Casting Series[{x.dtype}] to {dtype} did not preserve values."
         raise UnsafeCastError(msg)
+
     return casted
 
 
