@@ -20,13 +20,13 @@ from cmath import isfinite, isinf, isnan
 from collections.abc import Callable, Mapping, Sequence
 from typing import Any, Never
 
+type Array = list[Scalar]
 type Scalar = (
     None  # null
     | bool | int | float | complex  # numeric
     | dt.datetime | dt.timedelta # temporal
     | str
 )  # fmt: skip
-type Array = list[Scalar]
 type DType = type[Scalar]
 type Device = Never
 type DtypeName = str
