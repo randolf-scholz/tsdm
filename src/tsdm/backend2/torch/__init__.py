@@ -1,6 +1,6 @@
 r"""PyTorch Array API namespace with TSDM extensions."""
 
-__all__ = ["data_types", "kernels"]
+__all__ = ["aliases", "data_types", "kernels"]
 
 from typing import TYPE_CHECKING
 
@@ -20,18 +20,44 @@ if TYPE_CHECKING:
     )
 
 
-from . import data_types, kernels
+from . import aliases, data_types, kernels
+from .aliases import *  # ruff: ignore[F403]
 from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
 
+__all__ += aliases.__all__
 __all__ += data_types.__all__
 __all__ += kernels.__all__
 __all__ += xp.__all__
+__all__ += [
+    "u8",    "u16",    "u32",    "u64",
+    "i8",    "i16",    "i32",    "i64",
+    "f16",   "f32",    "f64",
+    "c32",   "c64",   "c128",
+]  # fmt: skip
 
 if not TYPE_CHECKING:
     # de-duplicate __all__  (we override nanmean, split, etc.)
     __all__ = list(dict.fromkeys(__all__))
 del TYPE_CHECKING, xp
+
+# fmt: off
+# export the Rust aliases
+u8   = data_types.DataTypes.u8
+u16  = data_types.DataTypes.u16
+u32  = data_types.DataTypes.u32
+u64  = data_types.DataTypes.u64
+i8   = data_types.DataTypes.i8
+i16  = data_types.DataTypes.i16
+i32  = data_types.DataTypes.i32
+i64  = data_types.DataTypes.i64
+f16  = data_types.DataTypes.f16
+f32  = data_types.DataTypes.f32
+f64  = data_types.DataTypes.f64
+c32  = data_types.DataTypes.c32
+c64  = data_types.DataTypes.c64
+c128 = data_types.DataTypes.c128
+# fmt: on
 
 
 def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]

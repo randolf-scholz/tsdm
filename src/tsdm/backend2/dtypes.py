@@ -14,7 +14,7 @@ __all__ = [
     "result_type",
 ]
 
-from collections.abc import Iterator, Mapping
+from collections.abc import Iterator
 from enum import Enum, Flag, auto
 from typing import Final, Literal, NamedTuple
 
@@ -98,14 +98,15 @@ class DTypeEntry[T](NamedTuple):
     aliases: tuple[str, ...] = ()
 
     def __get__(self, instance: object | None, owner: type, /) -> T:
+        # this alloes INT = DTypeEntry(int, Kind.INT) to return `int`
         return self.dtype
 
 
 class DataTypesMeta[T](type):
     r"""Metaclass for data types."""
 
-    RECORDS: Mapping[T, DTypeEntry[T]]
-    REGISTRY: Final[Mapping[T | str, DTypeEntry[T]]]
+    RECORDS: Final[frozendict[T, DTypeEntry[T]]]
+    REGISTRY: Final[frozendict[T | str, DTypeEntry[T]]]
 
     def __init__(
         cls, name: str, bases: tuple[type, ...], namespace: dict[str, object], /
@@ -134,8 +135,17 @@ class DataTypesMeta[T](type):
             for dtype, record in cls.RECORDS.items()
         })
 
+    def __len__(cls) -> int:
+        return len(cls.RECORDS)
+
+    def __getitem__(cls, key: str, /) -> T:
+        return cls.REGISTRY[key].dtype
+
     def __iter__(cls) -> Iterator[T]:
         return iter(cls.RECORDS)
+
+    def __reversed__(cls) -> Iterator[T]:
+        return reversed(cls.RECORDS)
 
     def __contains__(cls, dtype: T, /) -> bool:
         return dtype in cls.RECORDS

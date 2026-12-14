@@ -1,17 +1,11 @@
 r"""PyTorch Array API namespace with TSDM extensions."""
 
 __all__ = [
-    # types
-    "Scalar",
-    "DType",
-    "Device",
-    "Namespace",
     # krenels
     "array_equal",
     "between",
     "drop_nan",
     "drop_null",
-    "get_dtype",
     "is_null",
     "item",
     "masked_replace",
@@ -29,41 +23,22 @@ __all__ = [
 ]
 
 from operator import ge, gt, le, lt
-from typing import Any, overload
+from typing import Any
 
 import array_api_compat.torch as xp
 import torch
 from torch import Tensor
 
-from tsdm.backend2.abstract import (
-    ArrayAPI_Extension,
-    Axis,
-    PyScalar,
-    StandardDataTypes,
-)
+from tsdm.backend2.abstract import Axis, PyScalar
 from tsdm.backend2.common import (
-    DTypeError,
     ShapeError,
-    _lookup_dtype,
     _validate_interval_bounds,
     generic_array_equal,
     generic_safe_cast,
 )
+from tsdm.backend2.dtypes import DTypeError
 
-from . import data_types
-
-type Scalar = bool | int | float | complex
-type DType = torch.dtype
-type Device = torch.device
-type Namespace = ArrayAPI_Extension[
-    Tensor,
-    Scalar,
-    DType,
-    Device,
-    StandardDataTypes[DType],
-]
-
-type DTypeArg = DType
+from .aliases import Device, DType, ScalarType as Scalar
 
 
 def safe_cast(
@@ -153,28 +128,6 @@ def split(
 
 def is_null(x: Tensor, /) -> Tensor:
     return torch.zeros_like(x, dtype=torch.bool)
-
-
-@overload
-def get_dtype(arg: None, /) -> None: ...
-@overload
-def get_dtype(arg: Tensor | DTypeArg | str, /) -> DType: ...
-def get_dtype(arg: Tensor | DTypeArg | str | None, /) -> DType | None:
-    r"""Resolve a PyTorch dtype from a tensor, dtype, or name."""
-    match arg:
-        case None | torch.dtype():
-            return arg
-        case Tensor():
-            return arg.dtype
-        case str(name):
-            if (dtype := _lookup_dtype(data_types, name)) is not None:
-                return dtype
-            dtype = getattr(torch, name.removeprefix("torch."), None)
-            if isinstance(dtype, torch.dtype):
-                return dtype
-        case _:
-            pass
-    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
 def supports_null(_dtype: DType, /) -> bool:
