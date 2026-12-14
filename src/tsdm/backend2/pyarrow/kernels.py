@@ -236,7 +236,7 @@ def array_equal(
     Compare null positions separately from NaN positions. Other Arrow types
     use the native equality rules.
 
-    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
+    See the [equality table][tsdm.backend2.abstract.ArrayAPI_Checked.array_equal].
     """
     if len(x) != len(y):
         return False

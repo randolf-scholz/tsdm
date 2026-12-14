@@ -109,7 +109,7 @@ def array_equal(
 ) -> bool:
     r"""Compare tensor shapes and values, optionally matching NaNs.
 
-    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
+    See the [equality table][tsdm.backend2.abstract.ArrayAPI_Checked.array_equal].
     """
     if x.shape != y.shape:
         return False

@@ -229,7 +229,7 @@ def array_equal(
     Compare NaN and NaT positions separately, then compare the remaining values
     with pandas' native null-aware equality.
 
-    See the [equality table][tsdm.backend2.protocols.ArrayAPI_Extension.array_equal].
+    See the [equality table][tsdm.backend2.abstract.ArrayAPI_Checked.array_equal].
     """
     if len(x) != len(y):
         return False

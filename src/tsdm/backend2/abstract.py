@@ -40,8 +40,7 @@ __all__ = [
     # Protocols
     "ArrayAPI_Extension",
     "ArrayAPI_Overrides",
-    "SupportsCloseness",
-    "SupportsSafeAsarray",
+    "ArrayAPI_Checked",
     # function protocols
     "AstypeFn",
     "EqualFn",
@@ -561,8 +560,8 @@ class _GetDType[A, DataType](Protocol):
     def __call__(self, arg: A | DataType | str, /) -> DataType: ...
 
 
-class SupportsCloseness[A](Protocol):
-    r"""Backend capability for comparisons with relative and absolute tolerances."""
+class ArrayAPI_Checked[A, DataType, Device](Protocol):
+    r"""Checked array construction, casting, and comparison."""
 
     def isclose(
         self,
@@ -601,7 +600,7 @@ class SupportsCloseness[A](Protocol):
             A numpy.isclose` match passes here with both `atol` and `rtol` doubled.
 
         See Also:
-            - [`allclose`][tsdm.backend2.abstract.SupportsCloseness.allclose]
+            - [`allclose`][tsdm.backend2.abstract.ArrayAPI_Checked.allclose]
 
         References:
             - [`numpy.isclose`](https://numpy.org/doc/stable/reference/generated/numpy.isclose.html)
@@ -629,17 +628,13 @@ class SupportsCloseness[A](Protocol):
             A numpy.isclose` match passes here with both `atol` and `rtol` doubled.
 
         See Also:
-            - [`isclose`][tsdm.backend2.abstract.SupportsCloseness.isclose]
-            - [`safe_asarray`][tsdm.backend2.abstract.SupportsSafeAsarray.safe_asarray]
+            - [`isclose`][tsdm.backend2.abstract.ArrayAPI_Checked.isclose]
+            - [`safe_asarray`][tsdm.backend2.abstract.ArrayAPI_Checked.safe_asarray]
 
         References:
             - [`numpy.allclose`](https://numpy.org/doc/stable/reference/generated/numpy.allclose.html)
             - [`torch.allclose`](https://docs.pytorch.org/docs/stable/generated/torch.allclose.html)
         """
-
-
-class SupportsSafeAsarray[A, DataType, Device](Protocol):
-    r"""Backend capability for checked array construction."""
 
     def safe_asarray(
         self,
@@ -722,7 +717,7 @@ class SupportsSafeAsarray[A, DataType, Device](Protocol):
                 conversion or the checks it requires.
 
         See Also:
-            - [`allclose`][tsdm.backend2.abstract.SupportsCloseness.allclose]
+            - [`allclose`][tsdm.backend2.abstract.ArrayAPI_Checked.allclose]
 
         References:
             - On Relative Errors of Floating-Point Operations <br>
@@ -731,51 +726,6 @@ class SupportsSafeAsarray[A, DataType, Device](Protocol):
               <https://www.ams.org/mcom/2018-87-310/S0025-5718-2017-03234-8/>
         """
 
-
-class ArrayAPI_Extension[
-    A,
-    Scalar = Any,
-    DataType = Any,
-    Device = Any,
-    DTypes: ArrayAPI_DataTypes[Any] = ArrayAPI_DataTypes[DataType],
-](
-    ArrayAPI_Overrides[A, Scalar, DataType, Device],
-    Protocol,
-):
-    r"""Common computational API supported by all backends.
-
-    `Scalar` describes scalar inputs and the result of `item`.
-    `ReductionResult` describes the backend's return type for NaN-skipping
-    reductions, including any array or scalar results.
-    `DTypes` describes the dtype names supplied by the backend. The methods
-    cover a subset of the Array API and TSDM extensions.
-
-    Tabular backends reduce to scalars and require `keepdims=False` with
-    `axis` set to `None`, `()`, `0`, or `(0,)`.
-    """
-
-    @property
-    def data_types(self) -> DTypes:
-        r"""Native dtypes grouped by name."""
-
-    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
-    @property
-    def get_dtype(self) -> _GetDType[A, DataType]:
-        r"""Return the native dtype for an array or dtype specification.
-
-        Returns:
-            - None if the input is None.
-            - The dtype itself if the input is a dtype object.
-            - The array's dtype if the input is an array.
-            - For strings, the dtype from `data_types`, falling back to the
-                backend's native dtype lookup only if the name is absent.
-
-        Raises:
-            TypeError: If the name maps to None in `data_types` or
-                if the dtype cannot be resolved by the backend.
-        """
-
-    # comparison
     def array_equal(
         self, x: A, y: A, /, *, equal_nan: bool = False, strict: bool = True
     ) -> bool:
@@ -852,6 +802,51 @@ class ArrayAPI_Extension[
             - [`pandas.Series.astype`](https://pandas.pydata.org/docs/reference/api/pandas.Series.astype.html)
             - [`polars.Series.cast`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.cast.html)
             - [`pyarrow.Array.cast`](https://arrow.apache.org/docs/python/generated/pyarrow.Array.html#pyarrow.Array.cast)
+        """
+
+
+class ArrayAPI_Extension[
+    A,
+    Scalar = Any,
+    DataType = Any,
+    Device = Any,
+    DTypes: ArrayAPI_DataTypes[Any] = ArrayAPI_DataTypes[DataType],
+](
+    ArrayAPI_Overrides[A, Scalar, DataType, Device],
+    ArrayAPI_Checked[A, DataType, Device],
+    Protocol,
+):
+    r"""Common computational API for TSDM backends.
+
+    `Scalar` describes scalar inputs and the result of `item`.
+    `ReductionResult` describes the backend's return type for NaN-skipping
+    reductions, including any array or scalar results.
+    `DTypes` describes the dtype names supplied by the backend. The methods
+    cover a subset of the Array API and TSDM extensions.
+
+    Tabular backends reduce to scalars and require `keepdims=False` with
+    `axis` set to `None`, `()`, `0`, or `(0,)`.
+    """
+
+    @property
+    def data_types(self) -> DTypes:
+        r"""Native dtypes grouped by name."""
+
+    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
+    @property
+    def get_dtype(self) -> _GetDType[A, DataType]:
+        r"""Return the native dtype for an array or dtype specification.
+
+        Returns:
+            - None if the input is None.
+            - The dtype itself if the input is a dtype object.
+            - The array's dtype if the input is an array.
+            - For strings, the dtype from `data_types`, falling back to the
+                backend's native dtype lookup only if the name is absent.
+
+        Raises:
+            TypeError: If the name maps to None in `data_types` or
+                if the dtype cannot be resolved by the backend.
         """
 
     def masked_replace(self, x: A, mask: A, replacement: A | Scalar, /) -> A:
