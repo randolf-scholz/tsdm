@@ -17,8 +17,6 @@ from collections.abc import Iterator, Mapping
 from enum import Enum, Flag, auto
 from typing import Final, Literal, NamedTuple
 
-import torch
-
 from .abstract import StandardDataTypes
 
 
@@ -120,17 +118,19 @@ class DataTypesMeta[T](type):
         return dtype in cls.RECORDS
 
     def __call__(cls, arg: T | str, /) -> T:
-        if (dtype := cls.REGISTRY.get(arg)) is not None:
-            return dtype
+        if (record := cls.REGISTRY.get(arg)) is not None:
+            return record.dtype
         raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
-    def get(cls, arg: torch.dtype | str, /) -> torch.dtype | None:
-        if (dtype := cls.REGISTRY.get(arg)) is not None:
-            return dtype.dtype
+    def get(cls, arg: T | str, /) -> T | None:
+        if (record := cls.REGISTRY.get(arg)) is not None:
+            return record.dtype
         return None
 
-    def get_kind(cls, dtype: torch.dtype) -> Kind:
-        return cls.REGISTRY[dtype].kind
+    def get_kind(cls, arg: T | str, /) -> Kind:
+        if (record := cls.REGISTRY.get(arg)) is not None:
+            return record.kind
+        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
 class AbstractDType(NamedTuple):
