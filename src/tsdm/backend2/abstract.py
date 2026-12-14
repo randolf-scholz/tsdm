@@ -729,27 +729,26 @@ class ArrayAPI_Checked[A, DataType, Device](Protocol):
               <https://www.ams.org/mcom/2018-87-310/S0025-5718-2017-03234-8/>
         """
 
-    def array_equal(
-        self, x: A, y: A, /, *, equal_nan: bool = False, strict: bool = True
-    ) -> bool:
-        r"""Compare whole arrays with matching nulls and optional matching NaNs.
+    def array_equal(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool:
+        r"""Compare whole arrays using exact `same_value` semantics.
+
+        Arrays compare equal when their shapes and corresponding values match.
+        For pandas Series, the indexes must also match. Series names are ignored.
+
+        Equality depends on the values represented by the operands, even when
+        their dtypes have no lossless common dtype. Signed and unsigned integers
+        compare equal when they represent the same integer. An integer and a
+        float compare equal when the float represents that exact integer. A real
+        and a complex value compare equal when their real parts match exactly
+        and the imaginary component is zero.
 
         Args:
             x: The first array.
             y: The second array.
             equal_nan (default=False): Whether to consider NaNs equal.
-            strict (default=True): Whether to use `safe_cast` when comparing arrays of different data types.
 
         Returns:
             bool: Whether the arrays are equal.
-
-        Raises:
-            UnsafeCastError(ValueError): If `strict` is `True` and the arrays can not be casted to the same dtype.
-
-        Arrays with different shapes are not equal.
-        Pandas series also compare the index, but not the name.
-        Values are compared element-wise, up to null and NaN comparison as detailed below.
-        In particular, arrays with different dtypes can be equal.
 
         | Values at one position                     | Result            |
         |--------------------------------------------|-------------------|
@@ -784,9 +783,8 @@ class ArrayAPI_Checked[A, DataType, Device](Protocol):
 
         Invariants:
             - The casted array has the requested dtype and the same shape as `x`.
-            - `array_equal(x, casted, equal_nan=True, strict=False)` is true.
-              Compare the values across dtypes without a lossy promotion.
-            - `array_equal(x, roundtripped, equal_nan=True, strict=False)` is true,
+            - `array_equal(x, casted, equal_nan=True)` is true.
+            - `array_equal(x, roundtripped, equal_nan=True)` is true,
               where `roundtripped` is the casted array converted back to the
               dtype of `x`.
 

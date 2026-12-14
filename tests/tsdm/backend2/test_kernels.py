@@ -430,6 +430,18 @@ class TestArrayEqual:
         assert xp.array_equal(integers, floats)
         assert xp.array_equal(floats, integers)
 
+    @pytest.mark.parametrize("backend", Backend)
+    def test_equal_signed_and_unsigned_integers_beyond_float_precision(
+        self, backend: Backend
+    ) -> None:
+        r"""Compare equal integers that a float64 common dtype would round."""
+        xp = get_namespace(backend)
+        value = 2**53 + 1
+        unsigned = make_array([value], backend, dtype="u64")
+        signed = make_array([value], backend, dtype="i64")
+
+        assert xp.array_equal(unsigned, signed)
+
     @xfail(
         _torch_uint_promotion_unsupported,
         raises=RuntimeError,
