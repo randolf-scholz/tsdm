@@ -6,16 +6,37 @@ References:
 
 __all__ = [
     "AbstractDType",
-    "Kind",
-    "DTypeKind",
+    "DTypeError",
     "DataTypes",
+    "DataTypesMeta",
+    "Kind",
     "result_type",
 ]
 
-from enum import Enum, Flag, StrEnum, auto
-from typing import ClassVar, Literal, NamedTuple
+from collections.abc import Iterator, Mapping
+from enum import Enum, Flag, auto
+from typing import Final, Literal, NamedTuple
 
-type TimeUnit = Literal["ns", "us", "ms", "s"]
+import torch
+
+from .abstract import StandardDataTypes
+
+
+class DTypeError(TypeError):
+    r"""A dtype cannot be resolved or is unsupported by the operation."""
+
+
+def _lookup_dtype[DType](
+    data_types: StandardDataTypes[DType], name: str, /
+) -> DType | None:
+    r"""Resolve an exported dtype, raising for explicitly unsupported names."""
+    try:
+        dtype = getattr(data_types, name)
+    except AttributeError:
+        return None
+    if dtype is None or name not in data_types.__all__:
+        raise DTypeError(f"data type {name} is explicitly marked as unsupported.")
+    return dtype
 
 
 class Kind(Flag):
@@ -70,66 +91,54 @@ class Kind(Flag):
 ))  # fmt: skip
 
 
-class DTypeKind(StrEnum):
-    r"""Data type kinds."""
+class DataTypesMeta[T](type):
+    r"""Metaclass for data types."""
 
-    NUMERIC: ClassVar[frozenset[DTypeKind]]
-    INTEGRAL: ClassVar[frozenset[DTypeKind]]
-    FLOATING: ClassVar[frozenset[DTypeKind]]
-    TEMPORAL: ClassVar[frozenset[DTypeKind]]
+    class Record(NamedTuple):
+        r"""Abstract record type."""
 
-    # added by us
-    null = "n"
+        dtype: T
+        kind: Kind
+        aliases: tuple[str, ...] = ()
 
-    # numeric
-    BOOL = "b"
+    RECORDS: Mapping[T, tuple[Kind, *tuple[str, ...]]]
+    REGISTRY: Final[Mapping[T | str, Record]]
 
-    UINT = "u"
-    INT = "i"
+    def __init__(
+        cls, name: str, bases: tuple[type, ...], namespace: dict[str, object], /
+    ) -> None:
+        super().__init__(name, bases, namespace)
+        cls.REGISTRY = frozendict({
+            **dict.fromkeys((dtype, *aliases), cls.Record(dtype, kind, tuple(aliases)))
+            for dtype, (kind, *aliases) in cls.RECORDS.items()
+        })
 
-    FLOAT = "f"
-    COMPLEX = "c"
+    def __iter__(cls) -> Iterator[T]:
+        return iter(cls.RECORDS)
 
-    # temporal
-    DURATION = "m"
-    TIMESTAMP = "M"
+    def __contains__(cls, dtype: T, /) -> bool:
+        return dtype in cls.RECORDS
 
-    # strings
-    STRING = "U"
+    def __call__(cls, arg: T | str, /) -> T:
+        if (dtype := cls.REGISTRY.get(arg)) is not None:
+            return dtype
+        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
-    # unsupported
-    # BYTES = "S"
-    # VOID = "V"
-    # OBJECT = "O"
+    def get(cls, arg: torch.dtype | str, /) -> torch.dtype | None:
+        if (dtype := cls.REGISTRY.get(arg)) is not None:
+            return dtype.dtype
+        return None
 
-
-DTypeKind.NUMERIC = frozenset({
-    DTypeKind.BOOL,
-    DTypeKind.INT,
-    DTypeKind.UINT,
-    DTypeKind.FLOAT,
-    DTypeKind.COMPLEX,
-})
-DTypeKind.INTEGRAL = frozenset({
-    DTypeKind.INT,
-    DTypeKind.UINT,
-})
-DTypeKind.FLOATING = frozenset({
-    DTypeKind.FLOAT,
-    DTypeKind.COMPLEX,
-})
-DTypeKind.TEMPORAL = frozenset({
-    DTypeKind.DURATION,
-    DTypeKind.TIMESTAMP,
-})
+    def get_kind(cls, dtype: torch.dtype) -> Kind:
+        return cls.REGISTRY[dtype].kind
 
 
 class AbstractDType(NamedTuple):
     r"""Abstract data type."""
 
-    kind: DTypeKind | Literal["n", "b", "u", "i", "f", "c", "m", "M", "U"]
+    kind: Literal["n", "b", "u", "i", "f", "c", "m", "M", "U"]
     size: int = 1
-    unit: str | None = None
+    unit: Literal["s", "ms", "us", "ns"] | None = None
 
     def __le__(self, other: object) -> bool:
         # XREF: https://data-apis.org/array-api/latest/_images/dtype_promotion_lattice.png
@@ -145,13 +154,15 @@ class AbstractDType(NamedTuple):
                 return other.kind == "U"
             case "m":
                 return other.kind == "m" and (
-                    (self.unit == "ms" and other.unit in {"ms", "us", "ns"})
+                    (self.unit == "s" and other.unit in {"s", "ms", "us", "ns"})
+                    or (self.unit == "ms" and other.unit in {"ms", "us", "ns"})
                     or (self.unit == "us" and other.unit in {"us", "ns"})
                     or ((self.unit == "ns") and other.unit == "ns")
                 )
             case "M":
                 return other.kind == "M" and (
-                    (self.unit == "ms" and other.unit in {"ms", "us", "ns"})
+                    (self.unit == "s" and other.unit in {"s", "ms", "us", "ns"})
+                    or (self.unit == "ms" and other.unit in {"ms", "us", "ns"})
                     or (self.unit == "us" and other.unit in {"us", "ns"})
                     or ((self.unit == "ns") and other.unit == "ns")
                 )
@@ -213,7 +224,7 @@ def result_type(*dtypes: AbstractDType) -> AbstractDType:
     if "m" in kinds or "U" in kinds or "M" in kinds:
         raise ValueError(f"Cannot combine dtypes of {kinds=}")
 
-    assert kinds <= DTypeKind.NUMERIC
+    assert kinds <= Kind.NUMERIC
 
     if "c" in kinds:
         # upcast everything to int

@@ -2,7 +2,6 @@ r"""Shared helpers for backend kernels."""
 
 __all__ = [
     "BroadcastError",
-    "DTypeError",
     "ShapeError",
     "UnsafeCastError",
     "generic_array_equal",
@@ -15,15 +14,11 @@ from collections.abc import Callable, Iterable, Sized
 from operator import gt
 from typing import Any, Literal, Protocol
 
-from .abstract import AstypeFn, Axis, EqualFn, StandardDataTypes
+from .abstract import AstypeFn, Axis, EqualFn
 
 
 class BroadcastError(ValueError):
     r"""An array cannot broadcast to the required shape or index."""
-
-
-class DTypeError(TypeError):
-    r"""A dtype cannot be resolved or is unsupported by the operation."""
 
 
 class ShapeError(ValueError):
@@ -60,19 +55,6 @@ def _broadcast_length(arrays: Iterable[Sized], /) -> int:
     if len(lengths) != 1:
         raise BroadcastError(f"Cannot broadcast arrays with lengths {sorted(lengths)}.")
     return lengths.pop()
-
-
-def _lookup_dtype[DType](
-    data_types: StandardDataTypes[DType], name: str, /
-) -> DType | None:
-    r"""Resolve an exported dtype, raising for explicitly unsupported names."""
-    try:
-        dtype = getattr(data_types, name)
-    except AttributeError:
-        return None
-    if dtype is None or name not in data_types.__all__:
-        raise DTypeError(f"data type {name} is explicitly marked as unsupported.")
-    return dtype
 
 
 def _validate_interval_bounds(
