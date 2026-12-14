@@ -42,8 +42,6 @@ __all__ = [
     "ArrayAPI_Overrides",
     "ArrayAPI_Checked",
     # function protocols
-    "AstypeFn",
-    "EqualFn",
     # data types
     "RustAliases",
     "ArrayAPI_DataTypes",
@@ -52,7 +50,7 @@ __all__ = [
     "UTC_DataTypes",
 ]
 
-
+import builtins
 from collections.abc import Callable, Iterator
 from typing import Any, Protocol, overload
 
@@ -74,7 +72,7 @@ class ArrayAPI_DataTypes[DataType](Protocol):
     """
 
     def __iter__(self) -> Iterator[DataType]: ...
-    def __contains__(self, value: object, /) -> bool: ...
+    def __contains__(self, value: object, /) -> builtins.bool: ...
     def __call__(self, key: DataType | str, /) -> DataType: ...
     def get(self, key: DataType | str, /) -> DataType | None: ...
     def get_kind(self, dtype: DataType, /) -> str: ...
@@ -121,9 +119,6 @@ class RustAliases[DataType](Protocol):
         [Data Types][tsdm.backend2.protocols--data-types] section.
         [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
     """
-
-    @property
-    def __all__(self) -> list[str]: ...
 
     @property
     def bool(self) -> DataType: ...
@@ -219,26 +214,6 @@ class UTC_DataTypes[DataType](Protocol):
     def timestamp_us_utc(self) -> DataType: ...
     @property
     def timestamp_ns_utc(self) -> DataType: ...
-
-
-class EqualFn[ArrayT](Protocol):
-    r"""Compare arrays with a specified NaN equality policy."""
-
-    def __call__(self, x: ArrayT, y: ArrayT, /, *, equal_nan: bool) -> bool: ...
-
-
-class AstypeFn[ArrayT, DTypeT, DeviceT](Protocol):
-    r"""Cast arrays to a specified dtype."""
-
-    def __call__(
-        self,
-        x: ArrayT,
-        dtype: DTypeT,
-        /,
-        *,
-        copy: bool = True,
-        device: DeviceT | None = None,
-    ) -> ArrayT: ...
 
 
 class ArrayAPI_Overrides[
@@ -860,7 +835,7 @@ class ArrayAPI_Extension[
     Scalar = Any,
     DataType = Any,
     Device = Any,
-    DTypes: ArrayAPI_DataTypes[Any] = ArrayAPI_DataTypes[DataType],
+    DataTypeNamespace: ArrayAPI_DataTypes[Any] = ArrayAPI_DataTypes[DataType],
 ](
     ArrayAPI_Overrides[A, Scalar, DataType, Device],
     ArrayAPI_Checked[A, DataType, Device],
@@ -879,7 +854,7 @@ class ArrayAPI_Extension[
     """
 
     @property
-    def data_types(self) -> DTypes:
+    def DataTypes(self) -> DataTypeNamespace:  # ruff: ignore[N802]
         r"""Native dtypes grouped by name."""
 
     # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898

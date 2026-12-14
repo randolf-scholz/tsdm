@@ -1,9 +1,14 @@
 r"""Shared helpers for backend kernels."""
 
 __all__ = [
+    # exceptions
     "BroadcastError",
     "ShapeError",
     "UnsafeCastError",
+    # types
+    "CastFn",
+    "EqualFn",
+    # functions
     "generic_array_equal",
     "generic_safe_cast",
     "map_optional",
@@ -14,7 +19,7 @@ from collections.abc import Callable, Iterable, Sized
 from operator import gt
 from typing import Any, Literal, Protocol
 
-from .abstract import AstypeFn, Axis, EqualFn
+from .abstract import Axis
 
 
 class BroadcastError(ValueError):
@@ -34,6 +39,26 @@ class _VariadicMap[T](Protocol):
 
     # TODO: this should be def[*Ts: T](self, args: *Ts) -> tuple[*Ts]
     def __call__(self, *args: T) -> tuple[T, ...]: ...
+
+
+class EqualFn[ArrayT](Protocol):
+    r"""Compare arrays with a specified NaN equality policy."""
+
+    def __call__(self, x: ArrayT, y: ArrayT, /, *, equal_nan: bool) -> bool: ...
+
+
+class CastFn[ArrayT, DTypeT, DeviceT](Protocol):
+    r"""Cast arrays to a specified dtype."""
+
+    def __call__(
+        self,
+        x: ArrayT,
+        dtype: DTypeT,
+        /,
+        *,
+        copy: bool = True,
+        device: DeviceT | None = None,
+    ) -> ArrayT: ...
 
 
 def map_optional[*Ts](fn: _VariadicMap[Any], /, *args: *Ts) -> tuple[*Ts]:
@@ -194,7 +219,7 @@ def generic_safe_cast[ArrayT, DTypeT, DeviceT](
     *,
     copy: bool,
     device: DeviceT | None,
-    cast_fn: AstypeFn[ArrayT, DTypeT, DeviceT],
+    cast_fn: CastFn[ArrayT, DTypeT, DeviceT],
     equal_fn: EqualFn[ArrayT],
     cast_failed: type[Exception] | tuple[type[Exception], ...],
     cast_unsupported: type[Exception] | tuple[type[Exception], ...],

@@ -10,6 +10,7 @@ __all__ = [
     "DataTypes",
     "DataTypesMeta",
     "Kind",
+    "DTypeEntry",
     "result_type",
 ]
 
@@ -32,7 +33,7 @@ def _lookup_dtype[DType](
         dtype = getattr(data_types, name)
     except AttributeError:
         return None
-    if dtype is None or name not in data_types.__all__:
+    if dtype is None or name not in data_types:
         raise DTypeError(f"data type {name} is explicitly marked as unsupported.")
     return dtype
 
@@ -89,26 +90,48 @@ class Kind(Flag):
 ))  # fmt: skip
 
 
+class DTypeEntry[T](NamedTuple):
+    r"""Record type for DataType registry."""
+
+    dtype: T
+    kind: Kind
+    aliases: tuple[str, ...] = ()
+
+    def __get__(self, instance: object | None, owner: type, /) -> T:
+        return self.dtype
+
+
 class DataTypesMeta[T](type):
     r"""Metaclass for data types."""
 
-    class Record(NamedTuple):
-        r"""Abstract record type."""
-
-        dtype: T
-        kind: Kind
-        aliases: tuple[str, ...] = ()
-
-    RECORDS: Mapping[T, tuple[Kind, *tuple[str, ...]]]
-    REGISTRY: Final[Mapping[T | str, Record]]
+    RECORDS: Mapping[T, DTypeEntry[T]]
+    REGISTRY: Final[Mapping[T | str, DTypeEntry[T]]]
 
     def __init__(
         cls, name: str, bases: tuple[type, ...], namespace: dict[str, object], /
     ) -> None:
         super().__init__(name, bases, namespace)
+
+        # collect all DTypeEntry into RECORDS
+        groups: dict[T, tuple[DTypeEntry[T], list[str]]] = {}
+        for attribute, value in namespace.items():
+            match value:
+                case DTypeEntry(dtype=dtype) as record:
+                    original, names = groups.setdefault(dtype, (record, []))
+                    if original != record:
+                        raise TypeError(f"Conflicting declarations for {dtype!r}.")
+                    names.append(attribute)
+                case _:
+                    continue
+
+        cls.RECORDS = frozendict({
+            dtype: DTypeEntry(dtype, entry.kind, tuple(names))
+            for dtype, (entry, names) in groups.items()
+        })
+
         cls.REGISTRY = frozendict({
-            **dict.fromkeys((dtype, *aliases), cls.Record(dtype, kind, tuple(aliases)))
-            for dtype, (kind, *aliases) in cls.RECORDS.items()
+            **dict.fromkeys([dtype, *record.aliases], record)
+            for dtype, record in cls.RECORDS.items()
         })
 
     def __iter__(cls) -> Iterator[T]:
