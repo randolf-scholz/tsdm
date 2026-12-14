@@ -183,8 +183,13 @@ def generic_array_equal[ArrayT, DTypeT](
 
     try:
         common_dtype = result_type_fn(x, y)
-    except Exception:
-        raise
+    except Exception as exc:
+        cls = type(x)
+        pkg = cls.__module__.partition(".")[0]
+        msg = f"{pkg}: could not determine common dtype for {cls}[{x_dtype}] and {cls}[{y_dtype}]"
+        error = RuntimeError(msg)
+        error.add_note(f"from {type(exc).__name__}: {exc!s}")
+        raise error from exc
     else:
         # todo: check if the result kind changes from exact (integral/bool)
         #  to inexact (float/complex). in that case, raise NotImplementedError.
