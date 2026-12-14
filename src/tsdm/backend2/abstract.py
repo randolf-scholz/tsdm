@@ -596,8 +596,9 @@ class SupportsCloseness[A](Protocol):
             A: A boolean array with the broadcast shape.
 
         Note: Difference to NumPy
-            `numpy.isclose` uses `atol + rtol * abs(y)` as its threshold.
-            When both terms are positive, the threshold in this kernel is smaller.
+            `numpy.isclose` checks `|x-y| ≤ atol + rtol * |y|`, rather than `|x-y| ≤ max(atol, rtol * |y|)`.
+            For finite inputs, a match here passes `numpy.isclose` at the same tolerances.
+            A numpy.isclose` match passes here with both `atol` and `rtol` doubled.
 
         See Also:
             - [`allclose`][tsdm.backend2.abstract.SupportsCloseness.allclose]
@@ -623,8 +624,9 @@ class SupportsCloseness[A](Protocol):
         An empty comparison returns `True`.
 
         Note: Difference to NumPy
-            `numpy.allclose` tests `abs(x-y) ≤ atol + rtol * abs(y)`.
-            This kernel tests `abs(x-y) ≤ max(atol, rtol * abs(y))`, which is more conservative.
+            `numpy.allclose` checks `|x-y| ≤ atol + rtol * |y|`, rather than `|x-y| ≤ max(atol, rtol * |y|)`.
+            For finite inputs, a match here passes `numpy.isclose` at the same tolerances.
+            A numpy.isclose` match passes here with both `atol` and `rtol` doubled.
 
         See Also:
             - [`isclose`][tsdm.backend2.abstract.SupportsCloseness.isclose]
