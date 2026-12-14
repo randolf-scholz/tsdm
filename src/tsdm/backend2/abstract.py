@@ -283,6 +283,9 @@ class ArrayAPI_Overrides[
             NotImplementedError: If pandas, Polars, or PyArrow receives
                 `copy=False` or a device other than `None`.
 
+        See Also:
+            - [`safe_cast`][tsdm.backend2.abstract.ArrayAPI_Checked.safe_cast]
+
         References:
             - [Array API `astype`][array_api.astype]
         """
@@ -794,6 +797,9 @@ class ArrayAPI_Checked[A, DataType, Device](Protocol):
             UnsafeCastError(ValueError):
                 If a cast rejects the given values or either comparison detects
                 a change in values.
+
+        See Also:
+            - [`astype`][tsdm.backend2.abstract.ArrayAPI_Overrides.astype]
 
         References:
             - [Array API `astype`][array_api.astype]
