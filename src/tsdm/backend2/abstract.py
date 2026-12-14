@@ -463,6 +463,49 @@ class ArrayAPI_Overrides[
             - [Array API `clip`][array_api.clip]
         """
 
+    def isdtype(
+        self, /, dtype: DataType, kind: (DataType | str) | tuple[DataType | str, ...]
+    ) -> bool:
+        r"""Return whether a dtype matches a dtype object or a named kind.
+
+        A dtype object matches by equality. A tuple matches if any of its
+        entries matches. An asterisk marks a TSDM-specific name.
+
+        | Kind               | Examples                             |
+        |--------------------|--------------------------------------|
+        | `bool`             | `bool`                               |
+        | `signed integer`   | `int8`, `int32`, `int64`             |
+        | `unsigned integer` | `uint8`, `uint32`, `uint64`          |
+        | `real floating`    | `float32`, `float64`                 |
+        | `complex floating` | `complex64`, `complex128`            |
+        | `null`\*           | `null`                               |
+        | `string`\*         | `string`                             |
+        | `duration`\*       | `duration("ms")`, `duration("us")`   |
+        | `timestamp`\*      | `timestamp("ms")`, `timestamp("us")` |
+
+        A collection matches any of its members.
+
+        | Collection   | Members                              |
+        |--------------|--------------------------------------|
+        | `integral`   | `signed integer`, `unsigned integer` |
+        | `floating`\* | `real floating`, `complex floating`  |
+        | `numeric`    | `integral`, `floating`               |
+        | `temporal`\* | `duration`, `timestamp`              |
+
+        The `null` kind identifies a dedicated null dtype.
+
+        Args:
+            dtype: Backend dtype to classify.
+            kind: Dtype, kind name, or tuple of dtypes and kind names.
+
+        Returns:
+            bool: Whether the dtype matches the given kind(s).
+
+        References:
+            - [Array API `isdtype`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isdtype.html)
+            - [PyArrow data types](https://arrow.apache.org/docs/python/api/datatypes.html)
+        """
+
     # A read-only callable also accepts NumPy's ufunc.
     @property
     def isfinite(self) -> Callable[[A], A]:
