@@ -40,6 +40,7 @@ __all__ = [
     # Protocols
     "ArrayAPI_Extension",
     "ArrayAPI_Overrides",
+    "SupportsSafeAsarray",
     # function protocols
     "AstypeFn",
     "EqualFn",
@@ -559,6 +560,90 @@ class _GetDType[A, DataType](Protocol):
     def __call__(self, arg: A | DataType | str, /) -> DataType: ...
 
 
+class SupportsSafeAsarray[A, DataType, Device](Protocol):
+    r"""Backend capability for checked array construction."""
+
+    def safe_asarray(
+        self,
+        obj: Any,
+        /,
+        *,
+        dtype: DataType,
+        device: Device | None = None,
+        copy: bool | None = None,
+    ) -> A:
+        r"""Construct an array of the requested dtype with checked conversion.
+
+        Check the original values before any lossy dtype inference. On
+        success, an array input and its result have the same shape. In
+        particular, converting `1.1` to `float32` permits rounding to
+        the precision of `float32`.
+
+        Let $m₁$ and $m₂$ be the source and target fraction widths, excluding
+        the implicit leading bit. For $m₁ > m₂$, let $u = 2^{-(m₂+1)}$.
+        If $|x|$ lies in both ranges below, rounding to the nearest
+        target value $\hat{x}$ satisfies
+
+        $$ \frac{|\hat{x} - x|}{|x|} ≤ \frac{u}{1+u} < u $$
+
+        The sharp bound is attained at $x = 1 + u$, the first midpoint
+        above $1$.
+
+        Let $t$ be `finfo(dtype).tiny`, the smallest positive normal, and
+        let $ε$ be `finfo(dtype).eps`, the gap above $1$.
+
+        Then, under round-to-nearest, ties-to-even, the exact overflow threshold
+        for the input magnitude is:
+
+        $$ x_{\mathrm{overflow}} = \frac{4 - ε}{t} $$
+
+        At this threshold, rounding produces infinity. Magnitudes strictly
+        between the largest finite value and the threshold round to the
+        largest finite magnitude.
+
+        A simplified formula with slighly looser bounds (within a factor of two)
+        can be written as follows:
+
+        $$\frac{|\hat{x} - x|}{|x|} ≤ \frac{ε}{2} \qq{for all} |x| ∈ [t, 2/t] $$
+
+        The upper endpoint $2/t$ is the largest representable power of two
+        in the target format. Each format in the table lists the stored fraction
+        width followed by the exponent width.
+
+        | Source (m,e) | Target (m,e) | Source range    | Target range  | Relative error bound |
+        |--------------|--------------|-----------------|---------------|----------------------|
+        | f64(52, 11)  | f32(23, 8)   | [2⁻¹⁰²², 2¹⁰²³] | [2⁻¹²⁶, 2¹²⁷] | 2⁻²⁴                 |
+        | f64(52, 11)  | f16(10, 5)   | [2⁻¹⁰²², 2¹⁰²³] | [2⁻¹⁴, 2¹⁵]   | 2⁻¹¹                 |
+        | f32(23, 8)   | f16(10, 5)   | [2⁻¹²⁶, 2¹²⁷]   | [2⁻¹⁴, 2¹⁵]   | 2⁻¹¹                 |
+
+        Invariants:
+            - Floating-to-floating conversions satisfy an elementwise
+              `allclose` check with the original values as the reference,
+              `rtol=finfo(dtype).eps`, and `atol=0`.
+            - Complex-to-complex conversions apply the same check separately
+              to the real and imaginary components, using the epsilon of the
+              target component dtype. Complex-to-real floating conversions
+              require an exactly zero imaginary component and apply the
+              floating-point tolerance to the real component.
+            - Every other conversion, including conversions involving a
+              discrete dtype, preserves values exactly using zero tolerance.
+              Comparisons preserve the precision of both operands.
+            - Stored nulls and NaNs retain their respective positions, and
+              infinities retain their positions and signs.
+
+        Raises:
+            UnsafeCastError(ValueError): If a conversion violates these invariants.
+            NotImplementedError: If the backend lacks support for the requested
+                conversion or the checks it requires.
+
+        References:
+            - On Relative Errors of Floating-Point Operations <br>
+              Jeannerod, Claude-Pierre and Rump, Siegfried M. <br>
+              Mathematics of Computation 2017 <br>
+              <https://www.ams.org/mcom/2018-87-310/S0025-5718-2017-03234-8/>
+        """
+
+
 class ArrayAPI_Extension[
     A,
     Scalar = Any,
@@ -652,9 +737,17 @@ class ArrayAPI_Extension[
     ) -> A:
         r"""Cast an array to a dtype and check that its values are preserved.
 
-        Check the actual array values, so narrowing is allowed when every
-        value is exactly representable in the target dtype. Treat matching
-        NaNs as equal. The backend determines support for `copy` and `device`.
+        Narrowing is allowed when every value is exactly representable in
+        the target dtype. The backend determines support for `copy` and
+        `device`.
+
+        Invariants:
+            - The casted array has the requested dtype and the same shape as `x`.
+            - `array_equal(x, casted, equal_nan=True, strict=False)` is true.
+              Compare the values across dtypes without a lossy promotion.
+            - `array_equal(x, roundtripped, equal_nan=True, strict=False)` is true,
+              where `roundtripped` is the casted array converted back to the
+              dtype of `x`.
 
         Raises:
             NotImplementedError:
