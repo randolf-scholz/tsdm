@@ -29,6 +29,7 @@ class Casting(Flag):
     # Collections
     ASTYPE_OPTIONS: ClassVar[Casting]
     ASARRAY_OPTIONS: ClassVar[Casting]
+    SAFE_ASARRAY_OPTIONS: ClassVar[Casting]
     SAFE_CAST_OPTIONS: ClassVar[Casting]
     SAME_KIND_OPTIONS: ClassVar[Casting]
 
@@ -53,6 +54,8 @@ class Casting(Flag):
     FLOAT_TO_FLOAT_UNDERFLOW = auto()  # flags f64(1e-50) -> f32(0)
     FLOAT_TO_FLOAT_ROUNDING = auto()  # flags f64(1.1) -> f32(1.1)
 
+    COMPLEX_TO_COMPLEX_ROUNDING = auto()  # flags c128(0.0 + 1.1j) -> c64(0.0 + 1.1j)
+    COMPLEX_TO_FLOAT_ROUNDING = auto()  # flags c128(1.1 + 0.0j) -> f32(1.1)
     COMPLEX_TO_FLOAT_TRUNCATION = auto()  # flags c64(1.0j) -> f32(0.0)
 
     SAME_KIND = auto()  # flags x.dtype.kind != y.dtype.kind
@@ -82,6 +85,8 @@ Casting.SAME_KIND_OPTIONS = (
     # | Casting.FLOAT_TO_FLOAT_OVERFLOW  # flags f64(1e40) -> INF
     # | Casting.FLOAT_TO_FLOAT_UNDERFLOW  # flags f64(1e-50) -> f32(0)
     # | Casting.FLOAT_TO_FLOAT_ROUNDING  # flags f64(1.1) -> f32(1.1)
+    # | Casting.COMPLEX_TO_COMPLEX_ROUNDING  # flags c128(0.0 + 1.1j) -> c64(0.0 + 1.1j)
+    | Casting.COMPLEX_TO_FLOAT_ROUNDING  # flags c128(1.1 + 0.0j) -> f32(1.1)
     | Casting.COMPLEX_TO_FLOAT_TRUNCATION  # flags c64(1.0j) -> f32(0.0)
 )
 
@@ -104,6 +109,8 @@ Casting.ASTYPE_OPTIONS = (
     # | Casting.FLOAT_TO_FLOAT_OVERFLOW  # flags f64(1e40) -> INF
     # | Casting.FLOAT_TO_FLOAT_UNDERFLOW  # flags f64(1e-50) -> f32(0)
     # | Casting.FLOAT_TO_FLOAT_ROUNDING  # flags f64(1.1) -> f32(1.1)
+    # | Casting.COMPLEX_TO_COMPLEX_ROUNDING  # flags c128(0.0 + 1.1j) -> c64(0.0 + 1.1j)
+    # | Casting.COMPLEX_TO_FLOAT_ROUNDING  # flags c128(1.1 + 0.0j) -> f32(1.1)
     # | Casting.COMPLEX_TO_FLOAT_TRUNCATION  # flags c64(1.0j) -> f32(0.0)
 )
 Casting.ASARRAY_OPTIONS = (
@@ -124,7 +131,35 @@ Casting.ASARRAY_OPTIONS = (
     # | Casting.FLOAT_TO_FLOAT_OVERFLOW  # flags f64(1e40) -> INF
     # | Casting.FLOAT_TO_FLOAT_UNDERFLOW  # flags f64(1e-50) -> f32(0)
     # | Casting.FLOAT_TO_FLOAT_ROUNDING  # flags f64(1.1) -> f32(1.1)
+    # | Casting.COMPLEX_TO_COMPLEX_ROUNDING  # flags c128(0.0 + 1.1j) -> c64(0.0 + 1.1j)
+    # | Casting.COMPLEX_TO_FLOAT_ROUNDING  # flags c128(1.1 + 0.0j) -> f32(1.1)
     # | Casting.COMPLEX_TO_FLOAT_TRUNCATION  # flags c64(1.0j) -> f32(0.0)
+)
+
+
+Casting.SAFE_ASARRAY_OPTIONS = (
+    Casting.NONE
+    # | Casting.SAME_KIND  # allow conversions between kinds
+    # | Casting.SAME_VALUE  # allow ordinary floating-point rounding
+    | Casting.BOOL_FROM_NONBINARY  # flags i8(2) -> b1(True)
+    | Casting.UINT_TO_UINT_OVERFLOW  # flags u16(1000) -> u8(232)
+    | Casting.UINT_TO_INT_OVERFLOW  # flags u8(255) -> i8(-1)
+    # int conversions
+    | Casting.INT_TO_UINT_UNDERFLOW  # flags i8(-1) -> u8(255)
+    | Casting.INT_TO_UINT_OVERFLOW  # flags i32(1000) -> u8(232)
+    | Casting.INT_TO_INT_OVERFLOW  # flags i32(1000) -> i8(-24)
+    | Casting.INT_TO_INT_UNDERFLOW  # flags i32(-1000) -> i8(24)
+    | Casting.INT_TO_FLOAT_OVERFLOW  # flags i32(100_000) -> f16(INF)
+    | Casting.INT_TO_FLOAT_TRUNCATION  # flags i32(2**24 +1) -> f32(1.6777216e+07)
+    # float conversions
+    | Casting.FLOAT_TO_INT_INVALID  # flags f32(INF), f(NaN) -> i32(-2147483648)
+    | Casting.FLOAT_TO_INT_TRUNCATION  # flags f32(1.4) -> i32(1)
+    | Casting.FLOAT_TO_FLOAT_OVERFLOW  # flags f64(1e40) -> INF
+    | Casting.FLOAT_TO_FLOAT_UNDERFLOW  # flags f64(1e-50) -> f32(0)
+    # | Casting.FLOAT_TO_FLOAT_ROUNDING  # flags f64(1.1) -> f32(1.1)
+    # | Casting.COMPLEX_TO_COMPLEX_ROUNDING  # flags c128(0.0 + 1.1j) -> c64(0.0 + 1.1j)
+    # | Casting.COMPLEX_TO_FLOAT_ROUNDING  # flags c128(1.1 + 0.0j) -> f32(1.1)
+    | Casting.COMPLEX_TO_FLOAT_TRUNCATION  # flags c64(1.0j) -> f32(0.0)
 )
 
 
@@ -146,6 +181,8 @@ Casting.SAFE_CAST_OPTIONS = (
     | Casting.FLOAT_TO_FLOAT_OVERFLOW  # flags f64(1e40) -> INF
     | Casting.FLOAT_TO_FLOAT_UNDERFLOW  # flags f64(1e-50) -> f32(0)
     | Casting.FLOAT_TO_FLOAT_ROUNDING  # flags f64(1.1) -> f32(1.1)
+    | Casting.COMPLEX_TO_COMPLEX_ROUNDING  # flags c128(0.0 + 1.1j) -> c64(0.0 + 1.1j)
+    | Casting.COMPLEX_TO_FLOAT_ROUNDING  # flags c128(1.1 + 0.0j) -> f32(1.1)
     | Casting.COMPLEX_TO_FLOAT_TRUNCATION  # flags c64(1.0j) -> f32(0.0)
 )
 
