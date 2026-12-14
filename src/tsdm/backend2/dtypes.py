@@ -6,15 +6,68 @@ References:
 
 __all__ = [
     "AbstractDType",
+    "Kind",
     "DTypeKind",
     "DataTypes",
     "result_type",
 ]
 
-from enum import Enum, StrEnum
+from enum import Enum, Flag, StrEnum, auto
 from typing import ClassVar, Literal, NamedTuple
 
 type TimeUnit = Literal["ns", "us", "ms", "s"]
+
+
+class Kind(Flag):
+    r"""Data Type Kinds as defined by the Array API standard.
+
+    References:
+        - [Array Api `array_api.is_dtype`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isdtype.html)
+    """
+
+    EMPTY = 0
+
+    NULL = auto()  # added by us
+    BOOL = auto()
+    INT = auto()
+    UINT = auto()
+    FLOAT = auto()
+    COMPLEX = auto()
+    STRING = auto()  # added by us
+    BYTES = auto()  # added by us
+    DURATION = auto()  # added by us
+    TIMESTAMP = auto()  # added by us
+
+    INTEGRAL = INT | UINT
+    FLOATING = FLOAT | COMPLEX  # added by us
+    NUMERIC = INTEGRAL | FLOATING
+    TEMPORAL = DURATION | TIMESTAMP  #  added by us
+
+    ANY = -1
+
+
+# add aliases
+[] = filter(None, (  # filter(None, iterable) discards falsy values, including None
+    *(kind._add_value_alias_(alias) for alias in aliases)  # pyrefly: ignore[not-a-type]
+    for kind, *aliases in (
+        # Atomic kinds
+        (Kind.NULL, "null", "n"),
+        (Kind.BOOL, "bool", "b"),
+        (Kind.INT, "signed integer", "int", "i"),
+        (Kind.UINT, "unsigned integer", "uint", "u"),
+        (Kind.FLOAT, "real floating", "float", "f"),
+        (Kind.COMPLEX, "complex floating", "complex", "c"),
+        (Kind.STRING, "string", "str", "T", "U"),
+        (Kind.BYTES, "bytes", "S"),
+        (Kind.DURATION, "duration", "m"),
+        (Kind.TIMESTAMP, "timestamp", "M"),
+        # Composite kinds
+        (Kind.INTEGRAL, "integral"),
+        (Kind.FLOATING, "floating"),
+        (Kind.NUMERIC, "numeric"),
+        (Kind.TEMPORAL, "temporal"),
+    )
+))  # fmt: skip
 
 
 class DTypeKind(StrEnum):
@@ -23,6 +76,7 @@ class DTypeKind(StrEnum):
     NUMERIC: ClassVar[frozenset[DTypeKind]]
     INTEGRAL: ClassVar[frozenset[DTypeKind]]
     FLOATING: ClassVar[frozenset[DTypeKind]]
+    TEMPORAL: ClassVar[frozenset[DTypeKind]]
 
     # added by us
     null = "n"
@@ -63,6 +117,10 @@ DTypeKind.INTEGRAL = frozenset({
 DTypeKind.FLOATING = frozenset({
     DTypeKind.FLOAT,
     DTypeKind.COMPLEX,
+})
+DTypeKind.TEMPORAL = frozenset({
+    DTypeKind.DURATION,
+    DTypeKind.TIMESTAMP,
 })
 
 
