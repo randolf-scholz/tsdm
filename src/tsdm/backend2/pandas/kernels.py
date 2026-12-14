@@ -79,6 +79,7 @@ from tsdm.backend2.common import (
     UnsafeCastError,
     _validate_interval_bounds,
     _validate_tabular_reduction,
+    generic_array_equal,
     generic_safe_cast,
     map_optional,
 )
@@ -222,7 +223,6 @@ def array_equal(
     /,
     *,
     equal_nan: bool = False,
-    strict: bool = True,
 ) -> bool:
     r"""Compare series indexes, dtypes, and values, optionally matching NaNs and NaTs.
 
@@ -238,15 +238,16 @@ def array_equal(
     if not x.index.equals(y.index):
         return False
 
-    if strict and x.dtype != y.dtype:
-        target_dtype = result_type(x, y)
-        try:
-            x = safe_cast(x, target_dtype)
-            y = safe_cast(y, target_dtype)
-        except UnsafeCastError:
-            return False
-
-    return _equal_values(x, y, equal_nan=equal_nan)
+    return generic_array_equal(
+        x,
+        y,
+        x_dtype=x.dtype,
+        y_dtype=y.dtype,
+        equal_nan=equal_nan,
+        result_type_fn=result_type,
+        cast_fn=safe_cast,
+        equal_fn=_equal_values,
+    )
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)

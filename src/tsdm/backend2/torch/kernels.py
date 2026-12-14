@@ -44,9 +44,9 @@ from tsdm.backend2.abstract import (
 from tsdm.backend2.common import (
     DTypeError,
     ShapeError,
-    UnsafeCastError,
     _lookup_dtype,
     _validate_interval_bounds,
+    generic_array_equal,
     generic_safe_cast,
 )
 
@@ -105,7 +105,6 @@ def array_equal(
     /,
     *,
     equal_nan: bool = False,
-    strict: bool = True,
 ) -> bool:
     r"""Compare tensor shapes and values, optionally matching NaNs.
 
@@ -114,15 +113,16 @@ def array_equal(
     if x.shape != y.shape:
         return False
 
-    if strict and x.dtype != y.dtype:
-        target_dtype = torch.result_type(x, y)
-        try:
-            x = safe_cast(x, target_dtype)
-            y = safe_cast(y, target_dtype)
-        except UnsafeCastError:
-            return False
-
-    return _equal_values(x, y, equal_nan=equal_nan)
+    return generic_array_equal(
+        x,
+        y,
+        x_dtype=x.dtype,
+        y_dtype=y.dtype,
+        equal_nan=equal_nan,
+        result_type_fn=torch.result_type,
+        cast_fn=safe_cast,
+        equal_fn=_equal_values,
+    )
 
 
 def item(x: Tensor, /) -> PyScalar:

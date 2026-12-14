@@ -5,6 +5,7 @@ __all__ = [
     "DTypeError",
     "ShapeError",
     "UnsafeCastError",
+    "generic_array_equal",
     "generic_safe_cast",
     "map_optional",
 ]
@@ -158,6 +159,44 @@ def _make_exc[E: Exception](
     if origin is not None:
         error.add_note(f"from {type(origin).__name__}: {origin!s}")
     return error
+
+
+def generic_array_equal[ArrayT, DTypeT](
+    x: ArrayT,
+    y: ArrayT,
+    /,
+    *,
+    x_dtype: DTypeT,
+    y_dtype: DTypeT,
+    equal_nan: bool,
+    result_type_fn: Callable[[ArrayT, ArrayT], DTypeT],
+    cast_fn: Callable[[ArrayT, DTypeT], ArrayT],
+    equal_fn: EqualFn[ArrayT],
+) -> bool:
+    r"""Compare values after the caller has checked shapes and any required labels.
+
+    Promote differing dtypes through checked casts.
+    A cast that raises `UnsafeCastError` makes the arrays unequal.
+    """
+    if x_dtype == y_dtype:
+        return equal_fn(x, y, equal_nan=equal_nan)
+
+    try:
+        target_dtype = result_type_fn(x, y)
+    except Exception:
+        raise
+    else:
+        # todo: check if the result kind changes from exact (integral/bool)
+        #  to inexact (float/complex). in that case, raise NotImplementedError.
+        pass
+
+    try:
+        x = cast_fn(x, target_dtype)
+        y = cast_fn(y, target_dtype)
+    except UnsafeCastError:
+        return False
+
+    return equal_fn(x, y, equal_nan=equal_nan)
 
 
 def generic_safe_cast[ArrayT, DTypeT, DeviceT](

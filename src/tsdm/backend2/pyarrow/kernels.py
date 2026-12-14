@@ -64,11 +64,11 @@ from tsdm.backend2.common import (
     BroadcastError,
     DTypeError,
     ShapeError,
-    UnsafeCastError,
     _broadcast_length,
     _lookup_dtype,
     _validate_interval_bounds,
     _validate_tabular_reduction,
+    generic_array_equal,
     generic_safe_cast,
 )
 
@@ -229,7 +229,6 @@ def array_equal(
     /,
     *,
     equal_nan: bool = False,
-    strict: bool = True,
 ) -> bool:
     r"""Compare Arrow arrays, optionally matching NaNs in floating-point arrays.
 
@@ -241,15 +240,16 @@ def array_equal(
     if len(x) != len(y):
         return False
 
-    if strict and x.type != y.type:
-        target_dtype = result_type(x, y)
-        try:
-            x = safe_cast(x, target_dtype)
-            y = safe_cast(y, target_dtype)
-        except UnsafeCastError:
-            return False
-
-    return _equal_values(x, y, equal_nan=equal_nan)
+    return generic_array_equal(
+        x,
+        y,
+        x_dtype=x.type,
+        y_dtype=y.type,
+        equal_nan=equal_nan,
+        result_type_fn=result_type,
+        cast_fn=safe_cast,
+        equal_fn=_equal_values,
+    )
 
 
 def asarray(

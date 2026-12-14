@@ -46,6 +46,7 @@ from tsdm.backend2.common import (
     UnsafeCastError,
     _lookup_dtype,
     _validate_interval_bounds,
+    generic_array_equal,
 )
 
 from . import data_types
@@ -92,20 +93,20 @@ def array_equal(
     /,
     *,
     equal_nan: bool = False,
-    strict: bool = True,
 ) -> bool:
     if x.shape != y.shape:
         return False
 
-    if strict and x.dtype != y.dtype:
-        target_dtype = np.result_type(x, y)
-        try:
-            x = safe_cast(x, target_dtype)
-            y = safe_cast(y, target_dtype)
-        except UnsafeCastError:
-            return False
-
-    return np.array_equal(x, y, equal_nan=equal_nan)
+    return generic_array_equal(
+        x,
+        y,
+        x_dtype=x.dtype,
+        y_dtype=y.dtype,
+        equal_nan=equal_nan,
+        result_type_fn=np.result_type,
+        cast_fn=safe_cast,
+        equal_fn=np.array_equal,
+    )
 
 
 def item(x: NDArray, /) -> PyScalar:
