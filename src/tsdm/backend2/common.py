@@ -182,7 +182,7 @@ def generic_array_equal[ArrayT, DTypeT](
         return equal_fn(x, y, equal_nan=equal_nan)
 
     try:
-        target_dtype = result_type_fn(x, y)
+        common_dtype = result_type_fn(x, y)
     except Exception:
         raise
     else:
@@ -191,8 +191,8 @@ def generic_array_equal[ArrayT, DTypeT](
         pass
 
     try:
-        x = cast_fn(x, target_dtype)
-        y = cast_fn(y, target_dtype)
+        x = cast_fn(x, common_dtype)
+        y = cast_fn(y, common_dtype)
     except UnsafeCastError:
         return False
 
