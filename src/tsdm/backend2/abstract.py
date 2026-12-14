@@ -40,6 +40,7 @@ __all__ = [
     # Protocols
     "ArrayAPI_Extension",
     "ArrayAPI_Overrides",
+    "SupportsCloseness",
     "SupportsSafeAsarray",
     # function protocols
     "AstypeFn",
@@ -560,6 +561,81 @@ class _GetDType[A, DataType](Protocol):
     def __call__(self, arg: A | DataType | str, /) -> DataType: ...
 
 
+class SupportsCloseness[A](Protocol):
+    r"""Backend capability for comparisons with relative and absolute tolerances."""
+
+    def isclose(
+        self,
+        x: A,
+        y: A,
+        /,
+        *,
+        rtol: float,
+        atol: float,
+        equal_nan: bool = False,
+    ) -> A:
+        r"""Compare numeric values to a reference using the larger tolerance.
+
+        Broadcast the arrays using the backend's broadcasting rules. For
+        each finite pair, the result is true when
+
+        $$ |x - y| ≤ \max(\mathrm{atol}, \mathrm{rtol} |y|) $$
+
+        Matching nulls and same-sign infinities compare close. Matching NaNs
+        compare close when `equal_nan=True`. Other pairs involving a null,
+        NaN, or infinity compare false.
+
+        Args:
+            x: Values to compare.
+            y: Reference values that scale the relative tolerance.
+            rtol: Nonnegative relative tolerance.
+            atol: Nonnegative absolute tolerance.
+            equal_nan: Whether matching NaNs compare close.
+
+        Returns:
+            A: A boolean array with the broadcast shape.
+
+        Note: Difference to NumPy
+            `numpy.isclose` uses `atol + rtol * abs(y)` as its threshold.
+            When both terms are positive, the threshold in this kernel is smaller.
+
+        See Also:
+            - [`allclose`][tsdm.backend2.abstract.SupportsCloseness.allclose]
+
+        References:
+            - [`numpy.isclose`](https://numpy.org/doc/stable/reference/generated/numpy.isclose.html)
+            - [`torch.isclose`](https://docs.pytorch.org/docs/stable/generated/torch.isclose.html)
+            - [`polars.Series.is_close`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.is_close.html)
+        """
+
+    def allclose(
+        self,
+        x: A,
+        y: A,
+        /,
+        *,
+        rtol: float,
+        atol: float,
+        equal_nan: bool = False,
+    ) -> bool:
+        r"""Return whether every entry of `isclose` with these arguments is true.
+
+        An empty comparison returns `True`.
+
+        Note: Difference to NumPy
+            `numpy.allclose` tests `abs(x-y) ≤ atol + rtol * abs(y)`.
+            This kernel tests `abs(x-y) ≤ max(atol, rtol * abs(y))`, which is more conservative.
+
+        See Also:
+            - [`isclose`][tsdm.backend2.abstract.SupportsCloseness.isclose]
+            - [`safe_asarray`][tsdm.backend2.abstract.SupportsSafeAsarray.safe_asarray]
+
+        References:
+            - [`numpy.allclose`](https://numpy.org/doc/stable/reference/generated/numpy.allclose.html)
+            - [`torch.allclose`](https://docs.pytorch.org/docs/stable/generated/torch.allclose.html)
+        """
+
+
 class SupportsSafeAsarray[A, DataType, Device](Protocol):
     r"""Backend capability for checked array construction."""
 
@@ -581,19 +657,29 @@ class SupportsSafeAsarray[A, DataType, Device](Protocol):
 
         Let $m₁$ and $m₂$ be the source and target fraction widths, excluding
         the implicit leading bit. For $m₁ > m₂$, let $u = 2^{-(m₂+1)}$.
-        If $|x|$ lies in both ranges below, rounding to the nearest
-        target value $\hat{x}$ satisfies
+        In the shared normal ranges below, rounding to the nearest target
+        value $\hat{x}$ gives the sharp relative error bound
 
         $$ \frac{|\hat{x} - x|}{|x|} ≤ \frac{u}{1+u} < u $$
 
         The sharp bound is attained at $x = 1 + u$, the first midpoint
         above $1$.
 
-        Let $t$ be `finfo(dtype).tiny`, the smallest positive normal, and
-        let $ε$ be `finfo(dtype).eps`, the gap above $1$.
+        Let $t$ be `finfo(dtype).tiny`, the smallest positive normal, and let
+        $ε$ be `finfo(dtype).eps`, the gap above $1$. With gradual underflow,
+        the subnormal spacing is $tε$. Rounding to nearest satisfies
 
-        Then, under round-to-nearest, ties-to-even, the exact overflow threshold
-        for the input magnitude is:
+        $$\begin{aligned}
+        \frac{|\hat{x} - x|}{|x|} &≤ \frac{ε}{2} && \text{for } t ≤ |x| ≤ 2/t \\
+        |\hat{x} - x| &≤ \frac{tε}{2} && \text{for } |x| ≤ t
+        \end{aligned}$$
+
+        At $|x| = t$, both bounds give the same absolute tolerance $tε/2$.
+        The two branches give the `isclose` tolerance with $x$ as the
+        reference, `rtol=eps / 2`, and `atol=tiny * rtol`.
+
+        Under round-to-nearest, ties-to-even, the exact overflow threshold
+        for the input magnitude is
 
         $$ x_{\mathrm{overflow}} = \frac{4 - ε}{t} $$
 
@@ -601,33 +687,30 @@ class SupportsSafeAsarray[A, DataType, Device](Protocol):
         between the largest finite value and the threshold round to the
         largest finite magnitude.
 
-        A simplified formula with slighly looser bounds (within a factor of two)
-        can be written as follows:
+        The table gives each format's $[t, 2/t]$ interval for $|x|$ and lists
+        the stored fraction and exponent widths. The absolute bound applies
+        near zero, for $|x| ≤ t$ in the target format.
 
-        $$\frac{|\hat{x} - x|}{|x|} ≤ \frac{ε}{2} \qq{for all} |x| ∈ [t, 2/t] $$
-
-        The upper endpoint $2/t$ is the largest representable power of two
-        in the target format. Each format in the table lists the stored fraction
-        width followed by the exponent width.
-
-        | Source (m,e) | Target (m,e) | Source range    | Target range  | Relative error bound |
-        |--------------|--------------|-----------------|---------------|----------------------|
-        | f64(52, 11)  | f32(23, 8)   | [2⁻¹⁰²², 2¹⁰²³] | [2⁻¹²⁶, 2¹²⁷] | 2⁻²⁴                 |
-        | f64(52, 11)  | f16(10, 5)   | [2⁻¹⁰²², 2¹⁰²³] | [2⁻¹⁴, 2¹⁵]   | 2⁻¹¹                 |
-        | f32(23, 8)   | f16(10, 5)   | [2⁻¹²⁶, 2¹²⁷]   | [2⁻¹⁴, 2¹⁵]   | 2⁻¹¹                 |
+        | Source (m,e) | Target (m,e) | Source range | Target range | Relative bound | Absolute bound near zero |
+        |--------------|--------------|--------------|--------------|----------------|-------------------------|
+        | f64(52, 11) | f32(23, 8) | [2⁻¹⁰²², 2¹⁰²³] | [2⁻¹²⁶, 2¹²⁷] | 2⁻²⁴ | 2⁻¹⁵⁰ |
+        | f64(52, 11) | f16(10, 5) | [2⁻¹⁰²², 2¹⁰²³] | [2⁻¹⁴, 2¹⁵] | 2⁻¹¹ | 2⁻²⁵ |
+        | f32(23, 8) | f16(10, 5) | [2⁻¹²⁶, 2¹²⁷] | [2⁻¹⁴, 2¹⁵] | 2⁻¹¹ | 2⁻²⁵ |
 
         Invariants:
-            - Floating-to-floating conversions satisfy an elementwise
-              `allclose` check with the original values as the reference,
-              `rtol=finfo(dtype).eps`, and `atol=0`.
+            - Floating-to-floating conversions satisfy `allclose` with the
+              original values as the reference, `rtol=eps / 2`, and
+              `atol=tiny * rtol` for the target dtype. Evaluate the tolerances
+              in a dtype that can represent `atol`.
             - Complex-to-complex conversions apply the same check separately
-              to the real and imaginary components, using the epsilon of the
+              to the real and imaginary components, using the tolerances of the
               target component dtype. Complex-to-real floating conversions
               require an exactly zero imaginary component and apply the
-              floating-point tolerance to the real component.
+              floating-point tolerances to the real component.
             - Every other conversion, including conversions involving a
               discrete dtype, preserves values exactly using zero tolerance.
               Comparisons preserve the precision of both operands.
+            - Nonzero floating-point values and complex components stay nonzero.
             - Stored nulls and NaNs retain their respective positions, and
               infinities retain their positions and signs.
 
@@ -635,6 +718,9 @@ class SupportsSafeAsarray[A, DataType, Device](Protocol):
             UnsafeCastError(ValueError): If a conversion violates these invariants.
             NotImplementedError: If the backend lacks support for the requested
                 conversion or the checks it requires.
+
+        See Also:
+            - [`allclose`][tsdm.backend2.abstract.SupportsCloseness.allclose]
 
         References:
             - On Relative Errors of Floating-Point Operations <br>
