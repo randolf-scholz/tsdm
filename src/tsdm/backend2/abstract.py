@@ -79,10 +79,6 @@ class ArrayAPI_DataTypes[DataType](Protocol):
     def __contains__(self, value: object, /) -> builtins.bool: ...
     def __call__(self, key: DataType | str, /) -> DataType: ...
 
-    # extra members
-    def get(self, key: DataType | str, /) -> DataType | None: ...
-    def get_kind(self, dtype: DataType, /) -> str: ...
-
     @property
     def bool(self) -> DataType: ...
     @property
@@ -879,6 +875,10 @@ class ArrayAPI_Extension[
             TypeError: If the name maps to None in `data_types` or
                 if the dtype cannot be resolved by the backend.
         """
+
+    def get_kind(self, dtype: DataType, /) -> str:
+        r"""Return the kind of a dtype."""
+        ...
 
     def masked_replace(self, x: A, mask: A, replacement: A | Scalar, /) -> A:
         r"""Replace elements selected by a boolean mask.
