@@ -687,6 +687,17 @@ class ArrayAPI_Checked[A, DataType, Device](Protocol):
         compare close when `equal_nan=True`. Other pairs involving a null,
         NaN, or infinity compare false.
 
+        | x      | y      | result                              |
+        |--------|--------|-------------------------------------|
+        | finite | finite | `abs(x-y) ≤ max(atol, rtol⋅abs(y))` |
+        | aₓ+𝒾bₓ | a₞+𝒾b₞ | `isclose(aₓ,a₞) & isclose(bₓ,b₞)`   |
+        | ±Inf   | ±Inf   | `sign(x) == sign(y)`                |
+        | nan    | nan    | `equal_nan`                         |
+        | null   | any    | null                                |
+        | any    | null   | null                                |
+        | nan    | other  | False                               |
+        | other  | nan    | False                               |
+
         Args:
             x: Values to compare.
             y: Reference values that scale the relative tolerance.
