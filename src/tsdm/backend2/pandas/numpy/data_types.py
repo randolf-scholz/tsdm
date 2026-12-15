@@ -15,7 +15,7 @@ from pandas import Series
 
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, Kind
 
-from .. import common
+from .. import kernels
 from ..aliases import DType, DTypeArg
 
 
@@ -81,9 +81,9 @@ def get_dtype(arg: None, /) -> None: ...
 def get_dtype(arg: Series | DTypeArg, /) -> DType: ...
 def get_dtype(arg: Series | DTypeArg | None, /) -> DType | None:
     r"""Resolve a dtype using the NumPy-backed pandas namespace's aliases."""
-    return common.get_dtype(arg, dtype_backend=DataTypes)
+    return kernels._get_dtype(arg, dtype_backend=DataTypes)
 
 
 def isdtype(dtype: DType, kind: DType | str | tuple[DType | str, ...]) -> bool:
     r"""Check whether a dtype matches a dtype, registered alias, or named kind."""
-    return common.isdtype(dtype, kind, dtype_backend=DataTypes)
+    return kernels._isdtype(dtype, kind, dtype_backend=DataTypes)

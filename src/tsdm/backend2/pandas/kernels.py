@@ -2,11 +2,6 @@ r"""Common numerical operations on pandas series."""
 # ruff: file-ignore[FBT003]
 
 __all__ = [
-    # types
-    "Scalar",
-    "DType",
-    "Device",
-    "Namespace",
     # kernels
     "abs",
     "array_equal",
@@ -32,6 +27,7 @@ __all__ = [
     "nanstd",
     "ones_like",
     "outside",
+    "result_type",
     "safe_cast",
     "shape",
     "split",
@@ -47,7 +43,7 @@ from copy import deepcopy
 from itertools import pairwise
 from math import sqrt
 from operator import ge, gt, le, lt
-from typing import Any, cast
+from typing import Any, cast, overload
 
 import numpy as np
 import pandas as pd
@@ -56,8 +52,10 @@ import pyarrow.compute as pc
 from pandas import Index, Series
 from pandas.api.extensions import ExtensionDtype
 from pandas.api.types import pandas_dtype
+from pandas.core.dtypes.cast import find_common_type
+from pandas.core.dtypes.common import is_object_dtype, pandas_dtype
 
-from tsdm.backend2.abstract import Axis, PyScalar
+from tsdm.backend2.abstract import Axis, ExtendedDataTypes, PyScalar
 from tsdm.backend2.common import (
     BroadcastError,
     ShapeError,
@@ -68,13 +66,136 @@ from tsdm.backend2.common import (
     generic_safe_cast,
     map_optional,
 )
-from tsdm.backend2.dtypes import DTypeError
-from tsdm.backend2.pandas.arrow.data_types import DataTypes as ArrowDataTypes
+from tsdm.backend2.dtypes import DTypeError, Kind
 
-from .aliases import Device, DType, DTypeBackend, Namespace, ScalarType as Scalar
-from .common import _get_dtype_backend, get_dtype, result_type
+from .aliases import (
+    Device,
+    DType,
+    DTypeArg,
+    DTypeBackend,
+    ScalarType as Scalar,
+)
 
 abs = Series.abs  # ruff: ignore[A001]
+
+
+DEFAULT_BACKEND = DTypeBackend.ARROW
+
+
+def _get_dtype_backend(arg: DType | str, /) -> DTypeBackend:
+    r"""Return the dtype catalog for a pandas storage family."""
+    match arg:
+        case str(name):
+            return DTypeBackend(name)
+        case dtype:
+            pass
+
+    if is_object_dtype(dtype):
+        raise DTypeError("pandas object dtype is unsupported.")
+
+    match getattr(dtype, "storage", None):
+        case None:
+            return DEFAULT_BACKEND
+        case "pyarrow":
+            return DTypeBackend.ARROW
+        case "numpy":
+            return DTypeBackend.NUMPY
+        case _:
+            return DEFAULT_BACKEND
+
+
+def _select_backend(name: str) -> ExtendedDataTypes:
+    match DTypeBackend(name):
+        case DTypeBackend.ARROW:
+            from .arrow.data_types import DataTypes
+
+            return DataTypes
+        case DTypeBackend.NUMPY:
+            from .numpy.data_types import DataTypes
+
+            return DataTypes
+        case _:
+            raise NotImplementedError
+
+
+@overload
+def _get_dtype(arg: None, /, *, dtype_backend: str | None = None) -> None: ...
+@overload
+def _get_dtype(
+    arg: Series | DTypeArg, /, *, dtype_backend: str | None = None
+) -> DType: ...
+def _get_dtype(
+    arg: Series | DTypeArg | None,
+    /,
+    *,
+    dtype_backend: str | None = None,
+) -> DType | None:
+    r"""Resolve a pandas dtype, using the given registry for shorthand names."""
+    match arg:
+        case None:
+            return None
+        case Series(dtype=dtype):
+            return dtype
+        case str(name) if dtype_backend is not None:
+            dtypes = _select_backend(dtype_backend)
+            return dtypes(name)
+        case _:
+            pass
+
+    try:
+        return pandas_dtype(arg)
+    except (TypeError, ValueError) as exc:
+        raise DTypeError(f"Could not resolve dtype from {arg!r}.") from exc
+
+
+def _isdtype(
+    dtype: DType,
+    kind: DType | str | tuple[DType | str, ...],
+    *,
+    dtype_backend: str,
+) -> bool:
+    r"""Match dtypes and registry aliases by equality, with named kinds taking precedence."""
+    kind_name = "U" if isinstance(dtype, pd.StringDtype) else dtype.kind
+    try:
+        dtype_kind = Kind(kind_name)
+    except ValueError:
+        dtype_kind = Kind.EMPTY
+
+    backend = _select_backend(dtype_backend)
+
+    targets = kind if isinstance(kind, tuple) else (kind,)
+    for target in targets:
+        if isinstance(target, str):
+            try:
+                target_kind = Kind(target)  # pyrefly: ignore[bad-argument-type]
+            except ValueError:
+                matches = dtype == backend(target)
+            else:
+                matches = backend.isdtype(dtype, target_kind)
+        else:
+            matches = dtype == target
+        if matches:
+            return True
+    return False
+
+
+def result_type(*arrays_and_dtypes: Series | DType) -> DType:
+    r"""Return the common dtype for operands from a single pandas dtype catalog."""
+    dtypes = [_get_dtype(dt) for dt in arrays_and_dtypes]
+    backends = {_get_dtype_backend(dtype) for dtype in dtypes}
+
+    if len(backends) > 1:
+        raise DTypeError(f"Cannot mix pandas dtype catalogs: {dtypes}.")
+    B = _select_backend(backends.pop())
+    kinds = {B.get_kind(dtype) for dtype in dtypes if dtype != B.null}
+
+    if {"b"} < kinds <= {"b", "i", "u", "f", "c"}:
+        dtypes = [dtype for dtype in dtypes if B.get_kind(dtype) != Kind.BOOL]
+
+    result_dtype = find_common_type(dtypes)
+    if is_object_dtype(result_dtype):
+        raise DTypeError(f"Pandas found no supported common dtype for {dtypes!r}.")
+    return result_dtype
 
 
 def _is_nullable(dtype: DType, /) -> bool:
@@ -102,7 +223,7 @@ def astype(
         raise NotImplementedError("pandas astype requires copy=True and device=None.")
 
     if (  # fmt
-        isinstance(target_dtype := get_dtype(dtype), pd.ArrowDtype)
+        isinstance(target_dtype := _get_dtype(dtype), pd.ArrowDtype)
         and isinstance(values := x.array, pd.arrays.ArrowExtensionArray)
     ):
         casted = values.__arrow_array__().cast(target_dtype.pyarrow_dtype, safe=False)
@@ -217,7 +338,8 @@ def asarray(
         # None: pandas creates zero element series
         obj = pd.NA
         # pd.NA: pandas has no storage agnostic "null" dtype.
-        dtype = dtype if dtype is not None else ArrowDataTypes.null
+        backend = _select_backend(dtype_backend)
+        dtype = dtype if dtype is not None else backend.null
     if obj is pd.NaT and dtype is None:
         # pd.NaT: used as NaN value for both datetime and timedelta.
         raise DTypeError(f"Explicit dtype required for singleton '{obj}'.")

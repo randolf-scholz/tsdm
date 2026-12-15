@@ -51,14 +51,13 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
 
     c32 = complex32 = None
 
-    BOOL: Final = frozenset({np.dtype(np.bool_)})
-    UINT: Final = frozenset({u8, u16, u32, u64})
-    INT: Final = frozenset({i8, i16, i32, i64})
-    FLOAT: Final = frozenset({f16, f32, f64})
-    COMPLEX: Final = frozenset({c64, c128})
+    UINTS: Final = frozenset({u8, u16, u32, u64})
+    INTS: Final = frozenset({i8, i16, i32, i64})
+    FLOATS: Final = frozenset({f16, f32, f64})
+    CFLOATS: Final = frozenset({c64, c128})
 
-    INTEGRAL: Final = UINT | INT
-    FLOATING: Final = FLOAT | COMPLEX
+    INTEGRAL: Final = UINTS | INTS
+    FLOATING: Final = FLOATS | CFLOATS
     NUMERIC: Final = INTEGRAL | FLOATING
     TEMPORAL: Final = frozenset({
         duration_ms, duration_us, duration_ns,
