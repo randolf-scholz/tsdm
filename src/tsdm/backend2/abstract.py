@@ -42,7 +42,7 @@ __all__ = [
     "DataTypeFunctionOverrides",
     "DataTypeFunctionExtensions",
     # data type namespaces
-    "StandardDataTypeNamespace",
+    "NumericalDataTypeNamespace",
     "ExtendedDataTypeNamespace",
     # Data Type collections
     "ArrayAPI_DataTypes",
@@ -134,14 +134,14 @@ class _GetDType[A, DataType](Protocol):
     def __call__(self, arg: A | DataType | str, /) -> DataType: ...
 
 
-class DataTypeFunctionExtensions[A, DataType](
-    DataTypeFunctionOverrides[A, DataType], Protocol
+class DataTypeFunctionExtensions[ArrayType, DataType](
+    DataTypeFunctionOverrides[ArrayType, DataType], Protocol
 ):
     r"""Array API dtype functions with TSDM lookup and kind helpers."""
 
     # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
     @property
-    def get_dtype(self) -> _GetDType[A, DataType]:
+    def get_dtype(self) -> _GetDType[ArrayType, DataType]:
         r"""Return the native dtype for an array or dtype specification.
 
         Returns:
@@ -320,11 +320,11 @@ class UTC_TimestampDataTypes[DataType](Protocol):
     def timestamp_ns_utc(self) -> DataType: ...
 
 
-class StandardDataTypeNamespace[Array, DataType](
-    DataTypeRegistry[DataType],
+class NumericalDataTypeNamespace[Array, DataType](
     ArrayAPI_DataTypes[DataType],
-    RustAliasesDataTypes[DataType],
     DataTypeFunctionExtensions[Array, DataType],
+    DataTypeRegistry[DataType],
+    RustAliasesDataTypes[DataType],
     Protocol,
 ):
     r"""The common dtype namespace for TSDM backends.
@@ -336,7 +336,7 @@ class StandardDataTypeNamespace[Array, DataType](
 
 
 class ExtendedDataTypeNamespace[Array, DataType](
-    StandardDataTypeNamespace[Array, DataType],
+    NumericalDataTypeNamespace[Array, DataType],
     NullDataTypes[DataType],
     StringDataTypes[DataType],
     BinaryDataTypes[DataType],
@@ -914,13 +914,13 @@ class ArrayAPI_Extension[
     Scalar = Any,
     DataType = Any,
     Device = Any,
-    DataTypeNamespace: StandardDataTypeNamespace = StandardDataTypeNamespace[
+    DataTypeNamespace: NumericalDataTypeNamespace = NumericalDataTypeNamespace[
         A, DataType
     ],
 ](
     ArrayAPI_Overrides[A, Scalar, DataType, Device],
     ArrayAPI_Checked[A, DataType, Device],
-    StandardDataTypeNamespace[A, DataType],
+    NumericalDataTypeNamespace[A, DataType],
     Protocol,
 ):
     r"""Common computational API for TSDM backends.

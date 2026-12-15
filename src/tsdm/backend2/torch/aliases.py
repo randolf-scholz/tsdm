@@ -2,25 +2,30 @@ r"""Type aliases for the PyTorch backend."""
 
 __all__ = [
     "ArrayType",
-    "ScalarType",
     "DType",
+    "DataTypeNamespace",
     "Device",
     "Namespace",
+    "ScalarType",
 ]
 
-from torch import Tensor, device, dtype
+import torch
 
-from tsdm.backend2.abstract import ArrayAPI_Extension, StandardDataTypeNamespace
+from tsdm.backend2.abstract import ArrayAPI_Extension, NumericalDataTypeNamespace
 
-type ArrayType = Tensor
+type ArrayType = torch.Tensor
 type ScalarType = bool | int | float | complex
-type DType = dtype
-type Device = device
+type DType = torch.dtype
+type Device = torch.device
+
+
+type DataTypeNamespace = NumericalDataTypeNamespace[ArrayType, DType]
+
 
 type Namespace = ArrayAPI_Extension[
-    Tensor,
+    ArrayType,
     ScalarType,
     DType,
     Device,
-    StandardDataTypeNamespace[Tensor, DType],
+    DataTypeNamespace,
 ]

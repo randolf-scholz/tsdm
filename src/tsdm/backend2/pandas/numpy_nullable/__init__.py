@@ -1,0 +1,62 @@
+r"""Namespace for nullable NumPy-backed pandas series."""
+
+__all__ = ["aliases", "data_types"]
+
+from typing import TYPE_CHECKING
+
+from tsdm.backend2.pandas import shared_kernels
+from tsdm.backend2.pandas.aliases import *  # ruff: ignore[F403]
+from tsdm.backend2.pandas.shared_kernels import *  # ruff: ignore[F403]
+
+from . import aliases, data_types, kernels
+from .data_types import *  # ruff: ignore[F403]
+from .kernels import *  # ruff: ignore[F403]
+
+__all__ += aliases.__all__
+__all__ += data_types.__all__
+__all__ += [
+    "string",
+    # Array API datatypes
+    "bool",
+    "int8", "int16", "int32", "int64",
+    "uint8", "uint16", "uint32", "uint64",
+    "float16", "float32", "float64",
+    "complex32", "complex64", "complex128",
+    # aliases
+    "i8", "i16", "i32", "i64",
+    "u8", "u16", "u32", "u64",
+    "f16", "f32", "f64",
+    "c32", "c64", "c128",
+
+]  # fmt: skip
+__all__ += kernels.__all__
+__all__ += shared_kernels.__all__
+
+if not TYPE_CHECKING:
+    __all__ = list(dict.fromkeys(__all__))
+del TYPE_CHECKING, shared_kernels
+
+# fmt: off
+bool   = data_types.DataTypes.bool  # ruff: ignore[A001]
+string = data_types.DataTypes.string
+
+u8   = uint8      = data_types.DataTypes.u8
+u16  = uint16     = data_types.DataTypes.u16
+u32  = uint32     = data_types.DataTypes.u32
+u64  = uint64     = data_types.DataTypes.u64
+i8   = int8       = data_types.DataTypes.i8
+i16  = int16      = data_types.DataTypes.i16
+i32  = int32      = data_types.DataTypes.i32
+i64  = int64      = data_types.DataTypes.i64
+f16  = float16    = data_types.DataTypes.f16
+f32  = float32    = data_types.DataTypes.f32
+f64  = float64    = data_types.DataTypes.f64
+c32  = complex32  = data_types.DataTypes.c32
+c64  = complex64  = data_types.DataTypes.c64
+c128 = complex128 = data_types.DataTypes.c128
+# fmt: on
+
+
+def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
+    r"""Support pickling this namespace by its module name."""
+    return __import__, (__name__, None, None, ("",))

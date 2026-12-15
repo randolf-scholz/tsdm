@@ -1,21 +1,18 @@
-r"""Numerical namespace for NumPy-backed pandas series."""
+r"""Namespace for non-nullable NumPy-backed pandas series."""
 
 __all__ = ["aliases", "data_types", "kernels"]
 
 from typing import TYPE_CHECKING
 
-from tsdm.backend2.pandas import aliases, kernels
-from tsdm.backend2.pandas.aliases import *  # ruff: ignore[F403]
-from tsdm.backend2.pandas.kernels import *  # ruff: ignore[F403]
-
-from . import data_types as data_types, kernels
+from . import aliases, data_types, kernels
+from .aliases import *  # ruff: ignore[F403]
 from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
 
 __all__ += aliases.__all__
 __all__ += data_types.__all__
 __all__ += [
-    "null", "string", "binary",
+    "string", "binary",
     # Array API datatypes
     "bool",
     "int8", "int16", "int32", "int64",
@@ -30,20 +27,19 @@ __all__ += [
     # temporal types
     "duration_ms", "duration_us", "duration_ns",
     "timestamp_ms", "timestamp_us", "timestamp_ns",
-    "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc",
 ]  # fmt: skip
-__all__ += kernels.__all__
 __all__ += kernels.__all__
 
 if not TYPE_CHECKING:
     __all__ = list(dict.fromkeys(__all__))
 del TYPE_CHECKING
 
+
 # fmt: off
-null   = data_types.DataTypes.null
+# Keep the module-level dtype exports backed by the registry.
 bool   = data_types.DataTypes.bool  # ruff: ignore[A001]
-string = data_types.DataTypes.string
 binary = data_types.DataTypes.binary
+string = data_types.DataTypes.string
 
 u8   = uint8      = data_types.DataTypes.u8
 u16  = uint16     = data_types.DataTypes.u16
@@ -60,18 +56,12 @@ c32  = complex32  = data_types.DataTypes.c32
 c64  = complex64  = data_types.DataTypes.c64
 c128 = complex128 = data_types.DataTypes.c128
 
-duration_ms       = data_types.DataTypes.duration_ms
-duration_us       = data_types.DataTypes.duration_us
-duration_ns       = data_types.DataTypes.duration_ns
-timestamp_ms      = data_types.DataTypes.timestamp_ms
-timestamp_us      = data_types.DataTypes.timestamp_us
-timestamp_ns      = data_types.DataTypes.timestamp_ns
-timestamp_ms_utc  = data_types.DataTypes.timestamp_ms_utc
-timestamp_us_utc  = data_types.DataTypes.timestamp_us_utc
-timestamp_ns_utc  = data_types.DataTypes.timestamp_ns_utc
-# fmt: on
-
-
-def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
-    r"""Support pickling this namespace by its module name."""
-    return __import__, (__name__, None, None, ("",))
+duration_ms  = data_types.DataTypes.duration_ms
+duration_us  = data_types.DataTypes.duration_us
+duration_ns  = data_types.DataTypes.duration_ns
+timestamp_ms = data_types.DataTypes.timestamp_ms
+timestamp_us = data_types.DataTypes.timestamp_us
+timestamp_ns = data_types.DataTypes.timestamp_ns
+# fmt: onif not TYPE_CHECKING:
+#     __all__ = list(dict.fromkeys(__all__))
+# del TYPE_CHECKING

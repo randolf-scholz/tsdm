@@ -23,7 +23,10 @@ from tsdm.backend2 import (
 )
 from tsdm.backend2.abstract import ArrayAPI_Extension
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind
-from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
+from tsdm.backend2.pandas import (
+    numpy_nullable as pd_numpy_backend,
+    pyarrow as pd_arrow_backend,
+)
 
 from .fixtures import (
     Backend,

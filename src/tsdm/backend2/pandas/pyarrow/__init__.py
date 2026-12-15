@@ -1,14 +1,14 @@
-r"""Numerical namespace for Arrow-backed pandas series."""
+r"""Namespace for Arrow-backed pandas series."""
 
-__all__ = ["aliases", "data_types", "kernels"]
+__all__ = ["aliases", "data_types"]
 
 from typing import TYPE_CHECKING
 
-from tsdm.backend2.pandas import aliases, kernels
+from tsdm.backend2.pandas import shared_kernels
 from tsdm.backend2.pandas.aliases import *  # ruff: ignore[F403]
-from tsdm.backend2.pandas.kernels import *  # ruff: ignore[F403]
+from tsdm.backend2.pandas.shared_kernels import *  # ruff: ignore[F403]
 
-from . import data_types as data_types, kernels
+from . import aliases, data_types, kernels
 from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
 
@@ -33,11 +33,11 @@ __all__ += [
     "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc",
 ]  # fmt: skip
 __all__ += kernels.__all__
-__all__ += kernels.__all__
+__all__ += shared_kernels.__all__
 
 if not TYPE_CHECKING:
     __all__ = list(dict.fromkeys(__all__))
-del TYPE_CHECKING
+del TYPE_CHECKING, shared_kernels
 
 # fmt: off
 null   =              data_types.DataTypes.null

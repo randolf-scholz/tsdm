@@ -11,7 +11,6 @@ __all__ = [
 from typing import ClassVar, Final, overload
 
 import numpy as np
-import pandas as pd
 from pandas import Series
 
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, Kind
@@ -19,7 +18,7 @@ from tsdm.backend2.pandas import overrides
 from tsdm.backend2.pandas.aliases import DType, DTypeArg
 
 
-class DataTypes(metaclass=DataTypesMeta[DType]):
+class DataTypes(metaclass=DataTypesMeta[np.dtype]):
     r"""NumPy-backed pandas dtypes and their aliases.
 
     Invariants:
@@ -27,46 +26,39 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     """
 
     # fmt: off
-    bool   = DTypeEntry(pd.BooleanDtype(), Kind.BOOL)
-    string = DTypeEntry(pd.StringDtype(storage="python"), Kind.STRING)
+    bool   = DTypeEntry(np.dtype(np.bool_),  Kind.BOOL)
+    string = DTypeEntry(np.dtype(np.str_),   Kind.STRING)
+    binary = DTypeEntry(np.dtype(np.bytes_), Kind.BINARY)
 
-    u8     = uint8   = DTypeEntry(pd.UInt8Dtype(),   Kind.UINT)
-    u16    = uint16  = DTypeEntry(pd.UInt16Dtype(),  Kind.UINT)
-    u32    = uint32  = DTypeEntry(pd.UInt32Dtype(),  Kind.UINT)
-    u64    = uint64  = DTypeEntry(pd.UInt64Dtype(),  Kind.UINT)
-    i8     = int8    = DTypeEntry(pd.Int8Dtype(),    Kind.INT)
-    i16    = int16   = DTypeEntry(pd.Int16Dtype(),   Kind.INT)
-    i32    = int32   = DTypeEntry(pd.Int32Dtype(),   Kind.INT)
-    i64    = int64   = DTypeEntry(pd.Int64Dtype(),   Kind.INT)
-    f32    = float32 = DTypeEntry(pd.Float32Dtype(), Kind.FLOAT)
-    f64    = float64 = DTypeEntry(pd.Float64Dtype(), Kind.FLOAT)
+    u8     = uint8      = DTypeEntry(np.dtype(np.uint8),      Kind.UINT)
+    u16    = uint16     = DTypeEntry(np.dtype(np.uint16),     Kind.UINT)
+    u32    = uint32     = DTypeEntry(np.dtype(np.uint32),     Kind.UINT)
+    u64    = uint64     = DTypeEntry(np.dtype(np.uint64),     Kind.UINT)
+    i8     = int8       = DTypeEntry(np.dtype(np.int8),       Kind.INT)
+    i16    = int16      = DTypeEntry(np.dtype(np.int16),      Kind.INT)
+    i32    = int32      = DTypeEntry(np.dtype(np.int32),      Kind.INT)
+    i64    = int64      = DTypeEntry(np.dtype(np.int64),      Kind.INT)
+    f16    = float16    = DTypeEntry(np.dtype(np.float16),    Kind.FLOAT)
+    f32    = float32    = DTypeEntry(np.dtype(np.float32),    Kind.FLOAT)
+    f64    = float64    = DTypeEntry(np.dtype(np.float64),    Kind.FLOAT)
+    c64    = complex64  = DTypeEntry(np.dtype(np.complex64),  Kind.COMPLEX)
+    c128   = complex128 = DTypeEntry(np.dtype(np.complex128), Kind.COMPLEX)
 
-    duration_ms      = DTypeEntry(np.dtype("timedelta64[ms]"), Kind.DURATION)
-    duration_us      = DTypeEntry(np.dtype("timedelta64[us]"), Kind.DURATION)
-    duration_ns      = DTypeEntry(np.dtype("timedelta64[ns]"), Kind.DURATION)
-    timestamp_ms     = DTypeEntry(np.dtype("datetime64[ms]"),  Kind.TIMESTAMP)
-    timestamp_us     = DTypeEntry(np.dtype("datetime64[us]"),  Kind.TIMESTAMP)
-    timestamp_ns     = DTypeEntry(np.dtype("datetime64[ns]"),  Kind.TIMESTAMP)
-    timestamp_ms_utc = DTypeEntry(pd.DatetimeTZDtype(unit="ms", tz="UTC"), Kind.TIMESTAMP)
-    timestamp_us_utc = DTypeEntry(pd.DatetimeTZDtype(unit="us", tz="UTC"), Kind.TIMESTAMP)
-    timestamp_ns_utc = DTypeEntry(pd.DatetimeTZDtype(unit="ns", tz="UTC"), Kind.TIMESTAMP)
+    duration_ms  = DTypeEntry(np.dtype("timedelta64[ms]"), Kind.DURATION)
+    duration_us  = DTypeEntry(np.dtype("timedelta64[us]"), Kind.DURATION)
+    duration_ns  = DTypeEntry(np.dtype("timedelta64[ns]"), Kind.DURATION)
+    timestamp_ms = DTypeEntry(np.dtype("datetime64[ms]"),  Kind.TIMESTAMP)
+    timestamp_us = DTypeEntry(np.dtype("datetime64[us]"),  Kind.TIMESTAMP)
+    timestamp_ns = DTypeEntry(np.dtype("datetime64[ns]"),  Kind.TIMESTAMP)
     # fmt: on
 
-    null: ClassVar[None] = None
-    binary: ClassVar[None] = None
-    f16: ClassVar[None] = None
-    c32: ClassVar[None] = None
-    c64: ClassVar[None] = None
-    c128: ClassVar[None] = None
-    float16: ClassVar[None] = None
     complex32: ClassVar[None] = None
-    complex64: ClassVar[None] = None
-    complex128: ClassVar[None] = None
+    c32: ClassVar[None] = None
 
     UINTS: Final = frozenset({u8, u16, u32, u64})
     INTS: Final = frozenset({i8, i16, i32, i64})
     FLOATS: Final = frozenset({f16, f32, f64})
-    CFLOATS: Final = frozenset({})
+    CFLOATS: Final = frozenset({c64, c128})
 
     INTEGRAL: Final = UINTS | INTS
     FLOATING: Final = FLOATS | CFLOATS
@@ -74,7 +66,6 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     TEMPORAL: Final = frozenset({
         duration_ms, duration_us, duration_ns,
         timestamp_ms, timestamp_us, timestamp_ns,
-        timestamp_ms_utc, timestamp_us_utc, timestamp_ns_utc,
     })  # fmt: skip
 
     @staticmethod

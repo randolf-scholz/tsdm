@@ -1,9 +1,13 @@
 __all__ = [
+    "DTypeBackend",
     "broadcast_to",
     "broadcast_arrays",
+    "supports_nan",
+    "supports_null",
 ]
 
-from typing import Literal, cast
+from enum import StrEnum
+from typing import Literal, Never, cast
 
 import numpy as np
 import pandas as pd
@@ -14,9 +18,78 @@ from pandas.core.dtypes.common import is_object_dtype, pandas_dtype
 
 from tsdm.backend2.common import BroadcastError
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError
-from tsdm.backend2.pandas.aliases import DType, DTypeBackend
-lazy from tsdm.backend2.pandas.arrow import DataTypes as ArrowDataTypes
-lazy from tsdm.backend2.pandas.numpy import DataTypes as NumPyDataTypes
+
+from .aliases import DType
+lazy from .numpy_nullable.data_types import DataTypes as NumPyDataTypes
+lazy from .pyarrow.data_types import DataTypes as ArrowDataTypes
+
+
+def _backend_name(arg: DataTypesMeta[DType], /) -> Literal["pyarrow", "numpy_nullable"]:
+    if arg is ArrowDataTypes:
+        return "pyarrow"
+    if arg is NumPyDataTypes:
+        return "numpy_nullable"
+    raise ValueError(f"Unknown backend: {arg}")
+
+
+class DTypeBackend(StrEnum):
+    r"""Storage families supported by the pandas kernels."""
+
+    ARROW = "pyarrow"
+    NUMPY = "numpy_nullable"
+
+    @classmethod
+    def _missing_(cls, value: object) -> Never:
+        raise DTypeError(f"Unknown dtype backend: {value!r}")
+
+
+def _get_dtype_backend(arg: Series | DType, /) -> DTypeBackend:
+    dtype = arg.dtype if isinstance(arg, Series) else arg
+    if is_object_dtype(dtype):
+        raise DTypeError("pandas object dtype is unsupported.")
+    if getattr(dtype, "storage", None) == "pyarrow":
+        return DTypeBackend.ARROW
+    return DTypeBackend.NUMPY
+
+
+def _is_nullable(dtype: DType, /) -> bool:
+    r"""Check if the given dtype is nullable."""
+    dtype = pandas_dtype(dtype)
+    return getattr(dtype, "na_value", None) is pd.NA
+
+
+def _to_nullable(s: Series, /, *, dtype_backend: DataTypesMeta[DType]) -> Series:
+    r"""Convert a Series to nullable."""
+    if isinstance(s.dtype, np.dtype) and s.dtype.kind == "f":
+        # Preserve integral-valued floats and the distinction between NaN and null.
+        if dtype_backend is ArrowDataTypes:
+            return s.astype(pd.ArrowDtype(pa.from_numpy_dtype(s.dtype)))
+        if (dtype := dtype_backend(s.dtype)) is not None:
+            return s.astype(dtype)
+    return s.convert_dtypes(dtype_backend=_backend_name(dtype_backend))
+
+
+def supports_null(dtype: DType | str, /) -> bool:
+    r"""Detect dtypes that can represent a pandas null without promotion."""
+    dtype = pandas_dtype(dtype)
+    if isinstance(dtype, pd.ArrowDtype):
+        return True
+    if isinstance(dtype, pd.SparseDtype):
+        return dtype.kind not in "fcmM" and bool(pd.isna(dtype.fill_value))
+    return (
+        isinstance(dtype, ExtensionDtype)
+        and not isinstance(dtype, pd.PeriodDtype)
+        and dtype.kind not in "mM"
+        and dtype._can_hold_na  # noqa: SLF001
+    )
+
+
+def supports_nan(dtype: DType | str, /) -> bool:
+    r"""Detect numeric NaNs and native temporal NaTs in pandas dtypes."""
+    dtype = pandas_dtype(dtype)
+    if isinstance(dtype, pd.ArrowDtype):
+        return dtype.kind == "f"
+    return dtype.kind in "fcmM" or isinstance(dtype, pd.PeriodDtype)
 
 
 def _assert_broadcastable(x: Series, index: Index):
@@ -102,70 +175,3 @@ def broadcast_arrays[*Ts](*series: *Ts) -> tuple[*Ts]:
     select = min if has_empty else max
     index = select((a.index for a in series), key=len, default=())
     return tuple(broadcast_to(a, index) for a in series)
-
-
-def supports_null(dtype: DType | str, /) -> bool:
-    r"""Detect dtypes that can represent a pandas null without promotion."""
-    dtype = pandas_dtype(dtype)
-    if isinstance(dtype, pd.ArrowDtype):
-        return True
-    if isinstance(dtype, pd.SparseDtype):
-        return dtype.kind not in "fcmM" and bool(pd.isna(dtype.fill_value))
-    return (
-        isinstance(dtype, ExtensionDtype)
-        and not isinstance(dtype, pd.PeriodDtype)
-        and dtype.kind not in "mM"
-        and dtype._can_hold_na  # noqa: SLF001
-    )
-
-
-def supports_nan(dtype: DType | str, /) -> bool:
-    r"""Detect numeric NaNs and native temporal NaTs in pandas dtypes."""
-    dtype = pandas_dtype(dtype)
-    if isinstance(dtype, pd.ArrowDtype):
-        return dtype.kind == "f"
-    return dtype.kind in "fcmM" or isinstance(dtype, pd.PeriodDtype)
-
-
-def _select_dtype_backend(
-    arg: Series | DType, /
-) -> type[ArrowDataTypes | NumPyDataTypes]:
-    if isinstance(arg, str):
-        match DTypeBackend(arg):
-            case DTypeBackend.ARROW:
-                return ArrowDataTypes
-            case DTypeBackend.NUMPY:
-                return NumPyDataTypes
-
-    dtype = arg.dtype if isinstance(arg, Series) else arg
-
-    if is_object_dtype(dtype):
-        raise DTypeError("pandas object dtype is unsupported.")
-    if getattr(dtype, "storage", None) == "pyarrow":
-        return ArrowDataTypes
-    return NumPyDataTypes
-
-
-def _backend_name(arg: DataTypesMeta[DType], /) -> Literal["pyarrow", "numpy_nullable"]:
-    if arg is ArrowDataTypes:
-        return "pyarrow"
-    if arg is NumPyDataTypes:
-        return "numpy_nullable"
-    raise ValueError(f"Unknown backend: {arg}")
-
-
-def _is_nullable(dtype: DType, /) -> bool:
-    r"""Check if the given dtype is nullable."""
-    dtype = pandas_dtype(dtype)
-    return getattr(dtype, "na_value", None) is pd.NA
-
-
-def _to_nullable(s: Series, /, *, dtype_backend: DataTypesMeta[DType]) -> Series:
-    r"""Convert a Series to nullable."""
-    if isinstance(s.dtype, np.dtype) and s.dtype.kind == "f":
-        # Preserve integral-valued floats and the distinction between NaN and null.
-        if dtype_backend is ArrowDataTypes:
-            return s.astype(pd.ArrowDtype(pa.from_numpy_dtype(s.dtype)))
-        if (dtype := dtype_backend(s.dtype)) is not None:
-            return s.astype(dtype)
-    return s.convert_dtypes(dtype_backend=_backend_name(dtype_backend))

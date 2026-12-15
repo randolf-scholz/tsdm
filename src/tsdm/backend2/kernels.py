@@ -118,7 +118,7 @@ else:
     def array_namespace(
         x: "pd.Series",  # ruff: ignore[UP037]
         /,
-    ) -> Module["pd_backend.arrow"] | Module["pd_backend.numpy"]: ...  # ruff: ignore[UP037]
+    ) -> Module["pd_backend.arrow"] | Module["pd_backend.numpy_nullable"]: ...  # ruff: ignore[UP037]
     @overload
     def array_namespace(x: "pa.Array", /) -> Module["pa_backend"]: ...  # ruff: ignore[UP037]
     @overload

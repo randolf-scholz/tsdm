@@ -2,29 +2,32 @@ r"""Type aliases for the Polars backend."""
 
 __all__ = [
     "ArrayType",
-    "ScalarType",
     "DType",
     "DTypeArg",
+    "DataTypeNamespace",
     "Device",
     "Namespace",
+    "ScalarType",
 ]
 
 from typing import Any, Never
 
-from polars import DataType, Series
+import polars as pl
 
 from tsdm.backend2.abstract import ArrayAPI_Extension, ExtendedDataTypeNamespace
 
-type ArrayType = Series
+type ArrayType = pl.Series
 type ScalarType = Any | None
-type DType = DataType
-type DTypeArg = DType | type[DataType]
+type DType = pl.DataType
+type DTypeArg = pl.DataType | type[pl.DataType]
 type Device = Never
+
+type DataTypeNamespace = ExtendedDataTypeNamespace[ArrayType, DType]
 
 type Namespace = ArrayAPI_Extension[
     ArrayType,
     ScalarType,
     DType,
     Device,
-    ExtendedDataTypeNamespace[ArrayType, DType],
+    DataTypeNamespace,
 ]

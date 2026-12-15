@@ -23,12 +23,12 @@ __all__ = [
     "nanstd",
     "ones_like",
     "outside",
+    "safe_cast",
     "shape",
     "split",
     "to_list",
     "where",
     "zeros_like",
-    # overriden by dtype-backend specialized
 ]
 
 from collections.abc import Sequence
@@ -42,6 +42,7 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from pandas import Series
 from pandas.api.types import pandas_dtype
+from pandas.core.dtypes.common import is_object_dtype
 
 from tsdm.backend2 import generic_safe_cast
 from tsdm.backend2.abstract import Axis, PyScalar
@@ -53,33 +54,33 @@ from tsdm.backend2.common import (
     generic_array_equal,
     map_optional,
 )
+from tsdm.backend2.dtypes import DTypeError
 
 from .aliases import Device, DType, ScalarType as Scalar
 from .common import (
+    DTypeBackend,
     _is_nullable,
-    _select_dtype_backend,
     _to_nullable,
     broadcast_arrays,
     broadcast_to,
     supports_nan,
 )
-from .overrides import (
-    asarray,
-    result_type,
-)
+from .overrides import asarray, result_type
+lazy from .numpy_nullable import DataTypes as NumPyDataTypes
+lazy from .pyarrow import DataTypes as ArrowDataTypes
 
 abs = Series.abs  # ruff: ignore[A001]
 
 
 def is_null(x: Series, /) -> Series:
     r"""Detect stored nulls while excluding NaNs and NaTs."""
-    dtype_backend = _select_dtype_backend(x)
     nan_mask = isnan(x)
-    return nan_mask.isna().astype(dtype_backend.bool)
+    return nan_mask.isna().astype(nan_mask.dtype)
 
 
 def isnan(x: Series, /) -> Series:
     r"""Detect floating-point NaNs and temporal NaTs while preserving stored nulls."""
+    return x != x
     dtype_backend = _select_dtype_backend(x)
 
     if supports_nan(x.dtype):
@@ -537,3 +538,22 @@ def nanstd(
     count = x.count()
     dof = count - correction
     return estimate * sqrt(count / dof)
+
+
+def _select_dtype_backend(
+    arg: Series | DType, /
+) -> type[ArrowDataTypes | NumPyDataTypes]:
+    if isinstance(arg, str):
+        match DTypeBackend(arg):
+            case DTypeBackend.ARROW:
+                return ArrowDataTypes
+            case DTypeBackend.NUMPY:
+                return NumPyDataTypes
+
+    dtype = arg.dtype if isinstance(arg, Series) else arg
+
+    if is_object_dtype(dtype):
+        raise DTypeError("pandas object dtype is unsupported.")
+    if getattr(dtype, "storage", None) == "pyarrow":
+        return ArrowDataTypes
+    return NumPyDataTypes

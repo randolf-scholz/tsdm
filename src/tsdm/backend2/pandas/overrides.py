@@ -1,4 +1,4 @@
-r"""Dtype resolution and promotion shared by the pandas backends."""
+r"""Functions that get overriden by dtype-backend specific kernels."""
 
 __all__ = [
     "astype",
@@ -19,7 +19,7 @@ from pandas.core.dtypes.inference import is_scalar
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind
 
 from .aliases import Device, DType, DTypeArg
-from .common import _backend_name, _select_dtype_backend, _to_nullable, broadcast_to
+from .common import _backend_name, _get_dtype_backend, _to_nullable, broadcast_to
 
 
 @overload
@@ -50,14 +50,12 @@ def result_type(
         raise ValueError("no types given")
 
     raw_dtypes = [s.dtype if isinstance(s, Series) else s for s in arrays_and_dtypes]
+    backend_names = {_get_dtype_backend(dtype) for dtype in raw_dtypes}
+    expected_name = _backend_name(dtype_backend)
 
-    for dtype in raw_dtypes:
-        actual_backend = _select_dtype_backend(dtype)
-        if actual_backend != dtype_backend:
-            actual_name = _backend_name(actual_backend)
-            expected_name = _backend_name(dtype_backend)
-            msg = f"Expected dtype_backend={expected_name}, got {actual_name}"
-            raise DTypeError(msg)
+    if backend_names != {expected_name}:
+        msg = f"Expected dtype_backend={expected_name}, got {backend_names}"
+        raise DTypeError(msg)
 
     dtypes = [dtype_backend(dtype) for dtype in raw_dtypes]
     kinds = [dtype_backend.get_kind(dtype) for dtype in dtypes]
@@ -134,11 +132,10 @@ def asarray(
         # None: pandas creates zero element series
         obj = pd.NA
         if dtype is None:
-            backend = _select_dtype_backend(dtype_backend)
-            dtype = backend.get("null")
+            dtype = dtype_backend.get("null")
             if dtype is None:
                 # NumPy-backed pandas has no dedicated null dtype.
-                dtype = backend("f64")
+                dtype = dtype_backend("f64")
     if obj is pd.NaT and dtype is None:
         # pd.NaT: used as NaN value for both datetime and timedelta.
         raise DTypeError(f"Explicit dtype required for singleton '{obj}'.")
@@ -148,15 +145,16 @@ def asarray(
     if dtype is not None:
         return Series(obj, dtype=dtype, copy=copy, index=index, name=name)
 
-    backend = _select_dtype_backend(dtype_backend)
     if isinstance(obj, (list, tuple, range)) or is_scalar(obj):
         values = [obj] if is_scalar(obj) else obj
         # Infer with nullable dtypes before construction can coerce integers with nulls to float.
         dtype = pd.array(values).dtype
         if isinstance(dtype, pd.StringDtype):
-            dtype = backend("string")
+            dtype = dtype_backend("string")
     series = Series(obj, dtype=dtype, copy=copy, index=index, name=name)
     if is_object_dtype(series.dtype) and series.isna().all():
-        missing_dtype = backend.get("null")
-        return series.astype(backend("f64") if missing_dtype is None else missing_dtype)
-    return _to_nullable(series, dtype_backend=backend)
+        missing_dtype = dtype_backend.get("null")
+        return series.astype(
+            dtype_backend("f64") if missing_dtype is None else missing_dtype
+        )
+    return _to_nullable(series, dtype_backend=dtype_backend)
