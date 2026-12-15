@@ -15,8 +15,8 @@ __all__ = [
 ]
 
 from collections.abc import Iterator
-from enum import Enum, Flag, auto
-from typing import Final, Literal, NamedTuple
+from enum import Enum, EnumType, Flag, auto
+from typing import TYPE_CHECKING, Final, Literal, NamedTuple
 
 from .abstract import StandardDataTypeNamespace
 
@@ -25,8 +25,8 @@ class DTypeError(TypeError):
     r"""A dtype cannot be resolved or is unsupported by the operation."""
 
 
-def _lookup_dtype[DType](
-    data_types: StandardDataTypeNamespace[DType], name: str, /
+def _lookup_dtype[Array, DType](
+    data_types: StandardDataTypeNamespace[Array, DType], name: str, /
 ) -> DType | None:
     r"""Resolve an exported dtype, raising for explicitly unsupported names."""
     try:
@@ -38,7 +38,16 @@ def _lookup_dtype[DType](
     return dtype
 
 
-class Kind(Flag):
+if TYPE_CHECKING:
+
+    class KindMeta(EnumType):
+        def __call__(cls, arg: Kind | str) -> Kind: ...
+
+else:
+    KindMeta = EnumType
+
+
+class Kind(Flag, meta=KindMeta):
     r"""Data Type Kinds as defined by the Array API standard.
 
     References:
@@ -287,7 +296,7 @@ def result_type(*dtypes: AbstractDType) -> AbstractDType:
     if "m" in kinds or "U" in kinds or "M" in kinds:
         raise ValueError(f"Cannot combine dtypes of {kinds=}")
 
-    assert kinds <= Kind.NUMERIC
+    assert all(Kind(k) in Kind.NUMERIC for k in kinds)
 
     if "c" in kinds:
         # upcast everything to int
