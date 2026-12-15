@@ -49,6 +49,8 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     string            = DTypeEntry(np.dtype(np.str_),           Kind.STRING)
     # fmt: on
 
+    c32 = complex32 = None
+
     BOOL: Final = frozenset({np.dtype(np.bool_)})
     UINT: Final = frozenset({u8, u16, u32, u64})
     INT: Final = frozenset({i8, i16, i32, i64})
