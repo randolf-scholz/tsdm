@@ -27,14 +27,14 @@ from .kernels import *  # ruff: ignore[F403]
 
 __all__ += aliases.__all__
 __all__ += data_types.__all__
-__all__ += kernels.__all__
-__all__ += xp.__all__
 __all__ += [
     "u8",    "u16",    "u32",    "u64",
     "i8",    "i16",    "i32",    "i64",
     "f16",   "f32",    "f64",
     "c32",   "c64",   "c128",
 ]  # fmt: skip
+__all__ += kernels.__all__
+__all__ += xp.__all__
 
 if not TYPE_CHECKING:
     # de-duplicate __all__  (we override nanmean, split, etc.)

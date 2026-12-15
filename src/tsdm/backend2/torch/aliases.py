@@ -16,6 +16,7 @@ type ArrayType = Tensor
 type ScalarType = bool | int | float | complex
 type DType = dtype
 type Device = device
+
 type Namespace = ArrayAPI_Extension[
     Tensor,
     ScalarType,
