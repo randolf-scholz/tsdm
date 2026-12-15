@@ -40,14 +40,14 @@ def _lookup_dtype[Array, DType](
 
 if TYPE_CHECKING:
 
-    class KindMeta(EnumType):
-        def __call__(cls, arg: Kind | str) -> Kind: ...
+    class _KindMeta(EnumType):
+        def __call__(cls, value: Kind | str) -> Kind: ...
 
 else:
-    KindMeta = EnumType
+    _KindMeta = EnumType
 
 
-class Kind(Flag, meta=KindMeta):
+class Kind(Flag, metaclass=_KindMeta):
     r"""Data Type Kinds as defined by the Array API standard.
 
     References:
@@ -74,6 +74,8 @@ class Kind(Flag, meta=KindMeta):
 
     ANY = -1
 
+
+del _KindMeta
 
 # add aliases
 [] = filter(None, (  # filter(None, iterable) discards falsy values, including None
