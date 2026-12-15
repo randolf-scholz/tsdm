@@ -63,31 +63,34 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     # float8_e8m0fnu = f8_e8m0fnu = torch.float8_e8m0fnu
     # float4_e2m1fn_x2 = f4_e2m1fn_x2 = torch.float4_e2m1fn_x2
 
+    @staticmethod
+    @overload
+    def get_dtype(arg: None, /) -> None: ...
+    @staticmethod
+    @overload
+    def get_dtype(arg: Tensor | DType | str, /) -> DType: ...
+    @staticmethod
+    def get_dtype(arg: Tensor | DType | str | None, /) -> DType | None:
+        r"""Resolve a PyTorch dtype from a tensor, dtype, or name."""
+        match arg:
+            case None | pt.dtype():
+                return arg
+            case Tensor():
+                return arg.dtype
+            case str(name):
+                name = name.removeprefix("torch.")
 
+                if (dtype := DataTypes.get(name)) is not None:
+                    return dtype
+
+                if isinstance(dtype := getattr(pt, name, None), pt.dtype):
+                    return dtype
+        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
+
+
+get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
-
-
-@overload
-def get_dtype(arg: None, /) -> None: ...
-@overload
-def get_dtype(arg: Tensor | DType | str, /) -> DType: ...
-def get_dtype(arg: Tensor | DType | str | None, /) -> DType | None:
-    r"""Resolve a PyTorch dtype from a tensor, dtype, or name."""
-    match arg:
-        case None | pt.dtype():
-            return arg
-        case Tensor():
-            return arg.dtype
-        case str(name):
-            name = name.removeprefix("torch.")
-
-            if (dtype := DataTypes.get(name)) is not None:
-                return dtype
-
-            if isinstance(dtype := getattr(pt, name, None), pt.dtype):
-                return dtype
-    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
 def _get_kind_consistent(arg: DType) -> Kind:

@@ -147,7 +147,7 @@ class DataTypesMeta[T](type):
     def __reversed__(cls) -> Iterator[T]:
         return reversed(cls.RECORDS)
 
-    def __contains__(cls, dtype: T, /) -> bool:
+    def __contains__(cls, dtype: object, /) -> bool:
         return dtype in cls.RECORDS
 
     def __call__(cls, arg: T | str, /) -> T:

@@ -7,7 +7,7 @@ __all__ = [
     "isdtype",
 ]
 
-from typing import Final, overload
+from typing import ClassVar, Final, overload
 
 import polars as pl
 from polars import Series
@@ -53,9 +53,12 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     timestamp_ns_utc = DTypeEntry(pl.Datetime("ns", time_zone="UTC"), Kind.TIMESTAMP)
     # fmt: on
 
-    c32 = complex32 = None
-    c64 = complex64 = None
-    c128 = complex128 = None
+    c32: ClassVar[None] = None
+    c64: ClassVar[None] = None
+    c128: ClassVar[None] = None
+    complex32: ClassVar[None] = None
+    complex64: ClassVar[None] = None
+    complex128: ClassVar[None] = None
 
     UINTS: Final = frozenset({u8, u16, u32, u64, u128})
     INTS: Final = frozenset({i8, i16, i32, i64, i128})
@@ -71,34 +74,37 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
         timestamp_ms_utc, timestamp_us_utc, timestamp_ns_utc,
     })  # fmt: skip
 
+    @staticmethod
+    @overload
+    def get_dtype(arg: None, /) -> None: ...
+    @staticmethod
+    @overload
+    def get_dtype(arg: Series | DTypeArg | str, /) -> DType: ...
+    @staticmethod
+    def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
+        r"""Resolve a Polars dtype from a series, dtype, or name."""
+        match arg:
+            case None | pl.DataType():
+                return arg
+            case Series(dtype=dtype):
+                return dtype
+            case str(name):
+                if (dtype := DataTypes.get(name)) is not None:
+                    return dtype
+                if getattr(DataTypes, name, ...) is None:
+                    raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
+                candidate = getattr(pl.datatypes, name, None)
+            case _:
+                candidate = arg
 
+        if isinstance(candidate, type) and issubclass(candidate, pl.DataType):
+            try:
+                return candidate()
+            except TypeError, ValueError:
+                pass
+        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
+
+
+get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
-
-
-@overload
-def get_dtype(arg: None, /) -> None: ...
-@overload
-def get_dtype(arg: Series | DTypeArg | str, /) -> DType: ...
-def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
-    r"""Resolve a Polars dtype from a series, dtype, or name."""
-    match arg:
-        case None | pl.DataType():
-            return arg
-        case Series(dtype=dtype):
-            return dtype
-        case str(name):
-            if (dtype := DataTypes.get(name)) is not None:
-                return dtype
-            if getattr(DataTypes, name, ...) is None:
-                raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
-            candidate = getattr(pl.datatypes, name, None)
-        case _:
-            candidate = arg
-
-    if isinstance(candidate, type) and issubclass(candidate, pl.DataType):
-        try:
-            return candidate()
-        except TypeError, ValueError:
-            pass
-    raise DTypeError(f"Could not resolve dtype from {arg!r}.")

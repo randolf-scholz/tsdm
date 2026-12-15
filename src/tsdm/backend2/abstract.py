@@ -46,20 +46,22 @@ __all__ = [
     "RustAliases",
     "ArrayAPI_DataTypes",
     "StandardDataTypes",
-    "ExtendedDataTypes",
+    "DataTypesMeta",
     "UTC_DataTypes",
 ]
 
 import builtins
 from collections.abc import Callable, Iterator
-from typing import Any, Protocol, overload
+from typing import Any, Never, Protocol, overload
+
+lazy from .dtypes import Kind
 
 type Axis = tuple[int, ...] | int | None
 type PyScalar = Any  # AnyOf[int, float, bool, str, bytes, datetime, timedelta]
 
 
 class ArrayAPI_DataTypes[DataType](Protocol):
-    r"""Native numeric and boolean dtypes under their Array API names.
+    r"""Native numeric and boolean dtypes with lookup and classification helpers.
 
     The complex dtype attributes are `None` when the backend lacks a native
     representation.
@@ -78,6 +80,59 @@ class ArrayAPI_DataTypes[DataType](Protocol):
     def __reversed__(self) -> Iterator[DataType]: ...
     def __contains__(self, value: object, /) -> builtins.bool: ...
     def __call__(self, key: DataType | str, /) -> DataType: ...
+
+    @property
+    def get_dtype(self) -> _GetDType[Never, DataType]:
+        r"""Resolve a native dtype or dtype name, preserving `None`."""
+
+    def get_kind(self, arg: DataType | str, /) -> Kind:
+        r"""Return the kind of a registered dtype or dtype name."""
+
+    def isdtype(
+        self,
+        /,
+        dtype: DataType | str,
+        kind: DataType | (Kind | str) | tuple[DataType | (Kind | str), ...],
+    ) -> builtins.bool:
+        r"""Return whether a dtype matches a dtype object or a named kind.
+
+        A dtype object matches by equality. A tuple matches if any of its
+        entries matches. An asterisk marks a TSDM-specific name.
+
+        | Kind               | Examples                             |
+        |--------------------|--------------------------------------|
+        | `bool`             | `bool`                               |
+        | `signed integer`   | `int8`, `int32`, `int64`             |
+        | `unsigned integer` | `uint8`, `uint32`, `uint64`          |
+        | `real floating`    | `float32`, `float64`                 |
+        | `complex floating` | `complex64`, `complex128`            |
+        | `null`\*           | `null`                               |
+        | `string`\*         | `string`                             |
+        | `duration`\*       | `duration("ms")`, `duration("us")`   |
+        | `timestamp`\*      | `timestamp("ms")`, `timestamp("us")` |
+
+        A collection matches any of its members.
+
+        | Collection   | Members                              |
+        |--------------|--------------------------------------|
+        | `integral`   | `signed integer`, `unsigned integer` |
+        | `floating`\* | `real floating`, `complex floating`  |
+        | `numeric`    | `integral`, `floating`               |
+        | `temporal`\* | `duration`, `timestamp`              |
+
+        The `null` kind identifies a dedicated null dtype.
+
+        Args:
+            dtype: Registered native dtype or a name in the registry.
+            kind: Native dtype, `Kind` flag, kind name, or tuple of these.
+
+        Returns:
+            bool: Whether the dtype matches the given kind(s).
+
+        References:
+            - [Array API `isdtype`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isdtype.html)
+            - [PyArrow data types](https://arrow.apache.org/docs/python/api/datatypes.html)
+        """
 
     @property
     def bool(self) -> DataType: ...
@@ -170,7 +225,7 @@ class StandardDataTypes[DataType](
     """
 
 
-class ExtendedDataTypes[DataType](StandardDataTypes[DataType], Protocol):
+class DataTypesMeta[DataType](StandardDataTypes[DataType], Protocol):
     r"""Standard dtypes plus strings, durations, timestamps, and an optional null dtype.
 
     Durations and timezone-naive timestamps are available in milliseconds,
@@ -440,49 +495,6 @@ class ArrayAPI_Overrides[
 
         References:
             - [Array API `clip`][array_api.clip]
-        """
-
-    def isdtype(
-        self, /, dtype: DataType, kind: (DataType | str) | tuple[DataType | str, ...]
-    ) -> bool:
-        r"""Return whether a dtype matches a dtype object or a named kind.
-
-        A dtype object matches by equality. A tuple matches if any of its
-        entries matches. An asterisk marks a TSDM-specific name.
-
-        | Kind               | Examples                             |
-        |--------------------|--------------------------------------|
-        | `bool`             | `bool`                               |
-        | `signed integer`   | `int8`, `int32`, `int64`             |
-        | `unsigned integer` | `uint8`, `uint32`, `uint64`          |
-        | `real floating`    | `float32`, `float64`                 |
-        | `complex floating` | `complex64`, `complex128`            |
-        | `null`\*           | `null`                               |
-        | `string`\*         | `string`                             |
-        | `duration`\*       | `duration("ms")`, `duration("us")`   |
-        | `timestamp`\*      | `timestamp("ms")`, `timestamp("us")` |
-
-        A collection matches any of its members.
-
-        | Collection   | Members                              |
-        |--------------|--------------------------------------|
-        | `integral`   | `signed integer`, `unsigned integer` |
-        | `floating`\* | `real floating`, `complex floating`  |
-        | `numeric`    | `integral`, `floating`               |
-        | `temporal`\* | `duration`, `timestamp`              |
-
-        The `null` kind identifies a dedicated null dtype.
-
-        Args:
-            dtype: Backend dtype to classify.
-            kind: Dtype, kind name, or tuple of dtypes and kind names.
-
-        Returns:
-            bool: Whether the dtype matches the given kind(s).
-
-        References:
-            - [Array API `isdtype`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isdtype.html)
-            - [PyArrow data types](https://arrow.apache.org/docs/python/api/datatypes.html)
         """
 
     # A read-only callable also accepts NumPy's ufunc.
@@ -874,10 +886,6 @@ class ArrayAPI_Extension[
             TypeError: If the name maps to None in `data_types` or
                 if the dtype cannot be resolved by the backend.
         """
-
-    def get_kind(self, dtype: DataType, /) -> str:
-        r"""Return the kind of a dtype."""
-        ...
 
     def masked_replace(self, x: A, mask: A, replacement: A | Scalar, /) -> A:
         r"""Replace elements selected by a boolean mask.

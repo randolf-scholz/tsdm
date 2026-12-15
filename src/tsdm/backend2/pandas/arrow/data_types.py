@@ -7,7 +7,7 @@ __all__ = [
     "isdtype",
 ]
 
-from typing import Final, overload
+from typing import ClassVar, Final, overload
 
 import pyarrow as pa
 from pandas import ArrowDtype, Series
@@ -50,10 +50,14 @@ class DataTypes(metaclass=DataTypesMeta[ArrowDtype]):
     timestamp_ns_utc = DTypeEntry(ArrowDtype(pa.timestamp("ns", tz="UTC")), Kind.TIMESTAMP)
     # fmt: on
 
-    f16 = float16 = None
-    c32 = complex32 = None
-    c64 = complex64 = None
-    c128 = complex128 = None
+    f16: ClassVar[None] = None
+    c32: ClassVar[None] = None
+    c64: ClassVar[None] = None
+    c128: ClassVar[None] = None
+    float16: ClassVar[None] = None
+    complex32: ClassVar[None] = None
+    complex64: ClassVar[None] = None
+    complex128: ClassVar[None] = None
 
     UINTS: Final = frozenset({u8, u16, u32, u64})
     INTS: Final = frozenset({i8, i16, i32, i64})
@@ -69,15 +73,18 @@ class DataTypes(metaclass=DataTypesMeta[ArrowDtype]):
         timestamp_ms_utc, timestamp_us_utc, timestamp_ns_utc,
     })  # fmt: skip
 
+    @staticmethod
+    @overload
+    def get_dtype(arg: None, /) -> None: ...
+    @staticmethod
+    @overload
+    def get_dtype(arg: Series | DTypeArg, /) -> DType: ...
+    @staticmethod
+    def get_dtype(arg: Series | DTypeArg | None, /) -> DType | None:
+        r"""Resolve a dtype using the Arrow-backed pandas namespace's aliases."""
+        return kernels.get_dtype(arg, dtype_backend=DataTypes)
 
+
+get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
-
-
-@overload
-def get_dtype(arg: None, /) -> None: ...
-@overload
-def get_dtype(arg: Series | DTypeArg, /) -> DType: ...
-def get_dtype(arg: Series | DTypeArg | None, /) -> DType | None:
-    r"""Resolve a dtype using the Arrow-backed pandas namespace's aliases."""
-    return kernels.get_dtype(arg, dtype_backend=DataTypes)

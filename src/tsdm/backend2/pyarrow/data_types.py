@@ -7,7 +7,7 @@ __all__ = [
     "isdtype",
 ]
 
-from typing import Final, overload
+from typing import ClassVar, Final, overload
 
 import pyarrow as pa
 from pyarrow import Array, ChunkedArray
@@ -50,10 +50,14 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     timestamp_ns_utc = DTypeEntry(pa.timestamp("ns", tz="UTC"),  Kind.TIMESTAMP)
     # fmt: on
 
-    f16 = float16 = None
-    c32 = complex32 = None
-    c64 = complex64 = None
-    c128 = complex128 = None
+    f16: ClassVar[None] = None
+    c32: ClassVar[None] = None
+    c64: ClassVar[None] = None
+    c128: ClassVar[None] = None
+    float16: ClassVar[None] = None
+    complex32: ClassVar[None] = None
+    complex64: ClassVar[None] = None
+    complex128: ClassVar[None] = None
 
     UINTS: Final = frozenset({u8, u16, u32, u64})
     INTS: Final = frozenset({i8, i16, i32, i64})
@@ -69,29 +73,32 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
         timestamp_ms_utc, timestamp_us_utc, timestamp_ns_utc,
     })  # fmt: skip
 
+    @staticmethod
+    @overload
+    def get_dtype(arg: None, /) -> None: ...
+    @staticmethod
+    @overload
+    def get_dtype(arg: Array | ChunkedArray | DTypeArg, /) -> DType: ...
+    @staticmethod
+    def get_dtype(arg: Array | ChunkedArray | DTypeArg | None, /) -> DType | None:
+        r"""Resolve a PyArrow dtype from an array, dtype, or name."""
+        match arg:
+            case None | pa.DataType():
+                return arg
+            case Array(type=dtype) | ChunkedArray(type=dtype):
+                return dtype
+            case str(name):
+                if (dtype := DataTypes.get(name)) is not None:
+                    return dtype
+                if getattr(DataTypes, name, ...) is None:
+                    raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
+                try:
+                    return pa.type_for_alias(name)
+                except ValueError:
+                    pass
+        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
+
+get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
-
-
-@overload
-def get_dtype(arg: None, /) -> None: ...
-@overload
-def get_dtype(arg: Array | ChunkedArray | DTypeArg, /) -> DType: ...
-def get_dtype(arg: Array | ChunkedArray | DTypeArg | None, /) -> DType | None:
-    r"""Resolve a PyArrow dtype from an array, dtype, or name."""
-    match arg:
-        case None | pa.DataType():
-            return arg
-        case Array(type=dtype) | ChunkedArray(type=dtype):
-            return dtype
-        case str(name):
-            if (dtype := DataTypes.get(name)) is not None:
-                return dtype
-            if getattr(DataTypes, name, ...) is None:
-                raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
-            try:
-                return pa.type_for_alias(name)
-            except ValueError:
-                pass
-    raise DTypeError(f"Could not resolve dtype from {arg!r}.")

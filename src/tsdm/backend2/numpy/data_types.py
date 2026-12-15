@@ -7,7 +7,7 @@ __all__ = [
     "isdtype",
 ]
 
-from typing import Final, overload
+from typing import ClassVar, Final, overload
 
 import numpy as np
 from numpy.typing import NDArray
@@ -49,7 +49,8 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     string            = DTypeEntry(np.dtype(np.str_),           Kind.STRING)
     # fmt: on
 
-    c32 = complex32 = None
+    complex32: ClassVar[None] = None
+    c32: ClassVar[None] = None
 
     UINTS: Final = frozenset({u8, u16, u32, u64})
     INTS: Final = frozenset({i8, i16, i32, i64})
@@ -64,29 +65,34 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
         timestamp_ms, timestamp_us, timestamp_ns,
     })  # fmt: skip
 
+    @staticmethod
+    @overload
+    def get_dtype(arg: None, /) -> None: ...
+    @staticmethod
+    @overload
+    def get_dtype(arg: NDArray | np.dtype | np.generic | str, /) -> np.dtype: ...
+    @staticmethod
+    def get_dtype(
+        arg: NDArray | np.dtype | np.generic | str | None, /
+    ) -> np.dtype | None:
+        r"""Resolve a NumPy dtype from an array, scalar, dtype, or name."""
+        match arg:
+            case None | np.dtype():
+                return arg
+            case np.ndarray(dtype=dtype) | np.generic(dtype=dtype):
+                return dtype
+            case str(name):
+                if (dtype := DataTypes.get(name)) is not None:
+                    return dtype
+                if getattr(DataTypes, name, ...) is None:
+                    raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
+                try:
+                    return np.dtype(name)
+                except TypeError, ValueError:
+                    pass
+        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
+
+get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
-
-
-@overload
-def get_dtype(arg: None, /) -> None: ...
-@overload
-def get_dtype(arg: NDArray | np.dtype | np.generic | str, /) -> np.dtype: ...
-def get_dtype(arg: NDArray | np.dtype | np.generic | str | None, /) -> np.dtype | None:
-    r"""Resolve a NumPy dtype from an array, scalar, dtype, or name."""
-    match arg:
-        case None | np.dtype():
-            return arg
-        case np.ndarray(dtype=dtype) | np.generic(dtype=dtype):
-            return dtype
-        case str(name):
-            if (dtype := DataTypes.get(name)) is not None:
-                return dtype
-            if getattr(DataTypes, name, ...) is None:
-                raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
-            try:
-                return np.dtype(name)
-            except TypeError, ValueError:
-                pass
-    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
