@@ -26,7 +26,7 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
 
     # Array API default types
     # fmt: off
-    bool                        = DTypeEntry( pt.bool      , Kind.BOOL    )
+    bool =                        DTypeEntry( pt.bool      , Kind.BOOL    )
     u8   = uint8                = DTypeEntry( pt.uint8     , Kind.UINT    )
     u16  = uint16               = DTypeEntry( pt.uint16    , Kind.UINT    )
     u32  = uint32               = DTypeEntry( pt.uint32    , Kind.UINT    )
