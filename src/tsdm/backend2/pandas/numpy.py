@@ -4,7 +4,7 @@ __all__ = ["data_types", "kernels"]
 
 from typing import overload
 
-from tsdm.backend2.common import _lookup_dtype
+from tsdm.backend2.dtypes import _lookup_dtype
 
 from . import data_types_numpy as data_types, kernels
 from .data_types_numpy import *  # ruff: ignore[F403]

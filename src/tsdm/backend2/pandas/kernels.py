@@ -74,7 +74,6 @@ from tsdm.backend2.abstract import (
 )
 from tsdm.backend2.common import (
     BroadcastError,
-    DTypeError,
     ShapeError,
     UnsafeCastError,
     _validate_interval_bounds,
@@ -83,6 +82,7 @@ from tsdm.backend2.common import (
     generic_safe_cast,
     map_optional,
 )
+from tsdm.backend2.dtypes import DTypeError
 
 from . import data_types_arrow, data_types_numpy
 
