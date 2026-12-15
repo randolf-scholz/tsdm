@@ -2,16 +2,12 @@ r"""Protocols for backend computational APIs.
 
 ## Data Types
 
-[`DataTypes`][tsdm.backend2.protocols.DataTypes] uses the numeric and boolean
-dtype names from the [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
-TSDM relaxes the requirement for complex dtypes by allowing backends to expose
-`None` for `complex64` and `complex128` when they lack native support.
-
-TSDM adds Rust-style shorthand through
-[`RustAliases`][tsdm.backend2.protocols.RustAliases] and additional dtype
-families through [`ExtendedDataTypes`][tsdm.backend2.protocols.ExtendedDataTypes].
-[`StandardDataTypes`][tsdm.backend2.protocols.StandardDataTypes] combines the
-Array API names and the shorthand aliases.
+Each backend exposes a `DataTypes` namespace. The standard namespace combines
+Array API dtype names, Rust-style aliases, registry operations, and dtype
+functions. The extended namespace also includes null, string, binary, and
+temporal dtypes. See
+[`StandardDataTypeNamespace`][tsdm.backend2.abstract.StandardDataTypeNamespace]
+and [`ExtendedDataTypeNamespace`][tsdm.backend2.abstract.ExtendedDataTypeNamespace].
 
 ## Broadcasting
 
@@ -121,7 +117,7 @@ class DataTypeFunctionOverrides[A, DataType](Protocol):
     def result_type(*arrays_and_dtypes: A | DataType) -> DataType:
         r"""Return the common dtype for one or more arrays or dtype objects.
 
-        The [type promotion rules][tsdm.backend2.protocols--type-promotion-rules]
+        The [type promotion rules][tsdm.backend2.abstract--type-promotion-rules]
         determine the result. Promotion across dtype families can vary by backend.
 
         References:
@@ -165,10 +161,11 @@ class DataTypeFunctionExtensions[A, DataType](
 
 
 class DataTypeRegistry[DataType](Protocol):
-    r"""Registry for dtype names and dtypes.
+    r"""Lookup and iteration for registered native dtypes.
 
-    See Also:
-        [Data Types][tsdm.backend2.protocols--data-types] section.
+    Index by a registered name, including aliases, or call the registry with
+    a name or native dtype. Length, iteration, and membership operate on the
+    distinct native dtypes.
     """
 
     # Enum interface
@@ -181,46 +178,34 @@ class DataTypeRegistry[DataType](Protocol):
 
 
 class NullDataTypes[DataType](Protocol):
-    r"""Native null dtype.
-
-    See Also:
-        [Data Types][tsdm.backend2.protocols--data-types] section.
-    """
+    r"""A dedicated native `null` dtype for arrays containing only nulls."""
 
     @property
     def null(self) -> DataType: ...
 
 
 class StringDataTypes[DataType](Protocol):
-    r"""Native string dtype.
-
-    See Also:
-        [Data Types][tsdm.backend2.protocols--data-types] section.
-    """
+    r"""A native `string` dtype for Unicode text."""
 
     @property
     def string(self) -> DataType: ...
 
 
 class BinaryDataTypes[DataType](Protocol):
-    r"""Native binary dtype.
-
-    See Also:
-        [Data Types][tsdm.backend2.protocols--data-types] section.
-    """
+    r"""A native `binary` dtype for sequences of bytes."""
 
     @property
     def binary(self) -> DataType: ...
 
 
 class ArrayAPI_DataTypes[DataType](Protocol):
-    r"""Native numeric and boolean dtypes with lookup and classification helpers.
+    r"""Native boolean and numeric dtypes under their full names.
 
-    The complex dtype attributes are `None` when the backend lacks a native
-    representation.
+    TSDM requires `bool`, signed and unsigned 8-, 16-, 32-, and 64-bit integers,
+    and 32- and 64-bit real floating-point dtypes. `float16`, `complex32`,
+    `complex64`, and `complex128` are `None` where native support is unavailable.
 
     See Also:
-        [Data Types][tsdm.backend2.protocols--data-types] section.
         [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
     """
 
@@ -258,17 +243,16 @@ class ArrayAPI_DataTypes[DataType](Protocol):
 
 
 class RustAliasesDataTypes[DataType](Protocol):
-    r"""Rust-style shorthand aliases for native dtypes.
+    r"""Rust-style names for native boolean and numeric dtypes.
 
-    For example, `i8` aliases `int8`, `u8` aliases `uint8`, and `f32` aliases
-    `float32`. The complex aliases are `None` when the backend lacks the
-    corresponding native dtype.
-
-    `__all__` lists the available dtype names.
+    The prefixes `i`, `u`, `f`, and `c` denote signed integers, unsigned
+    integers, real floating-point numbers, and complex numbers. Each suffix
+    gives the dtype's bit width. For example, `i8` aliases `int8` and `c64`
+    aliases `complex64`. The boolean dtype keeps the name `bool`. An alias is
+    `None` when its corresponding full-name attribute is `None`.
 
     See Also:
-        [Data Types][tsdm.backend2.protocols--data-types] section.
-        [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
+        [`ArrayAPI_DataTypes`][tsdm.backend2.abstract.ArrayAPI_DataTypes].
     """
 
     @property
@@ -305,6 +289,12 @@ class RustAliasesDataTypes[DataType](Protocol):
 
 
 class TemporalDataTypes[DataType](Protocol):
+    r"""Native duration and timezone-naive timestamp dtypes.
+
+    Both families provide millisecond (`ms`), microsecond (`us`), and
+    nanosecond (`ns`) resolution.
+    """
+
     @property
     def duration_ms(self) -> DataType: ...
     @property
@@ -320,7 +310,7 @@ class TemporalDataTypes[DataType](Protocol):
 
 
 class UTC_TimestampDataTypes[DataType](Protocol):
-    r"""Native temporal dtypes including UTC timestamps."""
+    r"""Native UTC timestamps at millisecond, microsecond, and nanosecond resolution."""
 
     @property
     def timestamp_ms_utc(self) -> DataType: ...
@@ -337,11 +327,11 @@ class StandardDataTypeNamespace[Array, DataType](
     DataTypeFunctionExtensions[Array, DataType],
     Protocol,
 ):
-    r"""Native numeric and boolean dtypes with full names and shorthand aliases.
+    r"""The common dtype namespace for TSDM backends.
 
-    See Also:
-        [Data Types][tsdm.backend2.protocols--data-types] section.
-        [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
+    Exposes native boolean and numeric dtypes by full name and shorthand, with
+    registry operations and the `get_dtype`, `get_kind`, `isdtype`, and
+    `result_type` functions.
     """
 
 
@@ -353,19 +343,17 @@ class ExtendedDataTypeNamespace[Array, DataType](
     TemporalDataTypes[DataType],
     Protocol,
 ):
-    r"""Standard dtypes plus strings, durations, timestamps, and an optional null dtype.
-
-    Durations and timezone-naive timestamps are available in milliseconds,
-    microseconds, and nanoseconds. See the module's
-    [Data Types][tsdm.backend2.protocols--data-types] section.
+    r"""The standard dtype namespace with null, string, binary, and temporal dtypes.
 
     Invariants:
-        If `null` holds a dtype, every available dtype in `__all__` must support
-        stored nulls and satisfy `result_type(dtype, null) == dtype`.
+        Every registered dtype must support stored nulls and satisfy
+        `result_type(dtype, null) == dtype`.
 
     See Also:
-        [Data Types][tsdm.backend2.protocols--data-types] section.
-        [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
+        [`TemporalDataTypes`][tsdm.backend2.abstract.TemporalDataTypes] for durations
+        and timezone-naive timestamps.
+        [`UTC_TimestampDataTypes`][tsdm.backend2.abstract.UTC_TimestampDataTypes] for
+        UTC timestamps as a separate capability.
     """
 
 
@@ -938,10 +926,8 @@ class ArrayAPI_Extension[
     r"""Common computational API for TSDM backends.
 
     `Scalar` describes scalar inputs and the result of `item`.
-    `ReductionResult` describes the backend's return type for NaN-skipping
-    reductions, including any array or scalar results.
-    `DTypes` describes the dtype names supplied by the backend. The methods
-    cover a subset of the Array API and TSDM extensions.
+    `DataTypeNamespace` describes the contract exposed by `DataTypes`.
+    The methods cover a subset of the Array API and TSDM extensions.
 
     Tabular backends reduce to scalars and require `keepdims=False` with
     `axis` set to `None`, `()`, `0`, or `(0,)`.
@@ -949,7 +935,7 @@ class ArrayAPI_Extension[
 
     @property
     def DataTypes(self) -> DataTypeNamespace:  # ruff: ignore[N802]
-        r"""Native dtypes grouped by name."""
+        r"""The backend's native dtype namespace."""
 
     def masked_replace(self, x: A, mask: A, replacement: A | Scalar, /) -> A:
         r"""Replace elements selected by a boolean mask.
