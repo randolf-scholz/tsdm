@@ -1,4 +1,4 @@
-r"""@TODO."""
+r"""Type aliases for the Numpy backend."""
 
 __all__ = [
     "ArrayType",
