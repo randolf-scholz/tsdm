@@ -63,7 +63,8 @@ class TestGetDType:
         values = get_sample(backend, name)
         array = make_array(values, backend, dtype=name)
         xp = array_namespace(array)
-        dtype = getattr(xp.data_types, name)
+        dtype = xp.DataTypes[name]
+        assert xp.get_dtype is xp.DataTypes.get_dtype
         assert xp.get_dtype(None) is None
         assert xp.get_dtype(dtype) is dtype
         assert xp.get_dtype(array) == dtype
@@ -134,6 +135,14 @@ class TestIsDType:
         ("f32", ("integral", "bool"), False),
         ("f32", (), False),
     ]
+
+    @pytest.mark.parametrize("backend", Backend)
+    def test_namespace_export(self, backend: Backend) -> None:
+        r"""Expose the registry's predicate through each backend namespace."""
+        xp = get_namespace(backend)
+        registry = xp.DataTypes
+        assert isinstance(registry, DataTypesMeta)
+        assert xp.isdtype == registry.isdtype
 
     @pytest.mark.parametrize("backend", Backend)
     @pytest.mark.parametrize("case", CASES)

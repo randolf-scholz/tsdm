@@ -40,11 +40,11 @@ import tsdm.backend2 as B
 from tests.test_utils.xfail import skipif, xfail
 from tsdm.backend2 import (
     BroadcastError,
-    DTypeError,
     ShapeError,
     UnsafeCastError,
     array_namespace,
 )
+from tsdm.backend2.dtypes import DTypeError
 from tsdm.types.aliases import Axis
 
 from .fixtures import (
@@ -180,14 +180,15 @@ class TestResultType:
         xp = get_namespace(backend)
         names, default = self.PROMOTION_CASES[case]
         expected_name = self.BACKEND_EXPECTATIONS.get((backend, case), default)
-        expected = getattr(xp.data_types, expected_name)
-        dtypes = [getattr(xp.data_types, name) for name in names]
+        expected = xp.DataTypes[expected_name]
+        dtypes = [xp.DataTypes[name] for name in names]
         samples = [get_sample(backend, name) for name in names]
         arrays = [
             make_array(values, backend, dtype=name)
             for name, values in zip(names, samples, strict=True)
         ]
 
+        assert xp.result_type is xp.DataTypes.result_type
         assert xp.result_type(*dtypes) == expected
         assert xp.result_type(*arrays) == expected
         assert xp.result_type(arrays[0], *dtypes[1:]) == expected
@@ -215,12 +216,12 @@ class TestResultType:
         r"""Reject mixes of NumPy-backed and Arrow-backed pandas operands."""
         numpy = get_namespace(Backend.pandas_numpy)
         arrow = get_namespace(Backend.pandas_arrow)
-        array = pd.Series([1], dtype=arrow.data_types.int8)
+        array = pd.Series([1], dtype=arrow.DataTypes.int8)
 
         with pytest.raises(DTypeError, match="Cannot mix pandas dtype catalogs"):
-            numpy.result_type(numpy.data_types.int8, array)
+            numpy.result_type(numpy.DataTypes.int8, array)
         with pytest.raises(DTypeError, match="Cannot mix pandas dtype catalogs"):
-            arrow.result_type(array, arrow.data_types.uint8, numpy.data_types.bool)
+            arrow.result_type(array, arrow.DataTypes.uint8, numpy.DataTypes.bool)
 
 
 class TestAstype:
@@ -361,7 +362,7 @@ class TestSafeCast:
         array = pl.Series([1], dtype=pl.Datetime("ns"))
         xp = array_namespace(array)
         with pytest.raises(UnsafeCastError):
-            xp.safe_cast(array, xp.data_types.timestamp_us)
+            xp.safe_cast(array, xp.timestamp_us)
 
     def test_polars_rejects_round_trip_overflow(self) -> None:
         r"""Reject an Int64 value that rounds outside the Int64 range in Float64."""
@@ -529,6 +530,22 @@ class TestArrayEqual:
 
 
 class TestAsarray:
+    @pytest.mark.parametrize("backend", Backend.PANDAS)
+    def test_pandas_dtype_backend_name(self, backend: Backend) -> None:
+        r"""Infer storage from the requested backend name."""
+        xp = get_namespace(backend)
+        if backend == Backend.pandas_arrow:
+            target = get_namespace(Backend.pandas_numpy)
+            name = "numpy_nullable"
+        else:
+            target = get_namespace(Backend.pandas_arrow)
+            name = "pyarrow"
+
+        value = 2**53 + 1
+        result = xp.asarray([value, None], dtype_backend=name)
+        expected = pd.Series([value, pd.NA], dtype=target.i64)
+        pd.testing.assert_series_equal(result, expected)
+
     @pytest.mark.parametrize(("backend", "dtype_name"), SAMPLE_DATA)
     def test_samples(self, backend: Backend, dtype_name: str) -> None:
         r"""Check that the samples are correctly converted."""
@@ -652,7 +669,7 @@ class TestNewLikeMethods:
         values = get_sample(backend, "f64")
         array = make_array(values, backend, dtype="f64")
         xp = array_namespace(array)
-        dtype = xp.data_types.i16
+        dtype = xp.i16
         result = xp.full_like(array, 7, dtype=dtype)
         assert xp.get_dtype(result) == dtype
         assert list(map(int, result)) == [7] * len(array)
@@ -856,7 +873,8 @@ class TestBroadcastArrays:
         xp = get_namespace(backend)
         series = xp.asarray(range(1, size + 1), dtype=xp.get_dtype("i16"))
         null = xp.asarray(None)
-        scalar = xp.asarray(1.5, dtype=xp.get_dtype("f64"))
+        scalar = xp.asarray(1.5)
+        assert scalar.dtype == xp.f64
 
         first, missing, aligned = xp.broadcast_arrays(series, null, scalar)
 
@@ -1096,7 +1114,7 @@ class TestPredicates:
                 raise AssertionError(f"Unknown predicate {predicate!r}.")
 
         assert actual == expected
-        assert xp.get_dtype(result) == xp.data_types.bool
+        assert xp.get_dtype(result) == xp.bool
 
     @pytest.mark.parametrize(("backend", "dtype"), SAMPLES_WITH_NAT)
     def test_array_equal_nat(self, backend: Backend, dtype: DtypeName) -> None:
@@ -1109,7 +1127,7 @@ class TestPredicates:
 
         assert xp.to_list(result) == [True, False]
         assert xp.to_list(infinite) == [False, False]
-        assert xp.get_dtype(result) == xp.data_types.bool
+        assert xp.get_dtype(result) == xp.bool
 
     SCALARS = {"nan": nan, "finite": 2.3, "infinite": inf}
 
@@ -1141,7 +1159,7 @@ class TestPredicates:
                 raise AssertionError(f"Unknown predicate {predicate!r}.")
 
         assert xp.shape(result) == ()
-        assert xp.get_dtype(result) == xp.data_types.bool
+        assert xp.get_dtype(result) == xp.bool
         assert xp.item(result) is expected
 
 
@@ -1158,7 +1176,7 @@ class TestMaskedReplace:
 
         cases = list(product(conditions, data, replacements))
         flags, inputs, fills = zip(*cases, strict=True)
-        mask = xp.asarray(flags, dtype=xp.data_types.bool)
+        mask = xp.asarray(flags, dtype=xp.bool)
         x = xp.asarray(inputs, dtype=dtype)
         values = xp.asarray(fills, dtype=dtype)
         expected = xp.asarray(
@@ -1182,7 +1200,7 @@ class TestMaskedReplace:
         dtype = get_dtype(backend, dtype_name)
         x = xp.asarray([1, 2, 3], dtype=dtype)
         first = None if backend in Backend.NULLABLE else False
-        mask = xp.asarray([first, True, False], dtype=xp.data_types.bool)
+        mask = xp.asarray([first, True, False], dtype=xp.bool)
         expected = xp.asarray([1, 9, 3], dtype=dtype)
 
         try:
@@ -1211,7 +1229,7 @@ class TestMaskedReplace:
             assert xp.array_equal(result, expected)
             assert xp.get_dtype(result) == dtype
 
-        mask = xp.asarray([True], dtype=xp.data_types.bool)
+        mask = xp.asarray([True], dtype=xp.bool)
         values = xp.asarray([7, 8, 9], dtype=xp.get_dtype("i64"))
         result = xp.masked_replace(x, mask, values)
         expected = xp.asarray([7, 8, 9], dtype=dtype)
@@ -1272,7 +1290,7 @@ class TestMaskedReplace:
             [False, False] if target == "bool" else [0, 0],
             dtype=xp.get_dtype(target),
         )
-        mask = xp.asarray([True, False], dtype=xp.data_types.bool)
+        mask = xp.asarray([True, False], dtype=xp.bool)
         replacement = (
             xp.asarray([value, value], dtype=xp.get_dtype(source))
             if replacement_form == "array"
@@ -1310,7 +1328,6 @@ class TestWhere:
         assert xp.array_equal(xp.where(condition, 0.0, y), make_data([0.0, 5.0, None]))
         assert xp.array_equal(xp.where(condition, x, 0.0), make_data([1.0, 0.0, None]))
 
-    @pytest.mark.xfail(reason="convert_dtypes converts float to int", strict=False)
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_scalar_branches(self, backend: Backend) -> None:
         r"""Broadcast both scalar branches to the condition and propagate its null."""
@@ -1322,7 +1339,7 @@ class TestWhere:
         result = xp.where(cond, 1.0, 2.0)
 
         if isinstance(cond, pd.Series):
-            expected = pd.Series({"a": 1.0, "b": 2.0, "c": np.nan})
+            expected = pd.Series({"a": 1.0, "b": 2.0, "c": pd.NA}, dtype=xp.f64)
             pd.testing.assert_series_equal(result, expected)
         else:
             expected = make_array([1.0, 2.0, None], backend, dtype="f64")
@@ -1344,7 +1361,7 @@ class TestWhere:
         yes = pd.Series({"a": 2**64 - 1}, dtype="uint64")
         no = pd.Series({"b": 5}, dtype="uint64")
         expected = pd.Series(
-            [pd.NA, 5, 2**64 - 1, pd.NA], index=cond.index, dtype="uint64[pyarrow]"
+            [pd.NA, 5, 2**64 - 1, pd.NA], index=cond.index, dtype="UInt64"
         )
         xp = array_namespace(cond)
 
@@ -1365,24 +1382,25 @@ class TestWhere:
         xp = array_namespace(cond)
 
         result = xp.where(cond, yes, no)
-        expected = pd.Series([1, 4], name=out_name, dtype="int64[pyarrow]")
+        expected = pd.Series([1, 4], name=out_name, dtype="Int64")
 
         pd.testing.assert_series_equal(result, expected)
 
     @pytest.mark.parametrize("null", [None, pd.NA])
+    @pytest.mark.parametrize("condition_dtype", ["boolean", "bool[pyarrow]"])
     def test_pandas_null_scalar_branches(
-        self, null: pd.api.typing.NAType | None
+        self, null: pd.api.typing.NAType | None, condition_dtype: str
     ) -> None:
-        cond = pd.Series([True, False, pd.NA], dtype="boolean")
+        cond = pd.Series([True, False, pd.NA], dtype=condition_dtype)
         series = pd.Series([1, 2**64 - 1, 3], name="value", dtype="uint64")
         xp = array_namespace(cond)
 
         scalar_result = xp.where(cond, null, 7)
         series_result = xp.where(cond, null, series)
 
-        expected_scalar = pd.Series([pd.NA, 7, pd.NA], dtype="int64[pyarrow]")
+        expected_scalar = pd.Series([pd.NA, 7, pd.NA], dtype=xp.i64)
         expected_series = pd.Series(
-            [pd.NA, 2**64 - 1, pd.NA], name="value", dtype="uint64[pyarrow]"
+            [pd.NA, 2**64 - 1, pd.NA], name="value", dtype=xp.u64
         )
         pd.testing.assert_series_equal(scalar_result, expected_scalar)
         pd.testing.assert_series_equal(series_result, expected_series)
@@ -1633,7 +1651,7 @@ class TestBetweenOutside:
         has_nan = np.isnan(x) | np.isnan(min_value) | np.isnan(max_value)
         expected_inside = (~has_nan & (min_value <= x) & (x <= max_value)).tolist()
         expected_outside = (~has_nan & ((x < min_value) | (max_value < x))).tolist()
-        null_result = None if xp.supports_null(xp.data_types.bool) else False
+        null_result = None if xp.supports_null(xp.bool) else False
         if nullable:
             expected_inside.append(null_result)
             expected_outside.append(null_result)
