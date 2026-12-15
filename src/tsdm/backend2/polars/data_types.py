@@ -1,58 +1,111 @@
 r"""Native dtype instances exposed by the Polars backend."""
 
 __all__ = [
-    "bool",
-    "int8", "int16", "int32", "int64",
-    "uint8", "uint16", "uint32", "uint64",
-    "float16", "float32", "float64",
-    "complex32", "complex64", "complex128",
-    # aliases
-    "i8", "i16", "i32", "i64",
-    "u8", "u16", "u32", "u64",
-    "f16", "f32", "f64",
-    "c32", "c64", "c128",
-    # temporal types
-    "duration_ms", "duration_us", "duration_ns",
-    "timestamp_ms", "timestamp_us", "timestamp_ns",
-    "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc",
-    # extra types
-    "null", "string", "uint128", "int128", "u128", "i128"
-]  # fmt: skip
+    "DataTypes",
+    "get_dtype",
+    "get_kind",
+    "isdtype",
+]
+
+from typing import overload
 
 import polars as pl
+from polars import Series
 
-# Array API default types
-bool = pl.Boolean()  # ruff: ignore[A001]
-int8 = i8 = pl.Int8()
-int16 = i16 = pl.Int16()
-int32 = i32 = pl.Int32()
-int64 = i64 = pl.Int64()
-uint8 = u8 = pl.UInt8()
-uint16 = u16 = pl.UInt16()
-uint32 = u32 = pl.UInt32()
-uint64 = u64 = pl.UInt64()
-float16 = f16 = pl.Float16()  # provisional, may lack support
-float32 = f32 = pl.Float32()
-float64 = f64 = pl.Float64()
-complex32 = c32 = None
-complex64 = c64 = None
-complex128 = c128 = None
+from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, DTypeError, Kind
 
-# temporal types
-duration_ms = pl.Duration("ms")
-duration_us = pl.Duration("us")
-duration_ns = pl.Duration("ns")
-timestamp_ms = pl.Datetime("ms")
-timestamp_us = pl.Datetime("us")
-timestamp_ns = pl.Datetime("ns")
-timestamp_ms_utc = pl.Datetime("ms", time_zone="UTC")
-timestamp_us_utc = pl.Datetime("us", time_zone="UTC")
-timestamp_ns_utc = pl.Datetime("ns", time_zone="UTC")
+from .aliases import DType, DTypeArg
 
-# extra types
-null = pl.Null()
-string = pl.String()
-int128 = i128 = pl.Int128()
-uint128 = u128 = pl.UInt128()
 
-del pl
+class DataTypes(metaclass=DataTypesMeta[DType]):
+    r"""Native Polars dtypes and their aliases.
+
+    Invariants:
+        Unavailable dtypes have value `None` and are excluded from the registry.
+    """
+
+    # fmt: off
+    null   =           DTypeEntry(pl.Null()    , Kind.NULL)
+    string =           DTypeEntry(pl.String()  , Kind.STRING)
+    bool   =           DTypeEntry(pl.Boolean() , Kind.BOOL)
+    u8     = uint8   = DTypeEntry(pl.UInt8()   , Kind.UINT)
+    u16    = uint16  = DTypeEntry(pl.UInt16()  , Kind.UINT)
+    u32    = uint32  = DTypeEntry(pl.UInt32()  , Kind.UINT)
+    u64    = uint64  = DTypeEntry(pl.UInt64()  , Kind.UINT)
+    u128   = uint128 = DTypeEntry(pl.UInt128() , Kind.UINT)
+    i8     = int8    = DTypeEntry(pl.Int8()    , Kind.INT)
+    i16    = int16   = DTypeEntry(pl.Int16()   , Kind.INT)
+    i32    = int32   = DTypeEntry(pl.Int32()   , Kind.INT)
+    i64    = int64   = DTypeEntry(pl.Int64()   , Kind.INT)
+    i128   = int128  = DTypeEntry(pl.Int128()  , Kind.INT)
+    f16    = float16 = DTypeEntry(pl.Float16() , Kind.FLOAT)
+    f32    = float32 = DTypeEntry(pl.Float32() , Kind.FLOAT)
+    f64    = float64 = DTypeEntry(pl.Float64() , Kind.FLOAT)
+
+    duration_ms  = DTypeEntry(pl.Duration("ms"), Kind.DURATION)
+    duration_us  = DTypeEntry(pl.Duration("us"), Kind.DURATION)
+    duration_ns  = DTypeEntry(pl.Duration("ns"), Kind.DURATION)
+    timestamp_ms = DTypeEntry(pl.Datetime("ms"), Kind.TIMESTAMP)
+    timestamp_us = DTypeEntry(pl.Datetime("us"), Kind.TIMESTAMP)
+    timestamp_ns = DTypeEntry(pl.Datetime("ns"), Kind.TIMESTAMP)
+    # fmt: on
+
+    c32 = complex32 = None
+    c64 = complex64 = None
+    c128 = complex128 = None
+
+
+get_kind = DataTypes.get_kind
+
+
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: Series | DTypeArg | str, /) -> DType: ...
+def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
+    r"""Resolve a Polars dtype from a series, dtype, or name."""
+    match arg:
+        case None | pl.DataType():
+            return arg
+        case Series(dtype=dtype):
+            return dtype
+        case str(name):
+            if (dtype := DataTypes.get(name)) is not None:
+                return dtype
+            if getattr(DataTypes, name, ...) is None:
+                raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
+            candidate = getattr(pl.datatypes, name, None)
+        case _:
+            candidate = arg
+
+    if isinstance(candidate, type) and issubclass(candidate, pl.DataType):
+        try:
+            return candidate()
+        except TypeError, ValueError:
+            pass
+    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
+
+
+def isdtype(dtype: DTypeArg, kind: DTypeArg | str | tuple[DTypeArg | str, ...]) -> bool:
+    r"""Check whether a dtype matches a dtype, registered alias, or named kind.
+
+    Dtypes and aliases match by Polars dtype equality. Named kinds take
+    precedence over aliases with the same name. A tuple matches any entry.
+    """
+    dtype_kind = get_kind(dtype.base_type())
+    targets = kind if isinstance(kind, tuple) else (kind,)
+    for target in targets:
+        if isinstance(target, str):
+            try:
+                target_kind = Kind(target)  # pyrefly: ignore[bad-argument-type]
+            except ValueError:
+                if (alias := DataTypes.get(target)) is None:
+                    raise
+                matches = dtype == alias
+            else:
+                matches = bool(dtype_kind & target_kind)
+        else:
+            matches = dtype == target
+        if matches:
+            return True
+    return False

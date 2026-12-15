@@ -1,18 +1,70 @@
 r"""Common numerical operations on Polars series.
 
-The `data_types` namespace groups native Polars dtypes, such as
-`data_types.float32` and `data_types.timestamp_ms_utc`.
+The `DataTypes` registry groups native Polars dtypes, such as
+`DataTypes.float32` and `DataTypes.timestamp_ms_utc`.
 """
 
-__all__ = ["data_types", "kernels"]
+__all__ = ["aliases", "data_types", "kernels"]
 
+from typing import TYPE_CHECKING
 
-from . import data_types, kernels
+from . import aliases, data_types, kernels
+from .aliases import *  # ruff: ignore[F403]
 from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
 
-__all__ += kernels.__all__
+__all__ += aliases.__all__
 __all__ += data_types.__all__
+__all__ += [
+    "null", "string",
+    # Array API datatypes
+    "bool",
+    "int8", "int16", "int32", "int64", "int128",
+    "uint8", "uint16", "uint32", "uint64", "uint128",
+    "float16", "float32", "float64",
+    "complex32", "complex64", "complex128",
+    # aliases
+    "i8", "i16", "i32", "i64", "i128",
+    "u8", "u16", "u32", "u64", "u128",
+    "f16", "f32", "f64",
+    "c32", "c64", "c128",
+    # temporal types
+    "duration_ms", "duration_us", "duration_ns",
+    "timestamp_ms", "timestamp_us", "timestamp_ns",
+]  # fmt: skip
+__all__ += kernels.__all__
+
+if not TYPE_CHECKING:
+    __all__ = list(dict.fromkeys(__all__))
+del TYPE_CHECKING
+
+# fmt: off
+null              = data_types.DataTypes.null
+string            = data_types.DataTypes.string
+bool              = data_types.DataTypes.bool  # ruff: ignore[A001]
+u8   = uint8      = data_types.DataTypes.u8
+u16  = uint16     = data_types.DataTypes.u16
+u32  = uint32     = data_types.DataTypes.u32
+u64  = uint64     = data_types.DataTypes.u64
+u128 = uint128    = data_types.DataTypes.u128
+i8   = int8       = data_types.DataTypes.i8
+i16  = int16      = data_types.DataTypes.i16
+i32  = int32      = data_types.DataTypes.i32
+i64  = int64      = data_types.DataTypes.i64
+i128 = int128     = data_types.DataTypes.i128
+f16  = float16    = data_types.DataTypes.f16
+f32  = float32    = data_types.DataTypes.f32
+f64  = float64    = data_types.DataTypes.f64
+c32  = complex32  = data_types.DataTypes.c32
+c64  = complex64  = data_types.DataTypes.c64
+c128 = complex128 = data_types.DataTypes.c128
+duration_ms       = data_types.DataTypes.duration_ms
+duration_us       = data_types.DataTypes.duration_us
+duration_ns       = data_types.DataTypes.duration_ns
+timestamp_ms      = data_types.DataTypes.timestamp_ms
+timestamp_us      = data_types.DataTypes.timestamp_us
+timestamp_ns      = data_types.DataTypes.timestamp_ns
+# fmt: on
 
 
 def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]

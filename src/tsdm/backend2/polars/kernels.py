@@ -1,8 +1,4 @@
-r"""Common numerical operations on Polars series.
-
-The `data_types` namespace groups native Polars dtypes, such as
-`data_types.float32` and `data_types.timestamp_ms_utc`.
-"""
+r"""Common numerical operations on Polars series."""
 # ruff: file-ignore[FBT003]
 
 __all__ = [
@@ -24,7 +20,6 @@ __all__ = [
     "drop_nan",
     "drop_null",
     "full_like",
-    "get_dtype",
     "is_null",
     "isfinite",
     "isinf",
@@ -53,82 +48,29 @@ from datetime import datetime, timedelta
 from itertools import pairwise
 from math import sqrt
 from operator import ge, gt, le, lt
-from typing import Any, Never, overload
+from typing import Any
 
 import polars as pl
 from polars import Series
 
-from tsdm.backend2.abstract import (
-    ArrayAPI_Extension,
-    Axis,
-    ExtendedDataTypes,
-    PyScalar,
-)
+from tsdm.backend2.abstract import Axis, PyScalar
 from tsdm.backend2.common import (
     BroadcastError,
-    DTypeError,
     ShapeError,
     _broadcast_length,
-    _lookup_dtype,
     _validate_interval_bounds,
     _validate_tabular_reduction,
     generic_array_equal,
     generic_safe_cast,
 )
 
-from . import data_types
-
-type DType = pl.DataType
-type Device = Never
-type Scalar = Any | None
-
-type Namespace = ArrayAPI_Extension[
-    Series,
-    Scalar,
-    DType,
-    Device,
-    ExtendedDataTypes[DType],
-]
-
-type DTypeArg = pl.DataType | type[pl.DataType]
-
+from .aliases import Device, DType, DTypeArg, Namespace, ScalarType as Scalar
+from .data_types import get_dtype
 
 abs = Series.abs  # ruff: ignore[A001]
 is_null = Series.is_null
 drop_null = Series.drop_nulls
 drop_nan = Series.drop_nans
-
-
-@overload
-def get_dtype(arg: None, /) -> None: ...
-@overload
-def get_dtype(arg: Series | DTypeArg | str, /) -> DType: ...
-def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
-    r"""Resolve a Polars dtype from a series, dtype, or name."""
-    match arg:
-        case None:
-            return None
-        case Series(dtype=dtype):
-            return dtype
-        case str(name):
-            if (dtype := _lookup_dtype(data_types, name)) is not None:
-                return dtype
-            candidate = getattr(pl.datatypes, name, None)
-        case _:
-            candidate = arg
-
-    match candidate:
-        case pl.DataType():
-            return candidate
-        case type() as cls if issubclass(cls, pl.DataType):
-            try:
-                return cls()
-            except TypeError, ValueError:
-                pass
-        case _:
-            pass
-
-    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
 def astype(
