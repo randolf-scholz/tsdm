@@ -11,7 +11,6 @@ __all__ = [
     "between",
     "drop_nan",
     "drop_null",
-    "get_dtype",
     "is_null",
     "item",
     "masked_replace",
@@ -29,7 +28,7 @@ __all__ = [
 
 from collections.abc import Sequence
 from operator import ge, gt, le, lt
-from typing import Any, Literal, SupportsIndex, overload
+from typing import Any, Literal, SupportsIndex
 
 import numpy as np
 from numpy.typing import NDArray
@@ -41,15 +40,11 @@ from tsdm.backend2.abstract import (
     PyScalar,
 )
 from tsdm.backend2.common import (
-    DTypeError,
     ShapeError,
     UnsafeCastError,
-    _lookup_dtype,
     _validate_interval_bounds,
     generic_array_equal,
 )
-
-from . import data_types
 
 type Array[T: np.generic = Any] = NDArray[T]
 type Scalar = Any
@@ -63,8 +58,6 @@ type Namespace = ArrayAPI_Extension[
     Device,
     ExtendedDataTypes[DType],
 ]
-
-type DTypeArg = DType
 
 
 def safe_cast(
@@ -133,27 +126,6 @@ def split[S: np.generic](
 ) -> tuple[NDArray[S], ...]:
     r"""Split an array into a tuple of views along an axis."""
     return tuple(np.split(x, indices, axis=axis))
-
-
-@overload
-def get_dtype(arg: None, /) -> None: ...
-@overload
-def get_dtype(arg: NDArray | DTypeArg | np.generic | str, /) -> DType: ...
-def get_dtype(arg: NDArray | DTypeArg | np.generic | str | None, /) -> DType | None:
-    r"""Resolve a NumPy dtype from an array, scalar, dtype, or name."""
-    match arg:
-        case None | np.dtype():
-            return arg
-        case np.ndarray(dtype=dtype) | np.generic(dtype=dtype):
-            return dtype
-        case str(name):
-            if (dtype := _lookup_dtype(data_types, name)) is not None:
-                return dtype
-            try:
-                return np.dtype(name)
-            except TypeError, ValueError:
-                pass
-    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
 def supports_null(_dtype: DType, /) -> bool:

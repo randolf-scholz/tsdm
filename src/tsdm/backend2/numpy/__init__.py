@@ -22,17 +22,52 @@ if TYPE_CHECKING:
     )
 
 from . import data_types, kernels
-from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
 
 __all__ += data_types.__all__
 __all__ += kernels.__all__
 __all__ += xp.__all__
+__all__ += [
+    # aliases
+    "i8", "i16", "i32", "i64",
+    "u8", "u16", "u32", "u64",
+    "f16", "f32", "f64",
+    "c64", "c128",
+    # temporal types
+    "duration_ms", "duration_us", "duration_ns",
+    "timestamp_ms", "timestamp_us", "timestamp_ns",
+    # extra types
+    "string",
+]  # fmt: skip
 
 if not TYPE_CHECKING:
     # de-duplicate __all__  (we override nanmean, nanmax, etc.)
     __all__ = list(dict.fromkeys(__all__))
 del TYPE_CHECKING, xp
+
+# fmt: off
+# Keep the module-level dtype exports backed by the registry.
+string = data_types.DataTypes.string
+u8     = data_types.DataTypes.u8
+u16    = data_types.DataTypes.u16
+u32    = data_types.DataTypes.u32
+u64    = data_types.DataTypes.u64
+i8     = data_types.DataTypes.i8
+i16    = data_types.DataTypes.i16
+i32    = data_types.DataTypes.i32
+i64    = data_types.DataTypes.i64
+f16    = data_types.DataTypes.f16
+f32    = data_types.DataTypes.f32
+f64    = data_types.DataTypes.f64
+c64    = data_types.DataTypes.c64
+c128   = data_types.DataTypes.c128
+duration_ms  = data_types.DataTypes.duration_ms
+duration_us  = data_types.DataTypes.duration_us
+duration_ns  = data_types.DataTypes.duration_ns
+timestamp_ms = data_types.DataTypes.timestamp_ms
+timestamp_us = data_types.DataTypes.timestamp_us
+timestamp_ns = data_types.DataTypes.timestamp_ns
+# fmt: on
 
 
 def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
