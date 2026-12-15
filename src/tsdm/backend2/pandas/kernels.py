@@ -20,7 +20,6 @@ __all__ = [
     "drop_nan",
     "drop_null",
     "full_like",
-    "get_dtype",
     "is_null",
     "isfinite",
     "isinf",
@@ -33,7 +32,6 @@ __all__ = [
     "nanstd",
     "ones_like",
     "outside",
-    "result_type",
     "safe_cast",
     "shape",
     "split",
@@ -49,7 +47,7 @@ from copy import deepcopy
 from itertools import pairwise
 from math import sqrt
 from operator import ge, gt, le, lt
-from typing import Any, Never, cast, overload
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -57,21 +55,9 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from pandas import Index, Series
 from pandas.api.extensions import ExtensionDtype
-from pandas.api.types import is_object_dtype, pandas_dtype
-from pandas.api.typing import NaTType, NAType
-from pandas.api.typing.aliases import (
-    Dtype as PandasDtypeArg,
-    DtypeObj as PandasDtype,
-    Scalar as PandasScalarType,
-)
-from pandas.core.dtypes.cast import find_common_type
+from pandas.api.types import pandas_dtype
 
-from tsdm.backend2.abstract import (
-    ArrayAPI_Extension,
-    Axis,
-    ExtendedDataTypes,
-    PyScalar,
-)
+from tsdm.backend2.abstract import Axis, PyScalar
 from tsdm.backend2.common import (
     BroadcastError,
     ShapeError,
@@ -83,53 +69,12 @@ from tsdm.backend2.common import (
     map_optional,
 )
 from tsdm.backend2.dtypes import DTypeError
+from tsdm.backend2.pandas.arrow.data_types import DataTypes as ArrowDataTypes
 
-from . import data_types_arrow, data_types_numpy
-
-type Scalar = PandasScalarType | NAType | NaTType | None
-type DType = PandasDtype
-type Device = Never
-
-type Namespace = ArrayAPI_Extension[
-    Series,
-    Scalar,
-    DType,
-    Device,
-    ExtendedDataTypes[DType],
-]
-
-
-type DTypeArg = PandasDtypeArg
-
+from .aliases import Device, DType, Namespace, ScalarType as Scalar
+from .common import _get_dtypes, get_dtype, result_type
 
 abs = Series.abs  # ruff: ignore[A001]
-
-
-def _get_dtypes(dtype: DType, /) -> ExtendedDataTypes[DType]:
-    r"""Return the dtype catalog for a pandas storage family."""
-    if is_object_dtype(dtype):
-        raise DTypeError("pandas Series with object dtype are unsupported.")
-    if getattr(dtype, "storage", None) == "pyarrow":
-        return data_types_arrow
-    return data_types_numpy
-
-
-@overload
-def get_dtype(arg: None, /) -> None: ...
-@overload
-def get_dtype(arg: Series | DTypeArg | str, /) -> DType: ...
-def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
-    r"""Resolve a pandas dtype from a series, dtype specification, or native name."""
-    match arg:
-        case None:
-            return None
-        case Series():
-            return arg.dtype
-        case _:
-            try:
-                return pandas_dtype(arg)
-            except (TypeError, ValueError) as exc:
-                raise DTypeError(f"Could not resolve dtype from {arg!r}.") from exc
 
 
 def _is_nullable(dtype: DType, /) -> bool:
@@ -271,7 +216,7 @@ def asarray(
         # None: pandas creates zero element series
         obj = pd.NA
         # pd.NA: pandas has no storage agnostic "null" dtype.
-        dtype = dtype if dtype is not None else data_types_arrow.null
+        dtype = dtype if dtype is not None else ArrowDataTypes.null
     if obj is pd.NaT and dtype is None:
         # pd.NaT: used as NaN value for both datetime and timedelta.
         raise DTypeError(f"Explicit dtype required for singleton '{obj}'.")
@@ -364,22 +309,6 @@ def broadcast_arrays[*Ts](*series: *Ts) -> tuple[*Ts]:
     select = min if has_empty else max
     index = select((a.index for a in series), key=len, default=())
     return tuple(broadcast_to(a, index) for a in series)
-
-
-def result_type(*arrays_and_dtypes: Series | DType) -> DType:
-    r"""Return the common dtype for operands from a single pandas dtype catalog."""
-    dtypes = [get_dtype(dt) for dt in arrays_and_dtypes]
-    if len({_get_dtypes(dtype) for dtype in dtypes}) > 1:
-        raise DTypeError(f"Cannot mix pandas dtype catalogs: {dtypes}.")
-
-    kinds = {dtype.kind for dtype in dtypes if dtype != data_types_arrow.null}
-    if {"b"} < kinds <= {"b", "i", "u", "f", "c"}:
-        dtypes = [dtype for dtype in dtypes if dtype.kind != "b"]
-
-    result_dtype = find_common_type(dtypes)
-    if is_object_dtype(result_dtype):
-        raise DTypeError(f"Pandas found no supported common dtype for {dtypes!r}.")
-    return result_dtype
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)
@@ -596,7 +525,7 @@ def is_null(x: Series, /) -> Series:
 
 def isnan(x: Series, /) -> Series:
     r"""Detect floating-point NaNs and temporal NaTs while preserving stored nulls."""
-    target_dtype = _get_dtypes(x.dtype).bool
+    target_dtype = _get_dtypes(x.dtype)["bool"]
     if supports_nan(x.dtype):
         return (x != x).astype(target_dtype)
 
@@ -606,7 +535,7 @@ def isnan(x: Series, /) -> Series:
 
 def isfinite(x: Series, /) -> Series:
     r"""Detect finite values while preserving stored nulls and index labels."""
-    target_dtype = _get_dtypes(x.dtype).bool
+    target_dtype = _get_dtypes(x.dtype)["bool"]
     if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
         arrow = values.__arrow_array__()
         finite = (
@@ -624,7 +553,7 @@ def isinf(x: Series, /) -> Series:
         nulls = is_null(x)
         return nulls.mask(nulls)
 
-    target_dtype = _get_dtypes(x.dtype).bool
+    target_dtype = _get_dtypes(x.dtype)["bool"]
     if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
         arrow = values.__arrow_array__()
         infinite = (
