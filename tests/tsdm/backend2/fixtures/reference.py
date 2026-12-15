@@ -64,7 +64,7 @@ def to_list(backend: Backend, array: Array, /) -> list[PyScalar]:
             values = pa.Array.to_pylist(array)
         case Backend.torch:
             values = pt.Tensor.tolist(array)
-        case Backend.pandas_arrow | Backend.pandas_numpy:
+        case Backend.pandas_pyarrow | Backend.pandas_numpy_nullable:
             values = pd.Series.to_list(array)
         case Backend.numpy:
             values = np.ndarray.tolist(array)
@@ -108,10 +108,10 @@ def make_array(
             return np.array(values, dtype=native_dtype)
         case Backend.torch:
             return pt.tensor(values, dtype=native_dtype)
-        case Backend.pandas_numpy:
+        case Backend.pandas_numpy_nullable:
             with pd.option_context("future.distinguish_nan_and_na", True):  # noqa: FBT003
                 return pd.Series(values, dtype=native_dtype)
-        case Backend.pandas_arrow:
+        case Backend.pandas_pyarrow:
             data = pa.array(values, type=native_dtype.pyarrow_dtype, from_pandas=False)
             return pd.Series(data, dtype=native_dtype)
         case Backend.polars:

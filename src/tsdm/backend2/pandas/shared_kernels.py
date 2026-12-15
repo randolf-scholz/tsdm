@@ -107,50 +107,24 @@ def is_null(x: Series, /) -> Series:
 def isnan(x: Series, /) -> Series:
     r"""Detect floating-point NaNs and temporal NaTs while preserving stored nulls."""
     return x != x
-    dtype_backend = _select_dtype_backend(x)
-
-    if supports_nan(x.dtype):
-        return (x != x).astype(dtype_backend.bool)
-
-    mask = asarray(
-        False,
-        dtype=dtype_backend.bool,
-        dtype_backend=dtype_backend,
-        index=x.index,
-        name=x.name,
-    )
-    return mask.mask(x.isna())
 
 
 def isfinite(x: Series, /) -> Series:
     r"""Detect finite values while preserving stored nulls and index labels."""
-    dtype_backend = _select_dtype_backend(x)
-
     if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
         arrow = values.__arrow_array__()
         finite = (
-            pc.if_else(pc.is_valid(arrow), True, None)
-            if pa.types.is_temporal(arrow.type)
-            else pc.is_finite(arrow)
+            pc.is_finite(arrow)
+            if pa.types.is_floating(arrow.type)
+            else pc.if_else(pc.is_valid(arrow), True, None)
         )
-        return asarray(
-            finite,
-            dtype=dtype_backend.bool,
-            dtype_backend=dtype_backend,
-            index=x.index,
-            name=x.name,
-        )
-    return np.isfinite(x).astype(dtype_backend.bool)
+        return finite.to_pandas(types_mapper=pd.ArrowDtype)
+
+    return np.isfinite(x)
 
 
 def isinf(x: Series, /) -> Series:
     r"""Detect infinities while preserving stored nulls and index labels."""
-    dtype_backend = _select_dtype_backend(x)
-
-    if x.dtype.kind not in "fc":
-        nulls = is_null(x)
-        return nulls.mask(nulls)
-
     if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
         arrow = values.__arrow_array__()
         infinite = (
@@ -158,14 +132,9 @@ def isinf(x: Series, /) -> Series:
             if pa.types.is_floating(arrow.type)
             else pc.if_else(pc.is_valid(arrow), False, None)
         )
-        return asarray(
-            infinite,
-            dtype=dtype_backend.bool,
-            dtype_backend=dtype_backend,
-            index=x.index,
-            name=x.name,
-        )
-    return np.isinf(x).astype(dtype_backend.bool)
+        return infinite.to_pandas(types_mapper=pd.ArrowDtype)
+
+    return np.isinf(x)
 
 
 def _equal_values(x: Series, y: Series, /, *, equal_nan: bool) -> bool:

@@ -25,8 +25,8 @@ class TestImport:
     BACKEND_DEPENDENCIES = {
         Backend.numpy: {"numpy"},
         # pandas uses NumPy and exposes Arrow dtypes.
-        Backend.pandas_arrow: {"pandas", "numpy", "pyarrow"},
-        Backend.pandas_numpy: {"pandas", "numpy", "pyarrow"},
+        Backend.pandas_pyarrow: {"pandas", "numpy", "pyarrow"},
+        Backend.pandas_numpy_nullable: {"pandas", "numpy", "pyarrow"},
         Backend.polars: {"polars"},
         Backend.pyarrow: {"pyarrow", "numpy"},
         Backend.torch: {"torch", "numpy"},

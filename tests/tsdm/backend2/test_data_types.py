@@ -47,7 +47,10 @@ class TestGetDType:
 
     UNAVAILABLE_DTYPES = {
         f"{Backend.numpy}-null": (Backend.numpy, "null"),
-        f"{Backend.pandas_numpy}-null": (Backend.pandas_numpy, "null"),
+        f"{Backend.pandas_numpy_nullable}-null": (
+            Backend.pandas_numpy_nullable,
+            "null",
+        ),
     }
 
     CASES = {
@@ -55,8 +58,8 @@ class TestGetDType:
         Backend.torch: ("f64", "torch.double"),
         Backend.polars: ("i16", "Int16"),
         Backend.pyarrow: ("f64", "double"),
-        Backend.pandas_numpy: ("i16", "Int16"),
-        Backend.pandas_arrow: ("i16", "int16[pyarrow]"),
+        Backend.pandas_numpy_nullable: ("i16", "Int16"),
+        Backend.pandas_pyarrow: ("i16", "int16[pyarrow]"),
     }
 
     @pytest.mark.parametrize("backend", CASES)
@@ -107,8 +110,8 @@ class TestGetDType:
             case (
                 Backend.polars
                 | Backend.pyarrow
-                | Backend.pandas_arrow
-                | Backend.pandas_numpy
+                | Backend.pandas_pyarrow
+                | Backend.pandas_numpy_nullable
             ):
                 assert dtype is None
                 with pytest.raises(DTypeError, match=name):
@@ -344,7 +347,7 @@ class TestTemporalTypes:
     }
 
     @pytest.mark.parametrize(
-        "backend", [Backend.pandas_arrow, Backend.polars, Backend.pyarrow]
+        "backend", [Backend.pandas_pyarrow, Backend.polars, Backend.pyarrow]
     )
     @pytest.mark.parametrize("name", TEMPORAL_DTYPES)
     def test_temporal_dtype(self, backend: Backend, name: str) -> None:
@@ -353,7 +356,7 @@ class TestTemporalTypes:
         data = pa.array([1, 0, None], type=arrow_dtype)
         mask = pa.array([True, False, None], type=pa.bool_())
         match backend:
-            case Backend.pandas_arrow:
+            case Backend.pandas_pyarrow:
                 condition = pd.Series(mask, dtype="bool[pyarrow]")
                 expected = pd.Series(data, dtype=pd.ArrowDtype(arrow_dtype))
             case Backend.polars:

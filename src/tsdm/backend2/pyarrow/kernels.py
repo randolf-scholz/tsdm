@@ -90,9 +90,9 @@ def isfinite(x: Array, /) -> pa.BooleanArray: ...
 def isfinite(x: ChunkedArray, /) -> ChunkedArray: ...
 def isfinite(x: Array | ChunkedArray, /) -> pa.BooleanArray | ChunkedArray:
     r"""Detect finite values while preserving stored nulls."""
-    if pa.types.is_temporal(x.type):
-        return pc.if_else(pc.is_valid(x), True, None)
-    return pc.is_finite(x)
+    if pa.types.is_floating(x.type):
+        return pc.is_finite(x)
+    return pc.if_else(pc.is_valid(x), True, None)
 
 
 @overload

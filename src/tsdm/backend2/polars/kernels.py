@@ -175,12 +175,9 @@ def isnan(x: Series, /) -> Series:
 
 def isfinite(x: Series, /) -> Series:
     r"""Detect finite values while preserving stored nulls."""
-    if x.dtype.is_temporal():
-        return x.is_not_null().replace(False, None)
-    if x.dtype.is_decimal():
-        # All Polars decimal values are within the finite Float64 range.
-        x = x.cast(pl.Float64)
-    return x.is_finite()
+    if x.dtype.is_float():
+        return x.is_finite()
+    return x.is_not_null().replace(False, None)
 
 
 def isinf(x: Series, /) -> Series:

@@ -27,37 +27,39 @@ type Array = Any
 class Backend(StrEnum):
     numpy = "numpy"
     torch = "torch"
-    pandas_numpy = "pandas[numpy]"
-    pandas_arrow = "pandas[arrow]"
+    pandas_numpy_nullable = "pandas[numpy]"
+    pandas_pyarrow = "pandas[arrow]"
     polars = "polars"
     pyarrow = "pyarrow"
 
     NULLABLE: ClassVar[
         frozenset[
             Literal[
-                Backend.pandas_numpy,
-                Backend.pandas_arrow,
+                Backend.pandas_numpy_nullable,
+                Backend.pandas_pyarrow,
                 Backend.polars,
                 Backend.pyarrow,
             ]
         ]
     ]
     IMPORTED: ClassVar[frozenset[Literal[Backend.numpy, Backend.torch]]]
-    PANDAS: ClassVar[frozenset[Literal[Backend.pandas_numpy, Backend.pandas_arrow]]]
+    PANDAS: ClassVar[
+        frozenset[Literal[Backend.pandas_numpy_nullable, Backend.pandas_pyarrow]]
+    ]
     ARROW_BASED: ClassVar[
-        frozenset[Literal[Backend.pandas_arrow, Backend.pyarrow, Backend.polars]]
+        frozenset[Literal[Backend.pandas_pyarrow, Backend.pyarrow, Backend.polars]]
     ]
 
 
 Backend.ARROW_BASED = frozenset({
-    Backend.pandas_arrow,
+    Backend.pandas_pyarrow,
     Backend.pyarrow,
     Backend.polars,
 })
 
 Backend.NULLABLE = frozenset({
-    Backend.pandas_numpy,
-    Backend.pandas_arrow,
+    Backend.pandas_numpy_nullable,
+    Backend.pandas_pyarrow,
     Backend.polars,
     Backend.pyarrow,
 })
@@ -68,16 +70,16 @@ Backend.IMPORTED = frozenset({
 })
 
 Backend.PANDAS = frozenset({
-    Backend.pandas_numpy,
-    Backend.pandas_arrow,
+    Backend.pandas_numpy_nullable,
+    Backend.pandas_pyarrow,
 })
 
 
 def get_namespace(backend: Backend) -> ArrayAPI_Extension[Array]:
     match backend:
-        case Backend.pandas_numpy:
+        case Backend.pandas_numpy_nullable:
             return pd_numpy_backend
-        case Backend.pandas_arrow:
+        case Backend.pandas_pyarrow:
             return pd_arrow_backend
         case Backend.polars:
             return pl_backend

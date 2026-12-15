@@ -111,7 +111,7 @@ def _pandas_arrow_bool_cast_unsupported(
     r"""Check for unsupported casts between bool and other Arrow-backed pandas dtypes."""
     dtypes = {case.source_dtype, case.target_dtype}
     return (
-        backend == Backend.pandas_arrow
+        backend == Backend.pandas_pyarrow
         and len(dtypes) == 2
         and "bool" in dtypes
         and "null" not in dtypes
@@ -137,6 +137,96 @@ def _arrow_null_comparison_unsupported(
     r"""Check for unsupported comparisons between bool and other Arrow-backed pandas dtypes."""
     dtypes = {case.source_dtype, case.target_dtype}
     return backend == Backend.pyarrow and dtypes == {"null"}
+
+
+class TestPredicates:
+    PREDICATES = ["isfinite", "isinf", "isnan", "is_null"]
+
+    @skipif(lambda *_, dtype, **__: dtype == "string")
+    @xfail(
+        lambda *_, backend, dtype, predicate, **__: (
+            backend in Backend.pandas_pyarrow
+            and dtype == "null"
+            and predicate in ("isnan", "is_null")
+        ),
+        reason="https://github.com/pandas-dev/pandas/issues/73094",
+    )
+    @pytest.mark.parametrize(("backend", "dtype"), SAMPLE_DATA)
+    @pytest.mark.parametrize("predicate", PREDICATES)
+    def test_samples(self, backend: Backend, dtype: str, predicate: str) -> None:
+        r"""Match the Python predicate and return the namespace's boolean dtype."""
+        xp = get_namespace(backend)
+        values = get_sample(backend, dtype)
+        array = make_array(values, backend, dtype=dtype)
+
+        match predicate:
+            case "isfinite":
+                result = xp.isfinite(array)
+                actual = to_list(backend, result)
+                expected = py_is_finite(values)
+            case "isinf":
+                result = xp.isinf(array)
+                actual = to_list(backend, result)
+                expected = py_is_inf(values)
+            case "isnan":
+                result = xp.isnan(array)
+                actual = to_list(backend, result)
+                expected = py_is_nan(values)
+            case "is_null":
+                result = xp.is_null(array)
+                actual = to_list(backend, result)
+                expected = py_is_null(values)
+            case _:
+                raise AssertionError(f"Unknown predicate {predicate!r}.")
+
+        assert actual == expected
+        assert xp.get_dtype(result) == xp.bool
+
+    @pytest.mark.parametrize(("backend", "dtype"), SAMPLES_WITH_NAT)
+    def test_array_equal_nat(self, backend: Backend, dtype: DtypeName) -> None:
+        r"""Classify native NaT in datetime and timedelta arrays."""
+        values = SAMPLES_WITH_NAT[backend, dtype]
+        array = make_array(values, backend, dtype=dtype)
+        xp = array_namespace(array)
+        result = xp.isnan(array)
+        infinite = xp.isinf(array)
+
+        assert xp.to_list(result) == [True, False]
+        assert xp.to_list(infinite) == [False, False]
+        assert xp.get_dtype(result) == xp.bool
+
+    SCALARS = {"nan": nan, "finite": 2.3, "infinite": inf}
+
+    @pytest.mark.parametrize("case", SCALARS)
+    @pytest.mark.parametrize("backend", Backend.IMPORTED)
+    @pytest.mark.parametrize("predicate", PREDICATES)
+    def test_zero_dimensional_array(
+        self, backend: Backend, predicate: str, case: str
+    ) -> None:
+        r"""Preserve the shape and boolean dtype of a zero-dimensional array."""
+        xp = get_namespace(backend)
+        value = self.SCALARS[case]
+        arg = xp.asarray(value)
+
+        match predicate:
+            case "isfinite":
+                result = xp.isfinite(arg)
+                [expected] = py_is_finite([value])
+            case "isinf":
+                result = xp.isinf(arg)
+                [expected] = py_is_inf([value])
+            case "isnan":
+                result = xp.isnan(arg)
+                [expected] = py_is_nan([value])
+            case "is_null":
+                result = xp.is_null(arg)
+                [expected] = py_is_null([value])
+            case _:
+                raise AssertionError(f"Unknown predicate {predicate!r}.")
+
+        assert xp.shape(result) == ()
+        assert xp.get_dtype(result) == xp.bool
+        assert xp.item(result) is expected
 
 
 class TestResultType:
@@ -203,7 +293,7 @@ class TestResultType:
     @pytest.mark.parametrize("case", PANDAS_BOOLEAN_CASES)
     def test_pandas_boolean_promotion(self, case: str) -> None:
         r"""Promote booleans while preserving the common numeric dtype and nullability."""
-        xp = get_namespace(Backend.pandas_numpy)
+        xp = get_namespace(Backend.pandas_numpy_nullable)
         names, expected_name = self.PANDAS_BOOLEAN_CASES[case]
         dtypes = [pd.api.types.pandas_dtype(name) for name in names]
         expected = pd.api.types.pandas_dtype(expected_name)
@@ -214,8 +304,8 @@ class TestResultType:
 
     def test_pandas_rejects_mixed_dtype_catalogs(self) -> None:
         r"""Reject mixes of NumPy-backed and Arrow-backed pandas operands."""
-        numpy = get_namespace(Backend.pandas_numpy)
-        arrow = get_namespace(Backend.pandas_arrow)
+        numpy = get_namespace(Backend.pandas_numpy_nullable)
+        arrow = get_namespace(Backend.pandas_pyarrow)
         array = pd.Series([1], dtype=arrow.DataTypes.int8)
 
         with pytest.raises(DTypeError, match="Cannot mix pandas dtype catalogs"):
@@ -225,6 +315,26 @@ class TestResultType:
 
 
 class TestAstype:
+    @pytest.mark.parametrize("source_dtype", ["float64[pyarrow]", "Float64"])
+    @pytest.mark.parametrize(
+        ("reference_dtype", "expected_dtype"),
+        [("float64[pyarrow]", "float32[pyarrow]"), ("Float64", "Float32")],
+    )
+    def test_pandas_astype_alias(
+        self, source_dtype: str, reference_dtype: str, expected_dtype: str
+    ) -> None:
+        r"""Resolve the alias in the namespace selected by the reference Series."""
+        reference = pd.Series(dtype=reference_dtype)
+        source = pd.Series([1.25, None], dtype=source_dtype, index=["a", "b"], name="x")
+        xp = array_namespace(reference)
+
+        result = xp.astype(source, "f32")
+
+        expected = pd.Series(
+            [1.25, None], dtype=expected_dtype, index=source.index, name="x"
+        )
+        pd.testing.assert_series_equal(result, expected)
+
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
     def test_astype_unsafe_cases(self, backend: Backend, case: CastingCase) -> None:
         r"""Check which conversions raise when casting a native array."""
@@ -531,19 +641,12 @@ class TestArrayEqual:
 
 class TestAsarray:
     @pytest.mark.parametrize("backend", Backend.PANDAS)
-    def test_pandas_dtype_backend_name(self, backend: Backend) -> None:
-        r"""Infer storage from the requested backend name."""
+    def test_pandas_asarray_infers_namespace_dtype(self, backend: Backend) -> None:
+        r"""Infer nullable integer storage from the selected namespace."""
         xp = get_namespace(backend)
-        if backend == Backend.pandas_arrow:
-            target = get_namespace(Backend.pandas_numpy)
-            name = "numpy_nullable"
-        else:
-            target = get_namespace(Backend.pandas_arrow)
-            name = "pyarrow"
-
         value = 2**53 + 1
-        result = xp.asarray([value, None], dtype_backend=name)
-        expected = pd.Series([value, pd.NA], dtype=target.i64)
+        result = xp.asarray([value, None])
+        expected = pd.Series([value, pd.NA], dtype=xp.i64)
         pd.testing.assert_series_equal(result, expected)
 
     @pytest.mark.parametrize(("backend", "dtype_name"), SAMPLE_DATA)
@@ -743,7 +846,7 @@ class TestItem:
     def test_item_requires_exactly_one_element(self, backend: Backend) -> None:
         values = get_sample(backend, "i64")
         array = make_array(values, backend, dtype="i64")[-2:]
-        if backend == Backend.pandas_numpy:
+        if backend == Backend.pandas_numpy_nullable:
             dtype = get_dtype(Backend.numpy, "i64")
             array = array.astype(dtype)
         xp = array_namespace(array)
@@ -845,7 +948,9 @@ class TestBroadcastArrays:
         right = right[:right_size]
 
         match backend:
-            case Backend.pandas_numpy | Backend.pandas_arrow if left_size != right_size:
+            case Backend.pandas_numpy_nullable | Backend.pandas_pyarrow if (
+                left_size != right_size
+            ):
                 with pytest.raises(BroadcastError, match="missing indices"):
                     xp.broadcast_arrays(left, right)
             case _:
@@ -1074,95 +1179,6 @@ class TestBroadcastTo:
         pd.testing.assert_series_equal(result, expected)
 
 
-class TestPredicates:
-    PREDICATES = ["isfinite", "isinf", "isnan", "is_null"]
-
-    @skipif(lambda *_, dtype, **__: dtype == "string")
-    @xfail(
-        lambda *_, backend, dtype, predicate, **__: (
-            predicate == "isfinite"
-            and backend in Backend.ARROW_BASED
-            and dtype == "bool"
-        )
-    )
-    @pytest.mark.parametrize("predicate", PREDICATES)
-    @pytest.mark.parametrize(("backend", "dtype"), SAMPLE_DATA)
-    def test_samples(self, backend: Backend, dtype: str, predicate: str) -> None:
-        r"""Match the Python predicate and return the namespace's boolean dtype."""
-        xp = get_namespace(backend)
-        values = get_sample(backend, dtype)
-        array = make_array(values, backend, dtype=dtype)
-
-        match predicate:
-            case "isfinite":
-                result = xp.isfinite(array)
-                actual = to_list(backend, result)
-                expected = py_is_finite(values)
-            case "isinf":
-                result = xp.isinf(array)
-                actual = to_list(backend, result)
-                expected = py_is_inf(values)
-            case "isnan":
-                result = xp.isnan(array)
-                actual = to_list(backend, result)
-                expected = py_is_nan(values)
-            case "is_null":
-                result = xp.is_null(array)
-                actual = to_list(backend, result)
-                expected = py_is_null(values)
-            case _:
-                raise AssertionError(f"Unknown predicate {predicate!r}.")
-
-        assert actual == expected
-        assert xp.get_dtype(result) == xp.bool
-
-    @pytest.mark.parametrize(("backend", "dtype"), SAMPLES_WITH_NAT)
-    def test_array_equal_nat(self, backend: Backend, dtype: DtypeName) -> None:
-        r"""Classify native NaT in datetime and timedelta arrays."""
-        values = SAMPLES_WITH_NAT[backend, dtype]
-        array = make_array(values, backend, dtype=dtype)
-        xp = array_namespace(array)
-        result = xp.isnan(array)
-        infinite = xp.isinf(array)
-
-        assert xp.to_list(result) == [True, False]
-        assert xp.to_list(infinite) == [False, False]
-        assert xp.get_dtype(result) == xp.bool
-
-    SCALARS = {"nan": nan, "finite": 2.3, "infinite": inf}
-
-    @pytest.mark.parametrize("predicate", PREDICATES)
-    @pytest.mark.parametrize("case", SCALARS)
-    @pytest.mark.parametrize("backend", Backend.IMPORTED)
-    def test_zero_dimensional_array(
-        self, backend: Backend, predicate: str, case: str
-    ) -> None:
-        r"""Preserve the shape and boolean dtype of a zero-dimensional array."""
-        xp = get_namespace(backend)
-        value = self.SCALARS[case]
-        arg = xp.asarray(value)
-
-        match predicate:
-            case "isfinite":
-                result = xp.isfinite(arg)
-                [expected] = py_is_finite([value])
-            case "isinf":
-                result = xp.isinf(arg)
-                [expected] = py_is_inf([value])
-            case "isnan":
-                result = xp.isnan(arg)
-                [expected] = py_is_nan([value])
-            case "is_null":
-                result = xp.is_null(arg)
-                [expected] = py_is_null([value])
-            case _:
-                raise AssertionError(f"Unknown predicate {predicate!r}.")
-
-        assert xp.shape(result) == ()
-        assert xp.get_dtype(result) == xp.bool
-        assert xp.item(result) is expected
-
-
 class TestMaskedReplace:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_null_behavior(self, backend: Backend) -> None:
@@ -1262,7 +1278,7 @@ class TestMaskedReplace:
             "nonfinite-to-int",
             "nonbinary-to-bool",
         },
-        (Backend.pandas_numpy, "array"): {
+        (Backend.pandas_numpy_nullable, "array"): {
             "fractional-to-int",
             "negative-to-unsigned",
             "unsigned-to-signed",
@@ -1270,8 +1286,8 @@ class TestMaskedReplace:
             "nonfinite-to-int",
             "nonbinary-to-bool",
         },
-        (Backend.pandas_arrow, "scalar"): {"fractional-to-int", "nonbinary-to-bool"},
-        (Backend.pandas_arrow, "array"): {"nonbinary-to-bool"},
+        (Backend.pandas_pyarrow, "scalar"): {"fractional-to-int", "nonbinary-to-bool"},
+        (Backend.pandas_pyarrow, "array"): {"nonbinary-to-bool"},
         # https://github.com/apache/arrow/issues/36202 tracks scalar truncation.
         (Backend.pyarrow, "scalar"): {"fractional-to-int"},
         (Backend.pyarrow, "array"): {"nonbinary-to-bool"},
@@ -1473,7 +1489,7 @@ class TestBetweenOutside:
         }
         names, membership, nat_positions = self.TEMPORAL_BOUNDS[case]
         bounds = {key: limits[name] for key, name in names.items()}
-        native_nat = backend == Backend.pandas_numpy
+        native_nat = backend == Backend.pandas_numpy_nullable
         xp = array_namespace(x)
 
         if native_nat and "missing" in names.values():
@@ -1552,7 +1568,7 @@ class TestBetweenOutside:
         dtype = get_dtype(Backend.numpy, "u8")
         x = (
             pd.Series(values, dtype=dtype)
-            if backend == Backend.pandas_numpy
+            if backend == Backend.pandas_numpy_nullable
             else make_array(values, backend, dtype="u8")
         )
         xp = array_namespace(x)
