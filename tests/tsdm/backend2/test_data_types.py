@@ -89,7 +89,7 @@ class TestGetDType:
         r"""Reject an explicit missing dtype even when its name is exported."""
         backend, name = self.UNAVAILABLE_DTYPES[case]
         xp = get_namespace(backend)
-        assert getattr(xp.data_types, name) is None
+        assert getattr(xp, name, None) is None
         with pytest.raises(DTypeError, match=name):
             xp.get_dtype(name)
 
@@ -98,7 +98,7 @@ class TestGetDType:
     def test_complex_dtype(self, backend: Backend, name: str) -> None:
         r"""Resolve native complex dtypes and reject explicitly unavailable ones."""
         xp = get_namespace(backend)
-        dtype = getattr(xp.data_types, name)
+        dtype = getattr(xp, name)
 
         match backend:
             case (
@@ -112,7 +112,7 @@ class TestGetDType:
                     xp.get_dtype(name)
             case _:
                 assert dtype is not None
-                assert name in xp.data_types.__all__
+                assert name not in xp.DataTypes
                 assert xp.get_dtype(name) is dtype
                 array = xp.asarray([1 + 2j], dtype=dtype)
                 assert xp.get_dtype(array) == dtype
@@ -309,7 +309,7 @@ class TestPandasDataTypes:
         )
         xp = array_namespace(series)
         for name, expected_dtype in self.PANDAS_DTYPES[input_dtype].items():
-            dtype = getattr(xp.data_types, name)
+            dtype = getattr(xp, name)
             assert dtype is getattr(xp, name)
             actual = xp.zeros_like(series, dtype=dtype)
             assert actual.dtype == pandas_dtype(expected_dtype)
@@ -363,7 +363,7 @@ class TestTemporalTypes:
                 raise ValueError(f"Unknown backend {backend!r}")
 
         xp = array_namespace(condition)
-        dtype = getattr(xp.data_types, name)
+        dtype = getattr(xp, name)
         assert dtype is getattr(xp, name)
         assert dtype == xp.get_dtype(expected)
 
