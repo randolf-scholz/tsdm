@@ -14,7 +14,8 @@ from .kernels import *  # ruff: ignore[F403]
 __all__ += aliases.__all__
 __all__ += data_types.__all__
 __all__ += [
-    "null", "string",
+    "null", "string", "binary",
+    # Array API datatypes
     "bool",
     "int8", "int16", "int32", "int64",
     "uint8", "uint16", "uint32", "uint64",
@@ -40,6 +41,7 @@ del TYPE_CHECKING
 null   = data_types.DataTypes.null
 bool   = data_types.DataTypes.bool  # ruff: ignore[A001]
 string = data_types.DataTypes.string
+binary = data_types.DataTypes.binary
 
 u8   = uint8      = data_types.DataTypes.u8
 u16  = uint16     = data_types.DataTypes.u16

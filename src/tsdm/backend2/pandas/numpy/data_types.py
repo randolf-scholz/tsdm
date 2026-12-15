@@ -53,6 +53,7 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     # fmt: on
 
     null: ClassVar[None] = None
+    binary: ClassVar[None] = None
     f16: ClassVar[None] = None
     c32: ClassVar[None] = None
     c64: ClassVar[None] = None

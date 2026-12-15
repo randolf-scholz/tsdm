@@ -349,7 +349,7 @@ class ExtendedDataTypeNamespace[Array, DataType](
     StandardDataTypeNamespace[Array, DataType],
     NullDataTypes[DataType],
     StringDataTypes[DataType],
-    # BinaryDataTypes[DataType],
+    BinaryDataTypes[DataType],
     TemporalDataTypes[DataType],
     Protocol,
 ):
