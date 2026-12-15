@@ -7,7 +7,7 @@ __all__ = [
     "isdtype",
 ]
 
-from typing import overload
+from typing import Final, overload
 
 import numpy as np
 from numpy.typing import NDArray
@@ -25,20 +25,20 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     """
 
     # fmt: off
-    bool =              DTypeEntry(np.dtype(np.bool_),         Kind.BOOL)
-    u8   = uint8      = DTypeEntry(np.dtype(np.uint8),         Kind.UINT)
-    u16  = uint16     = DTypeEntry(np.dtype(np.uint16),        Kind.UINT)
-    u32  = uint32     = DTypeEntry(np.dtype(np.uint32),        Kind.UINT)
-    u64  = uint64     = DTypeEntry(np.dtype(np.uint64),        Kind.UINT)
-    i8   = int8       = DTypeEntry(np.dtype(np.int8),          Kind.INT)
-    i16  = int16      = DTypeEntry(np.dtype(np.int16),         Kind.INT)
-    i32  = int32      = DTypeEntry(np.dtype(np.int32),         Kind.INT)
-    i64  = int64      = DTypeEntry(np.dtype(np.int64),         Kind.INT)
-    f16  = float16    = DTypeEntry(np.dtype(np.float16),       Kind.FLOAT)
-    f32  = float32    = DTypeEntry(np.dtype(np.float32),       Kind.FLOAT)
-    f64  = float64    = DTypeEntry(np.dtype(np.float64),       Kind.FLOAT)
-    c64  = complex64  = DTypeEntry(np.dtype(np.complex64),     Kind.COMPLEX)
-    c128 = complex128 = DTypeEntry(np.dtype(np.complex128),    Kind.COMPLEX)
+    bool =              DTypeEntry(np.dtype(np.bool_),          Kind.BOOL)
+    u8   = uint8      = DTypeEntry(np.dtype(np.uint8),          Kind.UINT)
+    u16  = uint16     = DTypeEntry(np.dtype(np.uint16),         Kind.UINT)
+    u32  = uint32     = DTypeEntry(np.dtype(np.uint32),         Kind.UINT)
+    u64  = uint64     = DTypeEntry(np.dtype(np.uint64),         Kind.UINT)
+    i8   = int8       = DTypeEntry(np.dtype(np.int8),           Kind.INT)
+    i16  = int16      = DTypeEntry(np.dtype(np.int16),          Kind.INT)
+    i32  = int32      = DTypeEntry(np.dtype(np.int32),          Kind.INT)
+    i64  = int64      = DTypeEntry(np.dtype(np.int64),          Kind.INT)
+    f16  = float16    = DTypeEntry(np.dtype(np.float16),        Kind.FLOAT)
+    f32  = float32    = DTypeEntry(np.dtype(np.float32),        Kind.FLOAT)
+    f64  = float64    = DTypeEntry(np.dtype(np.float64),        Kind.FLOAT)
+    c64  = complex64  = DTypeEntry(np.dtype(np.complex64),      Kind.COMPLEX)
+    c128 = complex128 = DTypeEntry(np.dtype(np.complex128),     Kind.COMPLEX)
 
     duration_ms       = DTypeEntry(np.dtype("timedelta64[ms]"), Kind.DURATION)
     duration_us       = DTypeEntry(np.dtype("timedelta64[us]"), Kind.DURATION)
@@ -48,6 +48,20 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     timestamp_ns      = DTypeEntry(np.dtype("datetime64[ns]"),  Kind.TIMESTAMP)
     string            = DTypeEntry(np.dtype(np.str_),           Kind.STRING)
     # fmt: on
+
+    BOOL: Final = frozenset({np.dtype(np.bool_)})
+    UINT: Final = frozenset({u8, u16, u32, u64})
+    INT: Final = frozenset({i8, i16, i32, i64})
+    FLOAT: Final = frozenset({f16, f32, f64})
+    COMPLEX: Final = frozenset({c64, c128})
+
+    INTEGRAL: Final = UINT | INT
+    FLOATING: Final = FLOAT | COMPLEX
+    NUMERIC: Final = INTEGRAL | FLOATING
+    TEMPORAL: Final = frozenset({
+        duration_ms, duration_us, duration_ns,
+        timestamp_ms, timestamp_us, timestamp_ns,
+    })  # fmt: skip
 
 
 get_kind = DataTypes.get_kind
