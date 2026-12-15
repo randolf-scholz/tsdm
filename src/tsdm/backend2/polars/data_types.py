@@ -48,6 +48,9 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     timestamp_ms = DTypeEntry(pl.Datetime("ms"), Kind.TIMESTAMP)
     timestamp_us = DTypeEntry(pl.Datetime("us"), Kind.TIMESTAMP)
     timestamp_ns = DTypeEntry(pl.Datetime("ns"), Kind.TIMESTAMP)
+    timestamp_ms_utc = DTypeEntry(pl.Datetime("ms", time_zone="UTC"), Kind.TIMESTAMP)
+    timestamp_us_utc = DTypeEntry(pl.Datetime("us", time_zone="UTC"), Kind.TIMESTAMP)
+    timestamp_ns_utc = DTypeEntry(pl.Datetime("ns", time_zone="UTC"), Kind.TIMESTAMP)
     # fmt: on
 
     c32 = complex32 = None
@@ -66,6 +69,7 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     TEMPORAL: Final = frozenset({
         duration_ms, duration_us, duration_ns,
         timestamp_ms, timestamp_us, timestamp_ns,
+        timestamp_ms_utc, timestamp_us_utc, timestamp_ns_utc,
     })  # fmt: skip
 
 

@@ -31,6 +31,7 @@ __all__ += [
     # temporal types
     "duration_ms", "duration_us", "duration_ns",
     "timestamp_ms", "timestamp_us", "timestamp_ns",
+    "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc",
 ]  # fmt: skip
 __all__ += kernels.__all__
 
@@ -64,6 +65,9 @@ duration_ns       = data_types.DataTypes.duration_ns
 timestamp_ms      = data_types.DataTypes.timestamp_ms
 timestamp_us      = data_types.DataTypes.timestamp_us
 timestamp_ns      = data_types.DataTypes.timestamp_ns
+timestamp_ms_utc  = data_types.DataTypes.timestamp_ms_utc
+timestamp_us_utc  = data_types.DataTypes.timestamp_us_utc
+timestamp_ns_utc  = data_types.DataTypes.timestamp_ns_utc
 # fmt: on
 
 
