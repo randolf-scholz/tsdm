@@ -80,7 +80,7 @@ def get_dtype(arg: None, /) -> None: ...
 def get_dtype(arg: Series | DTypeArg, /) -> DType: ...
 def get_dtype(arg: Series | DTypeArg | None, /) -> DType | None:
     r"""Resolve a dtype using the NumPy-backed pandas namespace's aliases."""
-    return common.get_dtype(arg, data_types=DataTypes)
+    return common.get_dtype(arg, dtype_backend=DataTypes)
 
 
 def isdtype(dtype: DType, kind: DType | str | tuple[DType | str, ...]) -> bool:

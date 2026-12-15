@@ -72,7 +72,7 @@ from tsdm.backend2.dtypes import DTypeError
 from tsdm.backend2.pandas.arrow.data_types import DataTypes as ArrowDataTypes
 
 from .aliases import Device, DType, Namespace, ScalarType as Scalar
-from .common import _get_dtypes, get_dtype, result_type
+from .common import _get_dtype_backend, get_dtype, result_type
 
 abs = Series.abs  # ruff: ignore[A001]
 
@@ -525,7 +525,7 @@ def is_null(x: Series, /) -> Series:
 
 def isnan(x: Series, /) -> Series:
     r"""Detect floating-point NaNs and temporal NaTs while preserving stored nulls."""
-    target_dtype = _get_dtypes(x.dtype)["bool"]
+    target_dtype = _get_dtype_backend(x.dtype)["bool"]
     if supports_nan(x.dtype):
         return (x != x).astype(target_dtype)
 
@@ -535,7 +535,7 @@ def isnan(x: Series, /) -> Series:
 
 def isfinite(x: Series, /) -> Series:
     r"""Detect finite values while preserving stored nulls and index labels."""
-    target_dtype = _get_dtypes(x.dtype)["bool"]
+    target_dtype = _get_dtype_backend(x.dtype)["bool"]
     if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
         arrow = values.__arrow_array__()
         finite = (
@@ -553,7 +553,7 @@ def isinf(x: Series, /) -> Series:
         nulls = is_null(x)
         return nulls.mask(nulls)
 
-    target_dtype = _get_dtypes(x.dtype)["bool"]
+    target_dtype = _get_dtype_backend(x.dtype)["bool"]
     if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
         arrow = values.__arrow_array__()
         infinite = (
