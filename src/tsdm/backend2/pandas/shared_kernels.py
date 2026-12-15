@@ -66,10 +66,36 @@ from .common import (
     supports_nan,
 )
 from .overrides import asarray, result_type
-lazy from .numpy_nullable import DataTypes as NumPyDataTypes
-lazy from .pyarrow import DataTypes as ArrowDataTypes
+lazy from .numpy import DataTypes as NumpyTypes
+lazy from .numpy_nullable import DataTypes as NullableNumpyTypes
+lazy from .pyarrow import DataTypes as ArrowTypes
 
 abs = Series.abs  # ruff: ignore[A001]
+
+
+def _select_dtype_backend(
+    arg: Series | DType, /
+) -> type[ArrowTypes | NullableNumpyTypes | NumpyTypes]:
+    if isinstance(arg, str):
+        match DTypeBackend(arg):
+            case DTypeBackend.ARROW:
+                return ArrowTypes
+            case DTypeBackend.NUMPY:
+                return NullableNumpyTypes
+
+    dtype = arg.dtype if isinstance(arg, Series) else arg
+
+    if is_object_dtype(dtype):
+        raise DTypeError("pandas object dtype is unsupported.")
+    match getattr(dtype, "storage", None):
+        case "pyarrow":
+            return ArrowTypes
+        case "numpy":
+            return NullableNumpyTypes
+        case _ if isinstance(dtype, np.dtype):
+            return NumpyTypes
+        case _:
+            raise DTypeError(f"Unsupported dtype: {dtype}")
 
 
 def is_null(x: Series, /) -> Series:
@@ -538,22 +564,3 @@ def nanstd(
     count = x.count()
     dof = count - correction
     return estimate * sqrt(count / dof)
-
-
-def _select_dtype_backend(
-    arg: Series | DType, /
-) -> type[ArrowDataTypes | NumPyDataTypes]:
-    if isinstance(arg, str):
-        match DTypeBackend(arg):
-            case DTypeBackend.ARROW:
-                return ArrowDataTypes
-            case DTypeBackend.NUMPY:
-                return NumPyDataTypes
-
-    dtype = arg.dtype if isinstance(arg, Series) else arg
-
-    if is_object_dtype(dtype):
-        raise DTypeError("pandas object dtype is unsupported.")
-    if getattr(dtype, "storage", None) == "pyarrow":
-        return ArrowDataTypes
-    return NumPyDataTypes

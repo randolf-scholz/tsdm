@@ -98,8 +98,8 @@ if TYPE_CHECKING:
         numpy=lambda: np_backend,
         torch=lambda: pt_backend,
         polars=lambda: pl_backend,
-        pandas_arrow=lambda: pd_backend.arrow,
-        pandas_numpy=lambda: pd_backend.numpy,
+        pandas_arrow=lambda: pd_backend.pyarrow,
+        pandas_numpy=lambda: pd_backend.numpy_nullable,
         pyarrow=lambda: pa_backend,
     )
     def array_namespace(x: object, /) -> ModuleType: ...
@@ -118,7 +118,7 @@ else:
     def array_namespace(
         x: "pd.Series",  # ruff: ignore[UP037]
         /,
-    ) -> Module["pd_backend.arrow"] | Module["pd_backend.numpy_nullable"]: ...  # ruff: ignore[UP037]
+    ) -> Module["pd_backend.pyarrow"] | Module["pd_backend.numpy_nullable"]: ...  # ruff: ignore[UP037]
     @overload
     def array_namespace(x: "pa.Array", /) -> Module["pa_backend"]: ...  # ruff: ignore[UP037]
     @overload
@@ -176,9 +176,13 @@ def _get_namespaces(arg: object) -> set:
     if is_pandas_series(arg):
         if pd.api.types.is_object_dtype(arg.dtype):
             raise DTypeError("pandas Series with object dtype are unsupported.")
-        if getattr(arg.dtype, "storage", None) == "pyarrow":
-            return {pd_backend.arrow}
-        return {pd_backend.numpy}
+        match getattr(arg.dtype, "storage", None):
+            case "pyarrow":
+                return {pd_backend.pyarrow}
+            case "numpy":
+                return {pd_backend.numpy_nullable}
+            case _:
+                raise TypeError(f"Unsupported pandas Series dtype: {arg.dtype}")
     if is_polars_series(arg):
         return {pl_backend}
     if is_pyarrow_array(arg):
