@@ -20,7 +20,6 @@ __all__ = [
     "drop_nan",
     "drop_null",
     "full_like",
-    "get_dtype",
     "is_null",
     "isfinite",
     "isinf",
@@ -48,75 +47,30 @@ import datetime as dt
 from collections.abc import Callable, Sequence
 from itertools import pairwise
 from math import sqrt
-from typing import Any, Never, cast, overload
+from typing import Any, cast, overload
 
 import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import Array, ChunkedArray
 
-from tsdm.backend2.abstract import (
-    ArrayAPI_Extension,
-    Axis,
-    ExtendedDataTypes,
-    PyScalar,
-)
+from tsdm.backend2.abstract import Axis, PyScalar
 from tsdm.backend2.common import (
     BroadcastError,
-    DTypeError,
     ShapeError,
     _broadcast_length,
-    _lookup_dtype,
     _validate_interval_bounds,
     _validate_tabular_reduction,
     generic_array_equal,
     generic_safe_cast,
 )
 
-from . import data_types
-
-# Arrow converts Python values, including nested values, to scalars of the target dtype.
-type Scalar = Any | pa.Scalar | None
-type DType = pa.DataType
-type Device = Never
-
-type Namespace = ArrayAPI_Extension[
-    Array,
-    Scalar,
-    DType,
-    Device,
-    ExtendedDataTypes[pa.DataType],
-]
-
-type DTypeArg = pa.DataType | str
-
+from .aliases import Device, DType, Namespace, ScalarType as Scalar
+from .data_types import DataTypes, get_dtype
 
 abs: Callable[[Array], Array] = pc.abs  # ruff: ignore[A001]
 where: Callable[[Array, Array | Scalar, Array | Scalar], Array] = pc.if_else
 is_null: Callable[[Array], pa.BooleanArray] = pc.is_null
 drop_null = Array.drop_null
-
-
-@overload
-def get_dtype(arg: None, /) -> None: ...
-@overload
-def get_dtype(arg: Array | DTypeArg | str, /) -> DType: ...
-def get_dtype(arg: Array | DTypeArg | str | None, /) -> DType | None:
-    r"""Resolve a PyArrow dtype from an array, dtype, or name."""
-    match arg:
-        case None | pa.DataType():
-            return arg
-        case Array(type=dtype) | ChunkedArray(type=dtype):
-            return dtype
-        case str(name):
-            if (dtype := _lookup_dtype(data_types, name)) is not None:
-                return dtype
-            try:
-                return pa.type_for_alias(name)
-            except ValueError:
-                pass
-        case _:
-            pass
-    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
 def supports_null(_dtype: DType, /) -> bool:
@@ -394,7 +348,7 @@ def full_like(
         dtype = pa.type_for_alias(dtype)
     if isinstance(fill_value, pa.Scalar):
         return pa.repeat(fill_value.cast(dtype), len(x))
-    if dtype == data_types.bool and fill_value is not None:
+    if dtype == DataTypes.bool and fill_value is not None:
         fill_value = bool(fill_value)
     scalar = pa.scalar(fill_value, type=dtype)
     return pa.repeat(scalar, len(x))
