@@ -7,7 +7,7 @@ __all__ = [
     "isdtype",
 ]
 
-from typing import overload
+from typing import Final, overload
 
 import pyarrow as pa
 from pyarrow import Array, ChunkedArray
@@ -54,6 +54,21 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     c32 = complex32 = None
     c64 = complex64 = None
     c128 = complex128 = None
+
+    BOOL: Final = frozenset({pa.bool_()})
+    UINT: Final = frozenset({u8, u16, u32, u64})
+    INT: Final = frozenset({i8, i16, i32, i64})
+    FLOAT: Final = frozenset({f16, f32, f64})
+    COMPLEX: Final = frozenset({})
+
+    INTEGRAL: Final = UINT | INT
+    FLOATING: Final = FLOAT | COMPLEX
+    NUMERIC: Final = INTEGRAL | FLOATING
+    TEMPORAL: Final = frozenset({
+        duration_ms, duration_us, duration_ns,
+        timestamp_ms, timestamp_us, timestamp_ns,
+        timestamp_ms_utc, timestamp_us_utc, timestamp_ns_utc,
+    })  # fmt: skip
 
 
 get_kind = DataTypes.get_kind
