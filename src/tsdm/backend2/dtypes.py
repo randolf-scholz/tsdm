@@ -18,7 +18,7 @@ from collections.abc import Iterator
 from enum import Enum, Flag, auto
 from typing import Final, Literal, NamedTuple
 
-from .abstract import StandardDataTypes
+from .abstract import StandardDataTypeNamespace
 
 
 class DTypeError(TypeError):
@@ -26,7 +26,7 @@ class DTypeError(TypeError):
 
 
 def _lookup_dtype[DType](
-    data_types: StandardDataTypes[DType], name: str, /
+    data_types: StandardDataTypeNamespace[DType], name: str, /
 ) -> DType | None:
     r"""Resolve an exported dtype, raising for explicitly unsupported names."""
     try:

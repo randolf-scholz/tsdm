@@ -17,7 +17,7 @@ from numpy.typing import NDArray
 
 from tsdm.backend2.abstract import (
     ArrayAPI_Extension,
-    ExtendedDataTypes,
+    ExtendedDataTypeNamespace,
 )
 
 type ArrayType[T: np.generic = Any] = NDArray[T]
@@ -33,5 +33,5 @@ type Namespace = ArrayAPI_Extension[
     ScalarType,
     DType,
     Device,
-    ExtendedDataTypes[DType],
+    ExtendedDataTypeNamespace[ArrayType, DType],
 ]

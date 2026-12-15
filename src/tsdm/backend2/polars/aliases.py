@@ -13,7 +13,7 @@ from typing import Any, Never
 
 from polars import DataType, Series
 
-from tsdm.backend2.abstract import ArrayAPI_Extension, ExtendedDataTypes
+from tsdm.backend2.abstract import ArrayAPI_Extension, ExtendedDataTypeNamespace
 
 type ArrayType = Series
 type ScalarType = Any | None
@@ -26,5 +26,5 @@ type Namespace = ArrayAPI_Extension[
     ScalarType,
     DType,
     Device,
-    ExtendedDataTypes[DType],
+    ExtendedDataTypeNamespace[ArrayType, DType],
 ]

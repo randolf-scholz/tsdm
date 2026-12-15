@@ -10,7 +10,7 @@ __all__ = [
 
 from torch import Tensor, device, dtype
 
-from tsdm.backend2.abstract import ArrayAPI_Extension, StandardDataTypes
+from tsdm.backend2.abstract import ArrayAPI_Extension, StandardDataTypeNamespace
 
 type ArrayType = Tensor
 type ScalarType = bool | int | float | complex
@@ -22,5 +22,5 @@ type Namespace = ArrayAPI_Extension[
     ScalarType,
     DType,
     Device,
-    StandardDataTypes[DType],
+    StandardDataTypeNamespace[Tensor, DType],
 ]

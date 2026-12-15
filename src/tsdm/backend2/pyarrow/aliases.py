@@ -13,7 +13,7 @@ from typing import Any, Never
 
 from pyarrow import Array, DataType, Scalar
 
-from tsdm.backend2.abstract import ArrayAPI_Extension, ExtendedDataTypes
+from tsdm.backend2.abstract import ArrayAPI_Extension, ExtendedDataTypeNamespace
 
 type ArrayType = Array
 # Arrow converts Python values, including nested values, to scalars of the target dtype.
@@ -27,5 +27,5 @@ type Namespace = ArrayAPI_Extension[
     ScalarType,
     DType,
     Device,
-    ExtendedDataTypes[DType],
+    ExtendedDataTypeNamespace[ArrayType, DType],
 ]
