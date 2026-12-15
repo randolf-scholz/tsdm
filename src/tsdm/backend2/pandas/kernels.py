@@ -51,11 +51,10 @@ import pyarrow as pa
 import pyarrow.compute as pc
 from pandas import Index, Series
 from pandas.api.extensions import ExtensionDtype
-from pandas.api.types import pandas_dtype
+from pandas.api.types import is_object_dtype, is_scalar, pandas_dtype
 from pandas.core.dtypes.cast import find_common_type
-from pandas.core.dtypes.common import is_object_dtype, pandas_dtype
 
-from tsdm.backend2.abstract import Axis, ExtendedDataTypes, PyScalar
+from tsdm.backend2.abstract import Axis, PyScalar
 from tsdm.backend2.common import (
     BroadcastError,
     ShapeError,
@@ -66,15 +65,18 @@ from tsdm.backend2.common import (
     generic_safe_cast,
     map_optional,
 )
-from tsdm.backend2.dtypes import DTypeError, Kind
+from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind
 
 from .aliases import (
     Device,
     DType,
     DTypeArg,
     DTypeBackend,
+    DTypeBackendArg,
     ScalarType as Scalar,
 )
+lazy from .arrow.data_types import DataTypes as ArrowDataTypes
+lazy from .numpy.data_types import DataTypes as NumPyDataTypes
 
 abs = Series.abs  # ruff: ignore[A001]
 
@@ -82,53 +84,36 @@ abs = Series.abs  # ruff: ignore[A001]
 DEFAULT_BACKEND = DTypeBackend.ARROW
 
 
-def _get_dtype_backend(arg: DType | str, /) -> DTypeBackend:
-    r"""Return the dtype catalog for a pandas storage family."""
-    match arg:
-        case str(name):
-            return DTypeBackend(name)
-        case dtype:
-            pass
-
+def _get_dtype_backend(dtype: DType, /) -> DTypeBackend:
+    r"""Identify the storage family of an existing dtype."""
     if is_object_dtype(dtype):
         raise DTypeError("pandas object dtype is unsupported.")
-
-    match getattr(dtype, "storage", None):
-        case None:
-            return DEFAULT_BACKEND
-        case "pyarrow":
-            return DTypeBackend.ARROW
-        case "numpy":
-            return DTypeBackend.NUMPY
-        case _:
-            return DEFAULT_BACKEND
+    if getattr(dtype, "storage", None) == "pyarrow":
+        return DTypeBackend.ARROW
+    return DTypeBackend.NUMPY
 
 
-def _select_backend(name: str) -> ExtendedDataTypes:
-    match DTypeBackend(name):
+def _select_backend(dtype_backend: DTypeBackendArg, /) -> DataTypesMeta[DType]:
+    if isinstance(dtype_backend, DataTypesMeta):
+        return dtype_backend
+    match DTypeBackend(dtype_backend):
         case DTypeBackend.ARROW:
-            from .arrow.data_types import DataTypes
-
-            return DataTypes
+            return ArrowDataTypes
         case DTypeBackend.NUMPY:
-            from .numpy.data_types import DataTypes
-
-            return DataTypes
-        case _:
-            raise NotImplementedError
+            return NumPyDataTypes
 
 
 @overload
-def _get_dtype(arg: None, /, *, dtype_backend: str | None = None) -> None: ...
+def get_dtype(arg: None, /, *, dtype_backend: DTypeBackendArg | None = None) -> None: ...
 @overload
-def _get_dtype(
-    arg: Series | DTypeArg, /, *, dtype_backend: str | None = None
+def get_dtype(
+    arg: Series | DTypeArg, /, *, dtype_backend: DTypeBackendArg | None = None
 ) -> DType: ...
-def _get_dtype(
+def get_dtype(
     arg: Series | DTypeArg | None,
     /,
     *,
-    dtype_backend: str | None = None,
+    dtype_backend: DTypeBackendArg | None = None,
 ) -> DType | None:
     r"""Resolve a pandas dtype, using the given registry for shorthand names."""
     match arg:
@@ -138,7 +123,10 @@ def _get_dtype(
             return dtype
         case str(name) if dtype_backend is not None:
             dtypes = _select_backend(dtype_backend)
-            return dtypes(name)
+            if (dtype := dtypes.get(name)) is not None:
+                return dtype
+            if getattr(dtypes, name, ...) is None:
+                raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
         case _:
             pass
 
@@ -148,19 +136,38 @@ def _get_dtype(
         raise DTypeError(f"Could not resolve dtype from {arg!r}.") from exc
 
 
-def _isdtype(
+_ARROW_KINDS = {
+    pa.null().id: Kind.NULL,
+    pa.string_view().id: Kind.STRING,
+    pa.binary().id: Kind.BYTES,
+    pa.binary(1).id: Kind.BYTES,
+    pa.large_binary().id: Kind.BYTES,
+    pa.binary_view().id: Kind.BYTES,
+    pa.date32().id: Kind.EMPTY,
+    pa.date64().id: Kind.EMPTY,
+}
+
+
+def _get_kind(dtype: DType, /) -> Kind:
+    if isinstance(dtype, pd.StringDtype):
+        return Kind.STRING
+    if isinstance(dtype, pd.ArrowDtype):
+        if (kind := _ARROW_KINDS.get(dtype.pyarrow_dtype.id)) is not None:
+            return kind
+    try:
+        return Kind(dtype.kind)
+    except ValueError:
+        return Kind.EMPTY
+
+
+def isdtype(
     dtype: DType,
     kind: DType | str | tuple[DType | str, ...],
     *,
-    dtype_backend: str,
+    dtype_backend: DTypeBackendArg,
 ) -> bool:
     r"""Match dtypes and registry aliases by equality, with named kinds taking precedence."""
-    kind_name = "U" if isinstance(dtype, pd.StringDtype) else dtype.kind
-    try:
-        dtype_kind = Kind(kind_name)
-    except ValueError:
-        dtype_kind = Kind.EMPTY
-
+    dtype_kind = _get_kind(dtype)
     backend = _select_backend(dtype_backend)
 
     targets = kind if isinstance(kind, tuple) else (kind,)
@@ -169,9 +176,11 @@ def _isdtype(
             try:
                 target_kind = Kind(target)  # pyrefly: ignore[bad-argument-type]
             except ValueError:
-                matches = dtype == backend(target)
+                if (alias := backend.get(target)) is None:
+                    raise
+                matches = dtype == alias
             else:
-                matches = backend.isdtype(dtype, target_kind)
+                matches = bool(dtype_kind & target_kind)
         else:
             matches = dtype == target
         if matches:
@@ -181,16 +190,15 @@ def _isdtype(
 
 def result_type(*arrays_and_dtypes: Series | DType) -> DType:
     r"""Return the common dtype for operands from a single pandas dtype catalog."""
-    dtypes = [_get_dtype(dt) for dt in arrays_and_dtypes]
+    dtypes = [get_dtype(dt) for dt in arrays_and_dtypes]
     backends = {_get_dtype_backend(dtype) for dtype in dtypes}
 
     if len(backends) > 1:
         raise DTypeError(f"Cannot mix pandas dtype catalogs: {dtypes}.")
-    B = _select_backend(backends.pop())
-    kinds = {B.get_kind(dtype) for dtype in dtypes if dtype != B.null}
+    kinds = {_get_kind(dtype) for dtype in dtypes} - {Kind.NULL}
 
-    if {"b"} < kinds <= {"b", "i", "u", "f", "c"}:
-        dtypes = [dtype for dtype in dtypes if B.get_kind(dtype) != Kind.BOOL]
+    if {Kind.BOOL} < kinds <= {Kind.BOOL, Kind.INT, Kind.UINT, Kind.FLOAT, Kind.COMPLEX}:
+        dtypes = [dtype for dtype in dtypes if dtype.kind != "b"]
 
     result_dtype = find_common_type(dtypes)
     if is_object_dtype(result_dtype):
@@ -204,11 +212,15 @@ def _is_nullable(dtype: DType, /) -> bool:
     return getattr(dtype, "na_value", None) is pd.NA
 
 
-def _to_nullable(s: Series, /) -> Series:
+def _to_nullable(s: Series, /, *, dtype_backend: DTypeBackend) -> Series:
     r"""Convert a Series to nullable."""
-    if _is_nullable(s.dtype):
-        return s
-    return s if _is_nullable(s.dtype) else s.convert_dtypes(dtype_backend="pyarrow")
+    if isinstance(s.dtype, np.dtype) and s.dtype.kind == "f":
+        # Preserve integral-valued floats and the distinction between NaN and null.
+        if dtype_backend is DTypeBackend.ARROW:
+            return s.astype(pd.ArrowDtype(pa.from_numpy_dtype(s.dtype)))
+        if (dtype := _select_backend(dtype_backend).get(s.dtype.name)) is not None:
+            return s.astype(dtype)
+    return s.convert_dtypes(dtype_backend=dtype_backend.value)
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)
@@ -223,7 +235,7 @@ def astype(
         raise NotImplementedError("pandas astype requires copy=True and device=None.")
 
     if (  # fmt
-        isinstance(target_dtype := _get_dtype(dtype), pd.ArrowDtype)
+        isinstance(target_dtype := get_dtype(dtype), pd.ArrowDtype)
         and isinstance(values := x.array, pd.arrays.ArrowExtensionArray)
     ):
         casted = values.__arrow_array__().cast(target_dtype.pyarrow_dtype, safe=False)

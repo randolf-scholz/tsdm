@@ -9,6 +9,7 @@ __all__ = [
     "Namespace",
     # enums
     "DTypeBackend",
+    "DTypeBackendArg",
 ]
 
 from enum import StrEnum
@@ -22,8 +23,8 @@ from pandas.api.typing.aliases import (
     Scalar as PandasScalarType,
 )
 
-from tsdm.backend2.abstract import ArrayAPI_Extension, ExtendedDataTypes
-from tsdm.backend2.dtypes import DTypeError
+from tsdm.backend2.abstract import ArrayAPI_Extension, DataTypesMeta
+from tsdm.backend2.dtypes import DataTypesMeta as DTypeRegistry, DTypeError
 
 type ArrayType = Series
 type ScalarType = PandasScalarType | NAType | NaTType | None
@@ -36,13 +37,19 @@ type Namespace = ArrayAPI_Extension[
     ScalarType,
     DType,
     Device,
-    ExtendedDataTypes[DType],
+    DataTypesMeta[DType],
 ]
 
 
 class DTypeBackend(StrEnum):
+    r"""Storage families supported by the pandas kernels."""
+
     ARROW = "pyarrow"
     NUMPY = "numpy_nullable"
 
-    def _missing_(self, value: str) -> Never:
+    @classmethod
+    def _missing_(cls, value: object) -> Never:
         raise DTypeError(f"Unknown dtype backend: {value!r}")
+
+
+type DTypeBackendArg = str | DTypeRegistry[DType]
