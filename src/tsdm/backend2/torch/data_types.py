@@ -9,10 +9,12 @@ __all__ = [
     "get_dtype",
     "get_kind",
     "isdtype",
+    "result_type",
 ]
 
 from typing import Final, overload
 
+import array_api_compat.torch as xp
 import torch as pt
 from torch import Tensor
 
@@ -23,6 +25,8 @@ from .aliases import DType
 
 class DataTypes(metaclass=DataTypesMeta[DType]):
     r"""Native numeric and boolean dtypes exposed by the PyTorch backend."""
+
+    result_type = staticmethod(xp.result_type)
 
     # Array API default types
     # fmt: off
@@ -91,6 +95,7 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
 get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
+result_type = DataTypes.result_type
 
 
 def _get_kind_consistent(arg: DType) -> Kind:

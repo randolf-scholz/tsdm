@@ -32,7 +32,6 @@ __all__ = [
     "nanstd",
     "ones_like",
     "outside",
-    "result_type",
     "safe_cast",
     "shape",
     "split",
@@ -65,7 +64,7 @@ from tsdm.backend2.common import (
 )
 
 from .aliases import Device, DType, Namespace, ScalarType as Scalar
-from .data_types import DataTypes, get_dtype
+from .data_types import DataTypes, result_type
 
 abs: Callable[[Array], Array] = pc.abs  # ruff: ignore[A001]
 where: Callable[[Array, Array | Scalar, Array | Scalar], Array] = pc.if_else
@@ -254,26 +253,6 @@ def broadcast_to(x: Array, /, shape: tuple[int, ...]) -> Array:
             raise BroadcastError(
                 f"Cannot broadcast an array of shape {(len(x),)} to {shape}."
             )
-
-
-def result_type(*arrays_and_dtypes: Array | DType) -> DType:
-    r"""Return the common dtype, promoting booleans to integers or supported floats."""
-    dtypes = [get_dtype(arg) for arg in arrays_and_dtypes]
-
-    if (
-        # Arrow can cast booleans to these types even though schema merging rejects them.
-        pa.bool_() in dtypes
-        and (non_boolean := [d for d in dtypes if d != pa.bool_() and d != pa.null()])
-        and all(
-            pa.types.is_integer(dtype) or pa.types.is_floating(dtype)
-            for dtype in non_boolean
-        )
-    ):
-        dtypes = non_boolean
-
-    schemas = [pa.schema({"x": dtype}) for dtype in dtypes]
-    schema = pa.unify_schemas(schemas, promote_options="permissive")
-    return schema[0].type
 
 
 def concat(arrays: Sequence[Array], /, *, axis: int | None = 0) -> Array:

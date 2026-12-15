@@ -32,7 +32,6 @@ __all__ = [
     "nanstd",
     "ones_like",
     "outside",
-    "result_type",
     "safe_cast",
     "shape",
     "split",
@@ -65,7 +64,7 @@ from tsdm.backend2.common import (
 )
 
 from .aliases import Device, DType, DTypeArg, Namespace, ScalarType as Scalar
-from .data_types import get_dtype
+from .data_types import result_type
 
 abs = Series.abs  # ruff: ignore[A001]
 is_null = Series.is_null
@@ -238,13 +237,6 @@ def broadcast_to(x: Series, /, shape: tuple[int, ...]) -> Series:
             raise BroadcastError(
                 f"Cannot broadcast a series of shape {x.shape} to {shape}."
             )
-
-
-def result_type(*arrays_and_dtypes: Series | DType) -> DType:
-    r"""Returns the dtype that results from applying type promotion rules."""
-    frames = [pl.LazyFrame(schema={"x": get_dtype(dt)}) for dt in arrays_and_dtypes]
-    frame = pl.concat(frames, how="vertical_relaxed")
-    return frame.collect_schema()["x"]
 
 
 def concat(arrays: Sequence[Series], /, *, axis: int | None = 0) -> Series:

@@ -40,6 +40,7 @@ from tsdm.backend2.common import (
 )
 
 from .aliases import Device, DType, ScalarType as Scalar
+from .data_types import result_type
 
 
 def safe_cast(
@@ -78,7 +79,7 @@ def array_equal(
         x_dtype=x.dtype,
         y_dtype=y.dtype,
         equal_nan=equal_nan,
-        result_type_fn=np.result_type,
+        result_type_fn=result_type,
         cast_fn=safe_cast,
         equal_fn=np.array_equal,
     )

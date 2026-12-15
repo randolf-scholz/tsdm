@@ -5,9 +5,10 @@ __all__ = [
     "get_dtype",
     "get_kind",
     "isdtype",
+    "result_type",
 ]
 
-from typing import ClassVar, Final, overload
+from typing import TYPE_CHECKING, ClassVar, Final, overload
 
 import numpy as np
 from numpy.typing import NDArray
@@ -15,6 +16,11 @@ from numpy.typing import NDArray
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, DTypeError, Kind
 
 from .aliases import DType
+
+if TYPE_CHECKING:
+    from numpy import result_type as _result_type
+else:
+    from array_api_compat.numpy import result_type as _result_type
 
 
 class DataTypes(metaclass=DataTypesMeta[DType]):
@@ -92,7 +98,10 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
                     pass
         raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
+    result_type = staticmethod(_result_type)
+
 
 get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
+result_type = DataTypes.result_type

@@ -5,6 +5,7 @@ __all__ = [
     "get_dtype",
     "get_kind",
     "isdtype",
+    "result_type",
 ]
 
 from typing import ClassVar, Final, overload
@@ -104,7 +105,18 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
                 pass
         raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
+    @staticmethod
+    def result_type(*arrays_and_dtypes: Series | DType) -> DType:
+        r"""Returns the dtype that results from applying type promotion rules."""
+        frames = [
+            pl.LazyFrame(schema={"x": DataTypes.get_dtype(dt)})
+            for dt in arrays_and_dtypes
+        ]
+        frame = pl.concat(frames, how="vertical_relaxed")
+        return frame.collect_schema()["x"]
+
 
 get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
+result_type = DataTypes.result_type

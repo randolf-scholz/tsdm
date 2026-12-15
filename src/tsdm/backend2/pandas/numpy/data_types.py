@@ -5,6 +5,7 @@ __all__ = [
     "get_dtype",
     "get_kind",
     "isdtype",
+    "result_type",
 ]
 
 from typing import ClassVar, Final, overload
@@ -14,7 +15,7 @@ import pandas as pd
 from pandas import Series
 
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, Kind
-from tsdm.backend2.pandas import kernels
+from tsdm.backend2.pandas import data_types
 from tsdm.backend2.pandas.aliases import DType, DTypeArg
 
 
@@ -83,9 +84,12 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     @staticmethod
     def get_dtype(arg: Series | DTypeArg | None, /) -> DType | None:
         r"""Resolve a dtype using the NumPy-backed pandas namespace's aliases."""
-        return kernels.get_dtype(arg, dtype_backend=DataTypes)
+        return data_types.get_dtype(arg, dtype_backend=DataTypes)
+
+    result_type = staticmethod(data_types.result_type)
 
 
 get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
+result_type = DataTypes.result_type

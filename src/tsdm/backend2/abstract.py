@@ -42,6 +42,8 @@ __all__ = [
     "ArrayAPI_Overrides",
     "ArrayAPI_Checked",
     # function protocols
+    "DataTypeFunctionOverrides",
+    "DataTypeFunctionExtensions",
     # data types
     "RustAliases",
     "ArrayAPI_DataTypes",
@@ -60,40 +62,15 @@ type Axis = tuple[int, ...] | int | None
 type PyScalar = Any  # AnyOf[int, float, bool, str, bytes, datetime, timedelta]
 
 
-class ArrayAPI_DataTypes[DataType](Protocol):
-    r"""Native numeric and boolean dtypes with lookup and classification helpers.
-
-    The complex dtype attributes are `None` when the backend lacks a native
-    representation.
-
-    `__all__` lists the available dtype names.
-
-    See Also:
-        [Data Types][tsdm.backend2.protocols--data-types] section.
-        [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
-    """
-
-    # Enum interface
-    def __len__(self) -> builtins.int: ...
-    def __getitem__(self, key: str, /) -> DataType: ...
-    def __iter__(self) -> Iterator[DataType]: ...
-    def __reversed__(self) -> Iterator[DataType]: ...
-    def __contains__(self, value: object, /) -> builtins.bool: ...
-    def __call__(self, key: DataType | str, /) -> DataType: ...
-
-    @property
-    def get_dtype(self) -> _GetDType[Never, DataType]:
-        r"""Resolve a native dtype or dtype name, preserving `None`."""
-
-    def get_kind(self, arg: DataType | str, /) -> Kind:
-        r"""Return the kind of a registered dtype or dtype name."""
+class DataTypeFunctionOverrides[A, DataType](Protocol):
+    r"""Array API dtype classification and promotion."""
 
     def isdtype(
         self,
         /,
         dtype: DataType | str,
         kind: DataType | (Kind | str) | tuple[DataType | (Kind | str), ...],
-    ) -> builtins.bool:
+    ) -> bool:
         r"""Return whether a dtype matches a dtype object or a named kind.
 
         A dtype object matches by equality. A tuple matches if any of its
@@ -133,6 +110,76 @@ class ArrayAPI_DataTypes[DataType](Protocol):
             - [Array API `isdtype`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isdtype.html)
             - [PyArrow data types](https://arrow.apache.org/docs/python/api/datatypes.html)
         """
+
+    @staticmethod
+    def result_type(*arrays_and_dtypes: A | DataType) -> DataType:
+        r"""Return the common dtype for one or more arrays or dtype objects.
+
+        The [type promotion rules][tsdm.backend2.protocols--type-promotion-rules]
+        determine the result. Promotion across dtype families can vary by backend.
+
+        References:
+            - [Array API `result_type`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.result_type.html)
+        """
+
+
+class _GetDType[A, DataType](Protocol):
+    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
+
+    @overload
+    def __call__(self, arg: None, /) -> None: ...
+    @overload
+    def __call__(self, arg: A | DataType | str, /) -> DataType: ...
+
+
+class DataTypeFunctionExtensions[A, DataType](
+    DataTypeFunctionOverrides[A, DataType], Protocol
+):
+    r"""Array API dtype functions with TSDM lookup and kind helpers."""
+
+    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
+    @property
+    def get_dtype(self) -> _GetDType[A, DataType]:
+        r"""Return the native dtype for an array or dtype specification.
+
+        Returns:
+            - None if the input is None.
+            - The dtype itself if the input is a dtype object.
+            - The array's dtype if the input is an array.
+            - For strings, the dtype from `data_types`, falling back to the
+                backend's native dtype lookup only if the name is absent.
+
+        Raises:
+            TypeError: If the name maps to None in `data_types` or
+                if the dtype cannot be resolved by the backend.
+        """
+
+    def get_kind(self, arg: DataType | str, /) -> Kind:
+        r"""Return the kind of a registered dtype or dtype name."""
+
+
+class ArrayAPI_DataTypes[DataType, A = Never](
+    DataTypeFunctionExtensions[A, DataType], Protocol
+):
+    r"""Native numeric and boolean dtypes with lookup and classification helpers.
+
+    The complex dtype attributes are `None` when the backend lacks a native
+    representation.
+
+    `__all__` lists the available dtype names.
+
+    See Also:
+        [Data Types][tsdm.backend2.protocols--data-types] section.
+        [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
+    """
+
+    # Enum interface
+    def __len__(self) -> builtins.int: ...
+    def __getitem__(self, key: str, /) -> DataType: ...
+    def __iter__(self) -> Iterator[DataType]: ...
+    def __reversed__(self) -> Iterator[DataType]: ...
+    def __contains__(self, value: object, /) -> builtins.bool: ...
+    def __call__(self, key: DataType | str, /) -> DataType: ...
 
     @property
     def bool(self) -> DataType: ...
@@ -277,7 +324,7 @@ class ArrayAPI_Overrides[
     Scalar = Any,
     DataType = Any,
     Device = Any,
-](ArrayAPI_DataTypes[DataType], Protocol):
+](DataTypeFunctionOverrides[A, DataType], Protocol):
     r"""Array API operations shared by all TSDM backends.
 
     This protocol forms the base of
@@ -423,16 +470,6 @@ class ArrayAPI_Overrides[
     def zeros_like(
         self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
     ) -> A: ...
-
-    def result_type(self, *arrays_and_dtypes: A | DataType) -> DataType:
-        r"""Return the common dtype for one or more arrays or dtype objects.
-
-        The [type promotion rules][tsdm.backend2.protocols--type-promotion-rules]
-        determine the result. Promotion across dtype families can vary by backend.
-
-        References:
-            - [Array API `result_type`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.result_type.html#array_api.result_type)
-        """
 
     def concat(self, arrays: list[A] | tuple[A, ...], /, *, axis: int | None = 0) -> A:
         r"""Join a nonempty sequence of arrays along an existing axis.
@@ -586,15 +623,6 @@ class ArrayAPI_Overrides[
         Note:
             Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
         """
-
-
-class _GetDType[A, DataType](Protocol):
-    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
-
-    @overload
-    def __call__(self, arg: None, /) -> None: ...
-    @overload
-    def __call__(self, arg: A | DataType | str, /) -> DataType: ...
 
 
 class ArrayAPI_Checked[A, DataType, Device](Protocol):
@@ -852,6 +880,7 @@ class ArrayAPI_Extension[
 ](
     ArrayAPI_Overrides[A, Scalar, DataType, Device],
     ArrayAPI_Checked[A, DataType, Device],
+    ArrayAPI_DataTypes[DataType, A],
     Protocol,
 ):
     r"""Common computational API for TSDM backends.
@@ -869,23 +898,6 @@ class ArrayAPI_Extension[
     @property
     def DataTypes(self) -> DataTypeNamespace:  # ruff: ignore[N802]
         r"""Native dtypes grouped by name."""
-
-    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
-    @property
-    def get_dtype(self) -> _GetDType[A, DataType]:
-        r"""Return the native dtype for an array or dtype specification.
-
-        Returns:
-            - None if the input is None.
-            - The dtype itself if the input is a dtype object.
-            - The array's dtype if the input is an array.
-            - For strings, the dtype from `data_types`, falling back to the
-                backend's native dtype lookup only if the name is absent.
-
-        Raises:
-            TypeError: If the name maps to None in `data_types` or
-                if the dtype cannot be resolved by the backend.
-        """
 
     def masked_replace(self, x: A, mask: A, replacement: A | Scalar, /) -> A:
         r"""Replace elements selected by a boolean mask.
