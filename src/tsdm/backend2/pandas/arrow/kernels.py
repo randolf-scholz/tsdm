@@ -1,1 +1,45 @@
-__all__ = []
+r"""Kernels for the Arrow-backed pandas namespace."""
+
+__all__ = ["astype", "asarray"]
+
+from typing import Any
+
+from pandas import Index, Series
+
+from tsdm.backend2.pandas import overrides
+from tsdm.backend2.pandas.aliases import Device, DType, DTypeArg, DTypeBackend
+
+
+def asarray(
+    obj: Any,
+    /,
+    *,
+    name: str | None = None,
+    index: Index | None = None,
+    dtype: DType | None = None,
+    device: Device | None = None,
+    copy: bool | None = None,
+) -> Series:
+    r"""Convert input to a Series, using Arrow storage for dtype inference."""
+    return overrides.asarray(
+        obj,
+        name=name,
+        index=index,
+        dtype=dtype,
+        device=device,
+        copy=copy,
+        dtype_backend=DTypeBackend.ARROW,
+    )
+
+
+def astype(
+    x: Series, dtype: DTypeArg, /, *, copy: bool = True, device: Device | None = None
+) -> Series:
+    r"""Cast a Series, resolving dtype names through the Arrow registry."""
+    return overrides.astype(
+        x,
+        dtype,
+        copy=copy,
+        device=device,
+        dtype_backend=DTypeBackend.ARROW,
+    )

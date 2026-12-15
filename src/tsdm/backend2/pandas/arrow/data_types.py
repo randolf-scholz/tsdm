@@ -14,7 +14,7 @@ import pyarrow as pa
 from pandas import ArrowDtype, Series
 
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, Kind
-from tsdm.backend2.pandas import data_types
+from tsdm.backend2.pandas import overrides
 from tsdm.backend2.pandas.aliases import DType, DTypeArg
 
 
@@ -85,9 +85,9 @@ class DataTypes(metaclass=DataTypesMeta[ArrowDtype]):
     @staticmethod
     def get_dtype(arg: Series | DTypeArg | None, /) -> DType | None:
         r"""Resolve a dtype using the Arrow-backed pandas namespace's aliases."""
-        return data_types.get_dtype(arg, dtype_backend=DataTypes)
+        return overrides.get_dtype(arg, dtype_backend=DataTypes)
 
-    result_type = staticmethod(data_types.result_type)
+    result_type = staticmethod(overrides.result_type)
 
 
 get_dtype = DataTypes.get_dtype
