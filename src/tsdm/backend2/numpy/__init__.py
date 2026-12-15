@@ -51,22 +51,22 @@ del TYPE_CHECKING, xp
 
 # fmt: off
 # Keep the module-level dtype exports backed by the registry.
-string            = data_types.DataTypes.string
-bool              = data_types.DataTypes.bool  # ruff: ignore[A001]
-u8   = uint8      = data_types.DataTypes.u8
-u16  = uint16     = data_types.DataTypes.u16
-u32  = uint32     = data_types.DataTypes.u32
-u64  = uint64     = data_types.DataTypes.u64
-i8   = int8       = data_types.DataTypes.i8
-i16  = int16      = data_types.DataTypes.i16
-i32  = int32      = data_types.DataTypes.i32
-i64  = int64      = data_types.DataTypes.i64
-f16  = float16    = data_types.DataTypes.f16
-f32  = float32    = data_types.DataTypes.f32
-f64  = float64    = data_types.DataTypes.f64
-c32  = complex32  = data_types.DataTypes.c32
-c64  = complex64  = data_types.DataTypes.c64
-c128 = complex128 = data_types.DataTypes.c128
+string = data_types.DataTypes.string
+bool   = data_types.DataTypes.bool  # ruff: ignore[A001]
+u8     = uint8      = data_types.DataTypes.u8
+u16    = uint16     = data_types.DataTypes.u16
+u32    = uint32     = data_types.DataTypes.u32
+u64    = uint64     = data_types.DataTypes.u64
+i8     = int8       = data_types.DataTypes.i8
+i16    = int16      = data_types.DataTypes.i16
+i32    = int32      = data_types.DataTypes.i32
+i64    = int64      = data_types.DataTypes.i64
+f16    = float16    = data_types.DataTypes.f16
+f32    = float32    = data_types.DataTypes.f32
+f64    = float64    = data_types.DataTypes.f64
+c32    = complex32  = data_types.DataTypes.c32
+c64    = complex64  = data_types.DataTypes.c64
+c128   = complex128 = data_types.DataTypes.c128
 duration_ms  = data_types.DataTypes.duration_ms
 duration_us  = data_types.DataTypes.duration_us
 duration_ns  = data_types.DataTypes.duration_ns
