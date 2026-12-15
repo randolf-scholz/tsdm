@@ -71,7 +71,7 @@ from tsdm.backend2.common import (
 from tsdm.backend2.dtypes import DTypeError
 from tsdm.backend2.pandas.arrow.data_types import DataTypes as ArrowDataTypes
 
-from .aliases import Device, DType, Namespace, ScalarType as Scalar
+from .aliases import Device, DType, DTypeBackend, Namespace, ScalarType as Scalar
 from .common import _get_dtype_backend, get_dtype, result_type
 
 abs = Series.abs  # ruff: ignore[A001]
@@ -205,6 +205,7 @@ def asarray(
     dtype: DType | None = None,
     device: Device | None = None,
     copy: bool | None = None,
+    dtype_backend: DTypeBackend | None = None,
 ) -> Series:
     r"""Convert input to a series, preserving series index labels and name."""
     if device is not None:
@@ -577,11 +578,13 @@ def _interval_mask(
 ) -> Series:
     _validate_interval_bounds(min=min, max=max, above=above, below=below)
 
+    dtype_backend = _get_dtype_backend(x.dtype)
+
     def _parse(arg: Series | Scalar | None) -> Series | None:
         return (
             None if (arg is None or arg is pd.NA)
             else arg if isinstance(arg, Series)
-            else asarray(arg, index=x.index)
+            else asarray(arg, index=x.index, dtype_backend=dtype_backend)
         )  # fmt: skip
 
     # convert scalars to series aligned with x

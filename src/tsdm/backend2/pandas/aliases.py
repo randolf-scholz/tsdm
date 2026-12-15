@@ -7,8 +7,11 @@ __all__ = [
     "DTypeArg",
     "Device",
     "Namespace",
+    # enums
+    "DTypeBackend",
 ]
 
+from enum import StrEnum
 from typing import Never
 
 from pandas import Series
@@ -20,6 +23,7 @@ from pandas.api.typing.aliases import (
 )
 
 from tsdm.backend2.abstract import ArrayAPI_Extension, ExtendedDataTypes
+from tsdm.backend2.dtypes import DTypeError
 
 type ArrayType = Series
 type ScalarType = PandasScalarType | NAType | NaTType | None
@@ -34,3 +38,11 @@ type Namespace = ArrayAPI_Extension[
     Device,
     ExtendedDataTypes[DType],
 ]
+
+
+class DTypeBackend(StrEnum):
+    ARROW = "pyarrow"
+    NUMPY = "numpy_nullable"
+
+    def _missing_(self, value: str) -> Never:
+        raise DTypeError(f"Unknown dtype backend: {value!r}")

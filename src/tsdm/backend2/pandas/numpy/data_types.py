@@ -86,4 +86,4 @@ def get_dtype(arg: Series | DTypeArg | None, /) -> DType | None:
 
 def isdtype(dtype: DType, kind: DType | str | tuple[DType | str, ...]) -> bool:
     r"""Check whether a dtype matches a dtype, registered alias, or named kind."""
-    return common.isdtype(dtype, kind, data_types=DataTypes)
+    return common.isdtype(dtype, kind, dtype_backend=DataTypes)
