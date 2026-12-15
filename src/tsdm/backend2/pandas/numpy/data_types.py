@@ -27,8 +27,9 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     """
 
     # fmt: off
+    bool   = DTypeEntry(pd.BooleanDtype(), Kind.BOOL)
     string = DTypeEntry(pd.StringDtype(storage="python"), Kind.STRING)
-    bool   =           DTypeEntry(pd.BooleanDtype(), Kind.BOOL)
+
     u8     = uint8   = DTypeEntry(pd.UInt8Dtype(),   Kind.UINT)
     u16    = uint16  = DTypeEntry(pd.UInt16Dtype(),  Kind.UINT)
     u32    = uint32  = DTypeEntry(pd.UInt32Dtype(),  Kind.UINT)

@@ -16,7 +16,7 @@ from .kernels import *  # ruff: ignore[F403]
 __all__ += aliases.__all__
 __all__ += data_types.__all__
 __all__ += [
-    "null", "string",
+    "null", "string", "binary",
     # Array API datatypes
     "bool",
     "int8", "int16", "int32", "int64", "int128",
@@ -40,9 +40,11 @@ if not TYPE_CHECKING:
 del TYPE_CHECKING
 
 # fmt: off
-null              = data_types.DataTypes.null
-string            = data_types.DataTypes.string
-bool              = data_types.DataTypes.bool  # ruff: ignore[A001]
+null   = data_types.DataTypes.null
+bool   = data_types.DataTypes.bool  # ruff: ignore[A001]
+string = data_types.DataTypes.string
+binary = data_types.DataTypes.binary
+
 u8   = uint8      = data_types.DataTypes.u8
 u16  = uint16     = data_types.DataTypes.u16
 u32  = uint32     = data_types.DataTypes.u32
@@ -59,6 +61,7 @@ f64  = float64    = data_types.DataTypes.f64
 c32  = complex32  = data_types.DataTypes.c32
 c64  = complex64  = data_types.DataTypes.c64
 c128 = complex128 = data_types.DataTypes.c128
+
 duration_ms       = data_types.DataTypes.duration_ms
 duration_us       = data_types.DataTypes.duration_us
 duration_ns       = data_types.DataTypes.duration_ns

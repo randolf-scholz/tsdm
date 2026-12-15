@@ -26,9 +26,11 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     """
 
     # fmt: off
-    null   =           DTypeEntry(pa.null(),    Kind.NULL)
-    string =           DTypeEntry(pa.string(),  Kind.STRING)
-    bool   =           DTypeEntry(pa.bool_(),   Kind.BOOL)
+    null   = DTypeEntry(pa.null(),  Kind.NULL)
+    bool   = DTypeEntry(pa.bool_(), Kind.BOOL)
+    binary = DTypeEntry(pa.binary(),Kind.BINARY)
+    string = DTypeEntry(pa.string(),Kind.STRING)
+
     u8     = uint8   = DTypeEntry(pa.uint8(),   Kind.UINT)
     u16    = uint16  = DTypeEntry(pa.uint16(),  Kind.UINT)
     u32    = uint32  = DTypeEntry(pa.uint32(),  Kind.UINT)
@@ -40,15 +42,15 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     f32    = float32 = DTypeEntry(pa.float32(), Kind.FLOAT)
     f64    = float64 = DTypeEntry(pa.float64(), Kind.FLOAT)
 
-    duration_ms      = DTypeEntry(pa.duration("ms"),             Kind.DURATION)
-    duration_us      = DTypeEntry(pa.duration("us"),             Kind.DURATION)
-    duration_ns      = DTypeEntry(pa.duration("ns"),             Kind.DURATION)
-    timestamp_ms     = DTypeEntry(pa.timestamp("ms"),            Kind.TIMESTAMP)
-    timestamp_us     = DTypeEntry(pa.timestamp("us"),            Kind.TIMESTAMP)
-    timestamp_ns     = DTypeEntry(pa.timestamp("ns"),            Kind.TIMESTAMP)
-    timestamp_ms_utc = DTypeEntry(pa.timestamp("ms", tz="UTC"),  Kind.TIMESTAMP)
-    timestamp_us_utc = DTypeEntry(pa.timestamp("us", tz="UTC"),  Kind.TIMESTAMP)
-    timestamp_ns_utc = DTypeEntry(pa.timestamp("ns", tz="UTC"),  Kind.TIMESTAMP)
+    duration_ms      = DTypeEntry(pa.duration("ms"),            Kind.DURATION)
+    duration_us      = DTypeEntry(pa.duration("us"),            Kind.DURATION)
+    duration_ns      = DTypeEntry(pa.duration("ns"),            Kind.DURATION)
+    timestamp_ms     = DTypeEntry(pa.timestamp("ms"),           Kind.TIMESTAMP)
+    timestamp_us     = DTypeEntry(pa.timestamp("us"),           Kind.TIMESTAMP)
+    timestamp_ns     = DTypeEntry(pa.timestamp("ns"),           Kind.TIMESTAMP)
+    timestamp_ms_utc = DTypeEntry(pa.timestamp("ms", tz="UTC"), Kind.TIMESTAMP)
+    timestamp_us_utc = DTypeEntry(pa.timestamp("us", tz="UTC"), Kind.TIMESTAMP)
+    timestamp_ns_utc = DTypeEntry(pa.timestamp("ns", tz="UTC"), Kind.TIMESTAMP)
     # fmt: on
 
     f16: ClassVar[None] = None

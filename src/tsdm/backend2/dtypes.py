@@ -63,7 +63,7 @@ class Kind(Flag, metaclass=_KindMeta):
     FLOAT = auto()
     COMPLEX = auto()
     STRING = auto()  # added by us
-    BYTES = auto()  # added by us
+    BINARY = auto()  # added by us
     DURATION = auto()  # added by us
     TIMESTAMP = auto()  # added by us
 
@@ -89,7 +89,7 @@ del _KindMeta
         (Kind.FLOAT, "real floating", "float", "f"),
         (Kind.COMPLEX, "complex floating", "complex", "c"),
         (Kind.STRING, "string", "str", "T", "U"),
-        (Kind.BYTES, "bytes", "S"),
+        (Kind.BINARY, "bytes", "S"),
         (Kind.DURATION, "duration", "m"),
         (Kind.TIMESTAMP, "timestamp", "M"),
         # Composite kinds

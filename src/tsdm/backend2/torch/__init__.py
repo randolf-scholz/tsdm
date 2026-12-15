@@ -43,6 +43,7 @@ del TYPE_CHECKING, xp
 
 # fmt: off
 # export the Rust aliases
+bool = data_types.DataTypes.bool  # ruff: ignore[A001]
 u8   = data_types.DataTypes.u8
 u16  = data_types.DataTypes.u16
 u32  = data_types.DataTypes.u32

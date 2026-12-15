@@ -28,7 +28,9 @@ class DataTypes(metaclass=DataTypesMeta[ArrowDtype]):
     # fmt: off
     null   =           DTypeEntry(ArrowDtype(pa.null()),         Kind.NULL)
     string =           DTypeEntry(ArrowDtype(pa.large_string()), Kind.STRING)
+    binary =           DTypeEntry(ArrowDtype(pa.large_binary()), Kind.BINARY)
     bool   =           DTypeEntry(ArrowDtype(pa.bool_()),        Kind.BOOL)
+
     u8     = uint8   = DTypeEntry(ArrowDtype(pa.uint8()),        Kind.UINT)
     u16    = uint16  = DTypeEntry(ArrowDtype(pa.uint16()),       Kind.UINT)
     u32    = uint32  = DTypeEntry(ArrowDtype(pa.uint32()),       Kind.UINT)

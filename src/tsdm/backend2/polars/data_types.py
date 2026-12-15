@@ -26,9 +26,11 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     """
 
     # fmt: off
-    null   =           DTypeEntry(pl.Null()    , Kind.NULL)
-    string =           DTypeEntry(pl.String()  , Kind.STRING)
-    bool   =           DTypeEntry(pl.Boolean() , Kind.BOOL)
+    null   = DTypeEntry(pl.Null()    , Kind.NULL)
+    bool   = DTypeEntry(pl.Boolean() , Kind.BOOL)
+    string = DTypeEntry(pl.String()  , Kind.STRING)
+    binary = DTypeEntry(pl.Binary()  , Kind.BINARY)
+
     u8     = uint8   = DTypeEntry(pl.UInt8()   , Kind.UINT)
     u16    = uint16  = DTypeEntry(pl.UInt16()  , Kind.UINT)
     u32    = uint32  = DTypeEntry(pl.UInt32()  , Kind.UINT)

@@ -79,10 +79,10 @@ def get_dtype(
 _ARROW_KINDS = {
     pa.null().id: Kind.NULL,
     pa.string_view().id: Kind.STRING,
-    pa.binary().id: Kind.BYTES,
-    pa.binary(1).id: Kind.BYTES,
-    pa.large_binary().id: Kind.BYTES,
-    pa.binary_view().id: Kind.BYTES,
+    pa.binary().id: Kind.BINARY,
+    pa.binary(1).id: Kind.BINARY,
+    pa.large_binary().id: Kind.BINARY,
+    pa.binary_view().id: Kind.BINARY,
     pa.date32().id: Kind.EMPTY,
     pa.date64().id: Kind.EMPTY,
 }

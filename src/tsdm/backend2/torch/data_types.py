@@ -31,11 +31,11 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     # Array API default types
     # fmt: off
     bool =                        DTypeEntry( pt.bool      , Kind.BOOL    )
-    u8   = uint8                = DTypeEntry( pt.uint8     , Kind.UINT    )
-    u16  = uint16               = DTypeEntry( pt.uint16    , Kind.UINT    )
-    u32  = uint32               = DTypeEntry( pt.uint32    , Kind.UINT    )
-    u64  = uint64               = DTypeEntry( pt.uint64    , Kind.UINT    )
-    i8   = int8                 = DTypeEntry( pt.int8      , Kind.INT     )
+    u8   = uint8      =           DTypeEntry( pt.uint8     , Kind.UINT    )
+    u16  = uint16     =           DTypeEntry( pt.uint16    , Kind.UINT    )
+    u32  = uint32     =           DTypeEntry( pt.uint32    , Kind.UINT    )
+    u64  = uint64     =           DTypeEntry( pt.uint64    , Kind.UINT    )
+    i8   = int8       =           DTypeEntry( pt.int8      , Kind.INT     )
     i16  = int16      = short   = DTypeEntry( pt.int16     , Kind.INT     )
     i32  = int32      = int     = DTypeEntry( pt.int32     , Kind.INT     )
     i64  = int64      = long    = DTypeEntry( pt.int64     , Kind.INT     )
