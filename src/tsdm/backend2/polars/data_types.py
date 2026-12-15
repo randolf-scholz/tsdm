@@ -73,6 +73,7 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
 
 
 get_kind = DataTypes.get_kind
+isdtype = DataTypes.isdtype
 
 
 @overload
@@ -101,28 +102,3 @@ def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
         except TypeError, ValueError:
             pass
     raise DTypeError(f"Could not resolve dtype from {arg!r}.")
-
-
-def isdtype(dtype: DTypeArg, kind: DTypeArg | str | tuple[DTypeArg | str, ...]) -> bool:
-    r"""Check whether a dtype matches a dtype, registered alias, or named kind.
-
-    Dtypes and aliases match by Polars dtype equality. Named kinds take
-    precedence over aliases with the same name. A tuple matches any entry.
-    """
-    dtype_kind = get_kind(dtype.base_type())
-    targets = kind if isinstance(kind, tuple) else (kind,)
-    for target in targets:
-        if isinstance(target, str):
-            try:
-                target_kind = Kind(target)  # pyrefly: ignore[bad-argument-type]
-            except ValueError:
-                if (alias := DataTypes.get(target)) is None:
-                    raise
-                matches = dtype == alias
-            else:
-                matches = bool(dtype_kind & target_kind)
-        else:
-            matches = dtype == target
-        if matches:
-            return True
-    return False

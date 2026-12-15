@@ -65,6 +65,7 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
 
 
 get_kind = DataTypes.get_kind
+isdtype = DataTypes.isdtype
 
 
 @overload
@@ -87,17 +88,6 @@ def get_dtype(arg: Tensor | DType | str | None, /) -> DType | None:
             if isinstance(dtype := getattr(pt, name, None), pt.dtype):
                 return dtype
     raise DTypeError(f"Could not resolve dtype from {arg!r}.")
-
-
-def isdtype(dtype: DType, kind: (DType | str) | tuple[DType | str, ...]) -> bool:
-    r"""Implements the `arary_api.isdtype` kernel."""
-    targets = (kind,) if isinstance(kind, (pt.dtype, str)) else kind
-    for target in targets:
-        if isinstance(target, pt.dtype) and dtype == target:
-            return True
-        if DataTypes.get_kind(dtype) in Kind(target):
-            return True
-    return False
 
 
 def _get_kind_consistent(arg: DType) -> Kind:

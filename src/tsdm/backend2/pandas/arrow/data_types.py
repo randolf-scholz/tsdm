@@ -71,6 +71,7 @@ class DataTypes(metaclass=DataTypesMeta[ArrowDtype]):
 
 
 get_kind = DataTypes.get_kind
+isdtype = DataTypes.isdtype
 
 
 @overload
@@ -79,9 +80,4 @@ def get_dtype(arg: None, /) -> None: ...
 def get_dtype(arg: Series | DTypeArg, /) -> DType: ...
 def get_dtype(arg: Series | DTypeArg | None, /) -> DType | None:
     r"""Resolve a dtype using the Arrow-backed pandas namespace's aliases."""
-    return kernels._get_dtype(arg, dtype_backend=DataTypes)
-
-
-def isdtype(dtype: DType, kind: DType | str | tuple[DType | str, ...]) -> bool:
-    r"""Check whether a dtype matches a dtype, registered alias, or named kind."""
-    return kernels._isdtype(dtype, kind, dtype_backend=DataTypes)
+    return kernels.get_dtype(arg, dtype_backend=DataTypes)
