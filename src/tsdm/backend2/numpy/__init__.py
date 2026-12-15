@@ -1,6 +1,6 @@
 r"""NumPy Array API namespace with TSDM extensions."""
 
-__all__ = ["data_types", "kernels"]
+__all__ = ["aliases", "data_types", "kernels"]
 
 from typing import TYPE_CHECKING
 
@@ -21,12 +21,13 @@ if TYPE_CHECKING:
         where as where,
     )
 
-from . import data_types, kernels
+from . import aliases, data_types, kernels
+from .aliases import *  # ruff: ignore[F403]
+from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
 
+__all__ += aliases.__all__
 __all__ += data_types.__all__
-__all__ += kernels.__all__
-__all__ += xp.__all__
 __all__ += [
     # aliases
     "i8", "i16", "i32", "i64",
@@ -39,6 +40,8 @@ __all__ += [
     # extra types
     "string",
 ]  # fmt: skip
+__all__ += kernels.__all__
+__all__ += xp.__all__
 
 if not TYPE_CHECKING:
     # de-duplicate __all__  (we override nanmean, nanmax, etc.)

@@ -7,7 +7,6 @@ __all__ = [
     "isdtype",
 ]
 
-import builtins
 from typing import overload
 
 import numpy as np
@@ -15,8 +14,10 @@ from numpy.typing import NDArray
 
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, DTypeError, Kind
 
+from .aliases import DType, DTypeArg
 
-class DataTypes(metaclass=DataTypesMeta[np.dtype]):
+
+class DataTypes(metaclass=DataTypesMeta[DType]):
     r"""Native numeric, boolean, string, and temporal NumPy dtypes.
 
     Invariants:
@@ -75,12 +76,7 @@ def get_dtype(arg: NDArray | np.dtype | np.generic | str | None, /) -> np.dtype 
     raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
-type _DTypeSpec = np.dtype | type[np.generic]
-
-
-def isdtype(
-    dtype: _DTypeSpec, kind: _DTypeSpec | str | tuple[_DTypeSpec | str, ...]
-) -> builtins.bool:
+def isdtype(dtype: DTypeArg, kind: DTypeArg | str | tuple[DTypeArg | str, ...]) -> bool:
     r"""Check whether a dtype matches a dtype, registered alias, or named kind.
 
     Dtypes and aliases match by equality. Named kinds such as `string` take
@@ -102,7 +98,7 @@ def isdtype(
                     raise
                 matches = dtype == alias
             else:
-                matches = builtins.bool(dtype_kind & target_kind)
+                matches = bool(dtype_kind & target_kind)
         else:
             matches = dtype == target
         if matches:

@@ -1,11 +1,6 @@
 r"""NumPy Array API namespace with TSDM extensions."""
 
 __all__ = [
-    # types
-    "Scalar",
-    "DType",
-    "Device",
-    "Namespace",
     # kernels
     "array_equal",
     "between",
@@ -28,15 +23,13 @@ __all__ = [
 
 from collections.abc import Sequence
 from operator import ge, gt, le, lt
-from typing import Any, Literal, SupportsIndex
+from typing import Any, SupportsIndex
 
 import numpy as np
 from numpy.typing import NDArray
 
 from tsdm.backend2.abstract import (
-    ArrayAPI_Extension,
     Axis,
-    ExtendedDataTypes,
     PyScalar,
 )
 from tsdm.backend2.common import (
@@ -46,18 +39,7 @@ from tsdm.backend2.common import (
     generic_array_equal,
 )
 
-type Array[T: np.generic = Any] = NDArray[T]
-type Scalar = Any
-type DType = np.dtype
-type Device = Literal["cpu"]
-
-type Namespace = ArrayAPI_Extension[
-    Array,
-    Scalar,
-    DType,
-    Device,
-    ExtendedDataTypes[DType],
-]
+from .aliases import Device, DType, ScalarType as Scalar
 
 
 def safe_cast(
