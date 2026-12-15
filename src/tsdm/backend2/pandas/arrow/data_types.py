@@ -87,7 +87,9 @@ class DataTypes(metaclass=DataTypesMeta[ArrowDtype]):
         r"""Resolve a dtype using the Arrow-backed pandas namespace's aliases."""
         return overrides.get_dtype(arg, dtype_backend=DataTypes)
 
-    result_type = staticmethod(overrides.result_type)
+    @staticmethod
+    def result_type(*arrays_and_dtypes: Series | DType) -> DType:
+        return overrides.result_type(*arrays_and_dtypes, dtype_backend=DataTypes)
 
 
 get_dtype = DataTypes.get_dtype

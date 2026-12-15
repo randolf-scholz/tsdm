@@ -7,7 +7,9 @@ from typing import Any
 from pandas import Index, Series
 
 from tsdm.backend2.pandas import overrides
-from tsdm.backend2.pandas.aliases import Device, DType, DTypeArg, DTypeBackend
+from tsdm.backend2.pandas.aliases import Device, DType, DTypeArg
+
+from .data_types import DataTypes
 
 
 def asarray(
@@ -28,7 +30,7 @@ def asarray(
         dtype=dtype,
         device=device,
         copy=copy,
-        dtype_backend=DTypeBackend.NUMPY,
+        dtype_backend=DataTypes,
     )
 
 
@@ -41,5 +43,5 @@ def astype(
         dtype,
         copy=copy,
         device=device,
-        dtype_backend=DTypeBackend.NUMPY,
+        dtype_backend=DataTypes,
     )
