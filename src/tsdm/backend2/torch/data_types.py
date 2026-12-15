@@ -7,6 +7,7 @@ Contains native numeric and boolean dtypes exposed by the PyTorch backend.
 __all__ = [
     "DataTypes",
     "get_dtype",
+    "get_kind",
     "isdtype",
 ]
 
@@ -64,6 +65,31 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     # float4_e2m1fn_x2 = f4_e2m1fn_x2 = torch.float4_e2m1fn_x2
 
 
+get_kind = DataTypes.get_kind
+
+
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: Tensor | DType | str, /) -> DType: ...
+def get_dtype(arg: Tensor | DType | str | None, /) -> DType | None:
+    r"""Resolve a PyTorch dtype from a tensor, dtype, or name."""
+    match arg:
+        case None | pt.dtype():
+            return arg
+        case Tensor():
+            return arg.dtype
+        case str(name):
+            name = name.removeprefix("torch.")
+
+            if (dtype := DataTypes.get(name)) is not None:
+                return dtype
+
+            if isinstance(dtype := getattr(pt, name, None), pt.dtype):
+                return dtype
+    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
+
+
 def isdtype(dtype: DType, kind: (DType | str) | tuple[DType | str, ...]) -> bool:
     r"""Implements the `arary_api.isdtype` kernel."""
     targets = (kind,) if isinstance(kind, (pt.dtype, str)) else kind
@@ -87,25 +113,3 @@ def _get_kind_consistent(arg: DType) -> Kind:
         return Kind.INT
     assert arg in (pt.uint8, pt.uint16, pt.uint32, pt.uint64)
     return Kind.UINT
-
-
-@overload
-def get_dtype(arg: None, /) -> None: ...
-@overload
-def get_dtype(arg: Tensor | DType | str, /) -> DType: ...
-def get_dtype(arg: Tensor | DType | str | None, /) -> DType | None:
-    r"""Resolve a PyTorch dtype from a tensor, dtype, or name."""
-    match arg:
-        case None | pt.dtype():
-            return arg
-        case Tensor():
-            return arg.dtype
-        case str(name):
-            name = name.removeprefix("torch.")
-
-            if (dtype := DataTypes.get(name)) is not None:
-                return dtype
-
-            if isinstance(dtype := getattr(pt, name, None), pt.dtype):
-                return dtype
-    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
