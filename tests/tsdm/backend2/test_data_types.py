@@ -1,5 +1,6 @@
 __all__ = [
     "TestGetDType",
+    "TestIsDType",
     "TestMissingValueSupport",
     "TestPandasDataTypes",
     "TestTemporalTypes",
@@ -21,7 +22,7 @@ from tsdm.backend2 import (
     torch as torch_backend,
 )
 from tsdm.backend2.abstract import ArrayAPI_Extension
-from tsdm.backend2.common import DTypeError
+from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind
 from tsdm.backend2.pandas import arrow as pd_arrow_backend, numpy as pd_numpy_backend
 
 from .fixtures import (
@@ -114,6 +115,67 @@ class TestGetDType:
                 assert xp.get_dtype(name) is dtype
                 array = xp.asarray([1 + 2j], dtype=dtype)
                 assert xp.get_dtype(array) == dtype
+
+
+class TestIsDType:
+    CASES: list[tuple[str, str | Kind | tuple[str | Kind, ...], bool]] = [
+        ("bool", "bool", True),
+        ("bool", "numeric", False),
+        ("i16", "signed integer", True),
+        ("int16", "i", True),
+        ("i16", "unsigned integer", False),
+        ("u16", "integral", True),
+        ("uint16", "signed integer", False),
+        ("float32", "real floating", True),
+        ("f32", "complex floating", False),
+        ("f32", Kind.FLOATING, True),
+        ("u16", Kind.INT | Kind.FLOAT, False),
+        ("i16", ("real floating", Kind.INTEGRAL), True),
+        ("f32", ("integral", "bool"), False),
+        ("f32", (), False),
+    ]
+
+    @pytest.mark.parametrize("backend", Backend)
+    @pytest.mark.parametrize("case", CASES)
+    def test_isdtype(
+        self,
+        backend: Backend,
+        case: tuple[str, str | Kind | tuple[str | Kind, ...], bool],
+    ) -> None:
+        r"""Match dtype names and native dtype objects across registries."""
+        dtype_name, kind, expected = case
+        registry = get_namespace(backend).DataTypes
+        assert isinstance(registry, DataTypesMeta)
+        dtype = registry[dtype_name]
+        assert registry.isdtype(dtype_name, kind) is expected
+        assert registry.isdtype(dtype, kind) is expected
+
+    @pytest.mark.parametrize("backend", Backend)
+    def test_native_dtype_target(self, backend: Backend) -> None:
+        r"""Match native dtype objects by equality."""
+        registry = get_namespace(backend).DataTypes
+        assert isinstance(registry, DataTypesMeta)
+        assert registry.isdtype("i16", registry["int16"])
+        assert not registry.isdtype("i16", registry["i32"])
+
+    @pytest.mark.parametrize("backend", Backend)
+    @pytest.mark.parametrize("name", ["i16", "int16"])
+    def test_kind_rejects_dtype_names(self, backend: Backend, name: str) -> None:
+        r"""Reject dtype aliases supplied as kind names, including in tuples."""
+        registry = get_namespace(backend).DataTypes
+        assert isinstance(registry, DataTypesMeta)
+        with pytest.raises(ValueError, match=name):
+            registry.isdtype("i16", name)
+        with pytest.raises(ValueError, match=name):
+            registry.isdtype("i16", ("real floating", name))
+
+    @pytest.mark.parametrize("backend", Backend)
+    def test_unknown_dtype_name(self, backend: Backend) -> None:
+        r"""Reject a dtype name absent from the registry."""
+        registry = get_namespace(backend).DataTypes
+        assert isinstance(registry, DataTypesMeta)
+        with pytest.raises(DTypeError, match="not_a_dtype"):
+            registry.isdtype("not_a_dtype", "numeric")
 
 
 class TestMissingValueSupport:

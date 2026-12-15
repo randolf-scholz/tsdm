@@ -165,6 +165,36 @@ class DataTypesMeta[T](type):
             return record.kind
         raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
+    def isdtype(
+        cls,
+        /,
+        dtype: T | str,
+        kind: T | (Kind | str) | tuple[T | (Kind | str), ...],
+    ) -> bool:
+        r"""Match a registered dtype against dtypes or kinds.
+
+        Args:
+            dtype: A native dtype or a dtype name or alias resolved through the registry.
+            kind: A native dtype compared by equality, a `Kind` flag, a kind
+                name such as `integral`, or a tuple of these targets. Strings
+                are resolved through `Kind`. A tuple matches if any entry matches.
+
+        Raises:
+            DTypeError: If `dtype` is absent from the registry.
+            ValueError: If a string target is an unknown kind name.
+        """
+        if (record := cls.REGISTRY.get(dtype)) is None:
+            raise DTypeError(f"Could not resolve dtype from {dtype!r}.")
+
+        targets = kind if isinstance(kind, tuple) else (kind,)
+        for target in targets:
+            if isinstance(target, (str, Kind)):
+                if record.kind & Kind(target):
+                    return True
+            elif record.dtype == target:
+                return True
+        return False
+
 
 class AbstractDType(NamedTuple):
     r"""Abstract data type."""
