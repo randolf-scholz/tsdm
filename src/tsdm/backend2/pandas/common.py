@@ -1,6 +1,6 @@
 r"""Dtype resolution and classification shared by both pandas namespaces."""
 
-from typing import overload
+from typing import Literal, overload
 
 import pandas as pd
 from pandas import Series
@@ -9,13 +9,15 @@ from pandas.core.dtypes.cast import find_common_type
 from pandas.core.dtypes.common import is_object_dtype
 
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind
-from tsdm.backend2.pandas.arrow.data_types import DataTypes as ArrowDataTypes
-from tsdm.backend2.pandas.numpy.data_types import DataTypes as NumPyDataTypes
 from tsdm.backend2.pyarrow.data_types import isdtype as arrow_isdtype
+lazy from tsdm.backend2.pandas.arrow.data_types import DataTypes as ArrowDataTypes
+lazy from tsdm.backend2.pandas.numpy.data_types import DataTypes as NumPyDataTypes
 
 from .aliases import DType, DTypeArg
 
 DEFAULT_BACKEND = ArrowDataTypes
+
+type DTypeBackends = Literal["pyarrow", "numpy_nullable"]
 
 
 def _get_dtype_backend(arg: Series | DType | str | None, /) -> DataTypesMeta[DType]:

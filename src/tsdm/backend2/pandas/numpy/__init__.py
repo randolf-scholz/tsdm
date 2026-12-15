@@ -4,8 +4,9 @@ __all__ = ["aliases", "data_types", "kernels"]
 
 from typing import TYPE_CHECKING
 
-from . import aliases, data_types as data_types, kernels
-from .aliases import *  # ruff: ignore[F403]
+from .. import aliases
+from ..aliases import *  # ruff: ignore[F403]
+from . import data_types as data_types, kernels
 from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
 

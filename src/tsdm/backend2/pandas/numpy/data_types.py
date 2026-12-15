@@ -14,8 +14,9 @@ import pandas as pd
 from pandas import Series
 
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, Kind
-from tsdm.backend2.pandas import common
-from tsdm.backend2.pandas.aliases import DType, DTypeArg
+
+from .. import common
+from ..aliases import DType, DTypeArg
 
 
 class DataTypes(metaclass=DataTypesMeta[DType]):
