@@ -24,7 +24,7 @@ type Array = list[Scalar]
 type Scalar = (
     None  # null
     | bool | int | float | complex  # numeric
-    | dt.datetime | dt.timedelta # temporal
+    | dt.datetime | dt.timedelta  # temporal
     | str
 )  # fmt: skip
 type DType = type[Scalar]
