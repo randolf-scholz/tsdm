@@ -984,7 +984,7 @@ def repr_compact(
 
     wrapped = options.get("wrapped")
     displayed = obj if wrapped is None else wrapped
-    if identifier is None and options.get("recursive", False):
+    if identifier is None and options.get("recursive"):
         label = _repr_identifier(Identifier.get(displayed) or "")
     return f"{type(displayed).__name__}{label}()"
 
