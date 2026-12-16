@@ -94,18 +94,17 @@ def is_inf(arg: list[Scalar], /) -> list[bool | None]:
     ]
 
 
+def _eq_real(x: float, y: float, /) -> bool:
+    return x == y or (isnan(x) and isnan(y))
+
+
 def _eq(x: Scalar, y: Scalar, /) -> bool:
     r"""Compare scalars of the same type, matching NaNs component by component."""
-    # assert type(x) is type(y)
-    return (
-        x == y
-        or (isinstance(x, float) and isinstance(y, float) and isnan(x) and isnan(y))
-        or (
-            isinstance(x, (float, complex))
-            and isinstance(y, (float, complex))
-            and _eq(x.real, y.real)
-            and _eq(x.imag, y.imag)
-        )
+    return x == y or (
+        isinstance(x, (float, complex))
+        and isinstance(y, (float, complex))
+        and _eq_real(x.real, y.real)
+        and _eq_real(x.imag, y.imag)
     )
 
 
