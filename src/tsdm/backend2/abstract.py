@@ -572,6 +572,26 @@ class ArrayAPI_Overrides[
             - [Array API `clip`][array_api.clip]
         """
 
+    def maximum(self, x1: A | Scalar, x2: A | Scalar, /) -> A:
+        r"""Return the element-wise maximum of two broadcastable real-valued operands.
+
+        At least one operand must be an array. The type promotion rules determine
+        the result dtype. A NaN in either operand propagates to the result.
+
+        References:
+            - [Array API `maximum`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.maximum.html#maximum)
+        """
+
+    def minimum(self, x1: A | Scalar, x2: A | Scalar, /) -> A:
+        r"""Return the element-wise minimum of two broadcastable real-valued operands.
+
+        At least one operand must be an array. The type promotion rules determine
+        the result dtype. A NaN in either operand propagates to the result.
+
+        References:
+            - [Array API `minimum`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.minimum.html#minimum)
+        """
+
     # A read-only callable also accepts NumPy's ufunc.
     @property
     def isfinite(self) -> Callable[[A], A]:
