@@ -80,7 +80,7 @@ def supports_null(dtype: DType | str, /) -> bool:
         isinstance(dtype, ExtensionDtype)
         and not isinstance(dtype, pd.PeriodDtype)
         and dtype.kind not in "mM"
-        and dtype._can_hold_na  # noqa: SLF001
+        and dtype._can_hold_na
     )
 
 
