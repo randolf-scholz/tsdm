@@ -27,19 +27,19 @@ class DataTypes(metaclass=DataTypesMeta[BaseMaskedDtype]):
     """
 
     # fmt: off
-    bool   = DTypeEntry(pd.BooleanDtype(), Kind.BOOL)
+    bool   = Boolean = DTypeEntry(pd.BooleanDtype(), Kind.BOOL)
     string = DTypeEntry(pd.StringDtype(storage="python"), Kind.STRING)
 
-    u8     = uint8   = DTypeEntry(pd.UInt8Dtype(),   Kind.UINT)
-    u16    = uint16  = DTypeEntry(pd.UInt16Dtype(),  Kind.UINT)
-    u32    = uint32  = DTypeEntry(pd.UInt32Dtype(),  Kind.UINT)
-    u64    = uint64  = DTypeEntry(pd.UInt64Dtype(),  Kind.UINT)
-    i8     = int8    = DTypeEntry(pd.Int8Dtype(),    Kind.INT)
-    i16    = int16   = DTypeEntry(pd.Int16Dtype(),   Kind.INT)
-    i32    = int32   = DTypeEntry(pd.Int32Dtype(),   Kind.INT)
-    i64    = int64   = DTypeEntry(pd.Int64Dtype(),   Kind.INT)
-    f32    = float32 = DTypeEntry(pd.Float32Dtype(), Kind.FLOAT)
-    f64    = float64 = DTypeEntry(pd.Float64Dtype(), Kind.FLOAT)
+    u8     = uint8   = Uint8   = DTypeEntry(pd.UInt8Dtype(),   Kind.UINT)
+    u16    = uint16  = Uint16  = DTypeEntry(pd.UInt16Dtype(),  Kind.UINT)
+    u32    = uint32  = Uint32  = DTypeEntry(pd.UInt32Dtype(),  Kind.UINT)
+    u64    = uint64  = Uint64  = DTypeEntry(pd.UInt64Dtype(),  Kind.UINT)
+    i8     = int8    = Int8    = DTypeEntry(pd.Int8Dtype(),    Kind.INT)
+    i16    = int16   = Int16   = DTypeEntry(pd.Int16Dtype(),   Kind.INT)
+    i32    = int32   = Int32   = DTypeEntry(pd.Int32Dtype(),   Kind.INT)
+    i64    = int64   = Int64   = DTypeEntry(pd.Int64Dtype(),   Kind.INT)
+    f32    = float32 = Float32 = DTypeEntry(pd.Float32Dtype(), Kind.FLOAT)
+    f64    = float64 = Float64 = DTypeEntry(pd.Float64Dtype(), Kind.FLOAT)
     # fmt: on
 
     f16: ClassVar[None] = None
