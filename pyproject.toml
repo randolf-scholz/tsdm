@@ -178,6 +178,8 @@ ignore = [
     "E241", # Multiple spaces after comma
     "E271", # Multiple spaces after keyword
     "E272", # Multiple spaces before keyword
+    # refurb
+    "FURB140",
     # naming
     "N801", # class names should use CapWords convention
     "N803", # argument name should be lowercase
