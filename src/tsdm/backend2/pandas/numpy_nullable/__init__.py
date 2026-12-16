@@ -18,16 +18,21 @@ __all__ += [
     "string",
     # Array API datatypes
     "bool",
-    "int8", "int16", "int32", "int64",
     "uint8", "uint16", "uint32", "uint64",
+    "int8", "int16", "int32", "int64",
     "float16", "float32", "float64",
     "complex32", "complex64", "complex128",
     # aliases
-    "i8", "i16", "i32", "i64",
     "u8", "u16", "u32", "u64",
+    "i8", "i16", "i32", "i64",
     "f16", "f32", "f64",
     "c32", "c64", "c128",
-
+    # extra aliases
+    "boolean",
+    "Uint8", "Uint16", "Uint32", "Uint64",
+    "Int8", "Int16", "Int32", "Int64",
+    "Float16", "Float32", "Float64",
+    "Complex32", "Complex64", "Complex128",
 ]  # fmt: skip
 __all__ += kernels.__all__
 __all__ += shared_kernels.__all__
@@ -37,23 +42,24 @@ if not TYPE_CHECKING:
 del TYPE_CHECKING, shared_kernels
 
 # fmt: off
-bool   = data_types.DataTypes.bool  # ruff: ignore[A001]
-string = data_types.DataTypes.string
+bool = boolean = data_types.DataTypes.bool  # ruff: ignore[A001]
 
-u8   = uint8      = data_types.DataTypes.u8
-u16  = uint16     = data_types.DataTypes.u16
-u32  = uint32     = data_types.DataTypes.u32
-u64  = uint64     = data_types.DataTypes.u64
-i8   = int8       = data_types.DataTypes.i8
-i16  = int16      = data_types.DataTypes.i16
-i32  = int32      = data_types.DataTypes.i32
-i64  = int64      = data_types.DataTypes.i64
-f16  = float16    = data_types.DataTypes.f16
-f32  = float32    = data_types.DataTypes.f32
-f64  = float64    = data_types.DataTypes.f64
-c32  = complex32  = data_types.DataTypes.c32
-c64  = complex64  = data_types.DataTypes.c64
-c128 = complex128 = data_types.DataTypes.c128
+u8   = uint8      = Uint8      = data_types.DataTypes.u8
+u16  = uint16     = Uint16     = data_types.DataTypes.u16
+u32  = uint32     = Uint32     = data_types.DataTypes.u32
+u64  = uint64     = Uint64     = data_types.DataTypes.u64
+i8   = int8       = Int8       = data_types.DataTypes.i8
+i16  = int16      = Int16      = data_types.DataTypes.i16
+i32  = int32      = Int32      = data_types.DataTypes.i32
+i64  = int64      = Int64      = data_types.DataTypes.i64
+f16  = float16    = Float16    = data_types.DataTypes.f16
+f32  = float32    = Float32    = data_types.DataTypes.f32
+f64  = float64    = Float64    = data_types.DataTypes.f64
+c32  = complex32  = Complex32  = data_types.DataTypes.c32
+c64  = complex64  = Complex64  = data_types.DataTypes.c64
+c128 = complex128 = Complex128 = data_types.DataTypes.c128
+
+string = data_types.DataTypes.string
 # fmt: on
 
 

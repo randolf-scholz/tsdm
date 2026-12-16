@@ -44,20 +44,20 @@ del TYPE_CHECKING, xp
 # fmt: off
 # export the Rust aliases
 bool = data_types.DataTypes.bool  # ruff: ignore[A001]
-u8   = data_types.DataTypes.u8
-u16  = data_types.DataTypes.u16
-u32  = data_types.DataTypes.u32
-u64  = data_types.DataTypes.u64
-i8   = data_types.DataTypes.i8
-i16  = data_types.DataTypes.i16
-i32  = data_types.DataTypes.i32
-i64  = data_types.DataTypes.i64
-f16  = data_types.DataTypes.f16
-f32  = data_types.DataTypes.f32
-f64  = data_types.DataTypes.f64
-c32  = data_types.DataTypes.c32
-c64  = data_types.DataTypes.c64
-c128 = data_types.DataTypes.c128
+u8   = uint8      = data_types.DataTypes.u8
+u16  = uint16     = data_types.DataTypes.u16
+u32  = uint32     = data_types.DataTypes.u32
+u64  = uint64     = data_types.DataTypes.u64
+i8   = int8       = data_types.DataTypes.i8
+i16  = int16      = data_types.DataTypes.i16
+i32  = int32      = data_types.DataTypes.i32
+i64  = int64      = data_types.DataTypes.i64
+f16  = float16    = data_types.DataTypes.f16
+f32  = float32    = data_types.DataTypes.f32
+f64  = float64    = data_types.DataTypes.f64
+c32  = complex32  = data_types.DataTypes.c32
+c64  = complex64  = data_types.DataTypes.c64
+c128 = complex128 = data_types.DataTypes.c128
 # fmt: on
 
 

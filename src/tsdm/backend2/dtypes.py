@@ -10,7 +10,7 @@ __all__ = [
     "DataTypes",
     "DataTypesMeta",
     "Kind",
-    "DTypeEntry",
+    "datatype",
     "result_type",
 ]
 
@@ -102,7 +102,7 @@ del _KindMeta
 ))  # fmt: skip
 
 
-class DTypeEntry[T](NamedTuple):
+class datatype[T](NamedTuple):
     r"""Record type for DataType registry."""
 
     dtype: T
@@ -117,8 +117,8 @@ class DTypeEntry[T](NamedTuple):
 class DataTypesMeta[T](type):
     r"""Metaclass for data types."""
 
-    RECORDS: Final[frozendict[T, DTypeEntry[T]]]
-    REGISTRY: Final[frozendict[T | str, DTypeEntry[T]]]
+    RECORDS: Final[frozendict[T, datatype[T]]]
+    REGISTRY: Final[frozendict[T | str, datatype[T]]]
     DTYPES_BY_KIND: Final[frozendict[Kind, frozenset[T]]]
 
     def __init__(
@@ -127,10 +127,10 @@ class DataTypesMeta[T](type):
         super().__init__(name, bases, namespace)
 
         # collect all DTypeEntry into RECORDS
-        aliases_by_dtype: dict[T, tuple[DTypeEntry[T], list[str]]] = {}
+        aliases_by_dtype: dict[T, tuple[datatype[T], list[str]]] = {}
         for attribute, value in namespace.items():
             match value:
-                case DTypeEntry(dtype=dtype) as record:
+                case datatype(dtype=dtype) as record:
                     original, aliases = aliases_by_dtype.setdefault(dtype, (record, []))
                     if original != record:
                         raise TypeError(f"Conflicting declarations for {dtype!r}.")
@@ -139,7 +139,7 @@ class DataTypesMeta[T](type):
                     continue
 
         cls.RECORDS = frozendict({
-            dtype: DTypeEntry(dtype, entry.kind, tuple(aliases))
+            dtype: datatype(dtype, entry.kind, tuple(aliases))
             for dtype, (entry, aliases) in aliases_by_dtype.items()
         })
 

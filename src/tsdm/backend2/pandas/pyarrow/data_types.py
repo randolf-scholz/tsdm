@@ -8,12 +8,12 @@ __all__ = [
     "result_type",
 ]
 
-from typing import ClassVar, overload
+from typing import overload
 
 import pyarrow as pa
 from pandas import ArrowDtype, Series
 
-from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, Kind
+from tsdm.backend2.dtypes import DataTypesMeta, Kind, datatype
 from tsdm.backend2.pandas import overrides
 from tsdm.backend2.pandas.aliases import DType, DTypeArg
 
@@ -26,41 +26,36 @@ class DataTypes(metaclass=DataTypesMeta[ArrowDtype]):
     """
 
     # fmt: off
-    null   =           DTypeEntry(ArrowDtype(pa.null()),         Kind.NULL)
-    string =           DTypeEntry(ArrowDtype(pa.large_string()), Kind.STRING)
-    binary =           DTypeEntry(ArrowDtype(pa.large_binary()), Kind.BINARY)
-    bool   =           DTypeEntry(ArrowDtype(pa.bool_()),        Kind.BOOL)
+    null   = datatype( ArrowDtype(pa.null())        , Kind.NULL  , aliases=("null[pyarrow]",) )
+    bool   = datatype( ArrowDtype(pa.bool_())       , Kind.BOOL  , aliases=("bool[pyarrow]",) )
+    string = datatype( ArrowDtype(pa.large_string()), Kind.STRING, aliases=("large_string[pyarrow]",) )
+    binary = datatype( ArrowDtype(pa.large_binary()), Kind.BINARY, aliases=("large_binary[pyarrow]",) )
 
-    u8     = uint8   = DTypeEntry(ArrowDtype(pa.uint8()),        Kind.UINT)
-    u16    = uint16  = DTypeEntry(ArrowDtype(pa.uint16()),       Kind.UINT)
-    u32    = uint32  = DTypeEntry(ArrowDtype(pa.uint32()),       Kind.UINT)
-    u64    = uint64  = DTypeEntry(ArrowDtype(pa.uint64()),       Kind.UINT)
-    i8     = int8    = DTypeEntry(ArrowDtype(pa.int8()),         Kind.INT)
-    i16    = int16   = DTypeEntry(ArrowDtype(pa.int16()),        Kind.INT)
-    i32    = int32   = DTypeEntry(ArrowDtype(pa.int32()),        Kind.INT)
-    i64    = int64   = DTypeEntry(ArrowDtype(pa.int64()),        Kind.INT)
-    f32    = float32 = DTypeEntry(ArrowDtype(pa.float32()),      Kind.FLOAT)
-    f64    = float64 = DTypeEntry(ArrowDtype(pa.float64()),      Kind.FLOAT)
+    u8   = uint8      = datatype( ArrowDtype(pa.uint8())  , Kind.UINT,  aliases=("uint8[pyarrow]"  ,) )
+    u16  = uint16     = datatype( ArrowDtype(pa.uint16()) , Kind.UINT,  aliases=("uint16[pyarrow]" ,) )
+    u32  = uint32     = datatype( ArrowDtype(pa.uint32()) , Kind.UINT,  aliases=("uint32[pyarrow]" ,) )
+    u64  = uint64     = datatype( ArrowDtype(pa.uint64()) , Kind.UINT,  aliases=("uint64[pyarrow]" ,) )
+    i8   = int8       = datatype( ArrowDtype(pa.int8())   , Kind.INT,   aliases=("int8[pyarrow]"   ,) )
+    i16  = int16      = datatype( ArrowDtype(pa.int16())  , Kind.INT,   aliases=("int16[pyarrow]"  ,) )
+    i32  = int32      = datatype( ArrowDtype(pa.int32())  , Kind.INT,   aliases=("int32[pyarrow]"  ,) )
+    i64  = int64      = datatype( ArrowDtype(pa.int64())  , Kind.INT,   aliases=("int64[pyarrow]"  ,) )
+    f16  = float16    = None
+    f32  = float32    = datatype( ArrowDtype(pa.float32()), Kind.FLOAT, aliases=("float32[pyarrow]",) )
+    f64  = float64    = datatype( ArrowDtype(pa.float64()), Kind.FLOAT, aliases=("float64[pyarrow]",) )
+    c32  = complex32  = None
+    c64  = complex64  = None
+    c128 = complex128 = None
 
-    duration_ms      = DTypeEntry(ArrowDtype(pa.duration("ms")),            Kind.DURATION)
-    duration_us      = DTypeEntry(ArrowDtype(pa.duration("us")),            Kind.DURATION)
-    duration_ns      = DTypeEntry(ArrowDtype(pa.duration("ns")),            Kind.DURATION)
-    timestamp_ms     = DTypeEntry(ArrowDtype(pa.timestamp("ms")),           Kind.TIMESTAMP)
-    timestamp_us     = DTypeEntry(ArrowDtype(pa.timestamp("us")),           Kind.TIMESTAMP)
-    timestamp_ns     = DTypeEntry(ArrowDtype(pa.timestamp("ns")),           Kind.TIMESTAMP)
-    timestamp_ms_utc = DTypeEntry(ArrowDtype(pa.timestamp("ms", tz="UTC")), Kind.TIMESTAMP)
-    timestamp_us_utc = DTypeEntry(ArrowDtype(pa.timestamp("us", tz="UTC")), Kind.TIMESTAMP)
-    timestamp_ns_utc = DTypeEntry(ArrowDtype(pa.timestamp("ns", tz="UTC")), Kind.TIMESTAMP)
+    duration_ms      = datatype( ArrowDtype(pa.duration("ms")),  Kind.DURATION, aliases=("duration[ms][pyarrow]",) )
+    duration_us      = datatype( ArrowDtype(pa.duration("us")),  Kind.DURATION, aliases=("duration[us][pyarrow]",) )
+    duration_ns      = datatype( ArrowDtype(pa.duration("ns")),  Kind.DURATION, aliases=("duration[ns][pyarrow]",) )
+    timestamp_ms     = datatype( ArrowDtype(pa.timestamp("ms")), Kind.TIMESTAMP, aliases=("timestamp[ms][pyarrow]",) )
+    timestamp_us     = datatype( ArrowDtype(pa.timestamp("us")), Kind.TIMESTAMP, aliases=("timestamp[us][pyarrow]",) )
+    timestamp_ns     = datatype( ArrowDtype(pa.timestamp("ns")), Kind.TIMESTAMP, aliases=("timestamp[ns][pyarrow]",) )
+    timestamp_ms_utc = datatype( ArrowDtype(pa.timestamp("ms", tz="UTC")), Kind.TIMESTAMP )
+    timestamp_us_utc = datatype( ArrowDtype(pa.timestamp("us", tz="UTC")), Kind.TIMESTAMP )
+    timestamp_ns_utc = datatype( ArrowDtype(pa.timestamp("ns", tz="UTC")), Kind.TIMESTAMP )
     # fmt: on
-
-    f16: ClassVar[None] = None
-    c32: ClassVar[None] = None
-    c64: ClassVar[None] = None
-    c128: ClassVar[None] = None
-    float16: ClassVar[None] = None
-    complex32: ClassVar[None] = None
-    complex64: ClassVar[None] = None
-    complex128: ClassVar[None] = None
 
     @staticmethod
     @overload

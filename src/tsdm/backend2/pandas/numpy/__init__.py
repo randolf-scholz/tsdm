@@ -15,13 +15,13 @@ __all__ += [
     "string", "binary",
     # Array API datatypes
     "bool",
-    "int8", "int16", "int32", "int64",
     "uint8", "uint16", "uint32", "uint64",
+    "int8", "int16", "int32", "int64",
     "float16", "float32", "float64",
     "complex32", "complex64", "complex128",
     # aliases
-    "i8", "i16", "i32", "i64",
     "u8", "u16", "u32", "u64",
+    "i8", "i16", "i32", "i64",
     "f16", "f32", "f64",
     "c32", "c64", "c128",
     # temporal types
@@ -33,7 +33,6 @@ __all__ += kernels.__all__
 if not TYPE_CHECKING:
     __all__ = list(dict.fromkeys(__all__))
 del TYPE_CHECKING
-
 
 # fmt: off
 # Keep the module-level dtype exports backed by the registry.
@@ -62,6 +61,14 @@ duration_ns  = data_types.DataTypes.duration_ns
 timestamp_ms = data_types.DataTypes.timestamp_ms
 timestamp_us = data_types.DataTypes.timestamp_us
 timestamp_ns = data_types.DataTypes.timestamp_ns
-# fmt: onif not TYPE_CHECKING:
-#     __all__ = list(dict.fromkeys(__all__))
-# del TYPE_CHECKING
+# fmt: on
+
+
+def __reduce_ex__(_protocol: int, /):  # ruff: ignore[N807]
+    r"""Support pickling this module by reference rather than by value."""
+    # See: https://docs.python.org/3/library/pickle.html#object.__reduce_ex__
+    # See: https://github.com/python/cpython/issues/87259
+    # A non-empty fromlist ensures __import__ returns the requested
+    # submodule rather than the top-level package.
+    # See: https://docs.python.org/3/library/functions.html#__import__
+    return __import__, (__name__, None, None, ("",))

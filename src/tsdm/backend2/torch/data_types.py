@@ -18,7 +18,7 @@ import array_api_compat.torch as xp
 import torch as pt
 from torch import Tensor
 
-from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, DTypeError, Kind
+from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind, datatype
 
 from .aliases import DType
 
@@ -30,21 +30,21 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
 
     # Array API default types
     # fmt: off
-    bool =                        DTypeEntry( pt.bool      , Kind.BOOL    )
-    u8   = uint8      =           DTypeEntry( pt.uint8     , Kind.UINT    )
-    u16  = uint16     =           DTypeEntry( pt.uint16    , Kind.UINT    )
-    u32  = uint32     =           DTypeEntry( pt.uint32    , Kind.UINT    )
-    u64  = uint64     =           DTypeEntry( pt.uint64    , Kind.UINT    )
-    i8   = int8       =           DTypeEntry( pt.int8      , Kind.INT     )
-    i16  = int16      = short   = DTypeEntry( pt.int16     , Kind.INT     )
-    i32  = int32      = int     = DTypeEntry( pt.int32     , Kind.INT     )
-    i64  = int64      = long    = DTypeEntry( pt.int64     , Kind.INT     )
-    f16  = float16    = half    = DTypeEntry( pt.float16   , Kind.FLOAT   )
-    f32  = float32    = single  = DTypeEntry( pt.float32   , Kind.FLOAT   )
-    f64  = float64    = double  = DTypeEntry( pt.float64   , Kind.FLOAT   )
-    c32  = complex32  = chalf   = DTypeEntry( pt.complex32 , Kind.COMPLEX )
-    c64  = complex64  = cfloat  = DTypeEntry( pt.complex64 , Kind.COMPLEX )
-    c128 = complex128 = cdouble = DTypeEntry( pt.complex128, Kind.COMPLEX )
+    bool =                        datatype( pt.bool      , Kind.BOOL    )
+    u8   = uint8      =           datatype( pt.uint8     , Kind.UINT    )
+    u16  = uint16     =           datatype( pt.uint16    , Kind.UINT    )
+    u32  = uint32     =           datatype( pt.uint32    , Kind.UINT    )
+    u64  = uint64     =           datatype( pt.uint64    , Kind.UINT    )
+    i8   = int8       =           datatype( pt.int8      , Kind.INT     )
+    i16  = int16      = short   = datatype( pt.int16     , Kind.INT     )
+    i32  = int32      = int     = datatype( pt.int32     , Kind.INT     )
+    i64  = int64      = long    = datatype( pt.int64     , Kind.INT     )
+    f16  = float16    = half    = datatype( pt.float16   , Kind.FLOAT   )
+    f32  = float32    = single  = datatype( pt.float32   , Kind.FLOAT   )
+    f64  = float64    = double  = datatype( pt.float64   , Kind.FLOAT   )
+    c32  = complex32  = chalf   = datatype( pt.complex32 , Kind.COMPLEX )
+    c64  = complex64  = cfloat  = datatype( pt.complex64 , Kind.COMPLEX )
+    c128 = complex128 = cdouble = datatype( pt.complex128, Kind.COMPLEX )
     # fmt: on
 
     # extra types (excluded for now)

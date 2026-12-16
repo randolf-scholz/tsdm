@@ -19,13 +19,13 @@ __all__ += [
     "null", "string", "binary",
     # Array API datatypes
     "bool",
-    "int8", "int16", "int32", "int64", "int128",
     "uint8", "uint16", "uint32", "uint64", "uint128",
+    "int8", "int16", "int32", "int64", "int128",
     "float16", "float32", "float64",
     "complex32", "complex64", "complex128",
     # aliases
-    "i8", "i16", "i32", "i64", "i128",
     "u8", "u16", "u32", "u64", "u128",
+    "i8", "i16", "i32", "i64", "i128",
     "f16", "f32", "f64",
     "c32", "c64", "c128",
     # temporal types

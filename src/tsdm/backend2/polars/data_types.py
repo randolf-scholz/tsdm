@@ -8,12 +8,12 @@ __all__ = [
     "result_type",
 ]
 
-from typing import ClassVar, overload
+from typing import overload
 
 import polars as pl
 from polars import Series
 
-from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, DTypeError, Kind
+from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind, datatype
 
 from .aliases import DType, DTypeArg
 
@@ -26,42 +26,38 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     """
 
     # fmt: off
-    null   = DTypeEntry(pl.Null()    , Kind.NULL)
-    bool   = DTypeEntry(pl.Boolean() , Kind.BOOL)
-    string = DTypeEntry(pl.String()  , Kind.STRING)
-    binary = DTypeEntry(pl.Binary()  , Kind.BINARY)
+    null   = datatype(pl.Null()    , Kind.NULL)
+    bool   = datatype(pl.Boolean() , Kind.BOOL)
+    string = datatype(pl.String()  , Kind.STRING)
+    binary = datatype(pl.Binary()  , Kind.BINARY)
 
-    u8     = uint8   = DTypeEntry(pl.UInt8()   , Kind.UINT)
-    u16    = uint16  = DTypeEntry(pl.UInt16()  , Kind.UINT)
-    u32    = uint32  = DTypeEntry(pl.UInt32()  , Kind.UINT)
-    u64    = uint64  = DTypeEntry(pl.UInt64()  , Kind.UINT)
-    u128   = uint128 = DTypeEntry(pl.UInt128() , Kind.UINT)
-    i8     = int8    = DTypeEntry(pl.Int8()    , Kind.INT)
-    i16    = int16   = DTypeEntry(pl.Int16()   , Kind.INT)
-    i32    = int32   = DTypeEntry(pl.Int32()   , Kind.INT)
-    i64    = int64   = DTypeEntry(pl.Int64()   , Kind.INT)
-    i128   = int128  = DTypeEntry(pl.Int128()  , Kind.INT)
-    f16    = float16 = DTypeEntry(pl.Float16() , Kind.FLOAT)
-    f32    = float32 = DTypeEntry(pl.Float32() , Kind.FLOAT)
-    f64    = float64 = DTypeEntry(pl.Float64() , Kind.FLOAT)
+    u8   = uint8      = datatype(pl.UInt8()   , Kind.UINT)
+    u16  = uint16     = datatype(pl.UInt16()  , Kind.UINT)
+    u32  = uint32     = datatype(pl.UInt32()  , Kind.UINT)
+    u64  = uint64     = datatype(pl.UInt64()  , Kind.UINT)
+    u128 = uint128    = datatype(pl.UInt128() , Kind.UINT)
+    i8   = int8       = datatype(pl.Int8()    , Kind.INT)
+    i16  = int16      = datatype(pl.Int16()   , Kind.INT)
+    i32  = int32      = datatype(pl.Int32()   , Kind.INT)
+    i64  = int64      = datatype(pl.Int64()   , Kind.INT)
+    i128 = int128     = datatype(pl.Int128()  , Kind.INT)
+    f16  = float16    = datatype(pl.Float16() , Kind.FLOAT)
+    f32  = float32    = datatype(pl.Float32() , Kind.FLOAT)
+    f64  = float64    = datatype(pl.Float64() , Kind.FLOAT)
+    c32  = complex32  = None
+    c64  = complex64  = None
+    c128 = complex128 = None
 
-    duration_ms  = DTypeEntry(pl.Duration("ms"), Kind.DURATION)
-    duration_us  = DTypeEntry(pl.Duration("us"), Kind.DURATION)
-    duration_ns  = DTypeEntry(pl.Duration("ns"), Kind.DURATION)
-    timestamp_ms = DTypeEntry(pl.Datetime("ms"), Kind.TIMESTAMP)
-    timestamp_us = DTypeEntry(pl.Datetime("us"), Kind.TIMESTAMP)
-    timestamp_ns = DTypeEntry(pl.Datetime("ns"), Kind.TIMESTAMP)
-    timestamp_ms_utc = DTypeEntry(pl.Datetime("ms", time_zone="UTC"), Kind.TIMESTAMP)
-    timestamp_us_utc = DTypeEntry(pl.Datetime("us", time_zone="UTC"), Kind.TIMESTAMP)
-    timestamp_ns_utc = DTypeEntry(pl.Datetime("ns", time_zone="UTC"), Kind.TIMESTAMP)
+    duration_ms  = datatype(pl.Duration("ms"), Kind.DURATION)
+    duration_us  = datatype(pl.Duration("us"), Kind.DURATION)
+    duration_ns  = datatype(pl.Duration("ns"), Kind.DURATION)
+    timestamp_ms = datatype(pl.Datetime("ms"), Kind.TIMESTAMP)
+    timestamp_us = datatype(pl.Datetime("us"), Kind.TIMESTAMP)
+    timestamp_ns = datatype(pl.Datetime("ns"), Kind.TIMESTAMP)
+    timestamp_ms_utc = datatype(pl.Datetime("ms", time_zone="UTC"), Kind.TIMESTAMP)
+    timestamp_us_utc = datatype(pl.Datetime("us", time_zone="UTC"), Kind.TIMESTAMP)
+    timestamp_ns_utc = datatype(pl.Datetime("ns", time_zone="UTC"), Kind.TIMESTAMP)
     # fmt: on
-
-    c32: ClassVar[None] = None
-    c64: ClassVar[None] = None
-    c128: ClassVar[None] = None
-    complex32: ClassVar[None] = None
-    complex64: ClassVar[None] = None
-    complex128: ClassVar[None] = None
 
     @staticmethod
     @overload

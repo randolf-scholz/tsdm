@@ -8,12 +8,12 @@ __all__ = [
     "result_type",
 ]
 
-from typing import ClassVar, overload
+from typing import overload
 
 import pyarrow as pa
 from pyarrow import Array, ChunkedArray
 
-from tsdm.backend2.dtypes import DataTypesMeta, DTypeEntry, DTypeError, Kind
+from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind, datatype
 
 from .aliases import DType, DTypeArg
 
@@ -26,41 +26,36 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     """
 
     # fmt: off
-    null   = DTypeEntry(pa.null(),   Kind.NULL)
-    bool   = DTypeEntry(pa.bool_(),  Kind.BOOL)
-    binary = DTypeEntry(pa.binary(), Kind.BINARY)
-    string = DTypeEntry(pa.string(), Kind.STRING)
+    null   = datatype(pa.null(),   Kind.NULL)
+    bool   = datatype(pa.bool_(),  Kind.BOOL)
+    binary = datatype(pa.binary(), Kind.BINARY)
+    string = datatype(pa.string(), Kind.STRING)
 
-    u8     = uint8   = DTypeEntry(pa.uint8(),   Kind.UINT)
-    u16    = uint16  = DTypeEntry(pa.uint16(),  Kind.UINT)
-    u32    = uint32  = DTypeEntry(pa.uint32(),  Kind.UINT)
-    u64    = uint64  = DTypeEntry(pa.uint64(),  Kind.UINT)
-    i8     = int8    = DTypeEntry(pa.int8(),    Kind.INT)
-    i16    = int16   = DTypeEntry(pa.int16(),   Kind.INT)
-    i32    = int32   = DTypeEntry(pa.int32(),   Kind.INT)
-    i64    = int64   = DTypeEntry(pa.int64(),   Kind.INT)
-    f32    = float32 = DTypeEntry(pa.float32(), Kind.FLOAT)
-    f64    = float64 = DTypeEntry(pa.float64(), Kind.FLOAT)
+    u8   = uint8      = datatype(pa.uint8(),   Kind.UINT)
+    u16  = uint16     = datatype(pa.uint16(),  Kind.UINT)
+    u32  = uint32     = datatype(pa.uint32(),  Kind.UINT)
+    u64  = uint64     = datatype(pa.uint64(),  Kind.UINT)
+    i8   = int8       = datatype(pa.int8(),    Kind.INT)
+    i16  = int16      = datatype(pa.int16(),   Kind.INT)
+    i32  = int32      = datatype(pa.int32(),   Kind.INT)
+    i64  = int64      = datatype(pa.int64(),   Kind.INT)
+    f16  = float16    = None
+    f32  = float32    = datatype(pa.float32(), Kind.FLOAT)
+    f64  = float64    = datatype(pa.float64(), Kind.FLOAT)
+    c32  = complex32  = None
+    c64  = complex64  = None
+    c128 = complex128 = None
 
-    duration_ms      = DTypeEntry(pa.duration("ms"),            Kind.DURATION)
-    duration_us      = DTypeEntry(pa.duration("us"),            Kind.DURATION)
-    duration_ns      = DTypeEntry(pa.duration("ns"),            Kind.DURATION)
-    timestamp_ms     = DTypeEntry(pa.timestamp("ms"),           Kind.TIMESTAMP)
-    timestamp_us     = DTypeEntry(pa.timestamp("us"),           Kind.TIMESTAMP)
-    timestamp_ns     = DTypeEntry(pa.timestamp("ns"),           Kind.TIMESTAMP)
-    timestamp_ms_utc = DTypeEntry(pa.timestamp("ms", tz="UTC"), Kind.TIMESTAMP)
-    timestamp_us_utc = DTypeEntry(pa.timestamp("us", tz="UTC"), Kind.TIMESTAMP)
-    timestamp_ns_utc = DTypeEntry(pa.timestamp("ns", tz="UTC"), Kind.TIMESTAMP)
+    duration_ms      = datatype(pa.duration("ms"),            Kind.DURATION)
+    duration_us      = datatype(pa.duration("us"),            Kind.DURATION)
+    duration_ns      = datatype(pa.duration("ns"),            Kind.DURATION)
+    timestamp_ms     = datatype(pa.timestamp("ms"),           Kind.TIMESTAMP)
+    timestamp_us     = datatype(pa.timestamp("us"),           Kind.TIMESTAMP)
+    timestamp_ns     = datatype(pa.timestamp("ns"),           Kind.TIMESTAMP)
+    timestamp_ms_utc = datatype(pa.timestamp("ms", tz="UTC"), Kind.TIMESTAMP)
+    timestamp_us_utc = datatype(pa.timestamp("us", tz="UTC"), Kind.TIMESTAMP)
+    timestamp_ns_utc = datatype(pa.timestamp("ns", tz="UTC"), Kind.TIMESTAMP)
     # fmt: on
-
-    f16: ClassVar[None] = None
-    c32: ClassVar[None] = None
-    c64: ClassVar[None] = None
-    c128: ClassVar[None] = None
-    float16: ClassVar[None] = None
-    complex32: ClassVar[None] = None
-    complex64: ClassVar[None] = None
-    complex128: ClassVar[None] = None
 
     @staticmethod
     @overload
