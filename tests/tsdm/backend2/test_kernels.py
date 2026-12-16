@@ -184,7 +184,7 @@ class TestPredicates:
         assert xp.get_dtype(result) == xp.bool
 
     @pytest.mark.parametrize(("backend", "dtype"), SAMPLES_WITH_NAT)
-    def test_array_equal_nat(self, backend: Backend, dtype: DtypeName) -> None:
+    def test_temporal_with_nat(self, backend: Backend, dtype: DtypeName) -> None:
         r"""Classify native NaT in datetime and timedelta arrays."""
         values = SAMPLES_WITH_NAT[backend, dtype]
         array = make_array(values, backend, dtype=dtype)
