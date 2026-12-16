@@ -63,9 +63,9 @@ class TestImport:
 class TestArrayNamespace:
     PANDAS_NAMESPACES = {
         "int32": B.pandas.numpy,
-        "Int32": B.pandas.numpy,
+        "Int32": B.pandas.numpy_nullable,
         "int32[pyarrow]": B.pandas.pyarrow,
-        "string[python]": B.pandas.numpy,
+        "string[python]": B.pandas.numpy_nullable,
         "string[pyarrow]": B.pandas.pyarrow,
     }
 
@@ -110,9 +110,12 @@ class TestArrayNamespace:
         numpy = pd.Series([1], dtype="int32")
         nullable = pd.Series([2], dtype="Int32")
         arrow = pd.Series([3], dtype="int32[pyarrow]")
-        assert array_namespace((numpy, nullable)) is B.pandas.numpy
         with pytest.raises(TypeError, match=r"^Multiple namespaces for array inputs"):
-            array_namespace({"series": (numpy, arrow)})
+            array_namespace((numpy, nullable))
+        with pytest.raises(TypeError, match=r"^Multiple namespaces for array inputs"):
+            array_namespace((numpy, arrow))
+        with pytest.raises(TypeError, match=r"^Multiple namespaces for array inputs"):
+            array_namespace((arrow, nullable))
 
     def test_ignores_auxiliary_data(self) -> None:
         array = np.array([1, 2])

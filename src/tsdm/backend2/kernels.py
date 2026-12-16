@@ -18,11 +18,13 @@ from types import ModuleType
 from typing import TYPE_CHECKING, Any, Protocol, TypeIs, cast, overload
 
 from array_api_compat import is_numpy_array, is_torch_array
+lazy import numpy as np
 lazy import pandas as pd
 lazy import polars as pl
 lazy import pyarrow as pa
 lazy import torch as pt
 lazy from numpy.typing import NDArray
+lazy from pandas.core.dtypes.dtypes import BaseMaskedDtype as pd_BaseMaskedDtype
 
 from .abstract import ArrayAPI_Extension
 from .dtypes import DTypeError
@@ -176,13 +178,19 @@ def _get_namespaces(arg: object) -> set:
     if is_pandas_series(arg):
         if pd.api.types.is_object_dtype(arg.dtype):
             raise DTypeError("pandas Series with object dtype are unsupported.")
-        match getattr(arg.dtype, "storage", None):
-            case "pyarrow":
+        match arg.dtype:
+            case pd.ArrowDtype():
                 return {pd_backend.pyarrow}
-            case "numpy":
+            case pd_BaseMaskedDtype():
                 return {pd_backend.numpy_nullable}
+            case np.dtype():
+                return {pd_backend.numpy}
+            case pd.StringDtype(storage="python"):
+                return {pd_backend.numpy_nullable}
+            case pd.StringDtype(storage="pyarrow"):
+                return {pd_backend.pyarrow}
             case _:
-                raise TypeError(f"Unsupported pandas Series dtype: {arg.dtype}")
+                raise DTypeError(f"Unsupported pandas Series dtype: {arg.dtype}")
     if is_polars_series(arg):
         return {pl_backend}
     if is_pyarrow_array(arg):
