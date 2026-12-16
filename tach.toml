@@ -8,6 +8,7 @@ exclude = [
 ]
 source_roots = ["src"]
 
+
 [[modules]]
 path = "tsdm"
 depends_on = [
@@ -25,18 +26,29 @@ depends_on = [
     "tsdm.plotting",
 ]
 
+
 [[modules]]
 path = "tsdm.backend"
 depends_on = ["tsdm.types"]
 
+
 [[modules]]
 path = "tsdm.backend2"
-depends_on = []
+depends_on = [
+    "tsdm.backend2.pandas",
+    "tsdm.backend2.numpy",
+    "tsdm.backend2.polars",
+    "tsdm.backend2.torch",
+    "tsdm.backend2.pyarrow",
+    "tsdm.backend2.kernels",
+]
+
 
 [[modules]]
 path = "tsdm.config"
 depends_on = []
 utility = true
+
 
 [[modules]]
 path = "tsdm.datasets"
@@ -48,12 +60,14 @@ depends_on = [
     "tsdm.hashing",
 ]
 
+
 [[modules]]
 path = "tsdm.encoders"
 depends_on = [
     "tsdm.encoders.universal",
     "tsdm.types",
 ]
+
 
 [[modules]]
 path = "tsdm.encoders.universal"
@@ -64,9 +78,11 @@ depends_on = [
     "tsdm.types",
 ]
 
+
 [[modules]]
 path = "tsdm.linalg"
 depends_on = []
+
 
 [[modules]]
 path = "tsdm.logutils"
@@ -76,13 +92,16 @@ depends_on = [
     "tsdm.plotting",
 ]
 
+
 [[modules]]
 path = "tsdm.losses"
 depends_on = []
 
+
 [[modules]]
 path = "tsdm.random"
 depends_on = ["tsdm.types"]
+
 
 [[modules]]
 path = "tsdm.tasks"
@@ -95,13 +114,16 @@ depends_on = [
     "tsdm.stats",
 ]
 
+
 [[modules]]
 path = "tsdm.timeseries"
 depends_on = ["tsdm.datasets", "tsdm.types"]
 
+
 [[modules]]
 path = "tsdm.types"
 depends_on = []
+
 
 [[modules]]
 path = "tsdm.utils"
@@ -111,18 +133,81 @@ depends_on = [
 ]
 utility = true
 
+
 [[modules]]
 path = "tsdm.validation"
 depends_on = ["tsdm.types", "tsdm.hashing"]
+
 
 [[modules]]
 path = "tsdm.stats"
 depends_on = []
 
+
 [[modules]]
 path = "tsdm.plotting"
 depends_on = []
 
+
 [[modules]]
 path = "tsdm.hashing"
 depends_on = ["tsdm.types"]
+
+
+[[modules]]
+path = "tsdm.backend2.pandas"
+depends_on = []
+
+
+[[modules]]
+path = "tsdm.backend2.torch"
+depends_on = []
+
+
+[[modules]]
+path = "tsdm.backend2.python"
+depends_on = []
+
+
+[[modules]]
+path = "tsdm.backend2.pyarrow"
+depends_on = []
+
+
+[[modules]]
+path = "tsdm.backend2.numpy"
+depends_on = []
+
+
+[[modules]]
+path = "tsdm.backend2.polars"
+depends_on = []
+
+
+[[modules]]
+path = "tsdm.backend2.kernels"
+depends_on = [
+    "tsdm.backend2.pandas",
+    "tsdm.backend2.torch",
+    "tsdm.backend2.pyarrow",
+    "tsdm.backend2.polars",
+    "tsdm.backend2.numpy",
+]
+
+
+[[modules]]
+path = "tsdm.backend2.common"
+depends_on = []
+utility = true
+
+
+[[modules]]
+path = "tsdm.backend2.abstract"
+depends_on = []
+utility = true
+
+
+[[modules]]
+path = "tsdm.backend2.dtypes"
+depends_on = []
+utility = true
