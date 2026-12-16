@@ -60,18 +60,18 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     complex32: ClassVar[None] = None
     c32: ClassVar[None] = None
 
+    BOOLS: Final = frozenset({bool})  # ruff: ignore[A003]
     UINTS: Final = frozenset({u8, u16, u32, u64})
     INTS: Final = frozenset({i8, i16, i32, i64})
     FLOATS: Final = frozenset({f16, f32, f64})
     CFLOATS: Final = frozenset({c64, c128})
+    DURATIONS: Final = frozenset({duration_ms, duration_us, duration_ns})
+    TIMESTAMPS: Final = frozenset({timestamp_ms, timestamp_us, timestamp_ns})
 
     INTEGRAL: Final = UINTS | INTS
     FLOATING: Final = FLOATS | CFLOATS
     NUMERIC: Final = INTEGRAL | FLOATING
-    TEMPORAL: Final = frozenset({
-        duration_ms, duration_us, duration_ns,
-        timestamp_ms, timestamp_us, timestamp_ns,
-    })  # fmt: skip
+    TEMPORAL: Final = DURATIONS | TIMESTAMPS
 
     @staticmethod
     @overload

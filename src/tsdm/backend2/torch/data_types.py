@@ -47,6 +47,7 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     c128 = complex128 = cdouble = DTypeEntry( pt.complex128, Kind.COMPLEX )
     # fmt: on
 
+    BOOLS: Final = frozenset({bool})  # ruff: ignore[A003]
     UINTS: Final = frozenset({u8, u16, u32, u64})
     INTS: Final = frozenset({i8, i16, i32, i64})
     FLOATS: Final = frozenset({f16, f32, f64})

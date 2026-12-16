@@ -26,10 +26,10 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     """
 
     # fmt: off
-    null   = DTypeEntry(pa.null(),  Kind.NULL)
-    bool   = DTypeEntry(pa.bool_(), Kind.BOOL)
-    binary = DTypeEntry(pa.binary(),Kind.BINARY)
-    string = DTypeEntry(pa.string(),Kind.STRING)
+    null   = DTypeEntry(pa.null(),   Kind.NULL)
+    bool   = DTypeEntry(pa.bool_(),  Kind.BOOL)
+    binary = DTypeEntry(pa.binary(), Kind.BINARY)
+    string = DTypeEntry(pa.string(), Kind.STRING)
 
     u8     = uint8   = DTypeEntry(pa.uint8(),   Kind.UINT)
     u16    = uint16  = DTypeEntry(pa.uint16(),  Kind.UINT)
@@ -62,19 +62,23 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     complex64: ClassVar[None] = None
     complex128: ClassVar[None] = None
 
+    BOOLS: Final = frozenset({bool})  # ruff: ignore[A003]
     UINTS: Final = frozenset({u8, u16, u32, u64})
     INTS: Final = frozenset({i8, i16, i32, i64})
     FLOATS: Final = frozenset({f16, f32, f64})
     CFLOATS: Final = frozenset({})
+    DURATIONS: Final = frozenset({duration_ms, duration_us, duration_ns})
+    TIMESTAMPS: Final = frozenset({timestamp_ms, timestamp_us, timestamp_ns})
+    UTC_TIMESTAMPS: Final = frozenset({
+        timestamp_ms_utc,
+        timestamp_us_utc,
+        timestamp_ns_utc,
+    })
 
     INTEGRAL: Final = UINTS | INTS
     FLOATING: Final = FLOATS | CFLOATS
     NUMERIC: Final = INTEGRAL | FLOATING
-    TEMPORAL: Final = frozenset({
-        duration_ms, duration_us, duration_ns,
-        timestamp_ms, timestamp_us, timestamp_ns,
-        timestamp_ms_utc, timestamp_us_utc, timestamp_ns_utc,
-    })  # fmt: skip
+    TEMPORAL: Final = DURATIONS | TIMESTAMPS | UTC_TIMESTAMPS
 
     @staticmethod
     @overload
