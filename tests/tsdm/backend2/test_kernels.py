@@ -6,6 +6,7 @@ __all__ = [
     "TestBroadcastArrays",
     "TestBroadcastTo",
     "TestClip",
+    "TestCloseness",
     "TestConcat",
     "TestDropMissing",
     "TestItem",
@@ -44,7 +45,7 @@ from tsdm.backend2 import (
     UnsafeCastError,
     array_namespace,
 )
-from tsdm.backend2.dtypes import DTypeError
+from tsdm.backend2.dtypes import DTypeError, Kind
 from tsdm.types.aliases import Axis
 
 from .fixtures import (
@@ -53,6 +54,7 @@ from .fixtures import (
     SAMPLES_WITH_NAT,
     Array,
     Backend,
+    Dtype,
     DtypeName,
     DTypes,
     get_dtype,
@@ -227,6 +229,219 @@ class TestPredicates:
         assert xp.shape(result) == ()
         assert xp.get_dtype(result) == xp.bool
         assert xp.item(result) is expected
+
+
+class TestCloseness:
+    NUMERIC_DTYPES = [
+        (backend, dtype)
+        for backend, dtype in SAMPLE_DATA
+        if dtype in DTypes.NUMERIC
+        and (backend != Backend.torch or dtype not in DTypes.UINTS)
+    ]
+    FLOATING_DTYPES = [
+        (backend, dtype) for backend, dtype in SAMPLE_DATA if dtype in DTypes.FLOATING
+    ]
+    MIXED_WIDE_VALUES = {
+        "signed-above-float": ("i64", 2**53 + 1, "f64", float(2**53)),
+        "signed-near-minimum": ("i64", -(2**63) + 1, "f64", -float(2**63)),
+        "unsigned-below-float": ("u64", 2**64 - 1, "f64", float(2**64)),
+        "unsigned-and-signed": ("u64", 2**63, "i64", 2**63 - 1),
+    }
+
+    @xfail(
+        lambda *_, backend, dtype, **__: backend == Backend.torch and dtype == "bool",
+        raises=NotImplementedError,
+        match="Subtraction, the `-` operator, with two bool tensors",
+    )
+    @pytest.mark.parametrize(("backend", "dtype"), NUMERIC_DTYPES)
+    def test_isclose(self, backend: Backend, dtype: DtypeName) -> None:
+        r"""Use the larger tolerance, with the right operand as the reference."""
+        xp = get_namespace(backend)
+        if dtype == "bool":
+            x = make_array([True, False, True], backend, dtype=dtype)
+            y = make_array([True, True, False], backend, dtype=dtype)
+            expected = [True, False, False]
+            result = xp.isclose(x, y, rtol=0.5, atol=0)
+        else:
+            x = make_array([2, 4, 8, 7], backend, dtype=dtype)
+            y = make_array([0, 8, 4, 4], backend, dtype=dtype)
+            expected = [True, True, False, False]
+            result = xp.isclose(x, y, rtol=0.5, atol=2)
+
+        assert to_list(backend, result) == expected
+        assert xp.get_dtype(result) == xp.bool
+
+    @xfail(
+        lambda *_, backend, dtype, **__: backend == Backend.torch and dtype == "bool",
+        raises=NotImplementedError,
+        match="Subtraction, the `-` operator, with two bool tensors",
+    )
+    @pytest.mark.parametrize(("backend", "dtype"), NUMERIC_DTYPES)
+    def test_allclose(self, backend: Backend, dtype: DtypeName) -> None:
+        r"""Reduce a boolean mask to a Python bool, including empty inputs."""
+        xp = get_namespace(backend)
+        if dtype == "bool":
+            x = make_array([True, False], backend, dtype=dtype)
+            y = make_array([True, True], backend, dtype=dtype)
+            atol = 0
+        else:
+            x = make_array([4, 8], backend, dtype=dtype)
+            y = make_array([5, 6], backend, dtype=dtype)
+            atol = 1
+        empty = make_array([], backend, dtype=dtype)
+
+        assert xp.allclose(x, y, rtol=0, atol=atol) is False
+        assert xp.allclose(x, y, rtol=0, atol=atol + 1) is True
+        assert xp.allclose(empty, empty, rtol=0, atol=0) is True
+
+    @pytest.mark.parametrize("dtype", sorted(DTypes.UINTS))
+    @pytest.mark.parametrize("kernel", ["isclose", "allclose"])
+    def test_torch_rejects_unsigned(self, dtype: DtypeName, kernel: str) -> None:
+        r"""Reject an unsigned tensor in either operand, even with a float partner."""
+        xp = get_namespace(Backend.torch)
+        compare = getattr(xp, kernel)
+        unsigned = make_array([0], Backend.torch, dtype=dtype)
+        floating = torch.tensor([0.0])
+
+        with pytest.raises(DTypeError, match="does not support unsigned integers"):
+            compare(unsigned, floating, rtol=0, atol=0)
+        with pytest.raises(DTypeError, match="does not support unsigned integers"):
+            compare(floating, unsigned, rtol=0, atol=0)
+        with pytest.raises(DTypeError, match="does not support unsigned integers"):
+            compare(unsigned, unsigned, rtol=0, atol=0)
+
+    @pytest.mark.parametrize(("backend", "dtype"), FLOATING_DTYPES)
+    @pytest.mark.parametrize("equal_nan", [False, True])
+    def test_nonfinite(
+        self, backend: Backend, dtype: DtypeName, *, equal_nan: bool
+    ) -> None:
+        r"""Compare infinities, NaNs, and stored nulls without propagating them."""
+        xp = get_namespace(backend)
+        x_values = [inf, -inf, inf, nan, 1, nan]
+        y_values = [inf, -inf, -inf, nan, nan, inf]
+        expected = [True, True, False, equal_nan, False, False]
+        if backend in Backend.NULLABLE:
+            x_values += [None, None, nan]
+            y_values += [None, nan, None]
+            expected += [True, False, False]
+        x = make_array(x_values, backend, dtype=dtype)
+        y = make_array(y_values, backend, dtype=dtype)
+        result = xp.isclose(x, y, rtol=2, atol=10, equal_nan=equal_nan)
+        assert to_list(backend, result) == expected
+
+        matches = make_array([inf, -inf, nan], backend, dtype=dtype)
+        assert (
+            xp.allclose(matches, matches, rtol=0, atol=0, equal_nan=equal_nan)
+            is equal_nan
+        )
+
+    @pytest.mark.parametrize(
+        "backend", [backend for backend in Backend if backend != Backend.torch]
+    )
+    def test_wide_integer_precision(self, backend: Backend) -> None:
+        r"""Keep adjacent integers distinct near the unsigned 64-bit limit."""
+        xp = get_namespace(backend)
+        x = make_array([2**64 - 2, 2**64 - 4], backend, dtype="u64")
+        y = make_array([2**64 - 1, 2**64 - 1], backend, dtype="u64")
+
+        result = xp.isclose(x, y, rtol=0, atol=1)
+        assert to_list(backend, result) == [True, False]
+        assert xp.allclose(x, y, rtol=0, atol=0) is False
+        assert xp.allclose(x, y, rtol=0, atol=3) is True
+
+    @pytest.mark.parametrize("dtype", [pl.Int128, pl.UInt128])
+    def test_polars_wide_integer_precision(self, dtype: pl.DataType) -> None:
+        r"""Preserve adjacent 128-bit integers even when nulls are present."""
+        x = pl.Series([None, 2**100, 2**100 + 1], dtype=dtype)
+        y = pl.Series([None, 2**100, 2**100], dtype=dtype)
+        xp = get_namespace(Backend.polars)
+
+        result = xp.isclose(x, y, rtol=0, atol=0)
+        assert to_list(Backend.polars, result) == [True, True, False]
+        assert xp.allclose(x, y, rtol=0, atol=1) is True
+
+    @pytest.mark.parametrize(
+        ("backend", "case"),
+        [
+            (backend, case)
+            for case, (x_dtype, _, y_dtype, _) in MIXED_WIDE_VALUES.items()
+            for backend in Backend
+            if backend != Backend.torch
+            or (x_dtype not in DTypes.UINTS and y_dtype not in DTypes.UINTS)
+        ],
+    )
+    def test_mixed_dtypes(self, backend: Backend, case: str) -> None:
+        r"""Compare neighboring wide values of different dtypes."""
+        xp = get_namespace(backend)
+        x_dtype, value, y_dtype, reference = self.MIXED_WIDE_VALUES[case]
+        x = make_array([value], backend, dtype=x_dtype)
+        y = make_array([reference], backend, dtype=y_dtype)
+
+        result = xp.isclose(x, y, rtol=0, atol=0)
+        # PyTorch's native integer-to-float promotion rounds away the difference.
+        expected = [backend == Backend.torch]
+        assert to_list(backend, result) == expected
+        assert xp.allclose(x, y, rtol=0, atol=1) is True
+        assert xp.allclose(y, x, rtol=0, atol=1) is True
+
+    @pytest.mark.parametrize("backend", Backend)
+    def test_overflow(self, backend: Backend) -> None:
+        r"""Compare finite values even when subtraction exceeds float64 range."""
+        xp = get_namespace(backend)
+        x = make_array([1.5e308, 1.5e308], backend, dtype="f64")
+        y = make_array([-1e308, -1.5e308], backend, dtype="f64")
+
+        result = xp.isclose(x, y, rtol=2, atol=0)
+        assert to_list(backend, result) == [False, True]
+        assert xp.allclose(x, y, rtol=2.5, atol=0) is True
+
+    @pytest.mark.parametrize("backend", Backend)
+    def test_broadcast(self, backend: Backend) -> None:
+        r"""Use positional singleton broadcasting or pandas label alignment."""
+        x = make_array([4, 7], backend, dtype="i16")
+        y = make_array([4], backend, dtype="i16")
+        xp = array_namespace(x)
+        result = xp.isclose(x, y, rtol=0, atol=3)
+
+        if backend in Backend.PANDAS:
+            assert result.index.equals(x.index)
+            assert to_list(backend, result) == [True, False]
+            assert xp.allclose(x, y, rtol=0, atol=3) is False
+        else:
+            assert to_list(backend, result) == [True, True]
+            assert xp.allclose(x, y, rtol=0, atol=3) is True
+
+    def test_plain_pandas_float(self) -> None:
+        r"""Treat missing values in a plain float series as NaNs."""
+        x = pd.Series([nan, 1.0], dtype="float64")
+        xp = array_namespace(x)
+        result = xp.isclose(x, x, rtol=0, atol=0)
+
+        assert result.to_list() == [False, True]
+        assert xp.allclose(x, x, rtol=0, atol=0, equal_nan=True) is True
+
+    def test_torch_isclose_on_meta_device(self) -> None:
+        r"""Broadcast wide tensors even when their storage cannot be read."""
+        x = torch.empty((2, 1), dtype=torch.int64, device="meta")
+        y = torch.empty((1, 3), dtype=torch.float64, device="meta")
+        xp = array_namespace(x)
+        result = xp.isclose(x, y, rtol=0.1, atol=2)
+
+        assert result.device == x.device
+        assert result.shape == (2, 3)
+        assert result.dtype == torch.bool
+
+    @pytest.mark.parametrize("backend", Backend.IMPORTED)
+    def test_complex_magnitude(self, backend: Backend) -> None:
+        r"""Use complex magnitudes for the distance and relative tolerance."""
+        xp = get_namespace(backend)
+        x = xp.asarray([[0j], [3j]], dtype=xp.c128)
+        y = xp.asarray([3 + 4j, 0j], dtype=xp.c128)
+        result = xp.isclose(x, y, rtol=1, atol=2)
+
+        assert xp.to_list(result) == [[True, True], [True, False]]
+        assert xp.allclose(x, y, rtol=1, atol=2) is False
+        assert xp.allclose(x, y, rtol=1, atol=3) is True
 
 
 class TestResultType:
@@ -744,13 +959,45 @@ class TestAsarray:
 
 
 class TestNewLikeMethods:
-    INCOMPATIBLE_FILLS = {
-        "numpy-integer-nan": ("int8", nan),
-        "numpy-boolean-null": ("bool", None),
-        "nullable-integer-fraction": ("Int8", 1.5),
-        "arrow-integer-fraction": ("int8[pyarrow]", 1.5),
-        "arrow-boolean-out-of-range": ("bool[pyarrow]", 2),
-    }
+    DTYPE_KINDS = (
+        Kind.BOOL,
+        Kind.UINT,
+        Kind.INT,
+        Kind.FLOAT,
+        Kind.COMPLEX,
+        Kind.DURATION,
+    )
+    CREATION_CASES = [
+        pytest.param(backend, dtype, id=f"{backend}-{dtype}")
+        for backend, kind in product(Backend, DTYPE_KINDS)
+        for dtype in sorted(get_namespace(backend).DataTypes[kind], key=str)
+    ]
+    FILL_VALUES = {"zeros_like": 0, "ones_like": 1}
+
+    @pytest.mark.parametrize("kernel", FILL_VALUES)
+    @pytest.mark.parametrize(("backend", "dtype"), CREATION_CASES)
+    def test_creation(
+        self,
+        backend: Backend,
+        dtype: Dtype,
+        *,
+        kernel: str,
+    ) -> None:
+        r"""Preserve shape and fill the inferred or requested dtype with zeros or ones."""
+        xp = get_namespace(backend)
+        create = getattr(xp, kernel)
+        kind = xp.get_kind(dtype)
+        value = self.FILL_VALUES[kernel]
+        values = [False, True] if kind == Kind.BOOL else [2, 3]
+        array = xp.asarray(values, dtype=dtype)
+        assert xp.get_dtype(array) == dtype
+        result = create(array)
+
+        assert xp.shape(result) == (2,)
+        assert xp.get_dtype(result) == dtype
+        # Converting durations directly to Python can truncate nanoseconds.
+        counts = xp.astype(result, xp.i64) if kind == Kind.DURATION else result
+        assert to_list(backend, counts) == [value, value]
 
     @pytest.mark.parametrize("backend", Backend)
     def test_ones_like_and_zeros_like(self, backend: Backend) -> None:
@@ -796,6 +1043,14 @@ class TestNewLikeMethods:
         expected = pd.Series({"a": 1.5, "b": 1.5}, dtype="Float32")
         actual = xp.full_like(series, 1.5, dtype=pd.Float32Dtype())
         pd.testing.assert_series_equal(actual, expected)
+
+    INCOMPATIBLE_FILLS = {
+        "numpy-integer-nan": ("int8", nan),
+        "numpy-boolean-null": ("bool", None),
+        "nullable-integer-fraction": ("Int8", 1.5),
+        "arrow-integer-fraction": ("int8[pyarrow]", 1.5),
+        "arrow-boolean-out-of-range": ("bool[pyarrow]", 2),
+    }
 
     @pytest.mark.parametrize("case", INCOMPATIBLE_FILLS)
     def test_pandas_full_like_rejects_incompatible_fill(self, case: str) -> None:
