@@ -24,31 +24,6 @@ type Array = Any
 
 
 class Backend(StrEnum):
-    numpy = "numpy"
-    torch = "torch"
-    pandas_numpy_nullable = "pandas[numpy]"
-    pandas_pyarrow = "pandas[arrow]"
-    polars = "polars"
-    pyarrow = "pyarrow"
-
-    NULLABLE: ClassVar[
-        frozenset[
-            Literal[
-                Backend.pandas_numpy_nullable,
-                Backend.pandas_pyarrow,
-                Backend.polars,
-                Backend.pyarrow,
-            ]
-        ]
-    ]
-    IMPORTED: ClassVar[frozenset[Literal[Backend.numpy, Backend.torch]]]
-    PANDAS: ClassVar[
-        frozenset[Literal[Backend.pandas_numpy_nullable, Backend.pandas_pyarrow]]
-    ]
-    ARROW_BASED: ClassVar[
-        frozenset[Literal[Backend.pandas_pyarrow, Backend.pyarrow, Backend.polars]]
-    ]
-
     @property
     def namespace(self) -> ArrayAPI_Extension[Array]:
         r"""Return the array namespace for this backend."""
@@ -68,25 +43,47 @@ class Backend(StrEnum):
             case _:
                 raise ValueError(f"Unknown backend: {self}")
 
+    numpy = "numpy"
+    torch = "torch"
+    pandas_pyarrow = "pandas[arrow]"
+    pandas_numpy_nullable = "pandas[numpy_nullable]"
+    # pandas_numpy = "pandas[numpy]"
+    polars = "polars"
+    pyarrow = "pyarrow"
 
+    IMPORTED: ClassVar[frozenset[Literal[Backend.numpy, Backend.torch]]]
+    NUMPY_BASED: ClassVar[frozenset[Literal[Backend.numpy]]]
+    ARROW_BASED: ClassVar[
+        frozenset[Literal[Backend.pandas_pyarrow, Backend.pyarrow, Backend.polars]]
+    ]
+    NULLABLE: ClassVar[
+        frozenset[
+            Literal[
+                Backend.pandas_numpy_nullable,
+                Backend.pandas_pyarrow,
+                Backend.polars,
+                Backend.pyarrow,
+            ]
+        ]
+    ]
+    PANDAS: ClassVar[
+        frozenset[Literal[Backend.pandas_numpy_nullable, Backend.pandas_pyarrow]]
+    ]
+
+
+Backend.IMPORTED = frozenset({Backend.numpy, Backend.torch})
+Backend.NUMPY_BASED = frozenset({Backend.numpy})
 Backend.ARROW_BASED = frozenset({
     Backend.pandas_pyarrow,
     Backend.pyarrow,
     Backend.polars,
 })
-
 Backend.NULLABLE = frozenset({
     Backend.pandas_numpy_nullable,
     Backend.pandas_pyarrow,
     Backend.polars,
     Backend.pyarrow,
 })
-
-Backend.IMPORTED = frozenset({
-    Backend.numpy,
-    Backend.torch,
-})
-
 Backend.PANDAS = frozenset({
     Backend.pandas_numpy_nullable,
     Backend.pandas_pyarrow,

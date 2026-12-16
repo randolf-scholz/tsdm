@@ -109,7 +109,7 @@ SAMPLES_WITH_NAT: Final[dict[tuple[Backend, DtypeName], list[PyScalar]]] = {
     (backend, dtype): values
     for backend in (Backend.numpy, Backend.pandas_numpy_nullable)
     for dtype, values in (
-        ("timestamp_ns", [None, datetime(2025, 1, 1)]),
-        ("duration_ns", [None, 1]),
+        ("timestamp_ms", [None, datetime(2025, 1, 1)]),
+        ("duration_ms", [None, 1]),
     )
 }
