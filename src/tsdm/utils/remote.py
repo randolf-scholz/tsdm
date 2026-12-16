@@ -260,7 +260,7 @@ def _iter_listing_links(url: str, /, *, client: Client) -> Iterator[str]:
 
 def _yield_files(url: str, /, *, client: Client) -> Iterator[tuple[str, PurePosixPath]]:
     r"""Yield file URLs and relative paths from directory listings under the given URL."""
-    root_path = PurePosixPath(".")
+    root_path = PurePosixPath()
     visited = {root_path}
 
     pending = deque(_iter_listing_links(url, client=client))
