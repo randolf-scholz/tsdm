@@ -34,11 +34,8 @@ def get_dtype(
     r"""Resolve a pandas dtype, using the given registry for shorthand names."""
     if arg is None:
         return None
-    if isinstance(arg, str):
-        return dtype_backend(arg)
-    if isinstance(arg, Series):
-        return dtype_backend(arg.dtype)
-    return dtype_backend(arg)
+    key = arg.dtype if isinstance(arg, Series) else arg
+    return dtype_backend[key]
 
 
 def result_type(
@@ -57,7 +54,7 @@ def result_type(
         msg = f"Expected dtype_backend={expected_name}, got {backend_names}"
         raise DTypeError(msg)
 
-    dtypes = [dtype_backend(dtype) for dtype in raw_dtypes]
+    dtypes = [dtype_backend[dtype] for dtype in raw_dtypes]
     kinds = [dtype_backend.get_kind(dtype) for dtype in dtypes]
 
     non_null_kinds = set(kinds) - {Kind.NULL}
@@ -135,7 +132,7 @@ def asarray(
             dtype = dtype_backend.get("null")
             if dtype is None:
                 # NumPy-backed pandas has no dedicated null dtype.
-                dtype = dtype_backend("f64")
+                dtype = dtype_backend["f64"]
     if obj is pd.NaT and dtype is None:
         # pd.NaT: used as NaN value for both datetime and timedelta.
         raise DTypeError(f"Explicit dtype required for singleton '{obj}'.")
@@ -150,11 +147,11 @@ def asarray(
         # Infer with nullable dtypes before construction can coerce integers with nulls to float.
         dtype = pd.array(values).dtype
         if isinstance(dtype, pd.StringDtype):
-            dtype = dtype_backend("string")
+            dtype = dtype_backend["string"]
     series = Series(obj, dtype=dtype, copy=copy, index=index, name=name)
     if is_object_dtype(series.dtype) and series.isna().all():
         missing_dtype = dtype_backend.get("null")
         return series.astype(
-            dtype_backend("f64") if missing_dtype is None else missing_dtype
+            dtype_backend["f64"] if missing_dtype is None else missing_dtype
         )
     return _to_nullable(series, dtype_backend=dtype_backend)

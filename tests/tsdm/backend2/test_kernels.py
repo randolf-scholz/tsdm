@@ -482,8 +482,8 @@ class TestResultType:
         xp = backend.namespace
         names, default = self.PROMOTION_CASES[case]
         expected_name = self.BACKEND_EXPECTATIONS.get((backend, case), default)
-        expected = xp.DataTypes(expected_name)
-        dtypes = [xp.DataTypes(name) for name in names]
+        expected = xp.DataTypes[expected_name]
+        dtypes = [xp.DataTypes[name] for name in names]
         samples = [get_sample(backend, name) for name in names]
         arrays = [
             make_array(values, backend, dtype=name)
@@ -967,7 +967,7 @@ class TestNewLikeMethods:
     CREATION_CASES = [
         pytest.param(backend, dtype, id=f"{backend}-{dtype}")
         for backend, kind in product(Backend, DTYPE_KINDS)
-        for dtype in sorted(backend.namespace.DataTypes[kind], key=str)
+        for dtype in sorted(backend.namespace.DataTypes.by_kind(kind), key=str)
     ]
     FILL_VALUES = {"zeros_like": 0, "ones_like": 1}
 

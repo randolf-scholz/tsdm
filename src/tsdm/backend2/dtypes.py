@@ -17,7 +17,7 @@ __all__ = [
 from collections.abc import Iterator
 from datetime import datetime, timedelta
 from enum import Enum, EnumType, Flag, auto
-from typing import TYPE_CHECKING, Final, Literal, NamedTuple
+from typing import TYPE_CHECKING, Final, Literal, NamedTuple, Never
 
 from .abstract import NumericalDataTypeNamespace
 
@@ -158,9 +158,8 @@ class DataTypesMeta[T](type):
             for dtype, record in cls.RECORDS.items()
         })
 
-    def __getitem__(cls, key: Kind | str, /) -> frozenset[T]:
-        r"""Yield all data types that match the given Kind."""
-        return frozenset(*cls.DTYPES_BY_KIND[kind] for kind in Kind(key))  # pyrefly: ignore[not-a-type,bad-return]
+    def __call__(cls, /) -> Never:
+        raise TypeError("Cannot instantiate DTypeRegistry.")
 
     def __len__(cls) -> int:
         return len(cls.RECORDS)
@@ -174,20 +173,26 @@ class DataTypesMeta[T](type):
     def __contains__(cls, dtype: object, /) -> bool:
         return dtype in cls.RECORDS
 
-    def __call__(cls, arg: T | str, /) -> T:
-        if (record := cls.REGISTRY.get(arg)) is not None:
-            return record.dtype
-        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
+    def __getitem__(cls, key: T | str, /) -> T:
+        try:
+            return cls.REGISTRY[key].dtype
+        except KeyError:
+            raise DTypeError(f"Could not resolve dtype from {key!r}.") from None
 
-    def get(cls, arg: T | str, /) -> T | None:
-        if (record := cls.REGISTRY.get(arg)) is not None:
+    def get(cls, key: T | str, /) -> T | None:
+        if (record := cls.REGISTRY.get(key)) is not None:
             return record.dtype
         return None
 
-    def get_kind(cls, arg: T | str, /) -> Kind:
-        if (record := cls.REGISTRY.get(arg)) is not None:
-            return record.kind
-        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
+    def get_kind(cls, key: T | str, /) -> Kind:
+        try:
+            return cls.REGISTRY[key].kind
+        except KeyError:
+            raise DTypeError(f"Could not resolve dtype from {key!r}.") from None
+
+    def by_kind(cls, kind: Kind | str, /) -> frozenset[T]:
+        r"""Yield all data types that match the given Kind."""
+        return frozenset(*cls.DTYPES_BY_KIND[k] for k in Kind(kind))  # pyrefly: ignore[not-a-type,bad-return]
 
     def isdtype(
         cls,

@@ -154,7 +154,7 @@ class TestIsDType:
     def test_isdtype(
         self,
         backend: Backend,
-        case: tuple[str, str | Kind | tuple[str | Kind, ...], bool],
+        case: tuple[str, (str | Kind) | tuple[(str | Kind), ...], bool],
     ) -> None:
         r"""Match dtype names and native dtype objects across registries."""
         dtype_name, kind, expected = case

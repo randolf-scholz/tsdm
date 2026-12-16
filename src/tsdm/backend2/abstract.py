@@ -162,9 +162,9 @@ class DataTypeFunctionExtensions[ArrayType, DataType](
 class DataTypeRegistry[DataType](Protocol):
     r"""Lookup and iteration for registered native dtypes.
 
-    Offers and enum-like interface for registered native dtypes.
-    The `__call__` constructor takes data types or dtype names, or other user set aliases.
-    Indexing by a `Kind` yields a `frozenset` of all data types of that kind.
+    Index by a registered native dtype or a name, including aliases, to resolve
+    one dtype. Use `get` to return `None` for an unregistered key. Use `by_kind`
+    with a `Kind` flag or kind name to return a `frozenset` of matching dtypes.
     Length, iteration, and membership operate on the distinct native dtypes.
     """
 
@@ -174,10 +174,12 @@ class DataTypeRegistry[DataType](Protocol):
     def __reversed__(self) -> Iterator[DataType]: ...
     def __contains__(self, value: object, /) -> bool: ...
 
-    # loop up individual data types by name
-    def __call__(self, key: DataType | str, /) -> DataType: ...
+    # Look up individual dtypes by name or native dtype.
+    def __getitem__(self, key: DataType | str, /) -> DataType: ...
+    def get(self, key: DataType | str, /) -> DataType | None: ...
+
     # look up data type collections by kind
-    def __getitem__(self, key: Kind | str, /) -> frozenset[DataType]: ...
+    def by_kind(self, key: Kind | str, /) -> frozenset[DataType]: ...
 
 
 class NullDataTypes[DataType](Protocol):

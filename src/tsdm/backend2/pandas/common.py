@@ -64,7 +64,7 @@ def _to_nullable(s: Series, /, *, dtype_backend: DataTypesMeta[DType]) -> Series
         # Preserve integral-valued floats and the distinction between NaN and null.
         if dtype_backend is ArrowDataTypes:
             return s.astype(pd.ArrowDtype(pa.from_numpy_dtype(s.dtype)))
-        if (dtype := dtype_backend(s.dtype)) is not None:
+        if (dtype := dtype_backend.get(s.dtype)) is not None:
             return s.astype(dtype)
     return s.convert_dtypes(dtype_backend=_backend_name(dtype_backend))
 
