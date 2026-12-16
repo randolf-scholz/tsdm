@@ -70,7 +70,7 @@ class Kind(Flag, metaclass=_KindMeta):
     INTEGRAL = INT | UINT
     FLOATING = FLOAT | COMPLEX  # added by us
     NUMERIC = INTEGRAL | FLOATING
-    TEMPORAL = DURATION | TIMESTAMP  #  added by us
+    TEMPORAL = DURATION | TIMESTAMP  # added by us
 
     ANY = -1
 
