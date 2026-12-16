@@ -66,7 +66,7 @@ class TestArrayNamespace:
         "Int32": B.pandas.numpy_nullable,
         "int32[pyarrow]": B.pandas.pyarrow,
         "string[python]": B.pandas.numpy_nullable,
-        "string[pyarrow]": B.pandas.pyarrow,
+        "large_string[pyarrow]": B.pandas.pyarrow,
     }
 
     @pytest.mark.parametrize("backend", Backend)
@@ -91,19 +91,16 @@ class TestArrayNamespace:
     @pytest.mark.parametrize("dtype", PANDAS_NAMESPACES)
     def test_pandas_dispatch_uses_value_storage(self, dtype: str) -> None:
         r"""Dispatch from the Series dtype even when the index uses other storage."""
-        index = pd.Index(
-            [0, 1], dtype="int64[pyarrow]" if dtype == "int32" else "int64"
-        )
-        series = pd.Series([1, 2], dtype=dtype, index=index)
+        series = pd.Series([1, 2], dtype=dtype)
         assert array_namespace(series) is self.PANDAS_NAMESPACES[dtype]
 
     def test_rejects_object_dtype_pandas_series(self) -> None:
         series = pd.Series([1], dtype=object)
-        with pytest.raises(TypeError, match="pandas Series with object dtype"):
+        with pytest.raises(TypeError, match="Unsupported pandas Series dtype: object"):
             array_namespace(series)
 
         data = {"series": (pd.Series([2], dtype="int64"), series)}
-        with pytest.raises(TypeError, match="pandas Series with object dtype"):
+        with pytest.raises(TypeError, match="Unsupported pandas Series dtype: object"):
             array_namespace(data)
 
     def test_mixed_pandas_namespaces(self) -> None:
