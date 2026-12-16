@@ -3,7 +3,6 @@ r"""Backend namespaces under test."""
 __all__ = [
     "Array",
     "Backend",
-    "get_namespace",
 ]
 
 from enum import StrEnum
@@ -50,6 +49,25 @@ class Backend(StrEnum):
         frozenset[Literal[Backend.pandas_pyarrow, Backend.pyarrow, Backend.polars]]
     ]
 
+    @property
+    def namespace(self) -> ArrayAPI_Extension[Array]:
+        r"""Return the array namespace for this backend."""
+        match self:
+            case Backend.pandas_numpy_nullable:
+                return pd_numpy_backend
+            case Backend.pandas_pyarrow:
+                return pd_arrow_backend
+            case Backend.polars:
+                return pl_backend
+            case Backend.pyarrow:
+                return pa_backend
+            case Backend.numpy:
+                return np_backend
+            case Backend.torch:
+                return torch_backend
+            case _:
+                raise ValueError(f"Unknown backend: {self}")
+
 
 Backend.ARROW_BASED = frozenset({
     Backend.pandas_pyarrow,
@@ -73,19 +91,3 @@ Backend.PANDAS = frozenset({
     Backend.pandas_numpy_nullable,
     Backend.pandas_pyarrow,
 })
-
-
-def get_namespace(backend: Backend) -> ArrayAPI_Extension[Array]:
-    match backend:
-        case Backend.pandas_numpy_nullable:
-            return pd_numpy_backend
-        case Backend.pandas_pyarrow:
-            return pd_arrow_backend
-        case Backend.polars:
-            return pl_backend
-        case Backend.pyarrow:
-            return pa_backend
-        case Backend.numpy:
-            return np_backend
-        case Backend.torch:
-            return torch_backend

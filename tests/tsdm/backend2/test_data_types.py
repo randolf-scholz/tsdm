@@ -32,7 +32,6 @@ from .fixtures import (
     Backend,
     DTypes,
     get_dtype,
-    get_namespace,
     get_sample,
     make_array,
 )
@@ -94,7 +93,7 @@ class TestGetDType:
     def test_explicitly_unavailable_dtype(self, case: str) -> None:
         r"""Reject an explicit missing dtype even when its name is exported."""
         backend, name = self.UNAVAILABLE_DTYPES[case]
-        xp = get_namespace(backend)
+        xp = backend.namespace
         assert getattr(xp, name, None) is None
         with pytest.raises(DTypeError, match=name):
             xp.get_dtype(name)
@@ -103,7 +102,7 @@ class TestGetDType:
     @pytest.mark.parametrize("backend", Backend)
     def test_complex_dtype(self, backend: Backend, name: str) -> None:
         r"""Resolve native complex dtypes and reject explicitly unavailable ones."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         dtype = getattr(xp, name)
 
         match backend:
@@ -145,7 +144,7 @@ class TestIsDType:
     @pytest.mark.parametrize("backend", Backend)
     def test_namespace_export(self, backend: Backend) -> None:
         r"""Expose the registry's predicate through each backend namespace."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         registry = xp.DataTypes
         assert isinstance(registry, DataTypesMeta)
         assert xp.isdtype == registry.isdtype
@@ -159,7 +158,7 @@ class TestIsDType:
     ) -> None:
         r"""Match dtype names and native dtype objects across registries."""
         dtype_name, kind, expected = case
-        registry = get_namespace(backend).DataTypes
+        registry = backend.namespace.DataTypes
         assert isinstance(registry, DataTypesMeta)
         dtype = registry[dtype_name]
         assert registry.isdtype(dtype_name, kind) is expected
@@ -168,7 +167,7 @@ class TestIsDType:
     @pytest.mark.parametrize("backend", Backend)
     def test_native_dtype_target(self, backend: Backend) -> None:
         r"""Match native dtype objects by equality."""
-        registry = get_namespace(backend).DataTypes
+        registry = backend.namespace.DataTypes
         assert isinstance(registry, DataTypesMeta)
         assert registry.isdtype("i16", registry["int16"])
         assert not registry.isdtype("i16", registry["i32"])
@@ -177,7 +176,7 @@ class TestIsDType:
     @pytest.mark.parametrize("name", ["i16", "int16"])
     def test_kind_rejects_dtype_names(self, backend: Backend, name: str) -> None:
         r"""Reject dtype aliases supplied as kind names, including in tuples."""
-        registry = get_namespace(backend).DataTypes
+        registry = backend.namespace.DataTypes
         assert isinstance(registry, DataTypesMeta)
         with pytest.raises(ValueError, match=name):
             registry.isdtype("i16", name)
@@ -187,7 +186,7 @@ class TestIsDType:
     @pytest.mark.parametrize("backend", Backend)
     def test_unknown_dtype_name(self, backend: Backend) -> None:
         r"""Reject a dtype name absent from the registry."""
-        registry = get_namespace(backend).DataTypes
+        registry = backend.namespace.DataTypes
         assert isinstance(registry, DataTypesMeta)
         with pytest.raises(DTypeError, match="not_a_dtype"):
             registry.isdtype("not_a_dtype", "numeric")
@@ -266,7 +265,7 @@ class TestMissingValueSupport:
     def test_null_dtype_compatibility(self, case: str) -> None:
         r"""Check that each dtype can store nulls and keeps its type in promotion."""
         backend, name = self.NULL_DTYPE_CASES[case]
-        xp = get_namespace(backend)
+        xp = backend.namespace
         dtype = xp.get_dtype(name)
         null = xp.get_dtype("null")
         assert xp.supports_null(dtype)

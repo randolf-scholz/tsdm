@@ -18,7 +18,7 @@ import torch
 import tsdm.backend2 as B
 from tsdm.backend2 import array_namespace
 
-from .fixtures import Backend, get_namespace, get_sample, make_array
+from .fixtures import Backend, get_sample, make_array
 
 
 class TestImport:
@@ -48,7 +48,7 @@ class TestImport:
     def test_backend_import(self, backend: Backend) -> None:
         r"""Import the backend's library and keep unrelated libraries unloaded."""
         deps = self.BACKEND_DEPENDENCIES[backend]
-        xp = get_namespace(backend)
+        xp = backend.namespace
         assert isinstance(xp, ModuleType)
         script = f"""
             import sys
@@ -64,9 +64,9 @@ class TestArrayNamespace:
     PANDAS_NAMESPACES = {
         "int32": B.pandas.numpy,
         "Int32": B.pandas.numpy,
-        "int32[pyarrow]": B.pandas.arrow,
+        "int32[pyarrow]": B.pandas.pyarrow,
         "string[python]": B.pandas.numpy,
-        "string[pyarrow]": B.pandas.arrow,
+        "string[pyarrow]": B.pandas.pyarrow,
     }
 
     @pytest.mark.parametrize("backend", Backend)
@@ -136,7 +136,7 @@ class HoldsNamespace:
 
 @pytest.mark.parametrize("backend", Backend)
 def test_pickle(backend: Backend) -> None:
-    xp = get_namespace(backend)
+    xp = backend.namespace
 
     assert isinstance(xp, ModuleType)
     obj = HoldsNamespace(xp)

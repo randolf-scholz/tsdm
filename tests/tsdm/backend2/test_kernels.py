@@ -58,7 +58,6 @@ from .fixtures import (
     DtypeName,
     DTypes,
     get_dtype,
-    get_namespace,
     get_sample,
 )
 from .fixtures.casting import (
@@ -157,7 +156,7 @@ class TestPredicates:
     @pytest.mark.parametrize("predicate", PREDICATES)
     def test_samples(self, backend: Backend, dtype: str, predicate: str) -> None:
         r"""Match the Python predicate and return the namespace's boolean dtype."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         values = get_sample(backend, dtype)
         array = make_array(values, backend, dtype=dtype)
 
@@ -206,7 +205,7 @@ class TestPredicates:
         self, backend: Backend, predicate: str, case: str
     ) -> None:
         r"""Preserve the shape and boolean dtype of a zero-dimensional array."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         value = self.SCALARS[case]
         arg = xp.asarray(value)
 
@@ -256,7 +255,7 @@ class TestCloseness:
     @pytest.mark.parametrize(("backend", "dtype"), NUMERIC_DTYPES)
     def test_isclose(self, backend: Backend, dtype: DtypeName) -> None:
         r"""Use the larger tolerance, with the right operand as the reference."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         if dtype == "bool":
             x = make_array([True, False, True], backend, dtype=dtype)
             y = make_array([True, True, False], backend, dtype=dtype)
@@ -279,7 +278,7 @@ class TestCloseness:
     @pytest.mark.parametrize(("backend", "dtype"), NUMERIC_DTYPES)
     def test_allclose(self, backend: Backend, dtype: DtypeName) -> None:
         r"""Reduce a boolean mask to a Python bool, including empty inputs."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         if dtype == "bool":
             x = make_array([True, False], backend, dtype=dtype)
             y = make_array([True, True], backend, dtype=dtype)
@@ -298,7 +297,7 @@ class TestCloseness:
     @pytest.mark.parametrize("kernel", ["isclose", "allclose"])
     def test_torch_rejects_unsigned(self, dtype: DtypeName, kernel: str) -> None:
         r"""Reject an unsigned tensor in either operand, even with a float partner."""
-        xp = get_namespace(Backend.torch)
+        xp = Backend.torch.namespace
         compare = getattr(xp, kernel)
         unsigned = make_array([0], Backend.torch, dtype=dtype)
         floating = torch.tensor([0.0])
@@ -316,7 +315,7 @@ class TestCloseness:
         self, backend: Backend, dtype: DtypeName, *, equal_nan: bool
     ) -> None:
         r"""Compare infinities, NaNs, and stored nulls without propagating them."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         x_values = [inf, -inf, inf, nan, 1, nan]
         y_values = [inf, -inf, -inf, nan, nan, inf]
         expected = [True, True, False, equal_nan, False, False]
@@ -330,17 +329,15 @@ class TestCloseness:
         assert to_list(backend, result) == expected
 
         matches = make_array([inf, -inf, nan], backend, dtype=dtype)
-        assert (
-            xp.allclose(matches, matches, rtol=0, atol=0, equal_nan=equal_nan)
-            is equal_nan
-        )
+        actual = xp.allclose(matches, matches, rtol=0, atol=0, equal_nan=equal_nan)
+        assert actual is equal_nan
 
     @pytest.mark.parametrize(
         "backend", [backend for backend in Backend if backend != Backend.torch]
     )
     def test_wide_integer_precision(self, backend: Backend) -> None:
         r"""Keep adjacent integers distinct near the unsigned 64-bit limit."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         x = make_array([2**64 - 2, 2**64 - 4], backend, dtype="u64")
         y = make_array([2**64 - 1, 2**64 - 1], backend, dtype="u64")
 
@@ -354,7 +351,7 @@ class TestCloseness:
         r"""Preserve adjacent 128-bit integers even when nulls are present."""
         x = pl.Series([None, 2**100, 2**100 + 1], dtype=dtype)
         y = pl.Series([None, 2**100, 2**100], dtype=dtype)
-        xp = get_namespace(Backend.polars)
+        xp = Backend.polars.namespace
 
         result = xp.isclose(x, y, rtol=0, atol=0)
         assert to_list(Backend.polars, result) == [True, True, False]
@@ -372,7 +369,7 @@ class TestCloseness:
     )
     def test_mixed_dtypes(self, backend: Backend, case: str) -> None:
         r"""Compare neighboring wide values of different dtypes."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         x_dtype, value, y_dtype, reference = self.MIXED_WIDE_VALUES[case]
         x = make_array([value], backend, dtype=x_dtype)
         y = make_array([reference], backend, dtype=y_dtype)
@@ -387,7 +384,7 @@ class TestCloseness:
     @pytest.mark.parametrize("backend", Backend)
     def test_overflow(self, backend: Backend) -> None:
         r"""Compare finite values even when subtraction exceeds float64 range."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         x = make_array([1.5e308, 1.5e308], backend, dtype="f64")
         y = make_array([-1e308, -1.5e308], backend, dtype="f64")
 
@@ -434,7 +431,7 @@ class TestCloseness:
     @pytest.mark.parametrize("backend", Backend.IMPORTED)
     def test_complex_magnitude(self, backend: Backend) -> None:
         r"""Use complex magnitudes for the distance and relative tolerance."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         x = xp.asarray([[0j], [3j]], dtype=xp.c128)
         y = xp.asarray([3 + 4j, 0j], dtype=xp.c128)
         result = xp.isclose(x, y, rtol=1, atol=2)
@@ -482,7 +479,7 @@ class TestResultType:
     @pytest.mark.parametrize("backend", Backend)
     def test_promotion(self, backend: Backend, case: str) -> None:
         r"""Promote array and dtype operands to the expected common dtype."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         names, default = self.PROMOTION_CASES[case]
         expected_name = self.BACKEND_EXPECTATIONS.get((backend, case), default)
         expected = xp.DataTypes[expected_name]
@@ -501,14 +498,14 @@ class TestResultType:
     @pytest.mark.parametrize("case", ARROW_BOOLEAN_CASES)
     def test_arrow_boolean_promotion(self, case: str) -> None:
         r"""Preserve the common numeric dtype when Arrow booleans are present."""
-        xp = get_namespace(Backend.pyarrow)
+        xp = Backend.pyarrow.namespace
         dtypes, expected = self.ARROW_BOOLEAN_CASES[case]
         assert xp.result_type(*dtypes) == expected
 
     @pytest.mark.parametrize("case", PANDAS_BOOLEAN_CASES)
     def test_pandas_boolean_promotion(self, case: str) -> None:
         r"""Promote booleans while preserving the common numeric dtype and nullability."""
-        xp = get_namespace(Backend.pandas_numpy_nullable)
+        xp = Backend.pandas_numpy_nullable.namespace
         names, expected_name = self.PANDAS_BOOLEAN_CASES[case]
         dtypes = [pd.api.types.pandas_dtype(name) for name in names]
         expected = pd.api.types.pandas_dtype(expected_name)
@@ -519,8 +516,8 @@ class TestResultType:
 
     def test_pandas_rejects_mixed_dtype_catalogs(self) -> None:
         r"""Reject mixes of NumPy-backed and Arrow-backed pandas operands."""
-        numpy = get_namespace(Backend.pandas_numpy_nullable)
-        arrow = get_namespace(Backend.pandas_pyarrow)
+        numpy = Backend.pandas_numpy_nullable.namespace
+        arrow = Backend.pandas_pyarrow.namespace
         array = pd.Series([1], dtype=arrow.DataTypes.int8)
 
         with pytest.raises(DTypeError, match="Cannot mix pandas dtype catalogs"):
@@ -553,7 +550,7 @@ class TestAstype:
     @pytest.mark.parametrize(("backend", "case"), CAST_FIXTURES_TRUE_POSITIVES, ids=str)
     def test_astype_unsafe_cases(self, backend: Backend, case: CastingCase) -> None:
         r"""Check which conversions raise when casting a native array."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         array = make_array(case.source_values, backend, dtype=case.source_dtype)
         target_dtype = get_dtype(backend, case.target_dtype)
 
@@ -569,7 +566,7 @@ class TestAstype:
         self, backend: Backend, case: CastingCase
     ) -> None:
         r"""Check which conversions raise when casting a native array."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         array = make_array(case.source_values, backend, dtype=case.source_dtype)
         target_dtype = get_dtype(backend, case.target_dtype)
 
@@ -642,7 +639,7 @@ class TestSafeCast:
         r"""Reject casts that change values."""
         assert case.rule in Casting.SAFE_CAST_OPTIONS
 
-        xp = get_namespace(backend)
+        xp = backend.namespace
         array = make_array(case.source_values, backend, dtype=case.source_dtype)
         dtype = get_dtype(backend, case.target_dtype)
 
@@ -673,7 +670,7 @@ class TestSafeCast:
     def test_preserves_values(self, backend: Backend, case: CastingCase) -> None:
         r"""Preserve values and return the requested dtype for exact casts."""
         assert case.rule is None
-        xp = get_namespace(backend)
+        xp = backend.namespace
         array = make_array(case.source_values, backend, dtype=case.source_dtype)
         target_dtype = get_dtype(backend, case.target_dtype)
         expected = make_array(case.expected_values, backend, dtype=case.target_dtype)
@@ -733,7 +730,7 @@ class TestArrayEqual:
         if not nullable and (x is None or y is None):
             pytest.skip(f"{backend} does not support nulls.")
 
-        xp = get_namespace(backend)
+        xp = backend.namespace
         left = make_array([0.0, x], backend, dtype="f64")
         right = make_array([0.0, y], backend, dtype="f64")
 
@@ -743,14 +740,14 @@ class TestArrayEqual:
 
     @pytest.mark.parametrize("backend", Backend)
     def test_different_shapes(self, backend: Backend) -> None:
-        xp = get_namespace(backend)
+        xp = backend.namespace
         # Both signed zeros compare equal if the singleton is broadcast.
         array = make_array([0.0, -0.0], backend, dtype="f64")
         assert not xp.array_equal(array, array[:1])
 
     @pytest.mark.parametrize("backend", Backend)
     def test_equal_values_across_dtypes(self, backend: Backend) -> None:
-        xp = get_namespace(backend)
+        xp = backend.namespace
         integers = make_array([2], backend, dtype="i64")
         floats = make_array([2.0], backend, dtype="f64")
         assert xp.array_equal(integers, floats)
@@ -761,7 +758,7 @@ class TestArrayEqual:
         self, backend: Backend
     ) -> None:
         r"""Compare equal integers that a float64 common dtype would round."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         value = 2**53 + 1
         unsigned = make_array([value], backend, dtype="u64")
         signed = make_array([value], backend, dtype="i64")
@@ -783,7 +780,7 @@ class TestArrayEqual:
         self, backend: Backend, case: CastingCase
     ) -> None:
         r"""Compare values in both dtypes of an exact conversion."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
 
         source = make_array(case.source_values, backend, dtype=case.source_dtype)
         target = make_array(case.expected_values, backend, dtype=case.target_dtype)
@@ -816,7 +813,7 @@ class TestArrayEqual:
         self, backend: Backend, case: CastingCase
     ) -> None:
         r"""Compare values in both dtypes of an exact conversion."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
 
         source = make_array(case.source_values, backend, dtype=case.source_dtype)
         target = make_array(case.expected_values, backend, dtype=case.target_dtype)
@@ -828,7 +825,7 @@ class TestArrayEqual:
     @pytest.mark.parametrize("backend", Backend)
     def test_unequal_values_across_dtypes(self, backend: Backend, case: str) -> None:
         integer, floating = self.LOSSY_PAIRS[case]
-        xp = get_namespace(backend)
+        xp = backend.namespace
         integers = make_array([integer], backend, dtype="i64")
         floats = make_array([floating], backend, dtype="f64")
         assert not xp.array_equal(integers, floats)
@@ -836,7 +833,7 @@ class TestArrayEqual:
 
     @pytest.mark.parametrize("backend", Backend.PANDAS)
     def test_pandas_index_labels(self, backend: Backend) -> None:
-        xp = get_namespace(backend)
+        xp = backend.namespace
         array = make_array([0.0, 1.0], backend, dtype="f64").set_axis(["a", "a"])
         renamed = array.rename("values")
         relabeled = array.set_axis(["a", "b"])
@@ -858,7 +855,7 @@ class TestAsarray:
     @pytest.mark.parametrize("backend", Backend.PANDAS)
     def test_pandas_asarray_infers_namespace_dtype(self, backend: Backend) -> None:
         r"""Infer nullable integer storage from the selected namespace."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         value = 2**53 + 1
         result = xp.asarray([value, None])
         expected = pd.Series([value, pd.NA], dtype=xp.i64)
@@ -867,7 +864,7 @@ class TestAsarray:
     @pytest.mark.parametrize(("backend", "dtype_name"), SAMPLE_DATA)
     def test_samples(self, backend: Backend, dtype_name: str) -> None:
         r"""Check that the samples are correctly converted."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         values = get_sample(backend, dtype_name)
         dtype = xp.get_dtype(dtype_name)
         array = xp.asarray(values, dtype=dtype)
@@ -880,7 +877,7 @@ class TestAsarray:
     ) -> None:
         r"""Check which conversions raise for scalars, lists, and native arrays."""
         values = case.source_values
-        xp = get_namespace(backend)
+        xp = backend.namespace
         dtype = get_dtype(backend, case.target_dtype)
 
         match input_form:
@@ -922,7 +919,7 @@ class TestAsarray:
     @pytest.mark.parametrize(("backend", "case"), SAMPLE_DATA)
     def test_asarray_list_round_trip(self, backend: Backend, case: str) -> None:
         r"""Rebuild an array from its list representation with its original dtype."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         values = get_sample(backend, case)
 
         array = make_array(values, backend, dtype=case)
@@ -942,7 +939,7 @@ class TestAsarray:
         values = get_sample(backend, name)
         value = next(compress(values, py_is_finite(values)), values[0])
         expected = make_array([value], backend, dtype=name)
-        xp = get_namespace(backend)
+        xp = backend.namespace
         dtype = xp.get_dtype(name)
 
         match conversion:
@@ -970,7 +967,7 @@ class TestNewLikeMethods:
     CREATION_CASES = [
         pytest.param(backend, dtype, id=f"{backend}-{dtype}")
         for backend, kind in product(Backend, DTYPE_KINDS)
-        for dtype in sorted(get_namespace(backend).DataTypes[kind], key=str)
+        for dtype in sorted(backend.namespace.DataTypes[kind], key=str)
     ]
     FILL_VALUES = {"zeros_like": 0, "ones_like": 1}
 
@@ -984,7 +981,7 @@ class TestNewLikeMethods:
         kernel: str,
     ) -> None:
         r"""Preserve shape and fill the inferred or requested dtype with zeros or ones."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         create = getattr(xp, kernel)
         kind = xp.get_kind(dtype)
         value = self.FILL_VALUES[kernel]
@@ -1074,7 +1071,7 @@ class TestItem:
         values = get_sample(backend, name)
         value = next(compress(values, py_is_finite(values)), values[0])
         array = make_array([value], backend, dtype=name)
-        xp = get_namespace(backend)
+        xp = backend.namespace
         dtype = xp.get_dtype(name)
 
         result = xp.asarray(xp.item(array), dtype=dtype)
@@ -1157,7 +1154,7 @@ class TestToList:
     @pytest.mark.parametrize("backend", Backend)
     def test_rank_one_matches_item(self, backend: Backend, case: str) -> None:
         r"""Convert rank-one arrays like extracting the item from each singleton."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         dtype, selection = self.RANK_ONE_CASES[case]
         values = get_sample(backend, dtype)
         if case == "floats":
@@ -1171,13 +1168,13 @@ class TestToList:
 class TestBroadcastArrays:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_no_arrays(self, backend: Backend) -> None:
-        xp = get_namespace(backend)
+        xp = backend.namespace
         assert xp.broadcast_arrays() == ()
 
     @pytest.mark.parametrize("size", [0, 1, 3])
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_single_array(self, backend: Backend, size: int) -> None:
-        xp = get_namespace(backend)
+        xp = backend.namespace
         values = get_sample(backend, "i16")
         array = make_array(values, backend, dtype="i16")[:size]
 
@@ -1191,7 +1188,7 @@ class TestBroadcastArrays:
         self, backend: Backend, lengths: tuple[int, int]
     ) -> None:
         r"""Check whether broadcasting to length zero can drop a singleton."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         left_size, right_size = lengths
 
         left_values = get_sample(backend, "i16")
@@ -1219,7 +1216,7 @@ class TestBroadcastArrays:
     def test_incompatible_empty(
         self, backend: Backend, lengths: tuple[int, int]
     ) -> None:
-        xp = get_namespace(backend)
+        xp = backend.namespace
         values = get_sample(backend, "i64")
         array = make_array(values, backend, dtype="i64")
         arrays = tuple(array[:size] for size in lengths)
@@ -1230,7 +1227,7 @@ class TestBroadcastArrays:
     @pytest.mark.parametrize("backend", Backend.PANDAS)
     def test_pandas_asarray_scalars(self, backend: Backend, size: int) -> None:
         r"""Align scalar conversions as singleton series with label zero."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         series = xp.asarray(range(1, size + 1), dtype=xp.get_dtype("i16"))
         null = xp.asarray(None)
         scalar = xp.asarray(1.5)
@@ -1249,7 +1246,7 @@ class TestBroadcastArrays:
 
     @pytest.mark.parametrize("backend", Backend.PANDAS)
     def test_pandas_broadcast_on_index(self, backend: Backend) -> None:
-        xp = get_namespace(backend)
+        xp = backend.namespace
         values = get_sample(backend, "i64")
         array = make_array(values, backend, dtype="i64")
         left, right = array[:2], array[:3]
@@ -1326,7 +1323,7 @@ class TestBroadcastArrays:
         assert expanded.equals(nested[:0])
 
     def test_pandas(self):
-        xp = B.pandas.arrow
+        xp = B.pandas.pyarrow
         # check if array holds only a subset of records
         target = pd.Index(["a", "b", "c"])
         array = pd.Series({"a": 1, "b": 2}, dtype="int8[pyarrow]")
@@ -1373,7 +1370,7 @@ class TestBroadcastTo:
         size: int,
         expected: tuple[int | None, ...],
     ) -> None:
-        xp = get_namespace(backend)
+        xp = backend.namespace
         dtype = xp.get_dtype("i16")
         array = xp.asarray(list(values), dtype=dtype)
         expected_array = xp.asarray(list(expected), dtype=dtype)
@@ -1391,7 +1388,7 @@ class TestBroadcastTo:
     def test_incompatible_shape(
         self, backend: Backend, size: int, shape: tuple[int, ...]
     ) -> None:
-        xp = get_namespace(backend)
+        xp = backend.namespace
         values = get_sample(backend, "i64")
         array = make_array(values, backend, dtype="i64")[:size]
 
@@ -1400,7 +1397,7 @@ class TestBroadcastTo:
 
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_non_singleton_cannot_broadcast_to_empty(self, backend: Backend) -> None:
-        xp = get_namespace(backend)
+        xp = backend.namespace
         values = get_sample(backend, "i64")
         array = make_array(values, backend, dtype="i64")[:2]
 
@@ -1438,7 +1435,7 @@ class TestMaskedReplace:
     @pytest.mark.parametrize("backend", Backend.NULLABLE)
     def test_null_behavior(self, backend: Backend) -> None:
         r"""Check every combination of mask, input, and replacement states."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         dtype = xp.get_dtype("f64")
         nullable = xp.supports_null(dtype)
         conditions = [True, False, None] if nullable else [True, False]
@@ -1466,7 +1463,7 @@ class TestMaskedReplace:
     @pytest.mark.parametrize("backend", Backend)
     def test_dtype_preservation(self, backend: Backend, dtype_name: str) -> None:
         r"""Preserve dtype when broadcasting a scalar, a singleton array, or a mask."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         # Exercise plain NumPy-backed Series alongside the nullable pandas dtypes.
         dtype = get_dtype(backend, dtype_name)
         x = xp.asarray([1, 2, 3], dtype=dtype)
@@ -1555,7 +1552,7 @@ class TestMaskedReplace:
         self, backend: Backend, case: str, replacement_form: str
     ) -> None:
         r"""Reject replacements that would wrap, overflow, round, or truncate."""
-        xp = get_namespace(backend)
+        xp = backend.namespace
         source, value, target = self.LOSSY_CASTS[case]
         x = xp.asarray(
             [False, False] if target == "bool" else [0, 0],
@@ -2102,7 +2099,7 @@ class TestConcat:
         signed = make_array(signed_values, backend, dtype="i8")[-1:]
         unsigned_values = get_sample(backend, "u8")
         unsigned = make_array(unsigned_values, backend, dtype="u8")[-1:]
-        xp = get_namespace(backend)
+        xp = backend.namespace
         result = xp.concat([signed, unsigned], axis=0)
         assert xp.get_dtype(result) == xp.get_dtype("i16")
 
