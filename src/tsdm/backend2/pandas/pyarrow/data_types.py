@@ -8,7 +8,7 @@ __all__ = [
     "result_type",
 ]
 
-from typing import ClassVar, Final, overload
+from typing import ClassVar, overload
 
 import pyarrow as pa
 from pandas import ArrowDtype, Series
@@ -61,24 +61,6 @@ class DataTypes(metaclass=DataTypesMeta[ArrowDtype]):
     complex32: ClassVar[None] = None
     complex64: ClassVar[None] = None
     complex128: ClassVar[None] = None
-
-    BOOLS: Final = frozenset({bool})  # ruff: ignore[A003]
-    UINTS: Final = frozenset({u8, u16, u32, u64})
-    INTS: Final = frozenset({i8, i16, i32, i64})
-    FLOATS: Final = frozenset({f16, f32, f64})
-    CFLOATS: Final = frozenset({})
-    DURATIONS: Final = frozenset({duration_ms, duration_us, duration_ns})
-    TIMESTAMPS: Final = frozenset({timestamp_ms, timestamp_us, timestamp_ns})
-    UTC_TIMESTAMPS: Final = frozenset({
-        timestamp_ms_utc,
-        timestamp_us_utc,
-        timestamp_ns_utc,
-    })
-
-    INTEGRAL: Final = UINTS | INTS
-    FLOATING: Final = FLOATS | CFLOATS
-    NUMERIC: Final = INTEGRAL | FLOATING
-    TEMPORAL: Final = DURATIONS | TIMESTAMPS | UTC_TIMESTAMPS
 
     @staticmethod
     @overload

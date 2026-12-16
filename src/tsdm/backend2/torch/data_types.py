@@ -12,7 +12,7 @@ __all__ = [
     "result_type",
 ]
 
-from typing import Final, overload
+from typing import overload
 
 import array_api_compat.torch as xp
 import torch as pt
@@ -46,16 +46,6 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     c64  = complex64  = cfloat  = DTypeEntry( pt.complex64 , Kind.COMPLEX )
     c128 = complex128 = cdouble = DTypeEntry( pt.complex128, Kind.COMPLEX )
     # fmt: on
-
-    BOOLS: Final = frozenset({bool})  # ruff: ignore[A003]
-    UINTS: Final = frozenset({u8, u16, u32, u64})
-    INTS: Final = frozenset({i8, i16, i32, i64})
-    FLOATS: Final = frozenset({f16, f32, f64})
-    CFLOATS: Final = frozenset({c32, c64, c128})
-
-    INTEGRAL: Final = UINTS | INTS
-    FLOATING: Final = FLOATS | CFLOATS
-    NUMERIC: Final = INTEGRAL | FLOATING
 
     # extra types (excluded for now)
     # bfloat16 = bf16 = torch.bfloat16

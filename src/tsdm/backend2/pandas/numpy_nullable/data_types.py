@@ -8,7 +8,7 @@ __all__ = [
     "result_type",
 ]
 
-from typing import ClassVar, Final, overload
+from typing import ClassVar, overload
 
 import pandas as pd
 from pandas import Series
@@ -50,16 +50,6 @@ class DataTypes(metaclass=DataTypesMeta[BaseMaskedDtype]):
     complex32: ClassVar[None] = None
     complex64: ClassVar[None] = None
     complex128: ClassVar[None] = None
-
-    BOOLS: Final = frozenset({bool})  # ruff: ignore[A003]
-    UINTS: Final = frozenset({u8, u16, u32, u64})
-    INTS: Final = frozenset({i8, i16, i32, i64})
-    FLOATS: Final = frozenset({f16, f32, f64})
-    CFLOATS: Final = frozenset({})
-
-    INTEGRAL: Final = UINTS | INTS
-    FLOATING: Final = FLOATS | CFLOATS
-    NUMERIC: Final = INTEGRAL | FLOATING
 
     @staticmethod
     @overload
