@@ -15,6 +15,7 @@ __all__ = [
 ]
 
 from collections.abc import Iterator
+from datetime import datetime, timedelta
 from enum import Enum, EnumType, Flag, auto
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple
 
@@ -82,16 +83,16 @@ del _KindMeta
     *(kind._add_value_alias_(alias) for alias in aliases)  # pyrefly: ignore[not-a-type]
     for kind, *aliases in (
         # Atomic kinds
-        (Kind.NULL, "null", "n"),
-        (Kind.BOOL, "bool", "b"),
-        (Kind.INT, "signed integer", "int", "i"),
+        (Kind.NULL, None, "null", "n"),
+        (Kind.BOOL, bool, "bool", "b"),
+        (Kind.INT, int, "signed integer", "int", "i"),
         (Kind.UINT, "unsigned integer", "uint", "u"),
-        (Kind.FLOAT, "real floating", "float", "f"),
-        (Kind.COMPLEX, "complex floating", "complex", "c"),
-        (Kind.STRING, "string", "str", "T", "U"),
-        (Kind.BINARY, "bytes", "S"),
-        (Kind.DURATION, "duration", "m"),
-        (Kind.TIMESTAMP, "timestamp", "M"),
+        (Kind.FLOAT, float, "real floating", "float", "f"),
+        (Kind.COMPLEX, complex, "complex floating", "complex", "c"),
+        (Kind.STRING, str, "string", "str", "T", "U"),
+        (Kind.BINARY, bytes, "bytes", "S"),
+        (Kind.DURATION, timedelta, "duration", "m"),
+        (Kind.TIMESTAMP, datetime, "timestamp", "M"),
         # Composite kinds
         (Kind.INTEGRAL, "integral"),
         (Kind.FLOATING, "floating"),
@@ -118,6 +119,7 @@ class DataTypesMeta[T](type):
 
     RECORDS: Final[frozendict[T, DTypeEntry[T]]]
     REGISTRY: Final[frozendict[T | str, DTypeEntry[T]]]
+    DTYPES_BY_KIND: Final[frozendict[Kind, frozenset[T]]]
 
     def __init__(
         cls, name: str, bases: tuple[type, ...], namespace: dict[str, object], /
@@ -125,20 +127,30 @@ class DataTypesMeta[T](type):
         super().__init__(name, bases, namespace)
 
         # collect all DTypeEntry into RECORDS
-        groups: dict[T, tuple[DTypeEntry[T], list[str]]] = {}
+        aliases_by_dtype: dict[T, tuple[DTypeEntry[T], list[str]]] = {}
         for attribute, value in namespace.items():
             match value:
                 case DTypeEntry(dtype=dtype) as record:
-                    original, names = groups.setdefault(dtype, (record, []))
+                    original, aliases = aliases_by_dtype.setdefault(dtype, (record, []))
                     if original != record:
                         raise TypeError(f"Conflicting declarations for {dtype!r}.")
-                    names.append(attribute)
+                    aliases.append(attribute)
                 case _:
                     continue
 
         cls.RECORDS = frozendict({
-            dtype: DTypeEntry(dtype, entry.kind, tuple(names))
-            for dtype, (entry, names) in groups.items()
+            dtype: DTypeEntry(dtype, entry.kind, tuple(aliases))
+            for dtype, (entry, aliases) in aliases_by_dtype.items()
+        })
+
+        # collect all dtypes by kind
+        dtypes_by_kind = {kind: set[T]() for kind in Kind}
+        for dtype, record in cls.RECORDS.items():
+            for kind in record.kind:
+                dtypes_by_kind[kind].add(dtype)
+
+        cls.DTYPES_BY_KIND = frozendict({
+            kind: frozenset(dtypes) for kind, dtypes in dtypes_by_kind.items()
         })
 
         cls.REGISTRY = frozendict({
@@ -146,11 +158,12 @@ class DataTypesMeta[T](type):
             for dtype, record in cls.RECORDS.items()
         })
 
+    def __getitem__(cls, key: Kind | str, /) -> frozenset[T]:
+        r"""Yield all data types that match the given Kind."""
+        return frozenset(*cls.DTYPES_BY_KIND[kind] for kind in Kind(key))  # pyrefly: ignore[not-a-type,bad-return]
+
     def __len__(cls) -> int:
         return len(cls.RECORDS)
-
-    def __getitem__(cls, key: str, /) -> T:
-        return cls.REGISTRY[key].dtype
 
     def __iter__(cls) -> Iterator[T]:
         return iter(cls.RECORDS)
