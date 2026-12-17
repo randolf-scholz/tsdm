@@ -994,6 +994,33 @@ class ArrayAPI_Kernels[
             - [Array API `isnan`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isnan.html)
         """
 
+    # A read-only callable also accepts NumPy's ufunc.
+    @property
+    def sign(self) -> Callable[[Array], Array]:
+        r"""Return the elementwise sign of a numeric array, preserving its shape.
+
+        | xᵢ                                | `sign(xᵢ)`               |
+        |-----------------------------------|--------------------------|
+        | null                              | null                     |
+        | Real NaN                          | NaN                      |
+        | Real `-0` or `+0`                  | `0`                      |
+        | Negative real, including `-∞`      | `-1`                     |
+        | Positive real, including `+∞`      | `+1`                     |
+        | Complex with either component NaN | `NaN + NaN⋅𝑖`           |
+        | Complex with both components `±0` | `0 + 0j`                 |
+        | Other complex                     | $xᵢ / \lvert xᵢ \rvert$ |
+
+        Complex quotients follow the Array API special cases for division.
+
+        Invariants:
+            - The result has the same dtype as the input.
+            - Scale invariance in exact arithmetic: `sign(s * x) = sign(x)` for `s > 0`.
+
+        References:
+            - [Array API `sign`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.sign.html)
+            - [Array API `divide`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.divide.html)
+        """
+
     def where(self, cond: Array, yes: Array | Scalar, no: Array | Scalar, /) -> Array:
         r"""Select values from two branches using a boolean condition.
 

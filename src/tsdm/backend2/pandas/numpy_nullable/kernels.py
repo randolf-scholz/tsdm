@@ -1,10 +1,11 @@
 r"""Kernels for the NumPy-backed pandas namespace."""
 
-__all__ = ["astype", "asarray"]
+__all__ = ["astype", "asarray", "sign"]
 
 from typing import Any
 
-from pandas import Index, Series
+import numpy as np
+from pandas import Index, Series, option_context
 
 from tsdm.backend2.pandas import common
 
@@ -50,3 +51,9 @@ def astype(
         device=device,
         dtype_backend=DataTypes,
     )
+
+
+@option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
+def sign(x: Series, /) -> Series:
+    r"""Return the elementwise sign, preserving NaNs and stored nulls."""
+    return np.sign(x)

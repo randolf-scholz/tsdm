@@ -28,6 +28,7 @@ __all__ = [
     "outside",
     "safe_cast",
     "shape",
+    "sign",
     "split",
     "to_list",
     "where",
@@ -63,6 +64,7 @@ from .aliases import (
 from .data_types import result_type, supports_nan
 
 abs = Series.abs  # ruff: ignore[A001]
+sign = Series.sign
 is_null = Series.is_null
 drop_null = Series.drop_nulls
 drop_nan = Series.drop_nans

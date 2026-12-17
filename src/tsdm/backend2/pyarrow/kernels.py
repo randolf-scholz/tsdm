@@ -28,6 +28,7 @@ __all__ = [
     "outside",
     "safe_cast",
     "shape",
+    "sign",
     "split",
     "to_list",
     "where",
@@ -111,6 +112,11 @@ def isnan(x: Array | ChunkedArray, /) -> pa.BooleanArray | ChunkedArray:
     if supports_nan(x.type):
         return x.is_nan()
     return pc.if_else(x.is_null(), None, False)
+
+
+def sign[A: (Array, ChunkedArray)](x: A, /) -> A:
+    r"""Return the sign, retaining the input dtype for integer arrays."""
+    return pc.sign(x).cast(x.type)
 
 
 def astype(

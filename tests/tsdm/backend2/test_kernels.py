@@ -9,6 +9,7 @@ __all__ = [
     "TestCloseness",
     "TestConcat",
     "TestDropMissing",
+    "TestExtrema",
     "TestItem",
     "TestMaskedReplace",
     "TestNanReductions",
@@ -142,6 +143,11 @@ def _arrow_null_comparison_unsupported(
 
 class TestPredicates:
     PREDICATES = ["isfinite", "isinf", "isnan", "is_null"]
+    SIGN_DTYPES = [
+        (backend, dtype)
+        for backend, dtype in SAMPLE_DATA
+        if dtype in DTypes.INTEGRAL | DTypes.FLOATING
+    ]
 
     @skipif(lambda *_, dtype, **__: dtype == "string")
     @xfail(
@@ -182,6 +188,66 @@ class TestPredicates:
 
         assert actual == expected
         assert xp.get_dtype(result) == xp.bool
+
+    @xfail(
+        lambda *_, backend, dtype, **__: (
+            backend == Backend.torch and dtype in {"u16", "u32", "u64"}
+        ),
+        raises=NotImplementedError,
+        match="sign_cpu",
+        reason="The upstream PyTorch sign kernel lacks these unsigned dtypes.",
+    )
+    @pytest.mark.parametrize(("backend", "dtype"), SIGN_DTYPES)
+    def test_sign(self, backend: Backend, dtype: DtypeName) -> None:
+        r"""Check signs, special values, and dtype preservation."""
+        xp = backend.namespace
+        values: list[int | float | complex | None]
+        expected: list[int | float | complex]
+        if dtype in DTypes.COMPLEX:
+            values = [
+                3 + 4j,
+                -2j,
+                0j,
+                complex(-0.0, 0.0),
+                complex(0.0, -0.0),
+                complex(-0.0, -0.0),
+                complex(nan, 1),
+                complex(1, nan),
+            ]
+            complex_nan = complex(nan, nan)
+            expected = [0.6 + 0.8j, -1j, 0j, 0j, 0j, 0j, complex_nan, complex_nan]
+        elif dtype in DTypes.FLOATS:
+            values = [-inf, -2.5, -0.0, 0.0, 2.5, inf, nan]
+            expected = [-1, -1, 0, 0, 1, 1, nan]
+        elif dtype in DTypes.UINTS:
+            values = [0, 2]
+            expected = [0, 1]
+        else:
+            values = [-2, 0, 2]
+            expected = [-1, 0, 1]
+
+        if backend in Backend.NULLABLE:
+            values.append(None)
+        array = make_array(values, backend, dtype=dtype)
+        if isinstance(array, pd.Series):
+            array.index = pd.Index(range(1, len(array) + 1))
+            array.name = "values"
+
+        result = xp.sign(array)
+
+        assert xp.get_dtype(result) == xp.get_dtype(array)
+        assert xp.shape(result) == xp.shape(array)
+        if isinstance(array, pd.Series):
+            assert result.index.equals(array.index)
+            assert result.name == array.name
+        actual = to_list(backend, result)
+        if backend in Backend.NULLABLE:
+            *actual, null = actual
+            assert null is None
+        actual_values = np.asarray(actual)
+        expected_values = np.asarray(expected)
+        np.testing.assert_allclose(actual_values.real, expected_values.real)
+        np.testing.assert_allclose(actual_values.imag, expected_values.imag)
 
     @pytest.mark.parametrize(("backend", "dtype"), SAMPLES_WITH_NAT)
     def test_temporal_with_nat(self, backend: Backend, dtype: DtypeName) -> None:
@@ -314,15 +380,15 @@ class TestCloseness:
     def test_nonfinite(
         self, backend: Backend, dtype: DtypeName, *, equal_nan: bool
     ) -> None:
-        r"""Compare infinities, NaNs, and stored nulls without propagating them."""
+        r"""Compare infinities and NaNs, and propagate stored nulls in `isclose`."""
         xp = backend.namespace
-        x_values = [inf, -inf, inf, nan, 1, nan]
-        y_values = [inf, -inf, -inf, nan, nan, inf]
-        expected = [True, True, False, equal_nan, False, False]
+        x_values: list[float | None] = [inf, -inf, inf, nan, 1, nan]
+        y_values: list[float | None] = [inf, -inf, -inf, nan, nan, inf]
+        expected: list[bool | None] = [True, True, False, equal_nan, False, False]
         if backend in Backend.NULLABLE:
-            x_values += [None, None, nan]
-            y_values += [None, nan, None]
-            expected += [True, False, False]
+            x_values += [None, None, nan, None, 1]
+            y_values += [None, nan, None, 1, None]
+            expected += [None, None, None, None, None]
         x = make_array(x_values, backend, dtype=dtype)
         y = make_array(y_values, backend, dtype=dtype)
         result = xp.isclose(x, y, rtol=2, atol=10, equal_nan=equal_nan)
@@ -398,11 +464,17 @@ class TestCloseness:
         x = make_array([4, 7], backend, dtype="i16")
         y = make_array([4], backend, dtype="i16")
         xp = array_namespace(x)
+
+        if backend == Backend.pandas_numpy:
+            with pytest.raises(DTypeError, match="dtype does not support nulls"):
+                xp.isclose(x, y, rtol=0, atol=3)
+            return
+
         result = xp.isclose(x, y, rtol=0, atol=3)
 
         if backend in Backend.PANDAS:
             assert result.index.equals(x.index)
-            assert to_list(backend, result) == [True, False]
+            assert to_list(backend, result) == [True, None]
             assert xp.allclose(x, y, rtol=0, atol=3) is False
         else:
             assert to_list(backend, result) == [True, True]
@@ -2075,6 +2147,108 @@ class TestClip:
         )
         actual = xp.clip(s, min=lower, max=upper)
         pd.testing.assert_series_equal(actual, expected)
+
+
+class TestExtrema:
+    MISSING_RESULTS = {
+        "default": (False, False, (None, None, None, nan, nan)),
+        "skip-nulls": (True, False, (None, nan, 2.0, nan, nan)),
+        "skip-nans": (False, True, (None, None, None, nan, 2.0)),
+        "skip-both": (True, True, (None, nan, 2.0, nan, 2.0)),
+    }
+
+    @pytest.mark.parametrize("backend", Backend.NULLABLE)
+    @pytest.mark.parametrize(
+        ("method", "regular_result"), [("maximum", inf), ("minimum", -inf)]
+    )
+    @pytest.mark.parametrize("case", MISSING_RESULTS)
+    def test_missing_values(
+        self, backend: Backend, method: str, regular_result: float, case: str
+    ) -> None:
+        r"""Apply the missing-value rules independently of operand order."""
+        left = make_array([None, None, None, nan, nan, -inf], backend, dtype="f32")
+        right = make_array([None, nan, 2.0, nan, 2.0, inf], backend, dtype="f32")
+        op = getattr(array_namespace(left), method)
+
+        skip_nulls, skip_nans, missing_results = self.MISSING_RESULTS[case]
+        expected = [*missing_results, regular_result]
+        for x, y in ((left, right), (right, left)):
+            result = op(x, y, skip_nulls=skip_nulls, skip_nans=skip_nans)
+            assert py_array_equal(to_list(backend, result), expected)
+            dtype = array_namespace(result).get_dtype(result)
+            assert dtype == get_dtype(backend, "f32")
+
+    @pytest.mark.parametrize("backend", Backend.NULLABLE | {Backend.pandas_numpy})
+    @pytest.mark.parametrize(
+        ("method", "expected"), [("maximum", [2, 4]), ("minimum", [1, 2])]
+    )
+    def test_promotion_and_scalar_broadcast(
+        self, backend: Backend, method: str, expected: list[int]
+    ) -> None:
+        left = make_array([1, 4], backend, dtype="i8")
+        right = make_array([2, 2], backend, dtype="i32")
+        xp = array_namespace(left)
+        op = getattr(xp, method)
+
+        result = op(left, right)
+        assert to_list(backend, result) == expected
+        assert xp.get_dtype(result) == get_dtype(backend, "i32")
+        for x, y in ((left, 2), (2, left)):
+            result = op(x, y)
+            assert to_list(backend, result) == expected
+            assert xp.get_dtype(result) == get_dtype(backend, "i8")
+
+    @pytest.mark.parametrize(("method", "expected"), [("maximum", 7), ("minimum", 3)])
+    def test_pandas_aligns_singleton_by_label(self, method: str, expected: int) -> None:
+        left = pd.Series({"a": 1, "b": 3}, dtype="Int16", name="values")
+        right = pd.Series({"b": 7}, dtype="Int16", name="values")
+        op = getattr(array_namespace(left), method)
+
+        for x, y in ((left, right), (right, left)):
+            propagated = op(x, y)
+            skipped = op(x, y, skip_nulls=True)
+            expected_propagated = pd.Series(
+                [pd.NA, expected], index=left.index, dtype=left.dtype, name=left.name
+            )
+            expected_skipped = expected_propagated.fillna(1)
+            pd.testing.assert_series_equal(propagated, expected_propagated)
+            pd.testing.assert_series_equal(skipped, expected_skipped)
+
+    @pytest.mark.parametrize("backend", [Backend.pyarrow, Backend.polars])
+    def test_positional_singleton_broadcast(self, backend: Backend) -> None:
+        left = make_array([1, 4], backend, dtype="i8")
+        right = make_array([2], backend, dtype="i8")
+        xp = array_namespace(left)
+
+        result = xp.maximum(right, left)
+        assert to_list(backend, result) == [2, 4]
+        result = xp.minimum(left[:0], right)
+        assert to_list(backend, result) == []
+
+    def test_pandas_numpy_float_scalar(self) -> None:
+        array = pd.Series([nan, 2.0], dtype="float64")
+        xp = array_namespace(array)
+        expected = pd.Series([1.0, 1.0], dtype=array.dtype)
+        result = xp.minimum(array, 1.0, skip_nans=True)
+        pd.testing.assert_series_equal(result, expected)
+
+    @pytest.mark.parametrize("backend", Backend.ARROW_BASED)
+    def test_all_null_array_with_scalar(self, backend: Backend) -> None:
+        array = make_array([None, None], backend, dtype="null")
+        xp = array_namespace(array)
+        propagated = xp.maximum(array, 2)
+        skipped = xp.maximum(array, 2, skip_nulls=True)
+        assert to_list(backend, propagated) == [None, None]
+        assert to_list(backend, skipped) == [2, 2]
+        assert xp.get_dtype(skipped) == get_dtype(backend, "i64")
+
+    def test_arrow_rejects_integer_overflow_during_promotion(self) -> None:
+        left = pa.array([-1], type=pa.int64())
+        right = pa.array([2**64 - 1], type=pa.uint64())
+        xp = array_namespace(left)
+
+        with pytest.raises(pa.ArrowInvalid, match="not in range"):
+            xp.maximum(left, right)
 
 
 class TestConcat:

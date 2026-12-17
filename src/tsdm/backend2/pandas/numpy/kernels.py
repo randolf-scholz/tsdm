@@ -1,9 +1,10 @@
 r"""Kernels for the NumPy-backed pandas namespace."""
 
-__all__ = ["astype", "asarray"]
+__all__ = ["astype", "asarray", "sign"]
 
 from typing import Any
 
+import numpy as np
 from pandas import Index, Series
 
 from tsdm.backend2.pandas import common
@@ -50,3 +51,8 @@ def astype(
         device=device,
         dtype_backend=DataTypes,
     )
+
+
+def sign(x: Series, /) -> Series:
+    r"""Return the elementwise sign of a NumPy-backed Series."""
+    return np.sign(x)

@@ -1,9 +1,10 @@
 r"""Kernels for the Arrow-backed pandas namespace."""
 
-__all__ = ["astype", "asarray"]
+__all__ = ["astype", "asarray", "sign"]
 
 from typing import Any
 
+import pyarrow.compute as pc
 from pandas import Index, Series
 
 from tsdm.backend2.pandas import common
@@ -50,3 +51,11 @@ def astype(
         device=device,
         dtype_backend=DataTypes,
     )
+
+
+def sign(x: Series, /) -> Series:
+    r"""Return the elementwise sign using the Series' Arrow storage."""
+    array = x.array.__arrow_array__()
+    signed = pc.sign(array).cast(array.type)
+    result = Series(signed, dtype=x.dtype, index=x.index, name=x.name)
+    return result.__finalize__(x)
