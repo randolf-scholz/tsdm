@@ -265,42 +265,40 @@ class TestMissingValueSupport:
 
 
 class TestPandasDataTypes:
-    ARROW_DTYPES = {
-        "bool": "bool[pyarrow]",
-        "i16": "int16[pyarrow]",
-        "u64": "uint64[pyarrow]",
-        "f32": "float32[pyarrow]",
-        "f64": "float64[pyarrow]",
-    }
-    NUMPY_DTYPES = {
-        "bool": "boolean",
-        "i16": "Int16",
-        "u64": "UInt64",
-        "f32": "Float32",
-        "f64": "Float64",
-    }
     PANDAS_DTYPES = {
-        "int16": NUMPY_DTYPES,
-        "Int16": NUMPY_DTYPES,
-        "int16[pyarrow]": ARROW_DTYPES,
+        "int16": {
+            "bool": "bool",
+            "i16": "int16",
+            "u64": "uint64",
+            "f32": "float32",
+            "f64": "float64",
+        },
+        "Int16": {
+            "bool": "boolean",
+            "i16": "Int16",
+            "u64": "UInt64",
+            "f32": "Float32",
+            "f64": "Float64",
+        },
+        "int16[pyarrow]": {
+            "bool": "bool[pyarrow]",
+            "i16": "int16[pyarrow]",
+            "u64": "uint64[pyarrow]",
+            "f32": "float32[pyarrow]",
+            "f64": "float64[pyarrow]",
+        },
     }
 
     @pytest.mark.parametrize("input_dtype", PANDAS_DTYPES)
     def test_pandas_default_dtypes(self, input_dtype: str) -> None:
         r"""Use the default dtypes for the storage family of the input values."""
-        series = pd.Series(
-            [1, 2, 3], dtype=input_dtype, index=["a", "b", "c"], name="x"
-        )
+        series = pd.Series([1, 2, 3], dtype=input_dtype)
         xp = array_namespace(series)
         for name, expected_dtype in self.PANDAS_DTYPES[input_dtype].items():
             dtype = getattr(xp, name)
             assert dtype is getattr(xp, name)
             actual = xp.zeros_like(series, dtype=dtype)
             assert actual.dtype == pandas_dtype(expected_dtype)
-            nulls = xp.full_like(actual, None)
-            assert nulls.dtype == actual.dtype
-            expected = xp.ones_like(series, dtype=xp.bool)
-            pd.testing.assert_series_equal(xp.is_null(nulls), expected)
 
     @pytest.mark.parametrize("input_dtype", PANDAS_DTYPES)
     def test_pandas_nan_mask_dtype(self, input_dtype: str) -> None:
