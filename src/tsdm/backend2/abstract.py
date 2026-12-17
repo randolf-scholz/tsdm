@@ -385,7 +385,7 @@ class BackendTypeAliases[
     ScalarT,
     DataTypeT,
     DeviceT,
-    RegistryT: DataTypeRegistry[DataTypeT],
+    RegistryT: DataTypeRegistry,
     NamespaceT,
 ](Protocol):
     r"""Type exports that describe a backend namespace.
@@ -1020,7 +1020,7 @@ class ArrayNamespace[
     Scalar = Any,
     DataType = Any,
     Device = Any,
-    Registry: DataTypeRegistry[DataType] = DataTypeRegistry[DataType],
+    Registry: DataTypeRegistry = DataTypeRegistry[DataType],
 ](
     ArrayAPI_Kernels[Array, Scalar, DataType, Device],
     CheckedArrayOperations[Array, DataType, Device],
