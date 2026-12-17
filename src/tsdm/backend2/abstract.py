@@ -1129,6 +1129,20 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         Returns:
             A: A boolean array with the broadcast shape.
 
+        Invariants:
+            These laws apply elementwise in exact arithmetic to finite values
+            and finite tolerances. In the formulas, `a = atol`, `r = rtol`,
+            and `equal_nan` is held fixed.
+
+            - monotonicity: if `a ≤ A` and `r ≤ R`, then
+              `isclose(x, y, a, r) ⇒ isclose(x, y, A, R)`
+            - scale equivariance: for finite nonzero real `s`,
+              `isclose(x, y, a, r) ⟺ isclose(s*x, s*y, abs(s)*a, r)`
+            - relaxed transitivity: `isclose(x, y, a, r) and isclose(y, z, a, r)`
+              implies `isclose(x, z, (2+r)*a, (2+r)*r)`
+            - relaxed symmetry: for `0 ≤ r < 1`,
+              `isclose(x, y, a, r) ⇒ isclose(y, x, a, r/(1-r))`
+
         Note: Difference to NumPy
             `numpy.isclose` checks `|x-y| ≤ atol + rtol * |y|`, rather than `|x-y| ≤ max(atol, rtol * |y|)`.
             For finite inputs, a match here passes `numpy.isclose` at the same tolerances.
