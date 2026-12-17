@@ -2,7 +2,6 @@ r"""Common numerical operations on pandas series."""
 # ruff: file-ignore[FBT003]
 
 __all__ = [
-    # kernels
     "abs",
     "array_equal",
     "between",
@@ -33,18 +32,18 @@ __all__ = [
 
 from collections.abc import Sequence
 from itertools import pairwise
-from math import sqrt
+from math import inf, sqrt
 from operator import ge, gt, le, lt
 
 import numpy as np
 import pandas as pd
 import pyarrow as pa
 import pyarrow.compute as pc
+from numpy.typing import NDArray
 from pandas import Series
 from pandas.api.types import pandas_dtype
 from pandas.core.dtypes.common import is_object_dtype
 
-from tsdm.backend2 import generic_safe_cast
 from tsdm.backend2.abstract import Axis, PyScalar
 from tsdm.backend2.common import (
     ShapeError,
@@ -56,15 +55,19 @@ from tsdm.backend2.common import (
 )
 from tsdm.backend2.dtypes import DTypeError
 
-from .aliases import Device, DType, ScalarType as Scalar
+from .aliases import (
+    DataType,
+    DeviceType as Device,
+    ScalarType as Scalar,
+)
 from .common import (
     DTypeBackend,
-    _is_nullable,
     asarray,
     broadcast_arrays,
     broadcast_to,
     result_type,
     supports_nan,
+    supports_null,
 )
 lazy from .numpy import DataTypes as NumpyTypes
 lazy from .numpy_nullable import DataTypes as NullableNumpyTypes
@@ -74,7 +77,7 @@ abs = Series.abs  # ruff: ignore[A001]
 
 
 def _select_dtype_backend(
-    arg: Series | DType, /
+    arg: Series | DataType, /
 ) -> type[ArrowTypes | NullableNumpyTypes | NumpyTypes]:
     if isinstance(arg, str):
         match DTypeBackend(arg):
@@ -161,7 +164,7 @@ def _equal_values(x: Series, y: Series, /, *, equal_nan: bool) -> bool:
 
 def safe_cast(
     x: Series,
-    dtype: DType,
+    dtype: DataType,
     /,
     *,
     copy: bool = True,
@@ -262,7 +265,7 @@ def full_like(
     /,
     fill_value: Scalar | None,
     *,
-    dtype: DType | None = None,
+    dtype: DataType | None = None,
     device: Device | None = None,
     name: str | None = None,
 ) -> Series:
@@ -300,7 +303,7 @@ def zeros_like(
     x: Series,
     /,
     *,
-    dtype: DType | None = None,
+    dtype: DataType | None = None,
     device: Device | None = None,
     name: str | None = None,
 ) -> Series:
@@ -312,7 +315,7 @@ def ones_like(
     x: Series,
     /,
     *,
-    dtype: DType | None = None,
+    dtype: DataType | None = None,
     device: Device | None = None,
     name: str | None = None,
 ) -> Series:
@@ -368,8 +371,8 @@ def where(cond: Series, yes: Series | Scalar, no: Series | Scalar, /) -> Series:
     dtype_backend = _select_dtype_backend(cond)
 
     def align(branch: Series, /) -> Series:
-        if not _is_nullable(branch.dtype):
-            branch = _to_nullable(branch, dtype_backend=dtype_backend)
+        if not supports_null(branch.dtype):
+            raise TypeError("@TODO")
         return branch.reindex(cond.index)
 
     match yes, no:

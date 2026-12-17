@@ -2,12 +2,6 @@ r"""Common numerical operations on Polars series."""
 # ruff: file-ignore[FBT003]
 
 __all__ = [
-    # types
-    "Scalar",
-    "DType",
-    "Device",
-    "Namespace",
-    # kernels
     "abs",
     "array_equal",
     "asarray",
@@ -35,8 +29,6 @@ __all__ = [
     "safe_cast",
     "shape",
     "split",
-    "supports_nan",
-    "supports_null",
     "to_list",
     "where",
     "zeros_like",
@@ -45,7 +37,7 @@ __all__ = [
 from collections.abc import Sequence
 from datetime import datetime, timedelta
 from itertools import pairwise
-from math import sqrt
+from math import inf, sqrt
 from operator import ge, gt, le, lt
 from typing import Any
 
@@ -63,8 +55,12 @@ from tsdm.backend2.common import (
     generic_safe_cast,
 )
 
-from .aliases import Device, DType, DTypeArg, Namespace, ScalarType as Scalar
-from .data_types import result_type
+from .aliases import (
+    DataType,
+    DeviceType as Device,
+    ScalarType as Scalar,
+)
+from .data_types import result_type, supports_nan
 
 abs = Series.abs  # ruff: ignore[A001]
 is_null = Series.is_null
@@ -74,7 +70,7 @@ drop_nan = Series.drop_nans
 
 def astype(
     x: Series,
-    dtype: DType,
+    dtype: DataType,
     /,
     *,
     copy: bool = True,
@@ -89,7 +85,7 @@ def astype(
 
 def safe_cast(
     x: Series,
-    dtype: DType,
+    dtype: DataType,
     /,
     *,
     copy: bool = True,
@@ -156,16 +152,6 @@ def array_equal(
     )
 
 
-def supports_null(_dtype: DType, /) -> bool:
-    r"""Return true for Polars series dtypes."""
-    return True
-
-
-def supports_nan(dtype: DType, /) -> bool:
-    r"""Detect floating-point dtypes."""
-    return dtype.is_float()
-
-
 def isnan(x: Series, /) -> Series:
     r"""Detect NaNs while preserving stored nulls."""
     if supports_nan(x.dtype):
@@ -192,7 +178,7 @@ def asarray(
     /,
     *,
     name: str | None = None,
-    dtype: DType | None = None,
+    dtype: DataType | None = None,
     device: Device | None = None,
     copy: bool | None = None,
 ) -> Series:
@@ -321,7 +307,7 @@ def full_like(
     /,
     fill_value: Scalar | None,
     *,
-    dtype: DTypeArg | None = None,
+    dtype: DataType | None = None,
     device: Device | None = None,
 ) -> Series:
     r"""Fill a series with a scalar, retaining its length, name, and default dtype."""
@@ -334,14 +320,14 @@ def full_like(
 
 
 def zeros_like(
-    x: Series, /, *, dtype: DTypeArg | None = None, device: Device | None = None
+    x: Series, /, *, dtype: DataType | None = None, device: Device | None = None
 ) -> Series:
     r"""Create a series of zeros with the original length and name."""
     return full_like(x, 0, dtype=dtype, device=device)
 
 
 def ones_like(
-    x: Series, /, *, dtype: DTypeArg | None = None, device: Device | None = None
+    x: Series, /, *, dtype: DataType | None = None, device: Device | None = None
 ) -> Series:
     r"""Create a series of ones with the original length and name."""
     return full_like(x, 1, dtype=dtype, device=device)

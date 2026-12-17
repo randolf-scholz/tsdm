@@ -10,19 +10,18 @@ __all__ = [
     "supports_null",
 ]
 
-import builtins
 from typing import overload
 
 import pandas as pd
 from pandas import Series
-from pandas.core.dtypes.dtypes import BaseMaskedDtype
 
 from tsdm.backend2.dtypes import DataTypesMeta, Kind, datatype
 from tsdm.backend2.pandas import common
-from tsdm.backend2.pandas.aliases import DType, DTypeArg
+
+from .aliases import DataType
 
 
-class DataTypes(metaclass=DataTypesMeta[BaseMaskedDtype]):
+class DataTypes(metaclass=DataTypesMeta[DataType]):
     r"""NumPy-backed pandas dtypes and their aliases.
 
     Invariants:
@@ -50,35 +49,29 @@ class DataTypes(metaclass=DataTypesMeta[BaseMaskedDtype]):
     string = datatype(pd.StringDtype(storage="python"), Kind.STRING, ("string[python]",))
     # fmt: on
 
-    @staticmethod
-    @overload
-    def get_dtype(arg: None, /) -> None: ...
-    @staticmethod
-    @overload
-    def get_dtype(arg: Series | DTypeArg, /) -> DType: ...
-    @staticmethod
-    def get_dtype(arg: Series | DTypeArg | None, /) -> DType | None:
-        r"""Resolve a dtype using the NumPy-backed pandas namespace's aliases."""
-        return common.get_dtype(arg, dtype_backend=DataTypes)
 
-    @staticmethod
-    def result_type(*arrays_and_dtypes: Series | DType) -> DType:
-        return common.result_type(*arrays_and_dtypes, dtype_backend=DataTypes)
-
-    @staticmethod
-    def supports_null(dtype: DType | str, /) -> builtins.bool:
-        r"""Return whether the dtype can store a pandas null."""
-        return common.supports_null(DataTypes[dtype])
-
-    @staticmethod
-    def supports_nan(dtype: DType | str, /) -> builtins.bool:
-        r"""Return whether the dtype can store a NaN or native NaT."""
-        return common.supports_nan(DataTypes[dtype])
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: Series | DataType | str, /) -> DataType: ...
+def get_dtype(arg: Series | DataType | str | None, /) -> DataType | None:
+    r"""Resolve a dtype using the NumPy-backed pandas namespace's aliases."""
+    return common.get_dtype(arg, dtype_backend=DataTypes)
 
 
-get_dtype = DataTypes.get_dtype
+def result_type(*arrays_and_dtypes: Series | DataType) -> DataType:
+    return common.result_type(*arrays_and_dtypes, dtype_backend=DataTypes)
+
+
+def supports_null(arg: DataType | str, /) -> bool:
+    r"""Return whether the dtype can store a pandas null."""
+    return common.supports_null(DataTypes[arg])
+
+
+def supports_nan(arg: DataType | str, /) -> bool:
+    r"""Return whether the dtype can store a NaN or native NaT."""
+    return common.supports_nan(DataTypes[arg])
+
+
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
-result_type = DataTypes.result_type
-supports_nan = DataTypes.supports_nan
-supports_null = DataTypes.supports_null

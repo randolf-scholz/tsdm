@@ -2,10 +2,10 @@ r"""Type aliases for the Numpy backend."""
 
 __all__ = [
     "ArrayType",
-    "DType",
     "DTypeArg",
+    "DataType",
     "DataTypeNamespace",
-    "Device",
+    "DeviceType",
     "Namespace",
     "ScalarType",
 ]
@@ -19,33 +19,35 @@ from numpy.typing import NDArray
 from tsdm.backend2.abstract import (
     ArrayNamespace,
     BinaryDataTypes,
-    DataTypeExports,
+    DataTypeRegistry,
+    NumericalDataTypes,
     StringDataTypes,
     TemporalDataTypes,
 )
 
 type ArrayType[T: np.generic = Any] = NDArray[T]
 type ScalarType = Any
-type DType = np.dtype
-type Device = Literal["cpu"]
+type DataType = np.dtype
+type DeviceType = Literal["cpu"]
 
-type DTypeArg = np.dtype | type[np.generic]
+type DTypeArg = DataType | type[np.generic] | str
 
 
-class DataTypeNamespace(
-    DataTypeExports[ArrayType, DType],
-    StringDataTypes[DType],
-    BinaryDataTypes[DType],
-    TemporalDataTypes[DType],
+# TODO: Use intersection type
+class DataTypeNamespace(  # ruff: ignore[D101]
+    DataTypeRegistry[DataType],
+    NumericalDataTypes[DataType],
+    BinaryDataTypes[DataType],
+    StringDataTypes[DataType],
+    TemporalDataTypes[DataType],
     Protocol,
-):
-    r"""Namespace for numpy data types."""
+): ...
 
 
 type Namespace = ArrayNamespace[
     ArrayType,
     ScalarType,
-    DType,
-    Device,
+    DataType,
+    DeviceType,
     DataTypeNamespace,
 ]

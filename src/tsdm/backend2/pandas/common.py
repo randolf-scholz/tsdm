@@ -15,16 +15,19 @@ from copy import deepcopy
 from enum import StrEnum
 from typing import Any, Never, cast, overload
 
+import numpy as np
 import pandas as pd
-from pandas import Index, Series
-from pandas.core.dtypes.base import ExtensionDtype
+from pandas import ArrowDtype, Index, Series
 from pandas.core.dtypes.cast import find_common_type
-from pandas.core.dtypes.common import pandas_dtype
+from pandas.core.dtypes.dtypes import BaseMaskedDtype
 
 from tsdm.backend2.common import BroadcastError
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError
 
-from .aliases import Device, DType, DTypeArg
+from .aliases import (
+    DataType,
+    DeviceType as Device,
+)
 
 
 class DTypeBackend(StrEnum):
@@ -38,33 +41,20 @@ class DTypeBackend(StrEnum):
         raise DTypeError(f"Unknown dtype backend: {value!r}")
 
 
-def _is_nullable(dtype: DType, /) -> bool:
-    r"""Check if the given dtype is nullable."""
-    dtype = pandas_dtype(dtype)
+def supports_null(dtype: DataType, /) -> bool:
+    r"""Detect dtypes that can represent a pandas null without promotion."""
     return getattr(dtype, "na_value", None) is pd.NA
 
 
-def supports_null(dtype: DType | str, /) -> bool:
-    r"""Detect dtypes that can represent a pandas null without promotion."""
-    dtype = pandas_dtype(dtype)
-    if isinstance(dtype, pd.ArrowDtype):
-        return True
-    if isinstance(dtype, pd.SparseDtype):
-        return dtype.kind not in "fcmM" and bool(pd.isna(dtype.fill_value))
-    return (
-        isinstance(dtype, ExtensionDtype)
-        and not isinstance(dtype, pd.PeriodDtype)
-        and dtype.kind not in "mM"
-        and dtype._can_hold_na
-    )
-
-
-def supports_nan(dtype: DType | str, /) -> bool:
+def supports_nan(dtype: DataType, /) -> bool:
     r"""Detect numeric NaNs and native temporal NaTs in pandas dtypes."""
-    dtype = pandas_dtype(dtype)
-    if isinstance(dtype, pd.ArrowDtype):
-        return dtype.kind == "f"
-    return dtype.kind in "fcmM" or isinstance(dtype, pd.PeriodDtype)
+    match dtype:
+        case np.dtype(kind=kind):
+            return kind in "fcmM"  # floating, complex, datetime, timedelta
+        case ArrowDtype(kind=kind) | BaseMaskedDtype(kind=kind):
+            return kind in "fc"  # floating, complex
+        case _:
+            return False
 
 
 def _assert_broadcastable(x: Series, index: Index):
@@ -153,16 +143,16 @@ def broadcast_arrays[*Ts](*series: *Ts) -> tuple[*Ts]:
 
 
 @overload
-def get_dtype(arg: None, /, *, dtype_backend: DataTypesMeta[DType]) -> None: ...
+def get_dtype(arg: None, /, *, dtype_backend: DataTypesMeta[DataType]) -> None: ...
 @overload
 def get_dtype(
-    arg: Series | DTypeArg, /, *, dtype_backend: DataTypesMeta[DType]
-) -> DType: ...
+    arg: Series | DataType | str, /, *, dtype_backend: DataTypesMeta[DataType]
+) -> DataType: ...
 
 
 def get_dtype(
-    arg: Series | DTypeArg | None, /, *, dtype_backend: DataTypesMeta[DType]
-) -> DType | None:
+    arg: Series | DataType | str | None, /, *, dtype_backend: DataTypesMeta[DataType]
+) -> DataType | None:
     r"""Resolve a pandas dtype, using the given registry for shorthand names."""
     if arg is None:
         return None
@@ -171,9 +161,9 @@ def get_dtype(
 
 
 def result_type(
-    *arrays_and_dtypes: Series | DType,
-    dtype_backend: DataTypesMeta[DType],
-) -> DType:
+    *arrays_and_dtypes: Series | DataType,
+    dtype_backend: DataTypesMeta[DataType],
+) -> DataType:
     r"""Return the common dtype for operands from a single pandas dtype catalog."""
     if not arrays_and_dtypes:
         raise ValueError("no types given")
@@ -200,13 +190,13 @@ def result_type(
     return dtype_backend[result_dtype]  # ensures we say within the allowes set.
 
 
-@pd.option_context("future.distinguish_nan_and_na", True)
+@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
 def astype(
     x: Series,
-    dtype: DTypeArg,
+    dtype: DataType | str,
     /,
     *,
-    dtype_backend: DataTypesMeta[DType],
+    dtype_backend: DataTypesMeta[DataType],
     copy: bool = True,
     device: Device | None = None,
 ) -> Series:
@@ -219,7 +209,7 @@ def astype(
         raise NotImplementedError("pandas astype requires copy=True and device=None.")
 
     target_dtype = get_dtype(dtype, dtype_backend=dtype_backend)
-    if isinstance(target_dtype, pd.ArrowDtype) and isinstance(
+    if isinstance(target_dtype, ArrowDtype) and isinstance(
         values := x.array, pd.arrays.ArrowExtensionArray
     ):
         casted = values.__arrow_array__().cast(target_dtype.pyarrow_dtype, safe=False)
@@ -231,13 +221,13 @@ def astype(
     return x.astype(target_dtype)
 
 
-@pd.option_context("future.distinguish_nan_and_na", True)
+@pd.option_context("future.distinguish_nan_and_na", True)  # ruff: ignore[FBT003]
 def asarray(
     obj: Any,
     /,
     *,
-    dtype_backend: DataTypesMeta[DType],
-    dtype: DType | None = None,
+    dtype_backend: DataTypesMeta[DataType],
+    dtype: DataType | None = None,
     device: Device | None = None,
     copy: bool | None = None,
     name: str | None = None,

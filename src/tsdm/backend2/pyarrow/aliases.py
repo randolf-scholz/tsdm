@@ -2,32 +2,44 @@ r"""Type aliases for the PyArrow backend."""
 
 __all__ = [
     "ArrayType",
-    "DType",
     "DTypeArg",
+    "DataType",
     "DataTypeNamespace",
-    "Device",
+    "DeviceType",
     "Namespace",
     "ScalarType",
 ]
 
-from typing import Any, Never
+from typing import Any, Never, Protocol
 
 import pyarrow as pa
 
-from tsdm.backend2.abstract import ArrayNamespace, ExtendedDataTypeExports
+from tsdm.backend2.abstract import (
+    ArrayNamespace,
+    DataTypeRegistry,
+    ExtendedDataTypes,
+)
 
 type ArrayType = pa.Array
 type ScalarType = pa.Scalar | Any | None
-type DType = pa.DataType
-type DTypeArg = DType | str
-type Device = Never
+type DataType = pa.DataType
+type DeviceType = Never
 
-type DataTypeNamespace = ExtendedDataTypeExports[ArrayType, DType]
+type DTypeArg = DataType | str
+
+
+# TODO: Use intersection type
+class DataTypeNamespace(  # ruff: ignore[D101]
+    DataTypeRegistry[DataType],
+    ExtendedDataTypes[DataType],
+    Protocol,
+): ...
+
 
 type Namespace = ArrayNamespace[
     ArrayType,
     ScalarType,
-    DType,
-    Device,
+    DataType,
+    DeviceType,
     DataTypeNamespace,
 ]

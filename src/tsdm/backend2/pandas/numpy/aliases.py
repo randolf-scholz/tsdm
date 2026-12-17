@@ -2,10 +2,10 @@ r"""Type aliases shared by both pandas storage namespaces."""
 
 __all__ = [
     "ArrayType",
-    "DType",
     "DTypeArg",
+    "DataType",
     "DataTypeNamespace",
-    "Device",
+    "DeviceType",
     "Namespace",
     "ScalarType",
 ]
@@ -24,32 +24,35 @@ from pandas.api.typing.aliases import (
 from tsdm.backend2.abstract import (
     ArrayNamespace,
     BinaryDataTypes,
-    DataTypeExports,
+    DataTypeRegistry,
+    NumericalDataTypes,
     StringDataTypes,
     TemporalDataTypes,
 )
 
 type ArrayType = Series
 type ScalarType = PandasScalarType | NAType | NaTType | None
-type DType = np.dtype
+type DataType = np.dtype
+type DeviceType = Never
+
 type DTypeArg = PandasDtypeArg
-type Device = Never
 
 
-class DataTypeNamespace(
-    DataTypeExports[ArrayType, DType],
-    StringDataTypes[DType],
-    BinaryDataTypes[DType],
-    TemporalDataTypes[DType],
+# TODO: Use intersection type
+class DataTypeNamespace(  # ruff: ignore[D101]
+    DataTypeRegistry[DataType],
+    NumericalDataTypes[DataType],
+    StringDataTypes[DataType],
+    BinaryDataTypes[DataType],
+    TemporalDataTypes[DataType],
     Protocol,
-):
-    r"""Namespace for numpy data types."""
+): ...
 
 
 type Namespace = ArrayNamespace[
     ArrayType,
     ScalarType,
-    DType,
-    Device,
+    DataType,
+    DeviceType,
     DataTypeNamespace,
 ]

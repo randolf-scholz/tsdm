@@ -10,20 +10,23 @@ __all__ = [
     "get_kind",
     "isdtype",
     "result_type",
+    "supports_nan",
+    "supports_null",
 ]
 
 from typing import overload
 
 import array_api_compat.torch as xp
 import torch as pt
+from array_api_compat.torch import result_type
 from torch import Tensor
 
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind, datatype
 
-from .aliases import DType
+from .aliases import DataType
 
 
-class DataTypes(metaclass=DataTypesMeta[DType]):
+class DataTypes(metaclass=DataTypesMeta[DataType]):
     r"""Native numeric and boolean dtypes exposed by the PyTorch backend."""
 
     result_type = staticmethod(xp.result_type)
@@ -58,38 +61,48 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     # float8_e8m0fnu = f8_e8m0fnu = torch.float8_e8m0fnu
     # float4_e2m1fn_x2 = f4_e2m1fn_x2 = torch.float4_e2m1fn_x2
 
-    @staticmethod
-    @overload
-    def get_dtype(arg: None, /) -> None: ...
-    @staticmethod
-    @overload
-    def get_dtype(arg: Tensor | DType | str, /) -> DType: ...
-    @staticmethod
-    def get_dtype(arg: Tensor | DType | str | None, /) -> DType | None:
-        r"""Resolve a PyTorch dtype from a tensor, dtype, or name."""
-        match arg:
-            case None | pt.dtype():
-                return arg
-            case Tensor():
-                return arg.dtype
-            case str(name):
-                name = name.removeprefix("torch.")
 
-                if (dtype := DataTypes.get(name)) is not None:
-                    return dtype
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: Tensor | DataType | str, /) -> DataType: ...
+def get_dtype(arg: Tensor | DataType | str | None, /) -> DataType | None:
+    r"""Resolve a PyTorch dtype from a tensor, dtype, or name."""
+    match arg:
+        case None | pt.dtype():
+            return arg
+        case Tensor():
+            return arg.dtype
+        case str(name):
+            name = name.removeprefix("torch.")
 
-                if isinstance(dtype := getattr(pt, name, None), pt.dtype):
-                    return dtype
-        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
+            if (dtype := DataTypes.get(name)) is not None:
+                return dtype
+
+            if isinstance(dtype := getattr(pt, name, None), pt.dtype):
+                return dtype
+    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
-get_dtype = DataTypes.get_dtype
+def supports_null(_dtype: DataType | str, /) -> bool:
+    r"""Return false for PyTorch tensor dtypes."""
+    return False
+
+
+def supports_nan(dtype: DataType | str, /) -> bool:
+    r"""Detect floating-point and complex dtypes with a NaN representation."""
+    if isinstance(dtype, str):
+        dtype = DataTypes[dtype]
+    return dtype.is_complex or (
+        dtype.is_floating_point and dtype != pt.float4_e2m1fn_x2
+    )
+
+
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
-result_type = DataTypes.result_type
 
 
-def _get_kind_consistent(arg: DType) -> Kind:
+def _get_kind_consistent(arg: DataType) -> Kind:
     if arg is pt.bool:
         return Kind.BOOL
     if arg.is_complex:

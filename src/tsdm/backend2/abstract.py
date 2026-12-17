@@ -1504,17 +1504,17 @@ class BackendTypeAliases[
     """
 
     @property
-    def ArrayType(self) -> TypeForm[ArrayT]: ...  # noqa: N802
+    def ArrayType(self) -> TypeForm[ArrayT]: ...  # ruff: ignore[N802]
     @property
-    def ScalarType(self) -> TypeForm[ScalarT]: ...  # noqa: N802
+    def ScalarType(self) -> TypeForm[ScalarT]: ...  # ruff: ignore[N802]
     @property
-    def DataType(self) -> TypeForm[DataTypeT]: ...  # noqa: N802
+    def DataType(self) -> TypeForm[DataTypeT]: ...  # ruff: ignore[N802]
     @property
-    def DeviceType(self) -> TypeForm[DeviceT]: ...  # noqa: N802
+    def DeviceType(self) -> TypeForm[DeviceT]: ...  # ruff: ignore[N802]
     @property
-    def DataTypeNamespace(self) -> TypeForm[RegistryT]: ...  # noqa: N802
+    def DataTypeNamespace(self) -> TypeForm[RegistryT]: ...  # ruff: ignore[N802]
     @property
-    def Namespace(self) -> TypeForm[NamespaceT]: ...  # noqa: N802
+    def Namespace(self) -> TypeForm[NamespaceT]: ...  # ruff: ignore[N802]
 
 
 class ArrayAPI_Namespace[Array, Scalar, DataType, Device](

@@ -7,8 +7,8 @@ from typing import Any
 from pandas import Index, Series
 
 from tsdm.backend2.pandas import common
-from tsdm.backend2.pandas.aliases import Device, DType, DTypeArg
 
+from .aliases import DataType, DeviceType as Device
 from .data_types import DataTypes
 
 
@@ -18,7 +18,7 @@ def asarray(
     *,
     name: str | None = None,
     index: Index | None = None,
-    dtype: DType | None = None,
+    dtype: DataType | None = None,
     device: Device | None = None,
     copy: bool | None = None,
 ) -> Series:
@@ -35,7 +35,12 @@ def asarray(
 
 
 def astype(
-    x: Series, dtype: DTypeArg, /, *, copy: bool = True, device: Device | None = None
+    x: Series,
+    dtype: DataType,
+    /,
+    *,
+    copy: bool = True,
+    device: Device | None = None,
 ) -> Series:
     r"""Cast a Series, resolving dtype names through the NumPy registry."""
     return common.astype(

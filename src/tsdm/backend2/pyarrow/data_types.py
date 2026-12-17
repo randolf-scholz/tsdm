@@ -10,7 +10,6 @@ __all__ = [
     "supports_null",
 ]
 
-import builtins
 from typing import overload
 
 import pyarrow as pa
@@ -18,10 +17,10 @@ from pyarrow import Array, ChunkedArray
 
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind, datatype
 
-from .aliases import DType, DTypeArg
+from .aliases import DataType
 
 
-class DataTypes(metaclass=DataTypesMeta[DType]):
+class DataTypes(metaclass=DataTypesMeta[DataType]):
     r"""Native PyArrow dtypes and their aliases.
 
     Invariants:
@@ -60,69 +59,61 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     timestamp_ns_utc = datatype(pa.timestamp("ns", tz="UTC"), Kind.TIMESTAMP)
     # fmt: on
 
-    @staticmethod
-    @overload
-    def get_dtype(arg: None, /) -> None: ...
-    @staticmethod
-    @overload
-    def get_dtype(arg: Array | ChunkedArray | DTypeArg, /) -> DType: ...
-    @staticmethod
-    def get_dtype(arg: Array | ChunkedArray | DTypeArg | None, /) -> DType | None:
-        r"""Resolve a PyArrow dtype from an array, dtype, or name."""
-        match arg:
-            case None | pa.DataType():
-                return arg
-            case Array(type=dtype) | ChunkedArray(type=dtype):
+
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: Array | ChunkedArray | DataType | str, /) -> DataType: ...
+def get_dtype(arg: Array | ChunkedArray | DataType | str | None, /) -> DataType | None:
+    r"""Resolve a PyArrow dtype from an array, dtype, or name."""
+    match arg:
+        case None | pa.DataType():
+            return arg
+        case Array(type=dtype) | ChunkedArray(type=dtype):
+            return dtype
+        case str(name):
+            if (dtype := DataTypes.get(name)) is not None:
                 return dtype
-            case str(name):
-                if (dtype := DataTypes.get(name)) is not None:
-                    return dtype
-                if getattr(DataTypes, name, ...) is None:
-                    raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
-                try:
-                    return pa.type_for_alias(name)
-                except ValueError:
-                    pass
-        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
-
-    @staticmethod
-    def result_type(*arrays_and_dtypes: Array | DType) -> DType:
-        r"""Return the common dtype, promoting booleans to integers or supported floats."""
-        dtypes = [DataTypes.get_dtype(arg) for arg in arrays_and_dtypes]
-
-        if (
-            # Arrow can cast booleans to these types even though schema merging rejects them.
-            pa.bool_() in dtypes
-            and (
-                non_boolean := [d for d in dtypes if d != pa.bool_() and d != pa.null()]
-            )
-            and all(
-                pa.types.is_integer(dtype) or pa.types.is_floating(dtype)
-                for dtype in non_boolean
-            )
-        ):
-            dtypes = non_boolean
-
-        schemas = [pa.schema({"x": dtype}) for dtype in dtypes]
-        schema = pa.unify_schemas(schemas, promote_options="permissive")
-        return schema[0].type
-
-    @staticmethod
-    def supports_null(_dtype: DType | str, /) -> builtins.bool:
-        r"""Return true for PyArrow array dtypes."""
-        return True
-
-    @staticmethod
-    def supports_nan(dtype: DType | str, /) -> builtins.bool:
-        r"""Detect floating-point dtypes."""
-        if isinstance(dtype, str):
-            dtype = DataTypes[dtype]
-        return pa.types.is_floating(dtype)
+            if getattr(DataTypes, name, ...) is None:
+                raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
+            try:
+                return pa.type_for_alias(name)
+            except ValueError:
+                pass
+    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
-get_dtype = DataTypes.get_dtype
+def result_type(*arrays_and_dtypes: Array | DataType) -> DataType:
+    r"""Return the common dtype, promoting booleans to integers or supported floats."""
+    dtypes = [DataTypes[get_dtype(arg)] for arg in arrays_and_dtypes]
+
+    if (
+        # Arrow can cast booleans to these types even though schema merging rejects them.
+        pa.bool_() in dtypes
+        and (non_boolean := [d for d in dtypes if d != pa.bool_() and d != pa.null()])
+        and all(
+            pa.types.is_integer(dtype) or pa.types.is_floating(dtype)
+            for dtype in non_boolean
+        )
+    ):
+        dtypes = non_boolean
+
+    schemas = [pa.schema({"x": dtype}) for dtype in dtypes]
+    schema = pa.unify_schemas(schemas, promote_options="permissive")
+    return schema[0].type
+
+
+def supports_null(_dtype: DataType | str, /) -> bool:
+    r"""Return true for PyArrow array dtypes."""
+    return True
+
+
+def supports_nan(dtype: DataType | str, /) -> bool:
+    r"""Detect floating-point dtypes."""
+    if isinstance(dtype, str):
+        dtype = DataTypes[dtype]
+    return pa.types.is_floating(dtype)
+
+
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
-result_type = DataTypes.result_type
-supports_nan = DataTypes.supports_nan
-supports_null = DataTypes.supports_null

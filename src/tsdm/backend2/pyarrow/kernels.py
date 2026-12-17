@@ -2,12 +2,6 @@ r"""Common numerical operations on PyArrow arrays."""
 # ruff: file-ignore[FBT003]
 
 __all__ = [
-    # types
-    "Scalar",
-    "DType",
-    "Device",
-    "Namespace",
-    # kernels
     "abs",
     "array_equal",
     "asarray",
@@ -43,7 +37,7 @@ __all__ = [
 import datetime as dt
 from collections.abc import Callable, Sequence
 from itertools import pairwise
-from math import sqrt
+from math import inf, sqrt
 from typing import Any, cast, overload
 
 import pyarrow as pa
@@ -61,8 +55,12 @@ from tsdm.backend2.common import (
     generic_safe_cast,
 )
 
-from .aliases import Device, DType, Namespace, ScalarType as Scalar
-from .data_types import DataTypes, result_type
+from .aliases import (
+    DataType,
+    DeviceType as Device,
+    ScalarType as Scalar,
+)
+from .data_types import DataTypes, result_type, supports_nan
 
 abs: Callable[[Array], Array] = pc.abs  # ruff: ignore[A001]
 where: Callable[[Array, Array | Scalar, Array | Scalar], Array] = pc.if_else
@@ -117,7 +115,7 @@ def isnan(x: Array | ChunkedArray, /) -> pa.BooleanArray | ChunkedArray:
 
 def astype(
     x: Array,
-    dtype: DType,
+    dtype: DataType,
     /,
     *,
     copy: bool = True,
@@ -132,7 +130,7 @@ def astype(
 
 def safe_cast(
     x: Array,
-    dtype: DType,
+    dtype: DataType,
     /,
     *,
     copy: bool = True,
@@ -207,7 +205,7 @@ def asarray(
     obj: Any,
     /,
     *,
-    dtype: DType | None = None,
+    dtype: DataType | None = None,
     device: Device | None = None,
     copy: bool | None = None,
 ) -> Array:
@@ -313,7 +311,7 @@ def full_like(
     /,
     fill_value: Scalar | None,
     *,
-    dtype: DType | None = None,
+    dtype: DataType | None = None,
     device: Device | None = None,
 ) -> Array:
     r"""Fill an array with a scalar, retaining its length and default dtype."""
@@ -332,14 +330,14 @@ def full_like(
 
 
 def zeros_like(
-    x: Array, /, *, dtype: DType | None = None, device: Device | None = None
+    x: Array, /, *, dtype: DataType | None = None, device: Device | None = None
 ) -> Array:
     r"""Create an array of zeros with the original length."""
     return full_like(x, 0, dtype=dtype, device=device)
 
 
 def ones_like(
-    x: Array, /, *, dtype: DType | None = None, device: Device | None = None
+    x: Array, /, *, dtype: DataType | None = None, device: Device | None = None
 ) -> Array:
     r"""Create an array of ones with the original length."""
     return full_like(x, 1, dtype=dtype, device=device)

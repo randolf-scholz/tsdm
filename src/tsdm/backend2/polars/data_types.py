@@ -10,7 +10,6 @@ __all__ = [
     "supports_null",
 ]
 
-import builtins
 from typing import overload
 
 import polars as pl
@@ -18,10 +17,10 @@ from polars import Series
 
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind, datatype
 
-from .aliases import DType, DTypeArg
+from .aliases import DataType
 
 
-class DataTypes(metaclass=DataTypesMeta[DType]):
+class DataTypes(metaclass=DataTypesMeta[DataType]):
     r"""Native Polars dtypes and their aliases.
 
     Invariants:
@@ -62,60 +61,52 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     timestamp_ns_utc = datatype(pl.Datetime("ns", time_zone="UTC"), Kind.TIMESTAMP)
     # fmt: on
 
-    @staticmethod
-    @overload
-    def get_dtype(arg: None, /) -> None: ...
-    @staticmethod
-    @overload
-    def get_dtype(arg: Series | DTypeArg | str, /) -> DType: ...
-    @staticmethod
-    def get_dtype(arg: Series | DTypeArg | str | None, /) -> DType | None:
-        r"""Resolve a Polars dtype from a series, dtype, or name."""
-        match arg:
-            case None | pl.DataType():
-                return arg
-            case Series(dtype=dtype):
+
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: Series | DataType | str, /) -> DataType: ...
+def get_dtype(arg: Series | DataType | str | None, /) -> DataType | None:
+    r"""Resolve a Polars dtype from a series, dtype, or name."""
+    match arg:
+        case None | pl.DataType():
+            return arg
+        case Series(dtype=dtype):
+            return dtype
+        case str(name):
+            if (dtype := DataTypes.get(name)) is not None:
                 return dtype
-            case str(name):
-                if (dtype := DataTypes.get(name)) is not None:
-                    return dtype
-                if getattr(DataTypes, name, ...) is None:
-                    raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
-                candidate = getattr(pl.datatypes, name, None)
-            case _:
-                candidate = arg
+            if getattr(DataTypes, name, ...) is None:
+                raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
+            candidate = getattr(pl.datatypes, name, None)
+        case _:
+            candidate = arg
 
-        if isinstance(candidate, type) and issubclass(candidate, pl.DataType):
-            try:
-                return candidate()
-            except TypeError, ValueError:
-                pass
-        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
-
-    @staticmethod
-    def result_type(*arrays_and_dtypes: Series | DType) -> DType:
-        r"""Returns the dtype that results from applying type promotion rules."""
-        frames = [
-            pl.LazyFrame(schema={"x": DataTypes.get_dtype(dt)})
-            for dt in arrays_and_dtypes
-        ]
-        frame = pl.concat(frames, how="vertical_relaxed")
-        return frame.collect_schema()["x"]
-
-    @staticmethod
-    def supports_null(_dtype: DType | str, /) -> builtins.bool:
-        r"""Return true for Polars series dtypes."""
-        return True
-
-    @staticmethod
-    def supports_nan(dtype: DType | str, /) -> builtins.bool:
-        r"""Detect floating-point dtypes."""
-        return DataTypes[dtype].is_float()
+    if isinstance(candidate, type) and issubclass(candidate, pl.DataType):
+        try:
+            return candidate()
+        except TypeError, ValueError:
+            pass
+    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
-get_dtype = DataTypes.get_dtype
+def result_type(*arrays_and_dtypes: Series | DataType) -> DataType:
+    r"""Returns the dtype that results from applying type promotion rules."""
+    dtypes = [DataTypes[get_dtype(arg)] for arg in arrays_and_dtypes]
+    frames = [pl.LazyFrame(schema={"x": dtype}) for dtype in dtypes]
+    frame = pl.concat(frames, how="vertical_relaxed")
+    return frame.collect_schema()["x"]
+
+
+def supports_null(_dtype: DataType | str, /) -> bool:
+    r"""Return true for Polars series dtypes."""
+    return True
+
+
+def supports_nan(dtype: DataType | str, /) -> bool:
+    r"""Detect floating-point dtypes."""
+    return DataTypes[dtype].is_float()
+
+
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
-result_type = DataTypes.result_type
-supports_nan = DataTypes.supports_nan
-supports_null = DataTypes.supports_null

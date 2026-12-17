@@ -2,10 +2,10 @@ r"""Type aliases shared by both pandas storage namespaces."""
 
 __all__ = [
     "ArrayType",
-    "DType",
     "DTypeArg",
+    "DataType",
     "DataTypeNamespace",
-    "Device",
+    "DeviceType",
     "Namespace",
     "ScalarType",
 ]
@@ -20,29 +20,32 @@ from pandas.core.dtypes.dtypes import BaseMaskedDtype
 
 from tsdm.backend2.abstract import (
     ArrayNamespace,
-    DataTypeExports,
+    DataTypeRegistry,
+    NumericalDataTypes,
     StringDataTypes,
 )
 
 type ArrayType = pd.Series
 type ScalarType = pdt.Scalar | NAType | NaTType | None
-type DType = BaseMaskedDtype
+type DataType = BaseMaskedDtype | pd.StringDtype
+type DeviceType = Never
+
 type DTypeArg = pdt.Dtype
-type Device = Never
 
 
-class DataTypeNamespace(
-    DataTypeExports[ArrayType, DType],
-    StringDataTypes[DType],
+# TODO: Use intersection type
+class DataTypeNamespace(  # ruff: ignore[D101]
+    DataTypeRegistry[DataType],
+    NumericalDataTypes[DataType],
+    StringDataTypes[DataType],
     Protocol,
-):
-    r"""Namespace for `numpy_nullable` pandas data types."""
+): ...
 
 
 type Namespace = ArrayNamespace[
     ArrayType,
     ScalarType,
-    DType,
-    Device,
+    DataType,
+    DeviceType,
     DataTypeNamespace,
 ]

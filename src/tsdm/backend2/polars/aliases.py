@@ -2,32 +2,44 @@ r"""Type aliases for the Polars backend."""
 
 __all__ = [
     "ArrayType",
-    "DType",
     "DTypeArg",
+    "DataType",
     "DataTypeNamespace",
-    "Device",
+    "DeviceType",
     "Namespace",
     "ScalarType",
 ]
 
-from typing import Any, Never
+from typing import Any, Never, Protocol
 
 import polars as pl
 
-from tsdm.backend2.abstract import ArrayNamespace, ExtendedDataTypeExports
+from tsdm.backend2.abstract import (
+    ArrayNamespace,
+    DataTypeRegistry,
+    ExtendedDataTypes,
+)
 
 type ArrayType = pl.Series
 type ScalarType = Any | None
-type DType = pl.DataType
-type DTypeArg = pl.DataType | type[pl.DataType]
-type Device = Never
+type DataType = pl.DataType
+type DeviceType = Never
 
-type DataTypeNamespace = ExtendedDataTypeExports[ArrayType, DType]
+type DTypeArg = pl.DataType | type[pl.DataType]
+
+
+# TODO: Use intersection type
+class DataTypeNamespace(  # ruff: ignore[D101]
+    DataTypeRegistry[DataType],
+    ExtendedDataTypes[DataType],
+    Protocol,
+): ...
+
 
 type Namespace = ArrayNamespace[
     ArrayType,
     ScalarType,
-    DType,
-    Device,
+    DataType,
+    DeviceType,
     DataTypeNamespace,
 ]

@@ -20,16 +20,14 @@ __all__ = [
 ]
 
 from collections.abc import Sequence
+from math import inf
 from operator import ge, gt, le, lt
 from typing import Any, SupportsIndex
 
 import numpy as np
 from numpy.typing import NDArray
 
-from tsdm.backend2.abstract import (
-    Axis,
-    PyScalar,
-)
+from tsdm.backend2.abstract import Axis, PyScalar
 from tsdm.backend2.common import (
     ShapeError,
     UnsafeCastError,
@@ -37,13 +35,17 @@ from tsdm.backend2.common import (
     generic_array_equal,
 )
 
-from .aliases import Device, DType, ScalarType as Scalar
+from .aliases import (
+    DataType,
+    DeviceType as Device,
+    ScalarType as Scalar,
+)
 from .data_types import result_type
 
 
 def safe_cast(
     x: NDArray,
-    dtype: DType,
+    dtype: DataType,
     /,
     *,
     copy: bool = True,
@@ -107,16 +109,6 @@ def split[S: np.generic](
 ) -> tuple[NDArray[S], ...]:
     r"""Split an array into a tuple of views along an axis."""
     return tuple(np.split(x, indices, axis=axis))
-
-
-def supports_null(_dtype: DType, /) -> bool:
-    r"""Return false for ordinary NumPy array dtypes."""
-    return False
-
-
-def supports_nan(dtype: DType, /) -> bool:
-    r"""Detect floating-point, complex, and temporal dtypes."""
-    return np.dtype(dtype).kind in "fcmM"
 
 
 def is_null(x: NDArray, /) -> NDArray[np.bool_]:

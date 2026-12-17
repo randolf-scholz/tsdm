@@ -1,7 +1,6 @@
 r"""PyTorch Array API namespace with TSDM extensions."""
 
 __all__ = [
-    # krenels
     "allclose",
     "array_equal",
     "between",
@@ -40,7 +39,11 @@ from tsdm.backend2.common import (
 )
 from tsdm.backend2.dtypes import DTypeError
 
-from .aliases import Device, DType, ScalarType as Scalar
+from .aliases import (
+    DataType,
+    DeviceType as Device,
+    ScalarType as Scalar,
+)
 
 
 def isclose(
@@ -93,7 +96,7 @@ def allclose(
 
 def safe_cast(
     x: Tensor,
-    dtype: DType,
+    dtype: DataType,
     /,
     *,
     copy: bool = True,

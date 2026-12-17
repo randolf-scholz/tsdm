@@ -10,7 +10,6 @@ __all__ = [
     "supports_null",
 ]
 
-import builtins
 from typing import TYPE_CHECKING, overload
 
 import numpy as np
@@ -18,15 +17,15 @@ from numpy.typing import NDArray
 
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError, Kind, datatype
 
-from .aliases import DType
+from .aliases import DataType
 
 if TYPE_CHECKING:
-    from numpy import result_type as _result_type
+    from numpy import result_type
 else:
-    from array_api_compat.numpy import result_type as _result_type
+    from array_api_compat.numpy import result_type
 
 
-class DataTypes(metaclass=DataTypesMeta[DType]):
+class DataTypes(metaclass=DataTypesMeta[DataType]):
     r"""Native numeric, boolean, string, and temporal NumPy dtypes.
 
     Invariants:
@@ -61,49 +60,39 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
     timestamp_ns = datatype( np.dtype("datetime64[ns]"),  Kind.TIMESTAMP )
     # fmt: on
 
-    @staticmethod
-    @overload
-    def get_dtype(arg: None, /) -> None: ...
-    @staticmethod
-    @overload
-    def get_dtype(arg: NDArray | np.dtype | np.generic | str, /) -> np.dtype: ...
-    @staticmethod
-    def get_dtype(
-        arg: NDArray | np.dtype | np.generic | str | None, /
-    ) -> np.dtype | None:
-        r"""Resolve a NumPy dtype from an array, scalar, dtype, or name."""
-        match arg:
-            case None | np.dtype():
-                return arg
-            case np.ndarray(dtype=dtype) | np.generic(dtype=dtype):
+
+@overload
+def get_dtype(arg: None, /) -> None: ...
+@overload
+def get_dtype(arg: NDArray | np.dtype | np.generic | str, /) -> np.dtype: ...
+def get_dtype(arg: NDArray | np.dtype | np.generic | str | None, /) -> np.dtype | None:
+    r"""Resolve a NumPy dtype from an array, scalar, dtype, or name."""
+    match arg:
+        case None | np.dtype():
+            return arg
+        case np.ndarray(dtype=dtype) | np.generic(dtype=dtype):
+            return dtype
+        case str(name):
+            if (dtype := DataTypes.get(name)) is not None:
                 return dtype
-            case str(name):
-                if (dtype := DataTypes.get(name)) is not None:
-                    return dtype
-                if getattr(DataTypes, name, ...) is None:
-                    raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
-                try:
-                    return np.dtype(name)
-                except TypeError, ValueError:
-                    pass
-        raise DTypeError(f"Could not resolve dtype from {arg!r}.")
-
-    result_type = staticmethod(_result_type)
-
-    @staticmethod
-    def supports_null(_dtype: DType | str, /) -> builtins.bool:
-        r"""Return false for ordinary NumPy array dtypes."""
-        return False
-
-    @staticmethod
-    def supports_nan(dtype: DType | str, /) -> builtins.bool:
-        r"""Detect floating-point, complex, and temporal dtypes."""
-        return DataTypes[dtype].kind in "fcmM"
+            if getattr(DataTypes, name, ...) is None:
+                raise DTypeError(f"Data type {name!r} is explicitly unsupported.")
+            try:
+                return np.dtype(name)
+            except TypeError, ValueError:
+                pass
+    raise DTypeError(f"Could not resolve dtype from {arg!r}.")
 
 
-get_dtype = DataTypes.get_dtype
+def supports_null(_arg: DataType | str, /) -> bool:
+    r"""Return false for ordinary NumPy array dtypes."""
+    return False
+
+
+def supports_nan(arg: DataType | str, /) -> bool:
+    r"""Detect floating-point, complex, and temporal dtypes."""
+    return DataTypes[arg].kind in "fcmM"
+
+
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
-result_type = DataTypes.result_type
-supports_nan = DataTypes.supports_nan
-supports_null = DataTypes.supports_null
