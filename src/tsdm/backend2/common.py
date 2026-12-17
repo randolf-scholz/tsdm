@@ -193,7 +193,8 @@ def generic_array_equal[ArrayT, DTypeT](
     except Exception as exc:
         cls = type(x)
         pkg = cls.__module__.partition(".")[0]
-        msg = f"{pkg}: could not determine common dtype for {cls}[{x_dtype}] and {cls}[{y_dtype}]"
+        typ = cls.__name__
+        msg = f"{pkg}: could not determine common dtype for {typ}[{x_dtype}] and {typ}[{y_dtype}]"
         error = RuntimeError(msg)
         error.add_note(f"from {type(exc).__name__}: {exc!s}")
         raise error from exc
