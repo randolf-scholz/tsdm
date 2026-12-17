@@ -357,62 +357,6 @@ class DataTypeExports[ArrayType, DataType](
 ):
     r"""Array API dtype classification and promotion."""
 
-    def isdtype(
-        self,
-        /,
-        dtype: DataType | str,
-        kind: DataType | (Kind | str) | tuple[DataType | (Kind | str), ...],
-    ) -> bool:
-        r"""Return whether a dtype matches a dtype object or a named kind.
-
-        A dtype object matches by equality. A tuple matches if any of its
-        entries matches. An asterisk marks a TSDM-specific name.
-
-        | Kind               | Examples                             |
-        |--------------------|--------------------------------------|
-        | `bool`             | `bool`                               |
-        | `signed integer`   | `int8`, `int32`, `int64`             |
-        | `unsigned integer` | `uint8`, `uint32`, `uint64`          |
-        | `real floating`    | `float32`, `float64`                 |
-        | `complex floating` | `complex64`, `complex128`            |
-        | `null`\*           | `null`                               |
-        | `string`\*         | `string`                             |
-        | `duration`\*       | `duration("ms")`, `duration("us")`   |
-        | `timestamp`\*      | `timestamp("ms")`, `timestamp("us")` |
-
-        A collection matches any of its members.
-
-        | Collection   | Members                              |
-        |--------------|--------------------------------------|
-        | `integral`   | `signed integer`, `unsigned integer` |
-        | `floating`\* | `real floating`, `complex floating`  |
-        | `numeric`    | `integral`, `floating`               |
-        | `temporal`\* | `duration`, `timestamp`              |
-
-        The `null` kind identifies a dedicated null dtype.
-
-        Args:
-            dtype: Registered native dtype or a name in the registry.
-            kind: Native dtype, `Kind` flag, kind name, or tuple of these.
-
-        Returns:
-            bool: Whether the dtype matches the given kind(s).
-
-        References:
-            - [Array API `isdtype`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isdtype.html)
-            - [PyArrow data types](https://arrow.apache.org/docs/python/api/datatypes.html)
-        """
-
-    def result_type(self, /, *arrays_and_dtypes: ArrayType | DataType) -> DataType:
-        r"""Return the common dtype for one or more arrays or dtype objects.
-
-        The [type promotion rules][tsdm.backend2.abstract--type-promotion-rules]
-        determine the result. Promotion across dtype families can vary by backend.
-
-        References:
-            - [Array API `result_type`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.result_type.html)
-        """
-
     # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
     @property
     def get_dtype(self) -> _GetDType[ArrayType, DataType]:
@@ -452,10 +396,7 @@ class DataTypeExports[ArrayType, DataType](
 
 class ExtendedDataTypeExports[ArrayType, DataType](
     DataTypeExports[ArrayType, DataType],
-    NullDataTypes[DataType],
-    StringDataTypes[DataType],
-    BinaryDataTypes[DataType],
-    TemporalDataTypes[DataType],
+    ExtendedDataTypes[DataType],
     Protocol,
 ):
     r"""The standard dtype namespace with null, string, binary, and temporal dtypes.
