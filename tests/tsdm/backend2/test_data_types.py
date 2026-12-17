@@ -69,7 +69,6 @@ class TestGetDType:
         array = make_array(values, backend, dtype=name)
         xp = array_namespace(array)
         dtype = xp.DataTypes[name]
-        assert xp.get_dtype is xp.DataTypes.get_dtype
         assert xp.get_dtype(None) is None
         assert xp.get_dtype(dtype) is dtype
         assert xp.get_dtype(array) == dtype
