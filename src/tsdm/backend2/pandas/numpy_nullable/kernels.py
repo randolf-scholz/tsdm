@@ -6,7 +6,7 @@ from typing import Any
 
 from pandas import Index, Series
 
-from tsdm.backend2.pandas import overrides
+from tsdm.backend2.pandas import common
 from tsdm.backend2.pandas.aliases import Device, DType, DTypeArg
 
 from .data_types import DataTypes
@@ -23,7 +23,7 @@ def asarray(
     copy: bool | None = None,
 ) -> Series:
     r"""Convert input to a Series, using NumPy storage for dtype inference."""
-    return overrides.asarray(
+    return common.asarray(
         obj,
         name=name,
         index=index,
@@ -38,7 +38,7 @@ def astype(
     x: Series, dtype: DTypeArg, /, *, copy: bool = True, device: Device | None = None
 ) -> Series:
     r"""Cast a Series, resolving dtype names through the NumPy registry."""
-    return overrides.astype(
+    return common.astype(
         x,
         dtype,
         copy=copy,

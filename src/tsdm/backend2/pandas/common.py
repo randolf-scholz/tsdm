@@ -4,32 +4,27 @@ __all__ = [
     "broadcast_arrays",
     "supports_nan",
     "supports_null",
+    # extra function
+    "asarray",
+    "astype",
+    "get_dtype",
+    "result_type",
 ]
 
+from copy import deepcopy
 from enum import StrEnum
-from typing import Literal, Never, cast
+from typing import Any, Never, cast, overload
 
-import numpy as np
 import pandas as pd
-import pyarrow as pa
 from pandas import Index, Series
 from pandas.core.dtypes.base import ExtensionDtype
-from pandas.core.dtypes.common import is_object_dtype, pandas_dtype
+from pandas.core.dtypes.cast import find_common_type
+from pandas.core.dtypes.common import pandas_dtype
 
 from tsdm.backend2.common import BroadcastError
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError
 
-from .aliases import DType
-lazy from .numpy_nullable.data_types import DataTypes as NumPyDataTypes
-lazy from .pyarrow.data_types import DataTypes as ArrowDataTypes
-
-
-def _backend_name(arg: DataTypesMeta[DType], /) -> Literal["pyarrow", "numpy_nullable"]:
-    if arg is ArrowDataTypes:
-        return "pyarrow"
-    if arg is NumPyDataTypes:
-        return "numpy_nullable"
-    raise ValueError(f"Unknown backend: {arg}")
+from .aliases import Device, DType, DTypeArg
 
 
 class DTypeBackend(StrEnum):
@@ -43,30 +38,10 @@ class DTypeBackend(StrEnum):
         raise DTypeError(f"Unknown dtype backend: {value!r}")
 
 
-def _get_dtype_backend(arg: Series | DType, /) -> DTypeBackend:
-    dtype = arg.dtype if isinstance(arg, Series) else arg
-    if is_object_dtype(dtype):
-        raise DTypeError("pandas object dtype is unsupported.")
-    if getattr(dtype, "storage", None) == "pyarrow":
-        return DTypeBackend.ARROW
-    return DTypeBackend.NUMPY
-
-
 def _is_nullable(dtype: DType, /) -> bool:
     r"""Check if the given dtype is nullable."""
     dtype = pandas_dtype(dtype)
     return getattr(dtype, "na_value", None) is pd.NA
-
-
-def _to_nullable(s: Series, /, *, dtype_backend: DataTypesMeta[DType]) -> Series:
-    r"""Convert a Series to nullable."""
-    if isinstance(s.dtype, np.dtype) and s.dtype.kind == "f":
-        # Preserve integral-valued floats and the distinction between NaN and null.
-        if dtype_backend is ArrowDataTypes:
-            return s.astype(pd.ArrowDtype(pa.from_numpy_dtype(s.dtype)))
-        if (dtype := dtype_backend.get(s.dtype)) is not None:
-            return s.astype(dtype)
-    return s.convert_dtypes(dtype_backend=_backend_name(dtype_backend))
 
 
 def supports_null(dtype: DType | str, /) -> bool:
@@ -175,3 +150,131 @@ def broadcast_arrays[*Ts](*series: *Ts) -> tuple[*Ts]:
     select = min if has_empty else max
     index = select((a.index for a in series), key=len, default=())
     return tuple(broadcast_to(a, index) for a in series)
+
+
+@overload
+def get_dtype(arg: None, /, *, dtype_backend: DataTypesMeta[DType]) -> None: ...
+@overload
+def get_dtype(
+    arg: Series | DTypeArg, /, *, dtype_backend: DataTypesMeta[DType]
+) -> DType: ...
+
+
+def get_dtype(
+    arg: Series | DTypeArg | None, /, *, dtype_backend: DataTypesMeta[DType]
+) -> DType | None:
+    r"""Resolve a pandas dtype, using the given registry for shorthand names."""
+    if arg is None:
+        return None
+    key = arg.dtype if isinstance(arg, Series) else arg
+    return dtype_backend[key]
+
+
+def result_type(
+    *arrays_and_dtypes: Series | DType,
+    dtype_backend: DataTypesMeta[DType],
+) -> DType:
+    r"""Return the common dtype for operands from a single pandas dtype catalog."""
+    if not arrays_and_dtypes:
+        raise ValueError("no types given")
+
+    dtypes = [
+        dtype_backend[x.dtype if isinstance(x, Series) else x]
+        for x in arrays_and_dtypes
+    ]
+    # kinds = [dtype_backend.get_kind(dtype) for dtype in dtypes]
+    # non_null_kinds = set(kinds) - {Kind.NULL}
+    #
+    # if (
+    #     {Kind.BOOL}
+    #     < non_null_kinds
+    #     <= {Kind.BOOL, Kind.INT, Kind.UINT, Kind.FLOAT, Kind.COMPLEX}
+    # ):
+    #     dtypes = [
+    #         dtype
+    #         for dtype, kind in zip(dtypes, kinds, strict=True)
+    #         if kind != Kind.BOOL
+    #     ]
+
+    result_dtype = find_common_type(dtypes)
+    return dtype_backend[result_dtype]  # ensures we say within the allowes set.
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)
+def astype(
+    x: Series,
+    dtype: DTypeArg,
+    /,
+    *,
+    dtype_backend: DataTypesMeta[DType],
+    copy: bool = True,
+    device: Device | None = None,
+) -> Series:
+    r"""Cast a series while preserving its index and name.
+
+    Resolve dtype names using `dtype_backend`. Cast between Arrow dtypes
+    using PyArrow directly.
+    """
+    if not copy or device is not None:
+        raise NotImplementedError("pandas astype requires copy=True and device=None.")
+
+    target_dtype = get_dtype(dtype, dtype_backend=dtype_backend)
+    if isinstance(target_dtype, pd.ArrowDtype) and isinstance(
+        values := x.array, pd.arrays.ArrowExtensionArray
+    ):
+        casted = values.__arrow_array__().cast(target_dtype.pyarrow_dtype, safe=False)
+        result = Series(casted, dtype=target_dtype, index=x.index, name=x.name)
+        result.attrs = deepcopy(x.attrs)
+        result.flags.allows_duplicate_labels = x.flags.allows_duplicate_labels
+        return result
+
+    return x.astype(target_dtype)
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)
+def asarray(
+    obj: Any,
+    /,
+    *,
+    dtype_backend: DataTypesMeta[DType],
+    dtype: DType | None = None,
+    device: Device | None = None,
+    copy: bool | None = None,
+    name: str | None = None,
+    index: Index | None = None,
+) -> Series:
+    r"""Convert input to a Series, using `dtype_backend` for dtype inference."""
+    if device is not None:
+        raise NotImplementedError(
+            "pandas asarray requires copy!=False and device=None."
+        )
+
+    # replace `None` with `<pd.NA>` (pandas creates length-0 Series from None)
+    if obj is None:
+        obj = pd.NA
+
+    # this does seem to broadcast correctly
+    if dtype is not None:
+        return Series(obj, dtype=dtype, copy=copy, index=index, name=name)
+
+    assert dtype is None  # dtype is None, we need to infer it.
+
+    # NOTE: refuse to infer dtype for singleton NaT, because it does not round-trip:
+    #   Series( Series(NaT, dtype="timedelta64[ns]").item() )
+    #   creates datetime64[ns] from NaT, which is incompatible with timedelta64[ns]
+    if obj is pd.NaT:
+        raise DTypeError(f"Explicit dtype required for singleton '{obj}'.")
+
+    if obj is pd.NA:
+        dtype = dtype_backend.get("null")
+
+    try:
+        s_infer = Series(obj, dtype=dtype)
+    except:
+        raise RuntimeError(f"Failed to infer dtype for '{obj}'.")
+
+    dtype = s_infer.dtype
+
+    if isinstance(obj, Series):
+        series = Series(obj, dtype=dtype, copy=copy, name=name)
+        return series if index is None else broadcast_to(series, index)

@@ -15,7 +15,7 @@ from pandas import Series
 from pandas.core.dtypes.dtypes import BaseMaskedDtype
 
 from tsdm.backend2.dtypes import DataTypesMeta, Kind, datatype
-from tsdm.backend2.pandas import overrides
+from tsdm.backend2.pandas import common
 from tsdm.backend2.pandas.aliases import DType, DTypeArg
 
 
@@ -56,11 +56,11 @@ class DataTypes(metaclass=DataTypesMeta[BaseMaskedDtype]):
     @staticmethod
     def get_dtype(arg: Series | DTypeArg | None, /) -> DType | None:
         r"""Resolve a dtype using the NumPy-backed pandas namespace's aliases."""
-        return overrides.get_dtype(arg, dtype_backend=DataTypes)
+        return common.get_dtype(arg, dtype_backend=DataTypes)
 
     @staticmethod
     def result_type(*arrays_and_dtypes: Series | DType) -> DType:
-        return overrides.result_type(*arrays_and_dtypes, dtype_backend=DataTypes)
+        return common.result_type(*arrays_and_dtypes, dtype_backend=DataTypes)
 
 
 get_dtype = DataTypes.get_dtype
