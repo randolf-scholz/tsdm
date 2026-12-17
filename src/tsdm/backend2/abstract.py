@@ -68,7 +68,7 @@ __all__ = [
 ]
 
 from collections.abc import Callable, Iterator
-from typing import Any, Protocol, Self, TypeForm, overload
+from typing import Any, Protocol, TypeForm, overload
 
 lazy from .dtypes import Kind
 
@@ -1611,7 +1611,14 @@ class ArrayNamespace[
     @property
     def aliases(
         self,
-    ) -> BackendTypeAliases[Array, Scalar, DataType, Device, Registry, Self]: ...
+    ) -> BackendTypeAliases[
+        Array,
+        Scalar,
+        DataType,
+        Device,
+        Registry,
+        ArrayNamespace[Array, Scalar, DataType, Device, Registry],
+    ]: ...
 
     @property
     def DataTypes(self) -> Registry:  # ruff: ignore[N802]
