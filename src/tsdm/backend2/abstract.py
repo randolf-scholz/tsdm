@@ -313,7 +313,7 @@ class DataTypeFunctions[ArrayType, DataType](Protocol):
     def isdtype(
         self,
         /,
-        dtype: ArrayType | DataType | str,  # we also allow ArrayType
+        dtype: DataType | str,
         kind: DataType | (Kind | str) | tuple[DataType | (Kind | str), ...],
     ) -> bool:
         r"""Return whether a dtype matches a dtype object or a named kind.
@@ -432,10 +432,9 @@ class DataTypeRegistry[DataType](Protocol):
     def by_kind(self, key: Kind | str, /) -> frozenset[DataType]: ...
 
 
-class NumericalDataTypeNamespace[Array, DataType](
+class NumericalDataTypeNamespace[ArrayType, DataType](
     ArrayAPI_DataTypes[DataType],
-    DataTypeFunctions[Array, DataType],
-    DataTypeRegistry[DataType],
+    DataTypeFunctions[ArrayType, DataType],
     RustAliasesDataTypes[DataType],
     Protocol,
 ):
@@ -447,8 +446,8 @@ class NumericalDataTypeNamespace[Array, DataType](
     """
 
 
-class ExtendedDataTypeNamespace[Array, DataType](
-    NumericalDataTypeNamespace[Array, DataType],
+class ExtendedDataTypeNamespace[ArrayType, DataType](
+    NumericalDataTypeNamespace[ArrayType, DataType],
     NullDataTypes[DataType],
     StringDataTypes[DataType],
     BinaryDataTypes[DataType],
