@@ -4,7 +4,8 @@ __all__ = ["aliases", "data_types", "kernels"]
 
 from typing import TYPE_CHECKING
 
-from tsdm.backend2.pandas import shared_kernels
+from tsdm.backend2.pandas import common, shared_kernels
+from tsdm.backend2.pandas.common import *  # ruff: ignore[F403]
 from tsdm.backend2.pandas.shared_kernels import *  # ruff: ignore[F403]
 
 from . import aliases, data_types, kernels
@@ -32,11 +33,12 @@ __all__ += [
     "timestamp_ms", "timestamp_us", "timestamp_ns",
 ]  # fmt: skip
 __all__ += kernels.__all__
+__all__ += common.__all__
 __all__ += shared_kernels.__all__
 
 if not TYPE_CHECKING:
     __all__ = list(dict.fromkeys(__all__))
-del TYPE_CHECKING, shared_kernels
+del TYPE_CHECKING, shared_kernels, common
 
 # fmt: off
 # Keep the module-level dtype exports backed by the registry.
