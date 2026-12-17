@@ -16,6 +16,7 @@ from tsdm.backend2 import (
 )
 from tsdm.backend2.abstract import ArrayNamespace
 from tsdm.backend2.pandas import (
+    numpy as pd_numpy_backend,
     numpy_nullable as pd_numpy_nullable_backend,
     pyarrow as pd_arrow_backend,
 )
@@ -31,7 +32,7 @@ class Backend(StrEnum):
             case Backend.pandas_numpy_nullable:
                 return pd_numpy_nullable_backend
             case Backend.pandas_numpy:
-                return pd_numpy_nullable_backend
+                return pd_numpy_backend
             case Backend.pandas_pyarrow:
                 return pd_arrow_backend
             case Backend.polars:
