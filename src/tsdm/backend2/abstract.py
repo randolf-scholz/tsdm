@@ -43,12 +43,14 @@ __all__ = [
     # global namespaces
     "ArrayAPI_Namespace",
     "ArrayNamespace",
+    # DataType kernels
+    "ArrayAPI_DataTypeKernels",
+    "DataTypeKernels",
     # Kernel Collections
     "ArrayAPI_Kernels",
     "CheckedArrayKernels",
     "ExtendedArrayKernels",
-    # DataType kernels
-    "ArrayAPI_DataTypeExports",
+    # DataType exports
     "DataTypeExports",
     "ExtendedDataTypeExports",
     # DataType registry
@@ -376,23 +378,46 @@ class ExtendedDataTypes[DataType](
     """
 
 
-class ArrayAPI_DataTypeExports[ArrayType, DataType](
-    ArrayAPI_DataTypes[DataType],
-    Protocol,
-):
-    r"""Dtype exports for the Python Array API interface.
+class _GetDType[Array, DataType](Protocol):
+    r"""Callable protocol for resolving an array or dtype specification.
 
-    Combines named Array API dtypes with dtype classification and promotion.
+    An omitted dtype represented by `None` stays `None`. Other supported
+    inputs resolve to a native dtype object.
 
     Type Parameters:
-        ArrayType: The backend's native array type.
+        Array: The backend's native array type.
         DataType: The backend's native dtype object type.
 
     See Also:
         - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
-          lookup and iteration of registered dtypes.
-        - [`DataTypeExports`][tsdm.backend2.abstract.DataTypeExports] for
-          TSDM dtype functions and shorthand names.
+          lookup by registered name or native dtype.
+        - [`DataTypeExports.get_dtype`][tsdm.backend2.abstract.DataTypeExports.get_dtype]
+          for the public function.
+    """
+
+    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
+
+    @overload
+    def __call__(self, arg: None, /) -> None: ...
+    @overload
+    def __call__(self, arg: Array | DataType | str, /) -> DataType: ...
+
+
+class ArrayAPI_DataTypeKernels[Array, DataType](Protocol):
+    r"""Dtype classification and promotion kernels from the Python Array API.
+
+    `isdtype` tests whether a dtype matches a kind or dtype object.
+    `result_type` determines the common dtype for arrays or dtype objects.
+
+    Type Parameters:
+        Array: The backend's native array type.
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`ArrayAPI_DataTypes`][tsdm.backend2.abstract.ArrayAPI_DataTypes]
+          for the named Array API dtypes.
+        - [`DataTypeKernels`][tsdm.backend2.abstract.DataTypeKernels] for
+          additional TSDM dtype operations.
         - [Array API dtype functions](https://data-apis.org/array-api/latest/API_specification/data_type_functions.html).
     """
 
@@ -442,7 +467,7 @@ class ArrayAPI_DataTypeExports[ArrayType, DataType](
             - [PyArrow data types](https://arrow.apache.org/docs/python/api/datatypes.html)
         """
 
-    def result_type(self, /, *arrays_and_dtypes: ArrayType | DataType) -> DataType:
+    def result_type(self, /, *arrays_and_dtypes: Array | DataType) -> DataType:
         r"""Return the common dtype for one or more arrays or dtype objects.
 
         The [type promotion rules][tsdm.backend2.abstract--type-promotion-rules]
@@ -453,58 +478,29 @@ class ArrayAPI_DataTypeExports[ArrayType, DataType](
         """
 
 
-class _GetDType[ArrayType, DataType](Protocol):
-    r"""Callable protocol for resolving an array or dtype specification.
-
-    An omitted dtype represented by `None` stays `None`. Other supported
-    inputs resolve to a native dtype object.
-
-    Type Parameters:
-        ArrayType: The backend's native array type.
-        DataType: The backend's native dtype object type.
-
-    See Also:
-        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
-          lookup by registered name or native dtype.
-        - [`DataTypeExports.get_dtype`][tsdm.backend2.abstract.DataTypeExports.get_dtype]
-          for the public function.
-    """
-
-    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
-
-    @overload
-    def __call__(self, arg: None, /) -> None: ...
-    @overload
-    def __call__(self, arg: ArrayType | DataType | str, /) -> DataType: ...
-
-
-class DataTypeExports[ArrayType, DataType](
-    ArrayAPI_DataTypeExports[ArrayType, DataType],
-    ArrayAPI_DataTypes[DataType],
-    RustAliasDataTypes[DataType],
+class DataTypeKernels[Array, DataType](
+    ArrayAPI_DataTypeKernels[Array, DataType],
     Protocol,
 ):
-    r"""Dtype exports for the common TSDM backend interface.
+    r"""Dtype kernels for the common TSDM backend interface.
 
-    Extends the Array API dtype exports with Rust-style aliases, dtype
-    resolution, kind lookup, and missing-value predicates.
+    Extends Array API classification and promotion with dtype resolution,
+    kind lookup, and predicates for whether a dtype can store nulls or NaNs.
 
     Type Parameters:
-        ArrayType: The backend's native array type.
+        Array: The backend's native array type.
         DataType: The backend's native dtype object type.
 
     See Also:
         - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
           lookup and iteration of registered dtypes.
-        - [`ArrayAPI_DataTypeExports`][tsdm.backend2.abstract.ArrayAPI_DataTypeExports]
-          for the Array API dtype exports.
-        - [`ExtendedDataTypeExports`][tsdm.backend2.abstract.ExtendedDataTypeExports]
-          for additional dtype families.
+        - [`DataTypeExports`][tsdm.backend2.abstract.DataTypeExports] for
+          the combined kernels and named dtypes.
     """
 
     # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
     @property
-    def get_dtype(self) -> _GetDType[ArrayType, DataType]:
+    def get_dtype(self) -> _GetDType[Array, DataType]:
         r"""Return the native dtype for an array or dtype specification.
 
         Returns:
@@ -519,10 +515,10 @@ class DataTypeExports[ArrayType, DataType](
                 if the dtype cannot be resolved by the backend.
         """
 
-    def get_kind(self, arg: ArrayType | DataType | str, /) -> Kind:
+    def get_kind(self, arg: Array | DataType | str, /) -> Kind:
         r"""Return the kind of a registered dtype or dtype name."""
 
-    def supports_null(self, dtype: ArrayType | DataType | str, /) -> bool:
+    def supports_null(self, dtype: Array | DataType | str, /) -> bool:
         r"""Return whether the dtype can store a null without changing dtype.
 
         The contract covers native dtypes and names recognized by the backend's
@@ -530,7 +526,7 @@ class DataTypeExports[ArrayType, DataType](
         distinct from a NaN or NaT recognized by `isnan`.
         """
 
-    def supports_nan(self, dtype: ArrayType | DataType | str, /) -> bool:
+    def supports_nan(self, dtype: Array | DataType | str, /) -> bool:
         r"""Return whether the dtype can store a NaN recognized by `isnan`.
 
         The contract covers native dtypes and names recognized by the backend's
@@ -539,17 +535,43 @@ class DataTypeExports[ArrayType, DataType](
         """
 
 
-class ExtendedDataTypeExports[ArrayType, DataType](
-    DataTypeExports[ArrayType, DataType],
+class DataTypeExports[Array, DataType](
+    DataTypeKernels[Array, DataType],
+    ArrayAPI_DataTypes[DataType],
+    RustAliasDataTypes[DataType],
+    Protocol,
+):
+    r"""Common dtype kernels and named dtypes for TSDM backends.
+
+    Combines the kernels in `DataTypeKernels` with Array API dtype names
+    and their Rust-style aliases.
+
+    Type Parameters:
+        Array: The backend's native array type.
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeKernels`][tsdm.backend2.abstract.DataTypeKernels] for
+          the dtype operations.
+        - [`NumericalDataTypes`][tsdm.backend2.abstract.NumericalDataTypes]
+          for the combined dtype names.
+        - [`ExtendedDataTypeExports`][tsdm.backend2.abstract.ExtendedDataTypeExports]
+          for additional named dtype families.
+    """
+
+
+class ExtendedDataTypeExports[Array, DataType](
+    DataTypeExports[Array, DataType],
     ExtendedDataTypes[DataType],
     Protocol,
 ):
-    r"""Dtype exports for backends with null, string, binary, and temporal dtypes.
+    r"""Dtype kernels and names for backends with extended dtype support.
 
-    Extends the common dtype exports with the additional named dtype families.
+    Extends `DataTypeExports` with named dtypes for nulls, strings, byte
+    sequences, durations, and timezone-naive timestamps.
 
     Type Parameters:
-        ArrayType: The backend's native array type.
+        Array: The backend's native array type.
         DataType: The backend's native dtype object type.
 
     Invariants:
@@ -560,7 +582,7 @@ class ExtendedDataTypeExports[ArrayType, DataType](
         - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
           lookup and iteration of registered dtypes.
         - [`DataTypeExports`][tsdm.backend2.abstract.DataTypeExports] for the
-          common dtype attributes and functions.
+          common dtype kernels and names.
         - [`ExtendedDataTypes`][tsdm.backend2.abstract.ExtendedDataTypes] for
           the named dtype families.
         - [`UTC_TimestampDataTypes`][tsdm.backend2.abstract.UTC_TimestampDataTypes]
@@ -573,7 +595,7 @@ class ArrayAPI_Kernels[
     Scalar = Any,
     DataType = Any,
     Device = Any,
-](Protocol):
+](ArrayAPI_DataTypeKernels[Array, DataType], Protocol):
     r"""Array kernels for the Python Array API interface.
 
     Backends can reuse Array API implementations or supply kernels for their
@@ -1189,6 +1211,7 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
 class ExtendedArrayKernels[Array, Scalar, DataType, Device](
     ArrayAPI_Kernels[Array, Scalar, DataType, Device],
     CheckedArrayKernels[Array, Scalar, DataType, Device],
+    DataTypeKernels[Array, DataType],
     Protocol,
 ):
     r"""Array kernels for the full TSDM computation interface.
@@ -1472,7 +1495,7 @@ class BackendTypeAliases[
     DataTypeT,
     DeviceT,
     RegistryT: DataTypeRegistry,
-    NamespaceT,
+    NamespaceT: ArrayNamespace,
 ](Protocol):
     r"""Type exports that describe a backend namespace.
 
@@ -1493,8 +1516,9 @@ class BackendTypeAliases[
         ScalarType: The backend's scalar type.
         DataType: The type of native dtype objects.
         DeviceType: The type of device specifiers.
-        DataTypeNamespace: The interface exposed as `DataTypes`.
-        Namespace: The backend's full interface.
+        RegistryType: The interface exposed as `DataTypes`.
+        NamespaceType: The backend's full interface.
+        SupportedDataTypes: The backend's supported data types.
 
     See Also:
         - [`ArrayNamespace`][tsdm.backend2.abstract.ArrayNamespace] for the
@@ -1512,14 +1536,18 @@ class BackendTypeAliases[
     @property
     def DeviceType(self) -> TypeForm[DeviceT]: ...  # ruff: ignore[N802]
     @property
-    def DataTypeNamespace(self) -> TypeForm[RegistryT]: ...  # ruff: ignore[N802]
+    def RegistryType(self) -> TypeForm[RegistryT]: ...  # ruff: ignore[N802]
     @property
-    def Namespace(self) -> TypeForm[NamespaceT]: ...  # ruff: ignore[N802]
+    def NamespaceType(self) -> TypeForm[NamespaceT]: ...  # ruff: ignore[N802]
+
+    @property
+    def SupportedDataTypes(self) -> TypeForm[NumericalDataTypes[DataTypeT]]: ...  # ruff: ignore[N802]
 
 
 class ArrayAPI_Namespace[Array, Scalar, DataType, Device](
-    ArrayAPI_DataTypeExports[Array, DataType],
     ArrayAPI_Kernels[Array, Scalar, DataType, Device],
+    ArrayAPI_DataTypeKernels[Array, DataType],
+    ArrayAPI_DataTypes[DataType],  # minimal supported data types.
     Protocol,
 ):
     r"""Array namespace for the Python Array API interface.
@@ -1549,8 +1577,9 @@ class ArrayNamespace[
     Device = Any,
     Registry: DataTypeRegistry = DataTypeRegistry[DataType],
 ](
-    DataTypeExports[Array, DataType],
     ExtendedArrayKernels[Array, Scalar, DataType, Device],
+    DataTypeKernels[Array, DataType],
+    NumericalDataTypes[DataType],  # minimal supported data types.
     Protocol,
 ):
     r"""Array namespace for the full TSDM backend interface.

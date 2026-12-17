@@ -2,12 +2,13 @@ r"""Type aliases shared by both pandas storage namespaces."""
 
 __all__ = [
     "ArrayType",
-    "DataType",
     "DTypeArg",
-    "DataTypeNamespace",
+    "DataType",
     "DeviceType",
-    "Namespace",
+    "NamespaceType",
+    "RegistryType",
     "ScalarType",
+    "SupportedDataTypes",
 ]
 
 
@@ -32,17 +33,16 @@ type DTypeArg = pdt.Dtype
 
 
 # TODO: Use intersection type
-class DataTypeNamespace(  # ruff: ignore[D101]
-    DataTypeRegistry[DataType],
-    ExtendedDataTypes[DataType],
+class SupportedDataTypes(ExtendedDataTypes[DataType], Protocol): ...  # ruff: ignore[D101]
+
+
+# TODO: Use intersection type
+class RegistryType(DataTypeRegistry[DataType], SupportedDataTypes, Protocol): ...  # ruff: ignore[D101]
+
+
+# TODO: Use intersection type
+class NamespaceType(  # ruff: ignore[D101]
+    ArrayNamespace[ArrayType, ScalarType, DataType, DeviceType, RegistryType],
+    SupportedDataTypes,
     Protocol,
 ): ...
-
-
-type Namespace = ArrayNamespace[
-    ArrayType,
-    ScalarType,
-    DataType,
-    DeviceType,
-    DataTypeNamespace,
-]

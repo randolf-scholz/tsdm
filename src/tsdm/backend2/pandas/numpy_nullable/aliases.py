@@ -4,10 +4,11 @@ __all__ = [
     "ArrayType",
     "DTypeArg",
     "DataType",
-    "DataTypeNamespace",
     "DeviceType",
-    "Namespace",
+    "NamespaceType",
+    "RegistryType",
     "ScalarType",
+    "SupportedDataTypes",
 ]
 
 
@@ -34,18 +35,20 @@ type DTypeArg = pdt.Dtype
 
 
 # TODO: Use intersection type
-class DataTypeNamespace(  # ruff: ignore[D101]
-    DataTypeRegistry[DataType],
+class SupportedDataTypes(  # ruff: ignore[D101]
     NumericalDataTypes[DataType],
     StringDataTypes[DataType],
     Protocol,
 ): ...
 
 
-type Namespace = ArrayNamespace[
-    ArrayType,
-    ScalarType,
-    DataType,
-    DeviceType,
-    DataTypeNamespace,
-]
+# TODO: Use intersection type
+class RegistryType(DataTypeRegistry[DataType], SupportedDataTypes, Protocol): ...  # ruff: ignore[D101]
+
+
+# TODO: Use intersection type
+class NamespaceType(  # ruff: ignore[D101]
+    ArrayNamespace[ArrayType, ScalarType, DataType, DeviceType, RegistryType],
+    SupportedDataTypes,
+    Protocol,
+): ...
