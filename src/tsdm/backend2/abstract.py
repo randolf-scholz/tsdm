@@ -989,6 +989,12 @@ class ArrayAPI_Kernels[
     def where(self, cond: Array, yes: Array | Scalar, no: Array | Scalar, /) -> Array:
         r"""Select values from two branches using a boolean condition.
 
+        | condᵢ | yesᵢ | noᵢ | `where` |
+        |-------|------|-----|---------|
+        | null  | any  | any | null    |
+        | False | any  | any | `noᵢ`   |
+        | True  | any  | any | `yesᵢ`  |
+
         Args:
             cond: Boolean array that selects the branch at each position.
             yes: Scalar or array selected where `condition` is true.
@@ -1001,6 +1007,11 @@ class ArrayAPI_Kernels[
 
         Note:
             Backend-specific [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
+
+        See Also:
+            - [`masked_replace`][tsdm.backend2.abstract.ExtendedArrayKernels.masked_replace]
+              for replacement that preserves the input dtype and keeps the original
+              value where the mask is null.
         """
 
 
@@ -1079,18 +1090,18 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         compare close when `equal_nan=True`. Other pairs involving a null,
         NaN, or infinity compare false.
 
-        | x         | y         | `isclose`                           |
-        |-----------|-----------|-------------------------------------|
-        | null      | any       | null                                |
-        | any       | null      | null                                |
-        | NaN       | NaN       | `equal_nan`                         |
-        | NaN       | regular   | False                               |
-        | regular   | NaN       | False                               |
-        | ±Inf      | ±Inf      | `x == y`                            |
-        | ±Inf      | finite    | False                               |
-        | finite    | ±Inf      | False                               |
-        | finite    | finite    | `abs(x-y) ≤ max(atol, rtol⋅abs(y))` |
-        | a + b⋅𝑖   | c + d⋅𝑖   | `isclose(a, c) and isclose(b, d)`   |
+        | xᵢ        | yᵢ        | `isclose`                              |
+        |-----------|-----------|----------------------------------------|
+        | null      | any       | null                                   |
+        | any       | null      | null                                   |
+        | NaN       | NaN       | `equal_nan`                            |
+        | NaN       | regular   | False                                  |
+        | regular   | NaN       | False                                  |
+        | ±Inf      | ±Inf      | `xᵢ == yᵢ`                             |
+        | ±Inf      | finite    | False                                  |
+        | finite    | ±Inf      | False                                  |
+        | finite    | finite    | `abs(xᵢ-yᵢ) ≤ max(atol, rtol⋅abs(yᵢ))` |
+        | a + b⋅𝑖   | c + d⋅𝑖   | `isclose(a, c) and isclose(b, d)`      |
 
         Args:
             x: Values to compare.
@@ -1129,6 +1140,12 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         r"""Return whether every entry of `isclose` with these arguments is true.
 
         An empty comparison returns `True`.
+
+        | xᵢ ∖ yᵢ | null  | NaN         | regular           |
+        |---------|-------|-------------|-------------------|
+        | null    | True  | False       | False             |
+        | NaN     | False | `equal_nan` | False             |
+        | regular | False | False       | `isclose(xᵢ, yᵢ)` |
 
         Note: Difference to NumPy
             `numpy.allclose` checks `|x-y| ≤ atol + rtol * |y|`, rather than `|x-y| ≤ max(atol, rtol * |y|)`.
@@ -1322,10 +1339,6 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
         value. A replacement that cannot be represented in the dtype of `x`
         raises an error. A null replacement requires a dtype that supports nulls.
 
-        [`where`][tsdm.backend2.abstract.ArrayAPI_Kernels.where] may promote
-        its value arguments and returns null for a null condition. With
-        `masked_replace`, a null mask entry keeps the original element.
-
         | maskᵢ | xᵢ  | replacementᵢ | `masked_replace` |
         |-------|-----|--------------|------------------|
         | null  | any | any          | `xᵢ`             |
@@ -1334,6 +1347,11 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
 
         Note:
             Backend-specific [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
+
+        See Also:
+            - [`where`][tsdm.backend2.abstract.ArrayAPI_Kernels.where] for branch
+              selection that returns null where the condition is null and may
+              promote the branch dtypes.
 
         References:
             - [Polars `Series.set`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.set.html)
