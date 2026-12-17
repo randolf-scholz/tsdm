@@ -24,7 +24,7 @@ lazy import pyarrow as pa
 lazy import torch as pt
 lazy from numpy.typing import NDArray
 
-from .abstract import ArrayAPI_Extension
+from .abstract import ArrayNamespace
 from .dtypes import DTypeError
 lazy from . import (
     numpy as np_backend,
@@ -72,7 +72,7 @@ if TYPE_CHECKING:
         @overload
         def __call__(self, x: pa.Array, /) -> PA: ...
         @overload
-        def __call__(self, x: object, /) -> ArrayAPI_Extension[Any]: ...
+        def __call__(self, x: object, /) -> ArrayNamespace[Any]: ...
 
     def _with_namespace_types[NP, PT, PL, PDA, PDN, PA](
         *,
@@ -122,7 +122,7 @@ else:
     @overload
     def array_namespace(x: "pa.Array", /) -> Module["pa_backend"]: ...  # ruff: ignore[UP037]
     @overload
-    def array_namespace(x: object, /) -> ArrayAPI_Extension[Any]: ...
+    def array_namespace(x: object, /) -> ArrayNamespace[Any]: ...
     def array_namespace(arg: object, /) -> ModuleType:
         r"""Return the common numerical namespace of the arrays in `arg`.
 

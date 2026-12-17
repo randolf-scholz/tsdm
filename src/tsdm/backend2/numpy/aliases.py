@@ -17,7 +17,7 @@ import numpy as np
 from numpy.typing import NDArray
 
 from tsdm.backend2.abstract import (
-    ArrayAPI_Extension,
+    ArrayNamespace,
     BinaryDataTypes,
     NumericalDataTypeNamespace,
     StringDataTypes,
@@ -42,7 +42,7 @@ class DataTypeNamespace(
     r"""Namespace for numpy data types."""
 
 
-type Namespace = ArrayAPI_Extension[
+type Namespace = ArrayNamespace[
     ArrayType,
     ScalarType,
     DType,

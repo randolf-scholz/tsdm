@@ -9,3 +9,6 @@ When testing kernels across backends, use matching pandas indexes for cases
 that test values or dtypes. Use explicit labels and expected indexes for
 pandas alignment cases. Use a scalar when every selected position should
 receive the same value.
+
+- Use the `ArrayAPI_` prefix if and only if a protocol describes a fragment
+  of the Python Array API standard.

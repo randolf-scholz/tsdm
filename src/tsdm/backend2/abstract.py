@@ -1,12 +1,17 @@
 r"""Protocols for backend computational APIs.
 
+## Protocol Naming
+
+Use the `ArrayAPI_` prefix if and only if a protocol describes a fragment of
+the Python Array API standard. `ArrayNamespace` combines Array API fragments
+with TSDM extensions.
+
 ## Data Types
 
-Each backend exposes a `DataTypes` namespace. The standard namespace combines
-Array API dtype names, Rust-style aliases, registry operations, and dtype
-functions. The extended namespace also includes null, string, binary, and
-temporal dtypes. See
-[`StandardDataTypeNamespace`][tsdm.backend2.abstract.StandardDataTypeNamespace]
+Each backend exposes a `DataTypes` namespace. The numerical protocol combines
+Array API dtype names, Rust-style aliases, and dtype functions. The extended
+protocol also includes null, string, binary, and temporal dtypes. See
+[`NumericalDataTypeNamespace`][tsdm.backend2.abstract.NumericalDataTypeNamespace]
 and [`ExtendedDataTypeNamespace`][tsdm.backend2.abstract.ExtendedDataTypeNamespace].
 
 ## Broadcasting
@@ -34,9 +39,9 @@ standard leaves it unspecified.
 
 __all__ = [
     # Protocols
-    "ArrayAPI_Extension",
+    "ArrayNamespace",
     "ArrayAPI_Overrides",
-    "ArrayAPI_Checked",
+    "CheckedArrayOperations",
     "ArrayAPI_DataTypeFunctions",
     # data type machinery protocols
     "DataTypeRegistry",
@@ -94,7 +99,8 @@ class ArrayAPI_DataTypes[DataType](Protocol):
     `complex64`, and `complex128` are `None` where native support is unavailable.
 
     See Also:
-        [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
+        - [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
+        - [Array API proposal to reserve `float16`](https://github.com/data-apis/array-api/issues/998).
     """
 
     @property
@@ -798,7 +804,7 @@ class ArrayAPI_Overrides[
         """
 
 
-class ArrayAPI_Checked[A, DataType, Device](Protocol):
+class CheckedArrayOperations[A, DataType, Device](Protocol):
     r"""Checked array construction, casting, and comparison."""
 
     def isclose(
@@ -1055,7 +1061,7 @@ class ArrayAPI_Checked[A, DataType, Device](Protocol):
         """
 
 
-class ArrayAPI_Extension[
+class ArrayNamespace[
     A,
     Scalar = Any,
     DataType = Any,
@@ -1065,7 +1071,7 @@ class ArrayAPI_Extension[
     ],
 ](
     ArrayAPI_Overrides[A, Scalar, DataType, Device],
-    ArrayAPI_Checked[A, DataType, Device],
+    CheckedArrayOperations[A, DataType, Device],
     NumericalDataTypeNamespace[A, DataType],
     Protocol,
 ):

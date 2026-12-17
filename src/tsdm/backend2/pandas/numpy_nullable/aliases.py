@@ -19,7 +19,7 @@ from pandas.api.typing import NaTType, NAType
 from pandas.core.dtypes.dtypes import BaseMaskedDtype
 
 from tsdm.backend2.abstract import (
-    ArrayAPI_Extension,
+    ArrayNamespace,
     NumericalDataTypeNamespace,
     StringDataTypes,
 )
@@ -39,7 +39,7 @@ class DataTypeNamespace(
     r"""Namespace for `numpy_nullable` pandas data types."""
 
 
-type Namespace = ArrayAPI_Extension[
+type Namespace = ArrayNamespace[
     ArrayType,
     ScalarType,
     DType,

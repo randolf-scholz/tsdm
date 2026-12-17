@@ -11,7 +11,7 @@ __all__ = [
 
 import torch
 
-from tsdm.backend2.abstract import ArrayAPI_Extension, NumericalDataTypeNamespace
+from tsdm.backend2.abstract import ArrayNamespace, NumericalDataTypeNamespace
 
 type ArrayType = torch.Tensor
 type ScalarType = bool | int | float | complex
@@ -22,7 +22,7 @@ type Device = torch.device
 type DataTypeNamespace = NumericalDataTypeNamespace[ArrayType, DType]
 
 
-type Namespace = ArrayAPI_Extension[
+type Namespace = ArrayNamespace[
     ArrayType,
     ScalarType,
     DType,
