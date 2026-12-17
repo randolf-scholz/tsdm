@@ -10,7 +10,7 @@ __all__ = [
     "supports_null",
 ]
 
-from typing import overload
+from typing import ClassVar, overload
 
 import polars as pl
 from polars import Series
@@ -26,6 +26,13 @@ class DataTypes(metaclass=DataTypesMeta[DataType]):
     Invariants:
         Unavailable dtypes have value `None` and are excluded from the registry.
     """
+
+    c32: ClassVar[None]
+    complex32: ClassVar[None]
+    c64: ClassVar[None]
+    complex64: ClassVar[None]
+    c128: ClassVar[None]
+    complex128: ClassVar[None]
 
     # fmt: off
     null   = datatype(pl.Null()    , Kind.NULL)

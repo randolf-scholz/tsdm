@@ -10,7 +10,7 @@ __all__ = [
     "supports_null",
 ]
 
-from typing import overload
+from typing import ClassVar, overload
 
 import pandas as pd
 from pandas import Series
@@ -27,6 +27,19 @@ class DataTypes(metaclass=DataTypesMeta[DataType]):
     Invariants:
         Unavailable dtypes have value `None` and are excluded from the registry.
     """
+
+    f16: ClassVar[None]
+    float16: ClassVar[None]
+    Float16: ClassVar[None]
+    c32: ClassVar[None]
+    complex32: ClassVar[None]
+    Complex32: ClassVar[None]
+    c64: ClassVar[None]
+    complex64: ClassVar[None]
+    Complex64: ClassVar[None]
+    c128: ClassVar[None]
+    complex128: ClassVar[None]
+    Complex128: ClassVar[None]
 
     # fmt: off
     bool = boolean = datatype(pd.BooleanDtype(), Kind.BOOL)

@@ -10,7 +10,7 @@ __all__ = [
     "supports_null",
 ]
 
-from typing import TYPE_CHECKING, overload
+from typing import TYPE_CHECKING, ClassVar, overload
 
 import numpy as np
 from numpy.typing import NDArray
@@ -31,6 +31,9 @@ class DataTypes(metaclass=DataTypesMeta[DataType]):
     Invariants:
         Unavailable dtypes have value `None` and are excluded from the registry.
     """
+
+    c32: ClassVar[None]
+    complex32: ClassVar[None]
 
     # fmt: off
     bool   = datatype( np.dtype(np.bool_) , Kind.BOOL   )
