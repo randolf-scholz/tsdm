@@ -51,6 +51,8 @@ __all__ = [
     "StringDataTypes",
     "TemporalDataTypes",
     "UTC_TimestampDataTypes",
+    "NumericalDataTypes",
+    "ExtendedDataTypes",
 ]
 
 from collections.abc import Callable, Iterator
@@ -210,6 +212,25 @@ class UTC_TimestampDataTypes[DataType](Protocol):
     def timestamp_us_utc(self) -> DataType: ...
     @property
     def timestamp_ns_utc(self) -> DataType: ...
+
+
+class NumericalDataTypes[DataType](
+    ArrayAPI_DataTypes[DataType],
+    RustAliasesDataTypes[DataType],
+    Protocol,
+):
+    r"""Native numerical data types."""
+
+
+class ExtendedDataTypes[DataType](
+    NumericalDataTypes[DataType],
+    NullDataTypes[DataType],
+    StringDataTypes[DataType],
+    BinaryDataTypes[DataType],
+    TemporalDataTypes[DataType],
+    Protocol,
+):
+    r"""Native extended data types."""
 
 
 class DataTypeRegistry[DataType](Protocol):
