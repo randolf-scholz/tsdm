@@ -8,11 +8,11 @@ with TSDM extensions.
 
 ## Data Types
 
-Each backend exposes a `DataTypes` namespace. The numerical protocol combines
-Array API dtype names, Rust-style aliases, and dtype functions. The extended
-protocol also includes null, string, binary, and temporal dtypes. See
-[`NumericalDataTypeNamespace`][tsdm.backend2.abstract.NumericalDataTypeNamespace]
-and [`ExtendedDataTypeNamespace`][tsdm.backend2.abstract.ExtendedDataTypeNamespace].
+Each backend exposes a `DataTypes` registry through its `ArrayNamespace`.
+[`DataTypeExports`][tsdm.backend2.abstract.DataTypeExports] combines Array API
+dtype names, Rust-style aliases, and dtype functions.
+[`ExtendedDataTypeExports`][tsdm.backend2.abstract.ExtendedDataTypeExports]
+adds null, string, binary, and temporal dtypes.
 
 ## Broadcasting
 
@@ -75,12 +75,21 @@ type PyScalar = Any  # AnyOf[int, float, bool, str, bytes, datetime, timedelta]
 
 
 class DataTypeRegistry[DataType](Protocol):
-    r"""Lookup and iteration for registered native dtypes.
+    r"""Registry operations for native dtypes.
 
     Index by a registered native dtype or a name, including aliases, to resolve
     one dtype. Use `get` to return `None` for an unregistered key. Use `by_kind`
     with a `Kind` flag or kind name to return a `frozenset` of matching dtypes.
     Length, iteration, and membership operate on the distinct native dtypes.
+
+    Type Parameters:
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeExports`][tsdm.backend2.abstract.DataTypeExports] for named
+          dtypes and dtype functions.
+        - [`ArrayNamespace`][tsdm.backend2.abstract.ArrayNamespace] for the
+          `DataTypes` property that exposes the registry.
     """
 
     # total number of data types
@@ -104,34 +113,73 @@ class DataTypeRegistry[DataType](Protocol):
 
 
 class NullDataTypes[DataType](Protocol):
-    r"""A dedicated native `null` dtype for arrays containing only nulls."""
+    r"""Named dtype for arrays containing only nulls.
+
+    Exposes a dedicated native `null` dtype.
+
+    Type Parameters:
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup of registered dtypes, including `null` where supported.
+    """
 
     @property
     def null(self) -> DataType: ...
 
 
 class StringDataTypes[DataType](Protocol):
-    r"""A native `string` dtype for Unicode text."""
+    r"""Named dtype for Unicode text.
+
+    Exposes the native `string` dtype.
+
+    Type Parameters:
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup of registered dtypes.
+        - [`BinaryDataTypes`][tsdm.backend2.abstract.BinaryDataTypes] for byte sequences.
+    """
 
     @property
     def string(self) -> DataType: ...
 
 
 class BinaryDataTypes[DataType](Protocol):
-    r"""A native `binary` dtype for sequences of bytes."""
+    r"""Named dtype for byte sequences.
+
+    Exposes the native `binary` dtype.
+
+    Type Parameters:
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup of registered dtypes.
+        - [`StringDataTypes`][tsdm.backend2.abstract.StringDataTypes] for Unicode text.
+    """
 
     @property
     def binary(self) -> DataType: ...
 
 
 class ArrayAPI_DataTypes[DataType](Protocol):
-    r"""Native boolean and numeric dtypes under their full names.
+    r"""Named boolean and numeric dtypes using Array API spellings.
 
     TSDM requires `bool`, signed and unsigned 8-, 16-, 32-, and 64-bit integers,
     and 32- and 64-bit real floating-point dtypes. `float16`, `complex32`,
     `complex64`, and `complex128` are `None` where native support is unavailable.
 
+    Type Parameters:
+        DataType: The backend's native dtype object type.
+
     See Also:
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup of registered dtypes.
+        - [`RustAliasDataTypes`][tsdm.backend2.abstract.RustAliasDataTypes] for
+          shorthand names.
         - [Python Array API standard](https://data-apis.org/array-api/latest/API_specification/data_types.html).
         - [Array API proposal to reserve `float16`](https://github.com/data-apis/array-api/issues/998).
     """
@@ -173,7 +221,7 @@ class ArrayAPI_DataTypes[DataType](Protocol):
 
 
 class RustAliasDataTypes[DataType](Protocol):
-    r"""Rust-style names for native boolean and numeric dtypes.
+    r"""Named boolean and numeric dtypes using Rust-style spellings.
 
     The prefixes `i`, `u`, `f`, and `c` denote signed integers, unsigned
     integers, real floating-point numbers, and complex numbers. Each suffix
@@ -181,8 +229,14 @@ class RustAliasDataTypes[DataType](Protocol):
     aliases `complex64`. The boolean dtype keeps the name `bool`. An alias is
     `None` when its corresponding full-name attribute is `None`.
 
+    Type Parameters:
+        DataType: The backend's native dtype object type.
+
     See Also:
-        [`ArrayAPI_DataTypes`][tsdm.backend2.abstract.ArrayAPI_DataTypes].
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup by registered alias.
+        - [`ArrayAPI_DataTypes`][tsdm.backend2.abstract.ArrayAPI_DataTypes] for
+          the corresponding full names.
     """
 
     @property
@@ -222,10 +276,19 @@ class RustAliasDataTypes[DataType](Protocol):
 
 
 class TemporalDataTypes[DataType](Protocol):
-    r"""Native duration and timezone-naive timestamp dtypes.
+    r"""Named dtypes for durations and timezone-naive timestamps.
 
     Both families provide millisecond (`ms`), microsecond (`us`), and
     nanosecond (`ns`) resolution.
+
+    Type Parameters:
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup of registered temporal dtypes.
+        - [`UTC_TimestampDataTypes`][tsdm.backend2.abstract.UTC_TimestampDataTypes]
+          for UTC timestamps.
     """
 
     @property
@@ -244,7 +307,20 @@ class TemporalDataTypes[DataType](Protocol):
 
 
 class UTC_TimestampDataTypes[DataType](Protocol):
-    r"""Native UTC timestamps at millisecond, microsecond, and nanosecond resolution."""
+    r"""Named dtypes for UTC timestamps.
+
+    Exposes millisecond (`ms`), microsecond (`us`), and nanosecond (`ns`)
+    timestamp dtypes with a UTC timezone.
+
+    Type Parameters:
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup of registered timestamp dtypes.
+        - [`TemporalDataTypes`][tsdm.backend2.abstract.TemporalDataTypes] for
+          durations and timezone-naive timestamps.
+    """
 
     @property
     def timestamp_ms_utc(self) -> DataType: ...
@@ -259,7 +335,19 @@ class NumericalDataTypes[DataType](
     RustAliasDataTypes[DataType],
     Protocol,
 ):
-    r"""Native numerical data types."""
+    r"""Named dtypes for boolean and numeric arrays.
+
+    Combines Array API names with their Rust-style aliases.
+
+    Type Parameters:
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup of registered dtypes.
+        - [`DataTypeExports`][tsdm.backend2.abstract.DataTypeExports] for the
+          corresponding dtype attributes and functions.
+    """
 
 
 class ExtendedDataTypes[DataType](
@@ -270,17 +358,42 @@ class ExtendedDataTypes[DataType](
     TemporalDataTypes[DataType],
     Protocol,
 ):
-    r"""Native extended data types."""
+    r"""Named dtypes for numerical, null, string, binary, and temporal arrays.
+
+    Extends the numerical dtypes with a dedicated null dtype, Unicode text,
+    byte sequences, durations, and timezone-naive timestamps.
+
+    Type Parameters:
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup of registered dtypes.
+        - [`ExtendedDataTypeExports`][tsdm.backend2.abstract.ExtendedDataTypeExports]
+          for the corresponding dtype attributes and functions.
+        - [`UTC_TimestampDataTypes`][tsdm.backend2.abstract.UTC_TimestampDataTypes]
+          for UTC timestamps.
+    """
 
 
 class ArrayAPI_DataTypeExports[ArrayType, DataType](
     ArrayAPI_DataTypes[DataType],
     Protocol,
 ):
-    r"""Array API data type helper functions.
+    r"""Dtype exports for the Python Array API interface.
 
-    This should contain only functions listed in
-    [Array API data type functions](https://data-apis.org/array-api/latest/API_specification/data_type_functions.html)
+    Combines named Array API dtypes with dtype classification and promotion.
+
+    Type Parameters:
+        ArrayType: The backend's native array type.
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup and iteration of registered dtypes.
+        - [`DataTypeExports`][tsdm.backend2.abstract.DataTypeExports] for
+          TSDM dtype functions and shorthand names.
+        - [Array API dtype functions](https://data-apis.org/array-api/latest/API_specification/data_type_functions.html).
     """
 
     def isdtype(
@@ -341,6 +454,22 @@ class ArrayAPI_DataTypeExports[ArrayType, DataType](
 
 
 class _GetDType[ArrayType, DataType](Protocol):
+    r"""Callable protocol for resolving an array or dtype specification.
+
+    An omitted dtype represented by `None` stays `None`. Other supported
+    inputs resolve to a native dtype object.
+
+    Type Parameters:
+        ArrayType: The backend's native array type.
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup by registered name or native dtype.
+        - [`DataTypeExports.get_dtype`][tsdm.backend2.abstract.DataTypeExports.get_dtype]
+          for the public function.
+    """
+
     # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
 
     @overload
@@ -355,7 +484,23 @@ class DataTypeExports[ArrayType, DataType](
     RustAliasDataTypes[DataType],
     Protocol,
 ):
-    r"""Array API dtype classification and promotion."""
+    r"""Dtype exports for the common TSDM backend interface.
+
+    Extends the Array API dtype exports with Rust-style aliases, dtype
+    resolution, kind lookup, and missing-value predicates.
+
+    Type Parameters:
+        ArrayType: The backend's native array type.
+        DataType: The backend's native dtype object type.
+
+    See Also:
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup and iteration of registered dtypes.
+        - [`ArrayAPI_DataTypeExports`][tsdm.backend2.abstract.ArrayAPI_DataTypeExports]
+          for the Array API dtype exports.
+        - [`ExtendedDataTypeExports`][tsdm.backend2.abstract.ExtendedDataTypeExports]
+          for additional dtype families.
+    """
 
     # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
     @property
@@ -399,17 +544,27 @@ class ExtendedDataTypeExports[ArrayType, DataType](
     ExtendedDataTypes[DataType],
     Protocol,
 ):
-    r"""The standard dtype namespace with null, string, binary, and temporal dtypes.
+    r"""Dtype exports for backends with null, string, binary, and temporal dtypes.
+
+    Extends the common dtype exports with the additional named dtype families.
+
+    Type Parameters:
+        ArrayType: The backend's native array type.
+        DataType: The backend's native dtype object type.
 
     Invariants:
-        Every registered dtype must support stored nulls and satisfy
+        Every supported dtype can store nulls and satisfies
         `result_type(dtype, null) == dtype`.
 
     See Also:
-        [`TemporalDataTypes`][tsdm.backend2.abstract.TemporalDataTypes] for durations
-        and timezone-naive timestamps.
-        [`UTC_TimestampDataTypes`][tsdm.backend2.abstract.UTC_TimestampDataTypes] for
-        UTC timestamps as a separate capability.
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup and iteration of registered dtypes.
+        - [`DataTypeExports`][tsdm.backend2.abstract.DataTypeExports] for the
+          common dtype attributes and functions.
+        - [`ExtendedDataTypes`][tsdm.backend2.abstract.ExtendedDataTypes] for
+          the named dtype families.
+        - [`UTC_TimestampDataTypes`][tsdm.backend2.abstract.UTC_TimestampDataTypes]
+          for UTC timestamps as a separate capability.
     """
 
 
@@ -419,16 +574,23 @@ class ArrayAPI_Kernels[
     DataType = Any,
     Device = Any,
 ](Protocol):
-    r"""Array API operations shared by all TSDM backends.
+    r"""Array kernels for the Python Array API interface.
 
-    This protocol forms the base of
-    [`ArrayAPI_Extension`][tsdm.backend2.protocols.ArrayAPI_Extension].
     Backends can reuse Array API implementations or supply kernels for their
     native arrays. Individual methods document backend-specific behavior,
     including null handling and restrictions on axes and devices.
 
-    `A` is the backend's native array type for inputs and results. `DataType`,
-    `Device`, and `Scalar` describe its dtype, device, and scalar inputs.
+    Type Parameters:
+        Array: The backend's native array type.
+        Scalar: The backend's native scalar type.
+        DataType: The backend's native dtype object type.
+        Device: The backend's device specifier type.
+
+    See Also:
+        - [`ArrayAPI_Namespace`][tsdm.backend2.abstract.ArrayAPI_Namespace] for
+          the combined Array API kernels and dtype exports.
+        - [`ExtendedArrayKernels`][tsdm.backend2.abstract.ExtendedArrayKernels]
+          for the full backend kernel interface.
     """
 
     # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
@@ -459,7 +621,7 @@ class ArrayAPI_Kernels[
                 `copy=False` or a device other than `None`.
 
         See Also:
-            - [`safe_cast`][tsdm.backend2.abstract.ArrayAPI_Checked.safe_cast]
+            - [`safe_cast`][tsdm.backend2.abstract.CheckedArrayKernels.safe_cast]
 
         References:
             - [Array API `astype`][array_api.astype]
@@ -496,7 +658,7 @@ class ArrayAPI_Kernels[
             tuple[A, ...]: The broadcast form of each input.
 
         Note:
-            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
+            Backend-specific [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
 
         Invariants:
             - All outputs have the same shape.
@@ -537,7 +699,7 @@ class ArrayAPI_Kernels[
             TypeError: If alignment requires nulls that the input dtype cannot represent.
 
         Note:
-            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
+            Backend-specific [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
 
         References:
             - [Array API `broadcast_to`][array_api.broadcast_to]
@@ -586,7 +748,7 @@ class ArrayAPI_Kernels[
 
         Returns:
             Concatenated array. If the inputs have different dtypes, the
-            [type promotion rules][tsdm.backend2.protocols--type-promotion-rules] apply.
+            [type promotion rules][tsdm.backend2.abstract--type-promotion-rules] apply.
             If all inputs share a dtype, the result must keep that dtype.
 
         Raises:
@@ -634,7 +796,7 @@ class ArrayAPI_Kernels[
             A: The clamped values with the same dtype as `x`.
 
         Note:
-            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
+            Backend-specific [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
 
         References:
             - [Array API `clip`][array_api.clip]
@@ -747,12 +909,28 @@ class ArrayAPI_Kernels[
             A: The selected values, with null at positions where `condition` is null.
 
         Note:
-            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
+            Backend-specific [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
         """
 
 
 class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
-    r"""Checked array construction, casting, and comparison."""
+    r"""Array kernels for checked construction, casting, and comparison.
+
+    Defines the value-preservation checks for construction and casting, and
+    how comparisons handle differing dtypes and missing values.
+
+    Type Parameters:
+        Array: The backend's native array type.
+        Scalar: The backend's native scalar type.
+        DataType: The backend's native dtype object type.
+        Device: The backend's device specifier type.
+
+    See Also:
+        - [`ArrayAPI_Kernels`][tsdm.backend2.abstract.ArrayAPI_Kernels] for
+          the Array API kernels.
+        - [`ExtendedArrayKernels`][tsdm.backend2.abstract.ExtendedArrayKernels]
+          for the full backend kernel interface.
+    """
 
     def array_equal(self, x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
         r"""Compare whole arrays using exact `same_value` semantics.
@@ -839,7 +1017,7 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
             A numpy.isclose` match passes here with both `atol` and `rtol` doubled.
 
         See Also:
-            - [`allclose`][tsdm.backend2.abstract.ArrayAPI_Checked.allclose]
+            - [`allclose`][tsdm.backend2.abstract.CheckedArrayKernels.allclose]
 
         References:
             - [`numpy.isclose`](https://numpy.org/doc/stable/reference/generated/numpy.isclose.html)
@@ -867,8 +1045,8 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
             A numpy.isclose` match passes here with both `atol` and `rtol` doubled.
 
         See Also:
-            - [`isclose`][tsdm.backend2.abstract.ArrayAPI_Checked.isclose]
-            - [`safe_asarray`][tsdm.backend2.abstract.ArrayAPI_Checked.safe_asarray]
+            - [`isclose`][tsdm.backend2.abstract.CheckedArrayKernels.isclose]
+            - [`safe_asarray`][tsdm.backend2.abstract.CheckedArrayKernels.safe_asarray]
 
         References:
             - [`numpy.allclose`](https://numpy.org/doc/stable/reference/generated/numpy.allclose.html)
@@ -956,7 +1134,7 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
                 conversion or the checks it requires.
 
         See Also:
-            - [`allclose`][tsdm.backend2.abstract.ArrayAPI_Checked.allclose]
+            - [`allclose`][tsdm.backend2.abstract.CheckedArrayKernels.allclose]
 
         References:
             - On Relative Errors of Floating-Point Operations <br>
@@ -996,7 +1174,7 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
                 a change in values.
 
         See Also:
-            - [`astype`][tsdm.backend2.abstract.ArrayAPI_Overrides.astype]
+            - [`astype`][tsdm.backend2.abstract.ArrayAPI_Kernels.astype]
 
         References:
             - [Array API `astype`][array_api.astype]
@@ -1013,7 +1191,27 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
     CheckedArrayKernels[Array, Scalar, DataType, Device],
     Protocol,
 ):
-    r"""Extended array construction, casting, and comparison."""
+    r"""Array kernels for the full TSDM computation interface.
+
+    Combines Array API and checked kernels with missing-value operations,
+    reductions, interval predicates, and array conversion and manipulation.
+    Tabular backends reduce to scalars and require `keepdims=False` with
+    `axis` set to `None`, `()`, `0`, or `(0,)`.
+
+    Type Parameters:
+        Array: The backend's native array type.
+        Scalar: The backend's native scalar type.
+        DataType: The backend's native dtype object type.
+        Device: The backend's device specifier type.
+
+    See Also:
+        - [`ArrayAPI_Kernels`][tsdm.backend2.abstract.ArrayAPI_Kernels] for
+          the Array API kernels.
+        - [`CheckedArrayKernels`][tsdm.backend2.abstract.CheckedArrayKernels]
+          for checked construction, casting, and comparison.
+        - [`ArrayNamespace`][tsdm.backend2.abstract.ArrayNamespace] for the
+          backend namespace that exposes these kernels.
+    """
 
     def masked_replace(
         self, x: Array, mask: Array, replacement: Array | Scalar, /
@@ -1032,7 +1230,7 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
         value. A replacement that cannot be represented in the dtype of `x`
         raises an error. A null replacement requires a dtype that supports nulls.
 
-        [`where`][tsdm.backend2.protocols.ArrayAPI_Overrides.where] may promote
+        [`where`][tsdm.backend2.abstract.ArrayAPI_Kernels.where] may promote
         its value arguments and returns null for a null condition. With
         `masked_replace`, a null mask entry keeps the original element.
 
@@ -1044,7 +1242,7 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
         | null    | any  | any            | `xᵢ`           |
 
         Note:
-            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
+            Backend-specific [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
 
         References:
             - [Polars `Series.set`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.set.html)
@@ -1216,7 +1414,7 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
                 on the same side.
 
         Note:
-            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
+            Backend-specific [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
         """
 
     def outside(
@@ -1232,7 +1430,7 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
         r"""Return a boolean mask of present values outside the interval.
 
         Bounds and table notation follow
-        [`between`][tsdm.backend2.protocols.ArrayAPI_Extension.between].
+        [`between`][tsdm.backend2.abstract.ExtendedArrayKernels.between].
 
         | `xᵢ`  | `minᵢ`      | `maxᵢ`      | Result                     |
         |-------|-------------|-------------|----------------------------|
@@ -1264,7 +1462,7 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
             `has_nan` is true.
 
         Note:
-            Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
+            Backend-specific [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
         """
 
 
@@ -1282,6 +1480,14 @@ class BackendTypeAliases[
     corresponding type parameter. Exports can be type aliases or classes,
     including protocol classes.
 
+    Type Parameters:
+        ArrayT: The backend's native array type.
+        ScalarT: The backend's native scalar type.
+        DataTypeT: The backend's native dtype object type.
+        DeviceT: The backend's device specifier type.
+        RegistryT: The type of the backend's dtype registry.
+        NamespaceT: The type of the backend's full namespace.
+
     Attributes:
         ArrayType: The backend's array type.
         ScalarType: The backend's scalar type.
@@ -1289,6 +1495,12 @@ class BackendTypeAliases[
         DeviceType: The type of device specifiers.
         DataTypeNamespace: The interface exposed as `DataTypes`.
         Namespace: The backend's full interface.
+
+    See Also:
+        - [`ArrayNamespace`][tsdm.backend2.abstract.ArrayNamespace] for the
+          namespace that exposes these types through `aliases`.
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for the
+          interface required of `RegistryT`.
     """
 
     @property
@@ -1310,7 +1522,24 @@ class ArrayAPI_Namespace[Array, Scalar, DataType, Device](
     ArrayAPI_Kernels[Array, Scalar, DataType, Device],
     Protocol,
 ):
-    r"""Namespace for array API functions."""
+    r"""Array namespace for the Python Array API interface.
+
+    Combines Array API kernels with named dtypes and dtype functions.
+
+    Type Parameters:
+        Array: The backend's native array type.
+        Scalar: The backend's native scalar type.
+        DataType: The backend's native dtype object type.
+        Device: The backend's device specifier type.
+
+    See Also:
+        - [`ArrayAPI_Kernels`][tsdm.backend2.abstract.ArrayAPI_Kernels] for
+          array computation.
+        - [`ArrayAPI_DataTypeExports`][tsdm.backend2.abstract.ArrayAPI_DataTypeExports]
+          for the named dtypes and dtype functions.
+        - [`ArrayNamespace`][tsdm.backend2.abstract.ArrayNamespace] for the
+          full TSDM backend interface.
+    """
 
 
 class ArrayNamespace[
@@ -1324,14 +1553,30 @@ class ArrayNamespace[
     ExtendedArrayKernels[Array, Scalar, DataType, Device],
     Protocol,
 ):
-    r"""Common computational API for TSDM backends.
+    r"""Array namespace for the full TSDM backend interface.
 
-    `Scalar` describes scalar inputs and the result of `item`.
-    `DataTypeNamespace` describes the contract exposed by `DataTypes`.
-    The methods cover a subset of the Array API and TSDM extensions.
+    Combines the extended kernels and common dtype exports with the backend's
+    type aliases and dtype registry. `DataTypes` exposes the registry, and
+    `aliases.DataTypeNamespace` describes its type.
 
-    Tabular backends reduce to scalars and require `keepdims=False` with
-    `axis` set to `None`, `()`, `0`, or `(0,)`.
+    Type Parameters:
+        Array: The backend's native array type.
+        Scalar: The backend's native scalar type.
+        DataType: The backend's native dtype object type.
+        Device: The backend's device specifier type.
+        Registry: The type of the registry exposed as `DataTypes`.
+
+    See Also:
+        - [`ArrayAPI_Namespace`][tsdm.backend2.abstract.ArrayAPI_Namespace] for
+          the Array API portion of the interface.
+        - [`ExtendedArrayKernels`][tsdm.backend2.abstract.ExtendedArrayKernels]
+          for the computation interface.
+        - [`DataTypeExports`][tsdm.backend2.abstract.DataTypeExports] for
+          the dtype attributes and functions.
+        - [`DataTypeRegistry`][tsdm.backend2.abstract.DataTypeRegistry] for
+          lookup and iteration of registered dtypes.
+        - [`BackendTypeAliases`][tsdm.backend2.abstract.BackendTypeAliases]
+          for the exports exposed as `aliases`.
     """
 
     @property
