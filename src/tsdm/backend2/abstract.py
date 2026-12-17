@@ -1050,6 +1050,56 @@ class ArrayAPI_Kernels[
         """
 
 
+class _AsArrayLike[Array, Scalar](Protocol):  # ruff: ignore[PYI046]
+    r"""Experimental callback for converting a scalar to a broadcastable array.
+
+    Type Parameters:
+        Array: The backend's native array type.
+        Scalar: Scalar inputs accepted by the backend, including Python scalars.
+    """
+
+    def __call__(self, reference: Array, scalar: Scalar, /) -> Array:
+        r"""Convert a scalar for use alongside a reference array.
+
+        Roughly equivalent to:
+
+        ```python
+        device = device_of(reference)  # None if the backend has no device argument.
+        if is_native_scalar(scalar):
+            s = asarray(scalar, dtype=scalar_dtype(scalar), device=device)
+        else:
+            try:
+                return safe_asarray(scalar, dtype=get_dtype(reference), device=device)
+            except UnsafeCastError:
+                # infer the dtype.
+                s = asarray(scalar, device=device)
+
+        return astype(s, result_type(s, reference), device=device)
+        ```
+
+        Args:
+            reference: Array providing the dtype, placement, and broadcast target.
+            scalar: Value to prepare as an array operand.
+
+        Returns:
+            A new array containing the converted scalar, with a shape and
+            metadata suitable for broadcasting to `reference`.
+
+        Invariants:
+            - The result can broadcast to `reference` under the backend's
+              [broadcasting rules][tsdm.backend2.abstract--broadcasting].
+              Every broadcast position receives the converted scalar,
+              including when alignment uses index labels.
+            - The result shares the reference's device where applicable.
+            - The reference dtype promotes to the result dtype.
+              `result_type(reference, result) == get_dtype(result)`.
+
+        See Also:
+            - [`safe_asarray`][tsdm.backend2.abstract.CheckedArrayKernels.safe_asarray]
+            - [`result_type`][tsdm.backend2.abstract.ArrayAPI_DataTypeKernels.result_type]
+        """
+
+
 class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
     r"""Array kernels for checked construction, casting, and comparison.
 
