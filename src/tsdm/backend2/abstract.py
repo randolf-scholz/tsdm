@@ -863,9 +863,13 @@ class ArrayAPI_Kernels[
             determined by the [type promotion rules][tsdm.backend2.abstract--type-promotion-rules].
 
         Invariants:
-            The operator is symmetric. With the flags held fixed, swapping
-            the operands must give the same result for each broadcast pair,
-            including pairs containing nulls or NaNs.
+            These laws apply at each broadcast position for every fixed
+            combination of the flags. Here `max` follows the table above,
+            and equality matches nulls with nulls and NaNs with NaNs.
+
+            - symmetry: `max(x, y) = max(y, x)`
+            - associativity: `max(max(x, y), z) = max(x, max(y, z))`
+            - idempotence: `max(x, x) = x`
 
         References:
             - [Array API `maximum`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.maximum.html#maximum)
@@ -910,9 +914,13 @@ class ArrayAPI_Kernels[
             determined by the [type promotion rules][tsdm.backend2.abstract--type-promotion-rules].
 
         Invariants:
-            The operator is symmetric. With the flags held fixed, swapping
-            the operands must give the same result for each broadcast pair,
-            including pairs containing nulls or NaNs.
+            These laws apply at each broadcast position for every fixed
+            combination of the flags. Here `min` follows the table above,
+            and equality matches nulls with nulls and NaNs with NaNs.
+
+            - symmetry: `min(x, y) = min(y, x)`
+            - associativity: `min(min(x, y), z) = min(x, min(y, z))`
+            - idempotence: `min(x, x) = x`
 
         References:
             - [Array API `minimum`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.minimum.html#minimum)
@@ -1047,6 +1055,12 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         and a complex value compare equal when their real parts match exactly
         and the imaginary component is zero.
 
+        | xᵢ ∖ yᵢ | null  | NaN         | regular    |
+        |---------|-------|-------------|------------|
+        | null    | True  | False       | False      |
+        | NaN     | False | `equal_nan` | False      |
+        | regular | False | False       | `xᵢ == yᵢ` |
+
         Args:
             x: The first array.
             y: The second array.
@@ -1055,11 +1069,13 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         Returns:
             bool: Whether the arrays are equal.
 
-        | xᵢ ∖ yᵢ | null  | NaN         | regular    |
-        |---------|-------|-------------|------------|
-        | null    | True  | False       | False      |
-        | NaN     | False | `equal_nan` | False      |
-        | regular | False | False       | `xᵢ == yᵢ` |
+        Invariants:
+            Use the same `equal_nan` setting in every comparison below.
+
+            - symmetry: `array_equal(x, y) = array_equal(y, x)`
+            - transitivity: `array_equal(x, y) and array_equal(y, z) ⇒ array_equal(x, z)`
+            - reflexivity: `array_equal(x, x) = True` when `equal_nan=True` or
+              `x` contains no NaNs or NaTs.
 
         References:
             - [`pandas.Series.equals`](https://pandas.pydata.org/docs/reference/api/pandas.Series.equals.html)
