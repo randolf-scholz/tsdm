@@ -1086,9 +1086,9 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
 
         $$ |x - y| ≤ \max(\mathrm{atol}, \mathrm{rtol} |y|) $$
 
-        Matching nulls and same-sign infinities compare close. Matching NaNs
-        compare close when `equal_nan=True`. Other pairs involving a null,
-        NaN, or infinity compare false.
+        A pair with a null operand returns null. Same-sign infinities compare
+        close, and matching NaNs compare close when `equal_nan=True`. Other
+        pairs involving NaN or infinity compare false.
 
         | xᵢ        | yᵢ        | `isclose`                              |
         |-----------|-----------|----------------------------------------|
@@ -1137,8 +1137,11 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         atol: float,
         equal_nan: bool = False,
     ) -> bool:
-        r"""Return whether every entry of `isclose` with these arguments is true.
+        r"""Return whether every pair of values compares close after broadcasting.
 
+        Two nulls compare close. Two NaNs compare close when `equal_nan=True`.
+        A pair with exactly one null or exactly one NaN compares false.
+        For other pairs, uses `isclose` with the same tolerances.
         An empty comparison returns `True`.
 
         | xᵢ ∖ yᵢ | null  | NaN         | regular           |
