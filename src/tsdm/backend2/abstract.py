@@ -824,21 +824,95 @@ class ArrayAPI_Kernels[
             - [Array API `clip`][array_api.clip]
         """
 
-    def maximum(self, x1: Array | Scalar, x2: Array | Scalar, /) -> Array:
+    def maximum(
+        self,
+        x1: Array | Scalar,
+        x2: Array | Scalar,
+        /,
+        *,
+        skip_nulls: bool = False,
+        skip_nans: bool = False,
+    ) -> Array:
         r"""Return the element-wise maximum of two broadcastable real-valued operands.
 
-        At least one operand must be an array. The type promotion rules determine
-        the result dtype. A NaN in either operand propagates to the result.
+        At least one operand must be an array. Backend-specific
+        [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
+
+        Regular values are non-null, non-NaN values, including positive and
+        negative infinity.
+
+        | x       | y       | default   | `skip_nulls` | `skip_nans` | both      |
+        |---------|---------|-----------|--------------|-------------|-----------|
+        | null    | null    | null      | null         | null        | null      |
+        | null    | NaN     | null      | NaN          | null        | NaN       |
+        | null    | regular | null      | y            | null        | y         |
+        | NaN     | NaN     | NaN       | NaN          | NaN         | NaN       |
+        | NaN     | regular | NaN       | NaN          | y           | y         |
+        | regular | regular | max(x, y) | max(x, y)    | max(x, y)   | max(x, y) |
+
+        Args:
+            x1: First real-valued array or scalar.
+            x2: Second real-valued array or scalar, broadcastable with `x1`.
+            skip_nulls: If true, use the other value when exactly one value
+                is null. Defaults to false, which propagates nulls.
+            skip_nans: If true, use the regular value when paired with a NaN.
+                Defaults to false, which propagates NaNs in pairs without nulls.
+
+        Returns:
+            The element-wise maxima with the broadcast shape and a dtype
+            determined by the [type promotion rules][tsdm.backend2.abstract--type-promotion-rules].
+
+        Invariants:
+            The operator is symmetric. With the flags held fixed, swapping
+            the operands must give the same result for each broadcast pair,
+            including pairs containing nulls or NaNs.
 
         References:
             - [Array API `maximum`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.maximum.html#maximum)
         """
 
-    def minimum(self, x1: Array | Scalar, x2: Array | Scalar, /) -> Array:
+    def minimum(
+        self,
+        x1: Array | Scalar,
+        x2: Array | Scalar,
+        /,
+        *,
+        skip_nulls: bool = False,
+        skip_nans: bool = False,
+    ) -> Array:
         r"""Return the element-wise minimum of two broadcastable real-valued operands.
 
-        At least one operand must be an array. The type promotion rules determine
-        the result dtype. A NaN in either operand propagates to the result.
+        At least one operand must be an array. Backend-specific
+        [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
+
+        Regular values are non-null, non-NaN values, including positive and
+        negative infinity.
+
+        | x       | y       | default   | `skip_nulls` | `skip_nans` | both      |
+        |---------|---------|-----------|--------------|-------------|-----------|
+        | null    | null    | null      | null         | null        | null      |
+        | null    | NaN     | null      | NaN          | null        | NaN       |
+        | null    | regular | null      | y            | null        | y         |
+        | NaN     | NaN     | NaN       | NaN          | NaN         | NaN       |
+        | NaN     | regular | NaN       | NaN          | y           | y         |
+        | regular | regular | min(x, y) | min(x, y)    | min(x, y)   | min(x, y) |
+
+        Args:
+            x1: First real-valued array or scalar.
+            x2: Second real-valued array or scalar, broadcastable with `x1`.
+            skip_nulls: If true, use the other value when exactly one value
+                is null. Defaults to false, which propagates nulls.
+            skip_nans: If true, use the regular value when paired with a NaN.
+                Defaults to false, which propagates NaNs in pairs without nulls.
+
+        Returns:
+            The element-wise minima with the broadcast shape and a dtype
+            determined by the [type promotion rules][tsdm.backend2.abstract--type-promotion-rules].
+
+        Invariants:
+            The operator is symmetric. With the flags held fixed, swapping
+            the operands must give the same result for each broadcast pair,
+            including pairs containing nulls or NaNs.
 
         References:
             - [Array API `minimum`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.minimum.html#minimum)
