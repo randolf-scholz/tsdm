@@ -20,7 +20,7 @@ from pandas.core.dtypes.dtypes import BaseMaskedDtype
 
 from tsdm.backend2.abstract import (
     ArrayNamespace,
-    NumericalDataTypeNamespace,
+    DataTypeExports,
     StringDataTypes,
 )
 
@@ -32,7 +32,7 @@ type Device = Never
 
 
 class DataTypeNamespace(
-    NumericalDataTypeNamespace[ArrayType, DType],
+    DataTypeExports[ArrayType, DType],
     StringDataTypes[DType],
     Protocol,
 ):

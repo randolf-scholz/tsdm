@@ -16,7 +16,7 @@ import pandas as pd
 import pandas.api.typing.aliases as pdt
 from pandas.api.typing import NaTType, NAType
 
-from tsdm.backend2.abstract import ArrayNamespace, NumericalDataTypeNamespace
+from tsdm.backend2.abstract import ArrayNamespace, DataTypeExports
 
 type ArrayType = pd.Series
 type ScalarType = pdt.Scalar | NAType | NaTType | None
@@ -24,7 +24,7 @@ type DType = pdt.DtypeObj
 type DTypeArg = pdt.Dtype
 type Device = Never
 
-type DataTypeNamespace = NumericalDataTypeNamespace[ArrayType, DType]
+type DataTypeNamespace = DataTypeExports[ArrayType, DType]
 
 type Namespace = ArrayNamespace[
     ArrayType,

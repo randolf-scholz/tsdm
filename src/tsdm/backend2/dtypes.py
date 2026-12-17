@@ -19,7 +19,7 @@ from datetime import datetime, timedelta
 from enum import Enum, EnumType, Flag, auto
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple, Never
 
-from .abstract import NumericalDataTypeNamespace
+from .abstract import DataTypeExports
 
 
 class DTypeError(TypeError):
@@ -27,7 +27,7 @@ class DTypeError(TypeError):
 
 
 def _lookup_dtype[Array, DType](
-    data_types: NumericalDataTypeNamespace[Array, DType], name: str, /
+    data_types: DataTypeExports[Array, DType], name: str, /
 ) -> DType | None:
     r"""Resolve an exported dtype, raising for explicitly unsupported names."""
     try:

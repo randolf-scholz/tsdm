@@ -24,7 +24,7 @@ from pandas.api.typing.aliases import (
 from tsdm.backend2.abstract import (
     ArrayNamespace,
     BinaryDataTypes,
-    NumericalDataTypeNamespace,
+    DataTypeExports,
     StringDataTypes,
     TemporalDataTypes,
 )
@@ -37,7 +37,7 @@ type Device = Never
 
 
 class DataTypeNamespace(
-    NumericalDataTypeNamespace[ArrayType, DType],
+    DataTypeExports[ArrayType, DType],
     StringDataTypes[DType],
     BinaryDataTypes[DType],
     TemporalDataTypes[DType],

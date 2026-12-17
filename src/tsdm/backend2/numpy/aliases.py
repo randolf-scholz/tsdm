@@ -19,7 +19,7 @@ from numpy.typing import NDArray
 from tsdm.backend2.abstract import (
     ArrayNamespace,
     BinaryDataTypes,
-    NumericalDataTypeNamespace,
+    DataTypeExports,
     StringDataTypes,
     TemporalDataTypes,
 )
@@ -33,7 +33,7 @@ type DTypeArg = np.dtype | type[np.generic]
 
 
 class DataTypeNamespace(
-    NumericalDataTypeNamespace[ArrayType, DType],
+    DataTypeExports[ArrayType, DType],
     StringDataTypes[DType],
     BinaryDataTypes[DType],
     TemporalDataTypes[DType],

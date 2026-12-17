@@ -39,21 +39,21 @@ standard leaves it unspecified.
 
 __all__ = [
     # Protocols
+    "ArrayAPI_Kernels",
+    "ArrayAPI_DataTypeExports",
     "ArrayNamespace",
-    "ArrayAPI_Overrides",
     "CheckedArrayOperations",
-    "ArrayAPI_DataTypeFunctions",
+    "BackendTypeAliases",
     # data type machinery protocols
     "DataTypeRegistry",
-    "DataTypeFunctions",
     # data type namespaces
-    "NumericalDataTypeNamespace",
-    "ExtendedDataTypeNamespace",
+    "DataTypeExports",
+    "ExtendedDataTypeExports",
     # Data Type collections
     "ArrayAPI_DataTypes",
     "BinaryDataTypes",
     "NullDataTypes",
-    "RustAliasesDataTypes",
+    "RustAliasDataTypes",
     "StringDataTypes",
     "TemporalDataTypes",
     "UTC_TimestampDataTypes",
@@ -62,12 +62,41 @@ __all__ = [
 ]
 
 from collections.abc import Callable, Iterator
-from typing import Any, Protocol, overload
+from typing import Any, Protocol, Self, TypeForm, overload
 
 lazy from .dtypes import Kind
 
 type Axis = tuple[int, ...] | int | None
 type PyScalar = Any  # AnyOf[int, float, bool, str, bytes, datetime, timedelta]
+
+
+class DataTypeRegistry[DataType](Protocol):
+    r"""Lookup and iteration for registered native dtypes.
+
+    Index by a registered native dtype or a name, including aliases, to resolve
+    one dtype. Use `get` to return `None` for an unregistered key. Use `by_kind`
+    with a `Kind` flag or kind name to return a `frozenset` of matching dtypes.
+    Length, iteration, and membership operate on the distinct native dtypes.
+    """
+
+    # total number of data types
+    def __len__(self) -> int: ...
+    def __iter__(self) -> Iterator[DataType]: ...
+    def __reversed__(self) -> Iterator[DataType]: ...
+    def __contains__(self, value: object, /) -> bool: ...
+
+    # Look up individual dtypes by name or native dtype.
+    def __getitem__(self, key: DataType | str, /) -> DataType: ...
+    def get(self, key: DataType | str, /) -> DataType | None: ...
+
+    def canonical_name(self, key: DataType | str, /) -> str:
+        r"""Return the first class attribute name of a registered dtype.
+
+        The key can be the native dtype or any registered name for it.
+        """
+
+    # look up data type collections by kind
+    def by_kind(self, key: Kind | str, /) -> frozenset[DataType]: ...
 
 
 class NullDataTypes[DataType](Protocol):
@@ -139,7 +168,7 @@ class ArrayAPI_DataTypes[DataType](Protocol):
     def complex128(self) -> DataType | None: ...
 
 
-class RustAliasesDataTypes[DataType](Protocol):
+class RustAliasDataTypes[DataType](Protocol):
     r"""Rust-style names for native boolean and numeric dtypes.
 
     The prefixes `i`, `u`, `f`, and `c` denote signed integers, unsigned
@@ -223,7 +252,7 @@ class UTC_TimestampDataTypes[DataType](Protocol):
 
 class NumericalDataTypes[DataType](
     ArrayAPI_DataTypes[DataType],
-    RustAliasesDataTypes[DataType],
+    RustAliasDataTypes[DataType],
     Protocol,
 ):
     r"""Native numerical data types."""
@@ -249,7 +278,9 @@ class _GetDType[ArrayType, DataType](Protocol):
     def __call__(self, arg: ArrayType | DataType | str, /) -> DataType: ...
 
 
-class ArrayAPI_DataTypeFunctions[ArrayType, DataType](Protocol):
+class ArrayAPI_DataTypeExports[ArrayType, DataType](
+    ArrayAPI_DataTypes[DataType], Protocol
+):
     r"""Array API data type helper functions.
 
     This should contain only functions listed in
@@ -313,135 +344,10 @@ class ArrayAPI_DataTypeFunctions[ArrayType, DataType](Protocol):
         """
 
 
-class DataTypeFunctions[ArrayType, DataType](Protocol):
-    r"""Array API dtype classification and promotion."""
-
-    def isdtype(
-        self,
-        /,
-        dtype: DataType | str,
-        kind: DataType | (Kind | str) | tuple[DataType | (Kind | str), ...],
-    ) -> bool:
-        r"""Return whether a dtype matches a dtype object or a named kind.
-
-        A dtype object matches by equality. A tuple matches if any of its
-        entries matches. An asterisk marks a TSDM-specific name.
-
-        | Kind               | Examples                             |
-        |--------------------|--------------------------------------|
-        | `bool`             | `bool`                               |
-        | `signed integer`   | `int8`, `int32`, `int64`             |
-        | `unsigned integer` | `uint8`, `uint32`, `uint64`          |
-        | `real floating`    | `float32`, `float64`                 |
-        | `complex floating` | `complex64`, `complex128`            |
-        | `null`\*           | `null`                               |
-        | `string`\*         | `string`                             |
-        | `duration`\*       | `duration("ms")`, `duration("us")`   |
-        | `timestamp`\*      | `timestamp("ms")`, `timestamp("us")` |
-
-        A collection matches any of its members.
-
-        | Collection   | Members                              |
-        |--------------|--------------------------------------|
-        | `integral`   | `signed integer`, `unsigned integer` |
-        | `floating`\* | `real floating`, `complex floating`  |
-        | `numeric`    | `integral`, `floating`               |
-        | `temporal`\* | `duration`, `timestamp`              |
-
-        The `null` kind identifies a dedicated null dtype.
-
-        Args:
-            dtype: Registered native dtype or a name in the registry.
-            kind: Native dtype, `Kind` flag, kind name, or tuple of these.
-
-        Returns:
-            bool: Whether the dtype matches the given kind(s).
-
-        References:
-            - [Array API `isdtype`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isdtype.html)
-            - [PyArrow data types](https://arrow.apache.org/docs/python/api/datatypes.html)
-        """
-
-    def result_type(self, /, *arrays_and_dtypes: ArrayType | DataType) -> DataType:
-        r"""Return the common dtype for one or more arrays or dtype objects.
-
-        The [type promotion rules][tsdm.backend2.abstract--type-promotion-rules]
-        determine the result. Promotion across dtype families can vary by backend.
-
-        References:
-            - [Array API `result_type`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.result_type.html)
-        """
-
-    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
-    @property
-    def get_dtype(self) -> _GetDType[ArrayType, DataType]:
-        r"""Return the native dtype for an array or dtype specification.
-
-        Returns:
-            - None if the input is None.
-            - The dtype itself if the input is a dtype object.
-            - The array's dtype if the input is an array.
-            - For strings, the dtype from `data_types`, falling back to the
-                backend's native dtype lookup only if the name is absent.
-
-        Raises:
-            TypeError: If the name maps to None in `data_types` or
-                if the dtype cannot be resolved by the backend.
-        """
-
-    def get_kind(self, arg: ArrayType | DataType | str, /) -> Kind:
-        r"""Return the kind of a registered dtype or dtype name."""
-
-    def supports_null(self, dtype: ArrayType | DataType | str, /) -> bool:
-        r"""Return whether the dtype can store a null without changing dtype.
-
-        The contract covers native dtypes and names recognized by the backend's
-        `DataTypeRegistry`. A null is a missing value recognized by `is_null`,
-        distinct from a NaN or NaT recognized by `isnan`.
-        """
-
-    def supports_nan(self, dtype: ArrayType | DataType | str, /) -> bool:
-        r"""Return whether the dtype can store a NaN recognized by `isnan`.
-
-        The contract covers native dtypes and names recognized by the backend's
-        `DataTypeRegistry`. This includes NaT for temporal dtypes that represent
-        it separately from stored nulls.
-        """
-
-
-class DataTypeRegistry[DataType](Protocol):
-    r"""Lookup and iteration for registered native dtypes.
-
-    Index by a registered native dtype or a name, including aliases, to resolve
-    one dtype. Use `get` to return `None` for an unregistered key. Use `by_kind`
-    with a `Kind` flag or kind name to return a `frozenset` of matching dtypes.
-    Length, iteration, and membership operate on the distinct native dtypes.
-    """
-
-    # total number of data types
-    def __len__(self) -> int: ...
-    def __iter__(self) -> Iterator[DataType]: ...
-    def __reversed__(self) -> Iterator[DataType]: ...
-    def __contains__(self, value: object, /) -> bool: ...
-
-    # Look up individual dtypes by name or native dtype.
-    def __getitem__(self, key: DataType | str, /) -> DataType: ...
-    def get(self, key: DataType | str, /) -> DataType | None: ...
-
-    def canonical_name(self, key: DataType | str, /) -> str:
-        r"""Return the first class attribute name of a registered dtype.
-
-        The key can be the native dtype or any registered name for it.
-        """
-
-    # look up data type collections by kind
-    def by_kind(self, key: Kind | str, /) -> frozenset[DataType]: ...
-
-
-class NumericalDataTypeNamespace[ArrayType, DataType](
+class DataTypeExports[ArrayType, DataType](
+    ArrayAPI_DataTypeExports[ArrayType, DataType],
     ArrayAPI_DataTypes[DataType],
-    DataTypeFunctions[ArrayType, DataType],
-    RustAliasesDataTypes[DataType],
+    RustAliasDataTypes[DataType],
     Protocol,
 ):
     r"""The common dtype namespace for TSDM backends.
@@ -452,8 +358,8 @@ class NumericalDataTypeNamespace[ArrayType, DataType](
     """
 
 
-class ExtendedDataTypeNamespace[ArrayType, DataType](
-    NumericalDataTypeNamespace[ArrayType, DataType],
+class ExtendedDataTypeExports[ArrayType, DataType](
+    DataTypeExports[ArrayType, DataType],
     NullDataTypes[DataType],
     StringDataTypes[DataType],
     BinaryDataTypes[DataType],
@@ -474,14 +380,50 @@ class ExtendedDataTypeNamespace[ArrayType, DataType](
     """
 
 
-class ArrayAPI_Overrides[
-    A,
+class BackendTypeAliases[
+    ArrayT,
+    ScalarT,
+    DataTypeT,
+    DeviceT,
+    RegistryT: DataTypeRegistry[DataTypeT],
+    NamespaceT,
+](Protocol):
+    r"""Type exports that describe a backend namespace.
+
+    Each export is a `TypeForm` representing a type assignable to the
+    corresponding type parameter. Exports can be type aliases or classes,
+    including protocol classes.
+
+    Attributes:
+        ArrayType: The backend's array type.
+        ScalarType: The backend's scalar type.
+        DataType: The type of native dtype objects.
+        DeviceType: The type of device specifiers.
+        DataTypeNamespace: The interface exposed as `DataTypes`.
+        Namespace: The backend's full interface.
+    """
+
+    @property
+    def ArrayType(self) -> TypeForm[ArrayT]: ...  # noqa: N802
+    @property
+    def ScalarType(self) -> TypeForm[ScalarT]: ...  # noqa: N802
+    @property
+    def DataType(self) -> TypeForm[DataTypeT]: ...  # noqa: N802
+    @property
+    def DeviceType(self) -> TypeForm[DeviceT]: ...  # noqa: N802
+    @property
+    def DataTypeNamespace(self) -> TypeForm[RegistryT]: ...  # noqa: N802
+    @property
+    def Namespace(self) -> TypeForm[NamespaceT]: ...  # noqa: N802
+
+
+class ArrayAPI_Kernels[
+    Array,
     Scalar = Any,
     DataType = Any,
     Device = Any,
 ](
-    ArrayAPI_DataTypes[DataType],
-    ArrayAPI_DataTypeFunctions[A, DataType],
+    ArrayAPI_DataTypeExports[Array, DataType],
     Protocol,
 ):
     r"""Array API operations shared by all TSDM backends.
@@ -498,18 +440,18 @@ class ArrayAPI_Overrides[
 
     # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
     @property
-    def abs(self) -> Callable[[A], A]:
+    def abs(self) -> Callable[[Array], Array]:
         r"""Kernel that returns the absolute value of each element in the array."""
 
     def astype(
         self,
-        x: A,
+        x: Array,
         dtype: DataType,
         /,
         *,
         copy: bool = True,
         device: Device | None = None,
-    ) -> A:
+    ) -> Array:
         r"""Cast an array to the requested dtype while retaining its shape.
 
         Args:
@@ -538,7 +480,7 @@ class ArrayAPI_Overrides[
         dtype: DataType | None = None,
         device: Device | None = None,
         copy: bool | None = None,
-    ) -> A:
+    ) -> Array:
         r"""Convert an array-like object to a native array, inferring its dtype by default.
 
         Tabular backends represent scalars as length-one arrays and use their
@@ -549,7 +491,7 @@ class ArrayAPI_Overrides[
             - [Array API `asarray`][array_api.asarray]
         """
 
-    def broadcast_arrays(self, *arrays: A) -> tuple[A, ...]:
+    def broadcast_arrays(self, *arrays: Array) -> tuple[Array, ...]:
         r"""Broadcast arrays and return them in input order.
 
         Convert scalars with `asarray` before broadcasting.
@@ -577,7 +519,7 @@ class ArrayAPI_Overrides[
             - [Array API `broadcast_arrays`][array_api.broadcast_arrays]
         """
 
-    def broadcast_to(self, x: A, /, shape: tuple[int, ...]) -> A:
+    def broadcast_to(self, x: Array, /, shape: tuple[int, ...]) -> Array:
         r"""Broadcast an array to the requested shape.
 
         Tabular backends accept one-dimensional shape tuples. Only empty arrays
@@ -610,13 +552,13 @@ class ArrayAPI_Overrides[
 
     def full_like(
         self,
-        x: A,
+        x: Array,
         /,
         fill_value: Scalar,
         *,
         dtype: DataType | None = None,
         device: Device | None = None,
-    ) -> A:
+    ) -> Array:
         r"""Create an array with the shape of `x`, filled with `fill_value`.
 
         References:
@@ -624,13 +566,25 @@ class ArrayAPI_Overrides[
         """
 
     def ones_like(
-        self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
-    ) -> A: ...
+        self,
+        x: Array,
+        /,
+        *,
+        dtype: DataType | None = None,
+        device: Device | None = None,
+    ) -> Array: ...
     def zeros_like(
-        self, x: A, /, *, dtype: DataType | None = None, device: Device | None = None
-    ) -> A: ...
+        self,
+        x: Array,
+        /,
+        *,
+        dtype: DataType | None = None,
+        device: Device | None = None,
+    ) -> Array: ...
 
-    def concat(self, arrays: list[A] | tuple[A, ...], /, *, axis: int | None = 0) -> A:
+    def concat(
+        self, arrays: list[Array] | tuple[Array, ...], /, *, axis: int | None = 0
+    ) -> Array:
         r"""Join a nonempty sequence of arrays along an existing axis.
 
         Args:
@@ -651,11 +605,11 @@ class ArrayAPI_Overrides[
 
     def clip(
         self,
-        x: A,
+        x: Array,
         /,
-        min: A | float | None = None,  # ruff: ignore[A002]
-        max: A | float | None = None,  # ruff: ignore[A002]
-    ) -> A:
+        min: Array | float | None = None,  # ruff: ignore[A002]
+        max: Array | float | None = None,  # ruff: ignore[A002]
+    ) -> Array:
         r"""Clamp real-valued elements to optional lower and upper bounds.
 
         A bound can be a compatible scalar or a broadcastable array of the
@@ -693,7 +647,7 @@ class ArrayAPI_Overrides[
             - [Array API `clip`][array_api.clip]
         """
 
-    def maximum(self, x1: A | Scalar, x2: A | Scalar, /) -> A:
+    def maximum(self, x1: Array | Scalar, x2: Array | Scalar, /) -> Array:
         r"""Return the element-wise maximum of two broadcastable real-valued operands.
 
         At least one operand must be an array. The type promotion rules determine
@@ -703,7 +657,7 @@ class ArrayAPI_Overrides[
             - [Array API `maximum`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.maximum.html#maximum)
         """
 
-    def minimum(self, x1: A | Scalar, x2: A | Scalar, /) -> A:
+    def minimum(self, x1: Array | Scalar, x2: Array | Scalar, /) -> Array:
         r"""Return the element-wise minimum of two broadcastable real-valued operands.
 
         At least one operand must be an array. The type promotion rules determine
@@ -715,7 +669,7 @@ class ArrayAPI_Overrides[
 
     # A read-only callable also accepts NumPy's ufunc.
     @property
-    def isfinite(self) -> Callable[[A], A]:
+    def isfinite(self) -> Callable[[Array], Array]:
         r"""Return a boolean array indicating which numeric elements are finite.
 
         NaNs and positive and negative infinities return `False`. Complex
@@ -739,7 +693,7 @@ class ArrayAPI_Overrides[
 
     # A read-only callable also accepts NumPy's ufunc.
     @property
-    def isinf(self) -> Callable[[A], A]:
+    def isinf(self) -> Callable[[Array], Array]:
         r"""Return a boolean array indicating which numeric elements are infinite.
 
         Must accept arrays of any shape and numeric dtype.
@@ -765,7 +719,7 @@ class ArrayAPI_Overrides[
 
     # A read-only callable also accepts NumPy's ufunc.
     @property
-    def isnan(self) -> Callable[[A], A]:
+    def isnan(self) -> Callable[[Array], Array]:
         r"""Return a boolean array indicating which numeric elements are `NaN` or `NaT`.
 
         Must accept arrays of any shape and numeric dtype.
@@ -786,7 +740,7 @@ class ArrayAPI_Overrides[
             - [Array API `isnan`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isnan.html)
         """
 
-    def where(self, cond: A, yes: A | Scalar, no: A | Scalar, /) -> A:
+    def where(self, cond: Array, yes: Array | Scalar, no: Array | Scalar, /) -> Array:
         r"""Select values from two branches using a boolean condition.
 
         Args:
@@ -804,19 +758,19 @@ class ArrayAPI_Overrides[
         """
 
 
-class CheckedArrayOperations[A, DataType, Device](Protocol):
+class CheckedArrayOperations[Array, DataType, Device](Protocol):
     r"""Checked array construction, casting, and comparison."""
 
     def isclose(
         self,
-        x: A,
-        y: A,
+        x: Array,
+        y: Array,
         /,
         *,
         rtol: float,
         atol: float,
         equal_nan: bool = False,
-    ) -> A:
+    ) -> Array:
         r"""Compare numeric values to a reference using the larger tolerance.
 
         Broadcast the arrays using the backend's broadcasting rules. For
@@ -865,8 +819,8 @@ class CheckedArrayOperations[A, DataType, Device](Protocol):
 
     def allclose(
         self,
-        x: A,
-        y: A,
+        x: Array,
+        y: Array,
         /,
         *,
         rtol: float,
@@ -899,7 +853,7 @@ class CheckedArrayOperations[A, DataType, Device](Protocol):
         dtype: DataType,
         device: Device | None = None,
         copy: bool | None = None,
-    ) -> A:
+    ) -> Array:
         r"""Construct an array of the requested dtype with checked conversion.
 
         Check the original values before any lossy dtype inference. On
@@ -981,7 +935,7 @@ class CheckedArrayOperations[A, DataType, Device](Protocol):
               <https://www.ams.org/mcom/2018-87-310/S0025-5718-2017-03234-8/>
         """
 
-    def array_equal(self, x: A, y: A, /, *, equal_nan: bool = False) -> bool:
+    def array_equal(self, x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
         r"""Compare whole arrays using exact `same_value` semantics.
 
         Arrays compare equal when their shapes and corresponding values match.
@@ -1020,13 +974,13 @@ class CheckedArrayOperations[A, DataType, Device](Protocol):
 
     def safe_cast(
         self,
-        x: A,
+        x: Array,
         dtype: DataType,
         /,
         *,
         copy: bool = True,
         device: Device | None = None,
-    ) -> A:
+    ) -> Array:
         r"""Cast an array to a dtype and check that its values are preserved.
 
         Narrowing is allowed when every value is exactly representable in
@@ -1062,17 +1016,15 @@ class CheckedArrayOperations[A, DataType, Device](Protocol):
 
 
 class ArrayNamespace[
-    A,
+    Array,
     Scalar = Any,
     DataType = Any,
     Device = Any,
-    DataTypeNamespace: NumericalDataTypeNamespace = NumericalDataTypeNamespace[
-        A, DataType
-    ],
+    Registry: DataTypeRegistry[DataType] = DataTypeRegistry[DataType],
 ](
-    ArrayAPI_Overrides[A, Scalar, DataType, Device],
-    CheckedArrayOperations[A, DataType, Device],
-    NumericalDataTypeNamespace[A, DataType],
+    ArrayAPI_Kernels[Array, Scalar, DataType, Device],
+    CheckedArrayOperations[Array, DataType, Device],
+    DataTypeExports[Array, DataType],
     Protocol,
 ):
     r"""Common computational API for TSDM backends.
@@ -1086,10 +1038,24 @@ class ArrayNamespace[
     """
 
     @property
-    def DataTypes(self) -> DataTypeNamespace:  # ruff: ignore[N802]
+    def aliases(
+        self,
+    ) -> BackendTypeAliases[
+        Array,
+        Scalar,
+        DataType,
+        Device,
+        Registry,
+        Self,
+    ]: ...
+
+    @property
+    def DataTypes(self) -> Registry:  # ruff: ignore[N802]
         r"""The backend's native dtype namespace."""
 
-    def masked_replace(self, x: A, mask: A, replacement: A | Scalar, /) -> A:
+    def masked_replace(
+        self, x: Array, mask: Array, replacement: Array | Scalar, /
+    ) -> Array:
         r"""Replace elements selected by a boolean mask.
 
         Args:
@@ -1124,17 +1090,17 @@ class ArrayNamespace[
             - [PyTorch `Tensor.masked_fill`](https://docs.pytorch.org/docs/main/generated/torch.Tensor.masked_fill.html)
         """
 
-    def is_null(self, x: A, /) -> A:
+    def is_null(self, x: Array, /) -> Array:
         r"""Return where the array is null (but not NaN)."""
 
-    def drop_null(self, x: A, /) -> A:
+    def drop_null(self, x: Array, /) -> Array:
         r"""Remove stored nulls from a one-dimensional array and retain NaNs and NaTs.
 
         Raises:
             ValueError: If the input is multidimensional or zero-dimensional.
         """
 
-    def drop_nan(self, x: A, /) -> A:
+    def drop_nan(self, x: Array, /) -> Array:
         r"""Remove floating-point and complex NaNs and temporal NaTs.
 
         The input must be one-dimensional. Stored nulls are retained,
@@ -1146,25 +1112,25 @@ class ArrayNamespace[
 
     # reductions
     def nanmax(
-        self, x: A, /, *, axis: Axis = None, keepdims: bool = False
-    ) -> A | Scalar: ...
+        self, x: Array, /, *, axis: Axis = None, keepdims: bool = False
+    ) -> Array | Scalar: ...
     def nanmean(
-        self, x: A, /, *, axis: Axis = None, keepdims: bool = False
-    ) -> A | Scalar: ...
+        self, x: Array, /, *, axis: Axis = None, keepdims: bool = False
+    ) -> Array | Scalar: ...
     def nanmin(
-        self, x: A, /, *, axis: Axis = None, keepdims: bool = False
-    ) -> A | Scalar: ...
+        self, x: Array, /, *, axis: Axis = None, keepdims: bool = False
+    ) -> Array | Scalar: ...
     def nanstd(
         self,
-        x: A,
+        x: Array,
         /,
         *,
         axis: Axis = None,
         correction: float = 0,
         keepdims: bool = False,
-    ) -> A | Scalar: ...
+    ) -> Array | Scalar: ...
 
-    def item(self, x: A, /) -> PyScalar:
+    def item(self, x: Array, /) -> PyScalar:
         r"""Return the array's sole element as a Python scalar.
 
         Accept arrays of any rank with exactly one element.
@@ -1174,7 +1140,7 @@ class ArrayNamespace[
             ValueError: If the array does not contain exactly one element.
         """
 
-    def to_list(self, x: A, /) -> PyScalar | list[PyScalar] | list[list[Any]]:
+    def to_list(self, x: Array, /) -> PyScalar | list[PyScalar] | list[list[Any]]:
         r"""Return a python scalar for shape `()` or a possibly nested list of values.
 
         Functionally, these expressions give the same result as `xp.to_list(x)`:
@@ -1200,7 +1166,7 @@ class ArrayNamespace[
             - [`pyarrow.Array.to_pylist`](https://arrow.apache.org/docs/python/generated/pyarrow.Array.html#pyarrow.Array.to_pylist)
         """
 
-    def shape(self, x: A, /) -> tuple[int, ...]:
+    def shape(self, x: Array, /) -> tuple[int, ...]:
         r"""Return the length of each dimension as a tuple.
 
         A zero-dimensional array has shape `()`.
@@ -1209,7 +1175,9 @@ class ArrayNamespace[
             - [NumPy `shape`](https://numpy.org/devdocs/reference/generated/numpy.shape.html)
         """
 
-    def split(self, x: A, indices: A | list[int], /, *, axis: int = 0) -> tuple[A, ...]:
+    def split(
+        self, x: Array, indices: Array | list[int], /, *, axis: int = 0
+    ) -> tuple[Array, ...]:
         r"""Split an array at the given positions along an existing axis.
 
         Positions in nondecreasing order after slice normalization partition
@@ -1234,14 +1202,14 @@ class ArrayNamespace[
 
     def between(
         self,
-        x: A,
+        x: Array,
         /,
-        min: A | Scalar | None = None,  # ruff: ignore[A002]
-        max: A | Scalar | None = None,  # ruff: ignore[A002]
+        min: Array | Scalar | None = None,  # ruff: ignore[A002]
+        max: Array | Scalar | None = None,  # ruff: ignore[A002]
         *,
-        above: A | Scalar | None = None,
-        below: A | Scalar | None = None,
-    ) -> A:
+        above: Array | Scalar | None = None,
+        below: Array | Scalar | None = None,
+    ) -> Array:
         r"""Return a boolean mask of present values inside the interval.
 
         The table uses inclusive `min` and `max` bounds. The analogous cases
@@ -1291,14 +1259,14 @@ class ArrayNamespace[
 
     def outside(
         self,
-        x: A,
+        x: Array,
         /,
-        min: A | Scalar | None = None,  # ruff: ignore[A002]
-        max: A | Scalar | None = None,  # ruff: ignore[A002]
+        min: Array | Scalar | None = None,  # ruff: ignore[A002]
+        max: Array | Scalar | None = None,  # ruff: ignore[A002]
         *,
-        above: A | Scalar | None = None,
-        below: A | Scalar | None = None,
-    ) -> A:
+        above: Array | Scalar | None = None,
+        below: Array | Scalar | None = None,
+    ) -> Array:
         r"""Return a boolean mask of present values outside the interval.
 
         Bounds and table notation follow
