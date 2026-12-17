@@ -1,5 +1,8 @@
 # Backend kernel conventions
 
+Limit implementations and tests to the dtypes registered in the relevant
+backend's `DataTypes` registry.
+
 Follow the broadcasting contract in [protocols.py](abstract.py). Pandas
 aligns Series operands by label when broadcasting to an index, including
 length-one Series. Broadcasting to a shape tuple repeats singletons by
