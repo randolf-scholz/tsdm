@@ -15,7 +15,7 @@ import sys
 from collections.abc import Callable
 from functools import lru_cache
 from types import ModuleType
-from typing import TYPE_CHECKING, Any, Protocol, TypeIs, cast, overload
+from typing import TYPE_CHECKING, Any, Protocol, TypeIs, overload
 
 from array_api_compat import is_numpy_array, is_torch_array
 lazy import pandas as pd
@@ -60,47 +60,72 @@ def is_pyarrow_array(x: object, /) -> TypeIs[pa.Array]:
 
 if TYPE_CHECKING:
 
-    class _NamespaceDispatch[NP, PT, PL, PDA, PDN, PA](Protocol):
+    class _NamespaceDispatch[
+        NUMPY,
+        PANDAS_NUMPY,
+        PANDAS_NUMPY_NULLABLE,
+        PANDAS_PYARROW,
+        POLARS,
+        PYARROW,
+        TORCH,
+    ](Protocol):
         @overload
-        def __call__(self, x: NDArray, /) -> NP: ...
+        def __call__(self, x: NDArray, /) -> NUMPY: ...
         @overload
-        def __call__(self, x: pt.Tensor, /) -> PT: ...
+        def __call__(self, x: pt.Tensor, /) -> TORCH: ...
         @overload
-        def __call__(self, x: pl.Series, /) -> PL: ...
+        def __call__(self, x: pl.Series, /) -> POLARS: ...
         @overload
-        def __call__(self, x: pd.Series, /) -> PDA | PDN: ...
+        def __call__(self, x: pa.Array, /) -> PYARROW: ...
         @overload
-        def __call__(self, x: pa.Array, /) -> PA: ...
+        def __call__(
+            self, x: pd.Series, /
+        ) -> PANDAS_PYARROW | PANDAS_NUMPY | PANDAS_NUMPY_NULLABLE: ...
         @overload
         def __call__(self, x: object, /) -> ArrayNamespace[Any]: ...
 
-    def _with_namespace_types[NP, PT, PL, PDA, PDN, PA](
+    # ruff: ignore[ARG001]
+    def _with_namespace_types[
+        NUMPY,
+        PANDAS_NUMPY,
+        PANDAS_NUMPY_NULLABLE,
+        PANDAS_PYARROW,
+        POLARS,
+        PYARROW,
+        TORCH,
+    ](
         *,
-        numpy: Callable[[], NP],  # ruff: ignore[ARG001]
-        torch: Callable[[], PT],  # ruff: ignore[ARG001]
-        polars: Callable[[], PL],  # ruff: ignore[ARG001]
-        pandas_arrow: Callable[[], PDA],  # ruff: ignore[ARG001]
-        pandas_numpy: Callable[[], PDN],  # ruff: ignore[ARG001]
-        pyarrow: Callable[[], PA],  # ruff: ignore[ARG001]
+        numpy: Callable[[], NUMPY],
+        pandas_numpy: Callable[[], PANDAS_NUMPY],
+        pandas_numpy_nullable: Callable[[], PANDAS_NUMPY_NULLABLE],
+        pandas_pyarrow: Callable[[], PANDAS_PYARROW],
+        polars: Callable[[], POLARS],
+        pyarrow: Callable[[], PYARROW],
+        torch: Callable[[], TORCH],
     ) -> Callable[
-        [Callable[[object], ModuleType]], _NamespaceDispatch[NP, PT, PL, PDA, PDN, PA]
+        [Callable[[object], ModuleType]],
+        _NamespaceDispatch[
+            NUMPY,
+            PANDAS_NUMPY,
+            PANDAS_NUMPY_NULLABLE,
+            PANDAS_PYARROW,
+            POLARS,
+            PYARROW,
+            TORCH,
+        ],
     ]:
-        def decorate(
-            dispatch: Callable[[object], ModuleType], /
-        ) -> _NamespaceDispatch[NP, PT, PL, PDA, PDN, PA]:
-            return cast("_NamespaceDispatch[NP, PT, PL, PDA, PDN, PA]", dispatch)
-
-        return decorate
+        return lambda fn: fn  # type: ignore
 
     # HACK: as of late 2026 there is no generic ModuleType annotation, so we use this
     # workaround which gets type checkers to infer Module[backend] literals.
     @_with_namespace_types(
         numpy=lambda: np_backend,
-        torch=lambda: pt_backend,
+        pandas_numpy=lambda: pd_backend.numpy,
+        pandas_numpy_nullable=lambda: pd_backend.numpy_nullable,
+        pandas_pyarrow=lambda: pd_backend.pyarrow,
         polars=lambda: pl_backend,
-        pandas_arrow=lambda: pd_backend.pyarrow,
-        pandas_numpy=lambda: pd_backend.numpy_nullable,
         pyarrow=lambda: pa_backend,
+        torch=lambda: pt_backend,
     )
     def array_namespace(x: object, /) -> ModuleType: ...
 
