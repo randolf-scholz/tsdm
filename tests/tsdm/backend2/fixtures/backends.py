@@ -14,7 +14,7 @@ from tsdm.backend2 import (
     pyarrow as pa_backend,
     torch as torch_backend,
 )
-from tsdm.backend2.abstract import ArrayAPI_Extension
+from tsdm.backend2.abstract import ArrayNamespace
 from tsdm.backend2.pandas import (
     numpy_nullable as pd_numpy_backend,
     pyarrow as pd_arrow_backend,
@@ -25,7 +25,7 @@ type Array = Any
 
 class Backend(StrEnum):
     @property
-    def namespace(self) -> ArrayAPI_Extension[Array]:
+    def namespace(self) -> ArrayNamespace[Array]:
         r"""Return the array namespace for this backend."""
         match self:
             case Backend.pandas_numpy_nullable:
