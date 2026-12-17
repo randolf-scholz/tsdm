@@ -1144,12 +1144,20 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
               `isclose(x, y, a, r) ⇒ isclose(y, x, a, r/(1-r))`
 
         Note: Difference to NumPy
-            `numpy.isclose` checks `|x-y| ≤ atol + rtol * |y|`, rather than `|x-y| ≤ max(atol, rtol * |y|)`.
-            For finite inputs, a match here passes `numpy.isclose` at the same tolerances.
-            A numpy.isclose` match passes here with both `atol` and `rtol` doubled.
+            `numpy.isclose` uses the sum `atol + rtol * |y|` as its tolerance.
+            The maximum models the round-to-nearest error bound when casting
+            to a lower-precision floating-point format. The absolute bound
+            applies near zero, and the relative bound applies at larger
+            magnitudes, with the original higher-precision value as `y`.
+
+            For finite real inputs, a match here passes `numpy.isclose` at the
+            same tolerances. A `numpy.isclose` match passes here with both
+            `atol` and `rtol` doubled.
 
         See Also:
             - [`allclose`][tsdm.backend2.abstract.CheckedArrayKernels.allclose]
+            - [`safe_asarray`][tsdm.backend2.abstract.CheckedArrayKernels.safe_asarray]
+              for the rounding bounds and tolerances used in checked conversions.
 
         References:
             - [`numpy.isclose`](https://numpy.org/doc/stable/reference/generated/numpy.isclose.html)
