@@ -107,7 +107,7 @@ NULLABLE_FLOAT_SAMPLES: Final[list[tuple[Backend, DtypeName]]] = [
 
 SAMPLES_WITH_NAT: Final[dict[tuple[Backend, DtypeName], list[PyScalar]]] = {
     (backend, dtype): values
-    for backend in (Backend.numpy, Backend.pandas_numpy_nullable)
+    for backend in (Backend.numpy, Backend.pandas_numpy)
     for dtype, values in (
         ("timestamp_ms", [None, datetime(2025, 1, 1)]),
         ("duration_ms", [None, 1]),

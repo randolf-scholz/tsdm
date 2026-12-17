@@ -114,6 +114,8 @@ def make_array(
         case Backend.pandas_pyarrow:
             data = pa.array(values, type=native_dtype.pyarrow_dtype, from_pandas=False)
             return pd.Series(data, dtype=native_dtype)
+        case Backend.pandas_numpy:
+            return pd.Series(values, dtype=native_dtype)
         case Backend.polars:
             return pl.Series(values, dtype=native_dtype)
         case Backend.pyarrow:
