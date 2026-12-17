@@ -38,27 +38,31 @@ standard leaves it unspecified.
 """
 
 __all__ = [
-    # Protocols
-    "ArrayAPI_Kernels",
-    "ArrayAPI_DataTypeExports",
-    "ArrayNamespace",
-    "CheckedArrayOperations",
+    # Type Alias Exports
     "BackendTypeAliases",
-    # data type machinery protocols
-    "DataTypeRegistry",
-    # data type namespaces
+    # global namespaces
+    "ArrayAPI_Namespace",
+    "ArrayNamespace",
+    # Kernel Collections
+    "ArrayAPI_Kernels",
+    "CheckedArrayKernels",
+    "ExtendedArrayKernels",
+    # DataType kernels
+    "ArrayAPI_DataTypeExports",
     "DataTypeExports",
     "ExtendedDataTypeExports",
-    # Data Type collections
+    # DataType registry
+    "DataTypeRegistry",
+    # DataType collections
     "ArrayAPI_DataTypes",
     "BinaryDataTypes",
     "NullDataTypes",
+    "ExtendedDataTypes",
+    "NumericalDataTypes",
     "RustAliasDataTypes",
     "StringDataTypes",
     "TemporalDataTypes",
     "UTC_TimestampDataTypes",
-    "NumericalDataTypes",
-    "ExtendedDataTypes",
 ]
 
 from collections.abc import Callable, Iterator
@@ -269,17 +273,9 @@ class ExtendedDataTypes[DataType](
     r"""Native extended data types."""
 
 
-class _GetDType[ArrayType, DataType](Protocol):
-    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
-
-    @overload
-    def __call__(self, arg: None, /) -> None: ...
-    @overload
-    def __call__(self, arg: ArrayType | DataType | str, /) -> DataType: ...
-
-
 class ArrayAPI_DataTypeExports[ArrayType, DataType](
-    ArrayAPI_DataTypes[DataType], Protocol
+    ArrayAPI_DataTypes[DataType],
+    Protocol,
 ):
     r"""Array API data type helper functions.
 
@@ -344,18 +340,114 @@ class ArrayAPI_DataTypeExports[ArrayType, DataType](
         """
 
 
+class _GetDType[ArrayType, DataType](Protocol):
+    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
+
+    @overload
+    def __call__(self, arg: None, /) -> None: ...
+    @overload
+    def __call__(self, arg: ArrayType | DataType | str, /) -> DataType: ...
+
+
 class DataTypeExports[ArrayType, DataType](
     ArrayAPI_DataTypeExports[ArrayType, DataType],
     ArrayAPI_DataTypes[DataType],
     RustAliasDataTypes[DataType],
     Protocol,
 ):
-    r"""The common dtype namespace for TSDM backends.
+    r"""Array API dtype classification and promotion."""
 
-    Exposes native boolean and numeric dtypes by full name and shorthand, with
-    registry operations and the `get_dtype`, `get_kind`, `isdtype`, and
-    `result_type` functions.
-    """
+    def isdtype(
+        self,
+        /,
+        dtype: DataType | str,
+        kind: DataType | (Kind | str) | tuple[DataType | (Kind | str), ...],
+    ) -> bool:
+        r"""Return whether a dtype matches a dtype object or a named kind.
+
+        A dtype object matches by equality. A tuple matches if any of its
+        entries matches. An asterisk marks a TSDM-specific name.
+
+        | Kind               | Examples                             |
+        |--------------------|--------------------------------------|
+        | `bool`             | `bool`                               |
+        | `signed integer`   | `int8`, `int32`, `int64`             |
+        | `unsigned integer` | `uint8`, `uint32`, `uint64`          |
+        | `real floating`    | `float32`, `float64`                 |
+        | `complex floating` | `complex64`, `complex128`            |
+        | `null`\*           | `null`                               |
+        | `string`\*         | `string`                             |
+        | `duration`\*       | `duration("ms")`, `duration("us")`   |
+        | `timestamp`\*      | `timestamp("ms")`, `timestamp("us")` |
+
+        A collection matches any of its members.
+
+        | Collection   | Members                              |
+        |--------------|--------------------------------------|
+        | `integral`   | `signed integer`, `unsigned integer` |
+        | `floating`\* | `real floating`, `complex floating`  |
+        | `numeric`    | `integral`, `floating`               |
+        | `temporal`\* | `duration`, `timestamp`              |
+
+        The `null` kind identifies a dedicated null dtype.
+
+        Args:
+            dtype: Registered native dtype or a name in the registry.
+            kind: Native dtype, `Kind` flag, kind name, or tuple of these.
+
+        Returns:
+            bool: Whether the dtype matches the given kind(s).
+
+        References:
+            - [Array API `isdtype`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isdtype.html)
+            - [PyArrow data types](https://arrow.apache.org/docs/python/api/datatypes.html)
+        """
+
+    def result_type(self, /, *arrays_and_dtypes: ArrayType | DataType) -> DataType:
+        r"""Return the common dtype for one or more arrays or dtype objects.
+
+        The [type promotion rules][tsdm.backend2.abstract--type-promotion-rules]
+        determine the result. Promotion across dtype families can vary by backend.
+
+        References:
+            - [Array API `result_type`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.result_type.html)
+        """
+
+    # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
+    @property
+    def get_dtype(self) -> _GetDType[ArrayType, DataType]:
+        r"""Return the native dtype for an array or dtype specification.
+
+        Returns:
+            - None if the input is None.
+            - The dtype itself if the input is a dtype object.
+            - The array's dtype if the input is an array.
+            - For strings, the dtype from `data_types`, falling back to the
+                backend's native dtype lookup only if the name is absent.
+
+        Raises:
+            TypeError: If the name maps to None in `data_types` or
+                if the dtype cannot be resolved by the backend.
+        """
+
+    def get_kind(self, arg: ArrayType | DataType | str, /) -> Kind:
+        r"""Return the kind of a registered dtype or dtype name."""
+
+    def supports_null(self, dtype: ArrayType | DataType | str, /) -> bool:
+        r"""Return whether the dtype can store a null without changing dtype.
+
+        The contract covers native dtypes and names recognized by the backend's
+        `DataTypeRegistry`. A null is a missing value recognized by `is_null`,
+        distinct from a NaN or NaT recognized by `isnan`.
+        """
+
+    def supports_nan(self, dtype: ArrayType | DataType | str, /) -> bool:
+        r"""Return whether the dtype can store a NaN recognized by `isnan`.
+
+        The contract covers native dtypes and names recognized by the backend's
+        `DataTypeRegistry`. This includes NaT for temporal dtypes that represent
+        it separately from stored nulls.
+        """
 
 
 class ExtendedDataTypeExports[ArrayType, DataType](
@@ -380,52 +472,12 @@ class ExtendedDataTypeExports[ArrayType, DataType](
     """
 
 
-class BackendTypeAliases[
-    ArrayT,
-    ScalarT,
-    DataTypeT,
-    DeviceT,
-    RegistryT: DataTypeRegistry,
-    NamespaceT,
-](Protocol):
-    r"""Type exports that describe a backend namespace.
-
-    Each export is a `TypeForm` representing a type assignable to the
-    corresponding type parameter. Exports can be type aliases or classes,
-    including protocol classes.
-
-    Attributes:
-        ArrayType: The backend's array type.
-        ScalarType: The backend's scalar type.
-        DataType: The type of native dtype objects.
-        DeviceType: The type of device specifiers.
-        DataTypeNamespace: The interface exposed as `DataTypes`.
-        Namespace: The backend's full interface.
-    """
-
-    @property
-    def ArrayType(self) -> TypeForm[ArrayT]: ...  # noqa: N802
-    @property
-    def ScalarType(self) -> TypeForm[ScalarT]: ...  # noqa: N802
-    @property
-    def DataType(self) -> TypeForm[DataTypeT]: ...  # noqa: N802
-    @property
-    def DeviceType(self) -> TypeForm[DeviceT]: ...  # noqa: N802
-    @property
-    def DataTypeNamespace(self) -> TypeForm[RegistryT]: ...  # noqa: N802
-    @property
-    def Namespace(self) -> TypeForm[NamespaceT]: ...  # noqa: N802
-
-
 class ArrayAPI_Kernels[
     Array,
     Scalar = Any,
     DataType = Any,
     Device = Any,
-](
-    ArrayAPI_DataTypeExports[Array, DataType],
-    Protocol,
-):
+](Protocol):
     r"""Array API operations shared by all TSDM backends.
 
     This protocol forms the base of
@@ -758,13 +810,50 @@ class ArrayAPI_Kernels[
         """
 
 
-class CheckedArrayOperations[Array, DataType, Device](Protocol):
+class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
     r"""Checked array construction, casting, and comparison."""
+
+    def array_equal(self, x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
+        r"""Compare whole arrays using exact `same_value` semantics.
+
+        Arrays compare equal when their shapes and corresponding values match.
+        For pandas Series, the indexes must also match. Series names are ignored.
+
+        Equality depends on the values represented by the operands, even when
+        their dtypes have no lossless common dtype. Signed and unsigned integers
+        compare equal when they represent the same integer. An integer and a
+        float compare equal when the float represents that exact integer. A real
+        and a complex value compare equal when their real parts match exactly
+        and the imaginary component is zero.
+
+        Args:
+            x: The first array.
+            y: The second array.
+            equal_nan (default=False): Whether to consider NaNs equal.
+
+        Returns:
+            bool: Whether the arrays are equal.
+
+        | Values at one position                     | Result            |
+        |--------------------------------------------|-------------------|
+        | `null`, `null`                             | `True`            |
+        | `null`, any present value, including `NaN` | `False`           |
+        | `NaN`, `NaN`                               | `equal_nan`       |
+        | `NaN`, any other present value             | `False`           |
+        | Two other present values                   | Ordinary equality |
+
+        References:
+            - [`pandas.Series.equals`](https://pandas.pydata.org/docs/reference/api/pandas.Series.equals.html)
+            - [`polars.Series.equals`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.equals.html)
+            - [`pyarrow.Array.equals`](https://arrow.apache.org/docs/python/generated/pyarrow.Array.html#pyarrow.Array.equals)
+            - [`numpy.array_equal`](https://numpy.org/doc/stable/reference/generated/numpy.array_equal.html)
+            - [`torch.equal`](https://docs.pytorch.org/docs/stable/generated/torch.equal.html)
+        """
 
     def isclose(
         self,
-        x: Array,
-        y: Array,
+        x: Array | Scalar,
+        y: Array | Scalar,
         /,
         *,
         rtol: float,
@@ -819,8 +908,8 @@ class CheckedArrayOperations[Array, DataType, Device](Protocol):
 
     def allclose(
         self,
-        x: Array,
-        y: Array,
+        x: Array | Scalar,
+        y: Array | Scalar,
         /,
         *,
         rtol: float,
@@ -935,43 +1024,6 @@ class CheckedArrayOperations[Array, DataType, Device](Protocol):
               <https://www.ams.org/mcom/2018-87-310/S0025-5718-2017-03234-8/>
         """
 
-    def array_equal(self, x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
-        r"""Compare whole arrays using exact `same_value` semantics.
-
-        Arrays compare equal when their shapes and corresponding values match.
-        For pandas Series, the indexes must also match. Series names are ignored.
-
-        Equality depends on the values represented by the operands, even when
-        their dtypes have no lossless common dtype. Signed and unsigned integers
-        compare equal when they represent the same integer. An integer and a
-        float compare equal when the float represents that exact integer. A real
-        and a complex value compare equal when their real parts match exactly
-        and the imaginary component is zero.
-
-        Args:
-            x: The first array.
-            y: The second array.
-            equal_nan (default=False): Whether to consider NaNs equal.
-
-        Returns:
-            bool: Whether the arrays are equal.
-
-        | Values at one position                     | Result            |
-        |--------------------------------------------|-------------------|
-        | `null`, `null`                             | `True`            |
-        | `null`, any present value, including `NaN` | `False`           |
-        | `NaN`, `NaN`                               | `equal_nan`       |
-        | `NaN`, any other present value             | `False`           |
-        | Two other present values                   | Ordinary equality |
-
-        References:
-            - [`pandas.Series.equals`](https://pandas.pydata.org/docs/reference/api/pandas.Series.equals.html)
-            - [`polars.Series.equals`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.equals.html)
-            - [`pyarrow.Array.equals`](https://arrow.apache.org/docs/python/generated/pyarrow.Array.html#pyarrow.Array.equals)
-            - [`numpy.array_equal`](https://numpy.org/doc/stable/reference/generated/numpy.array_equal.html)
-            - [`torch.equal`](https://docs.pytorch.org/docs/stable/generated/torch.equal.html)
-        """
-
     def safe_cast(
         self,
         x: Array,
@@ -1015,43 +1067,12 @@ class CheckedArrayOperations[Array, DataType, Device](Protocol):
         """
 
 
-class ArrayNamespace[
-    Array,
-    Scalar = Any,
-    DataType = Any,
-    Device = Any,
-    Registry: DataTypeRegistry = DataTypeRegistry[DataType],
-](
+class ExtendedArrayKernels[Array, Scalar, DataType, Device](
     ArrayAPI_Kernels[Array, Scalar, DataType, Device],
-    CheckedArrayOperations[Array, DataType, Device],
-    DataTypeExports[Array, DataType],
+    CheckedArrayKernels[Array, Scalar, DataType, Device],
     Protocol,
 ):
-    r"""Common computational API for TSDM backends.
-
-    `Scalar` describes scalar inputs and the result of `item`.
-    `DataTypeNamespace` describes the contract exposed by `DataTypes`.
-    The methods cover a subset of the Array API and TSDM extensions.
-
-    Tabular backends reduce to scalars and require `keepdims=False` with
-    `axis` set to `None`, `()`, `0`, or `(0,)`.
-    """
-
-    @property
-    def aliases(
-        self,
-    ) -> BackendTypeAliases[
-        Array,
-        Scalar,
-        DataType,
-        Device,
-        Registry,
-        Self,
-    ]: ...
-
-    @property
-    def DataTypes(self) -> Registry:  # ruff: ignore[N802]
-        r"""The backend's native dtype namespace."""
+    r"""Extended array construction, casting, and comparison."""
 
     def masked_replace(
         self, x: Array, mask: Array, replacement: Array | Scalar, /
@@ -1304,3 +1325,79 @@ class ArrayNamespace[
         Note:
             Backend-specific [broadcasting rules][tsdm.backend2.protocols--broadcasting] apply.
         """
+
+
+class BackendTypeAliases[
+    ArrayT,
+    ScalarT,
+    DataTypeT,
+    DeviceT,
+    RegistryT: DataTypeRegistry,
+    NamespaceT,
+](Protocol):
+    r"""Type exports that describe a backend namespace.
+
+    Each export is a `TypeForm` representing a type assignable to the
+    corresponding type parameter. Exports can be type aliases or classes,
+    including protocol classes.
+
+    Attributes:
+        ArrayType: The backend's array type.
+        ScalarType: The backend's scalar type.
+        DataType: The type of native dtype objects.
+        DeviceType: The type of device specifiers.
+        DataTypeNamespace: The interface exposed as `DataTypes`.
+        Namespace: The backend's full interface.
+    """
+
+    @property
+    def ArrayType(self) -> TypeForm[ArrayT]: ...  # noqa: N802
+    @property
+    def ScalarType(self) -> TypeForm[ScalarT]: ...  # noqa: N802
+    @property
+    def DataType(self) -> TypeForm[DataTypeT]: ...  # noqa: N802
+    @property
+    def DeviceType(self) -> TypeForm[DeviceT]: ...  # noqa: N802
+    @property
+    def DataTypeNamespace(self) -> TypeForm[RegistryT]: ...  # noqa: N802
+    @property
+    def Namespace(self) -> TypeForm[NamespaceT]: ...  # noqa: N802
+
+
+class ArrayAPI_Namespace[Array, Scalar, DataType, Device](
+    ArrayAPI_DataTypeExports[Array, DataType],
+    ArrayAPI_Kernels[Array, Scalar, DataType, Device],
+    Protocol,
+):
+    r"""Namespace for array API functions."""
+
+
+class ArrayNamespace[
+    Array,
+    Scalar = Any,
+    DataType = Any,
+    Device = Any,
+    Registry: DataTypeRegistry = DataTypeRegistry[DataType],
+](
+    DataTypeExports[Array, DataType],
+    ExtendedArrayKernels[Array, Scalar, DataType, Device],
+    Protocol,
+):
+    r"""Common computational API for TSDM backends.
+
+    `Scalar` describes scalar inputs and the result of `item`.
+    `DataTypeNamespace` describes the contract exposed by `DataTypes`.
+    The methods cover a subset of the Array API and TSDM extensions.
+
+    Tabular backends reduce to scalars and require `keepdims=False` with
+    `axis` set to `None`, `()`, `0`, or `(0,)`.
+    """
+
+    @property
+    def aliases(
+        self,
+    ) -> BackendTypeAliases[Array, Scalar, DataType, Device, Registry, Self]: ...
+
+    @property
+    def DataTypes(self) -> Registry:  # ruff: ignore[N802]
+        r"""The backend's native dtype namespace."""
