@@ -178,6 +178,12 @@ class DataTypeRegistry[DataType](Protocol):
     def __getitem__(self, key: DataType | str, /) -> DataType: ...
     def get(self, key: DataType | str, /) -> DataType | None: ...
 
+    def canonical_name(self, key: DataType | str, /) -> str:
+        r"""Return the first class attribute name of a registered dtype.
+
+        The key can be the native dtype or any registered name for it.
+        """
+
     # look up data type collections by kind
     def by_kind(self, key: Kind | str, /) -> frozenset[DataType]: ...
 

@@ -115,7 +115,12 @@ class datatype[T](NamedTuple):
 
 
 class DataTypesMeta[T](type):
-    r"""Metaclass for data types."""
+    r"""Metaclass for data types.
+
+    Invariants:
+        The first alias of each registered dtype is its first class attribute name.
+        Each registry key identifies exactly one record.
+    """
 
     RECORDS: Final[frozendict[T, datatype[T]]]
     REGISTRY: Final[frozendict[T | str, datatype[T]]]
@@ -126,20 +131,19 @@ class DataTypesMeta[T](type):
     ) -> None:
         super().__init__(name, bases, namespace)
 
-        # collect all DTypeEntry into RECORDS
         aliases_by_dtype: dict[T, tuple[datatype[T], list[str]]] = {}
-        for attribute, value in namespace.items():
+        for attr_name, value in namespace.items():
             match value:
                 case datatype(dtype=dtype) as record:
                     original, aliases = aliases_by_dtype.setdefault(dtype, (record, []))
                     if original != record:
                         raise TypeError(f"Conflicting declarations for {dtype!r}.")
-                    aliases.append(attribute)
+                    aliases.append(attr_name)
                 case _:
                     continue
 
         cls.RECORDS = frozendict({
-            dtype: datatype(dtype, entry.kind, tuple(aliases))
+            dtype: datatype(dtype, entry.kind, (*aliases, *entry.aliases))
             for dtype, (entry, aliases) in aliases_by_dtype.items()
         })
 
@@ -153,10 +157,12 @@ class DataTypesMeta[T](type):
             kind: frozenset(dtypes) for kind, dtypes in dtypes_by_kind.items()
         })
 
-        cls.REGISTRY = frozendict({
-            **dict.fromkeys([dtype, *record.aliases], record)
-            for dtype, record in cls.RECORDS.items()
-        })
+        registry: dict[T | str, datatype[T]] = {**cls.RECORDS}
+        for record in cls.RECORDS.values():
+            for key in record.aliases:
+                if registry.setdefault(key, record) is not record:
+                    raise TypeError(f"Conflicting declarations for dtype {key!r}.")
+        cls.REGISTRY = frozendict(registry)
 
     def __call__(cls, /) -> Never:
         raise TypeError("Cannot instantiate DTypeRegistry.")
@@ -183,6 +189,13 @@ class DataTypesMeta[T](type):
         if (record := cls.REGISTRY.get(key)) is not None:
             return record.dtype
         return None
+
+    def canonical_name(cls, key: T | str, /) -> str:
+        r"""Return the first class attribute name of a registered dtype."""
+        try:
+            return cls.REGISTRY[key].aliases[0]
+        except KeyError:
+            raise DTypeError(f"Could not resolve dtype from {key!r}.") from None
 
     def get_kind(cls, key: T | str, /) -> Kind:
         try:
