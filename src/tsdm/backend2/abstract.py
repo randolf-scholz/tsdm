@@ -37,6 +37,7 @@ __all__ = [
     "ArrayAPI_Extension",
     "ArrayAPI_Overrides",
     "ArrayAPI_Checked",
+    "ArrayAPI_DataTypeFunctions",
     # data type machinery protocols
     "DataTypeRegistry",
     "DataTypeFunctions",
@@ -233,35 +234,6 @@ class ExtendedDataTypes[DataType](
     r"""Native extended data types."""
 
 
-class DataTypeRegistry[DataType](Protocol):
-    r"""Lookup and iteration for registered native dtypes.
-
-    Index by a registered native dtype or a name, including aliases, to resolve
-    one dtype. Use `get` to return `None` for an unregistered key. Use `by_kind`
-    with a `Kind` flag or kind name to return a `frozenset` of matching dtypes.
-    Length, iteration, and membership operate on the distinct native dtypes.
-    """
-
-    # total number of data types
-    def __len__(self) -> int: ...
-    def __iter__(self) -> Iterator[DataType]: ...
-    def __reversed__(self) -> Iterator[DataType]: ...
-    def __contains__(self, value: object, /) -> bool: ...
-
-    # Look up individual dtypes by name or native dtype.
-    def __getitem__(self, key: DataType | str, /) -> DataType: ...
-    def get(self, key: DataType | str, /) -> DataType | None: ...
-
-    def canonical_name(self, key: DataType | str, /) -> str:
-        r"""Return the first class attribute name of a registered dtype.
-
-        The key can be the native dtype or any registered name for it.
-        """
-
-    # look up data type collections by kind
-    def by_kind(self, key: Kind | str, /) -> frozenset[DataType]: ...
-
-
 class _GetDType[ArrayType, DataType](Protocol):
     # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
 
@@ -271,13 +243,77 @@ class _GetDType[ArrayType, DataType](Protocol):
     def __call__(self, arg: ArrayType | DataType | str, /) -> DataType: ...
 
 
+class ArrayAPI_DataTypeFunctions[ArrayType, DataType](Protocol):
+    r"""Array API data type helper functions.
+
+    This should contain only functions listed in
+    [Array API data type functions](https://data-apis.org/array-api/latest/API_specification/data_type_functions.html)
+    """
+
+    def isdtype(
+        self,
+        /,
+        dtype: DataType | str,
+        kind: DataType | (Kind | str) | tuple[DataType | (Kind | str), ...],
+    ) -> bool:
+        r"""Return whether a dtype matches a dtype object or a named kind.
+
+        A dtype object matches by equality. A tuple matches if any of its
+        entries matches. An asterisk marks a TSDM-specific name.
+
+        | Kind               | Examples                             |
+        |--------------------|--------------------------------------|
+        | `bool`             | `bool`                               |
+        | `signed integer`   | `int8`, `int32`, `int64`             |
+        | `unsigned integer` | `uint8`, `uint32`, `uint64`          |
+        | `real floating`    | `float32`, `float64`                 |
+        | `complex floating` | `complex64`, `complex128`            |
+        | `null`\*           | `null`                               |
+        | `string`\*         | `string`                             |
+        | `duration`\*       | `duration("ms")`, `duration("us")`   |
+        | `timestamp`\*      | `timestamp("ms")`, `timestamp("us")` |
+
+        A collection matches any of its members.
+
+        | Collection   | Members                              |
+        |--------------|--------------------------------------|
+        | `integral`   | `signed integer`, `unsigned integer` |
+        | `floating`\* | `real floating`, `complex floating`  |
+        | `numeric`    | `integral`, `floating`               |
+        | `temporal`\* | `duration`, `timestamp`              |
+
+        The `null` kind identifies a dedicated null dtype.
+
+        Args:
+            dtype: Registered native dtype or a name in the registry.
+            kind: Native dtype, `Kind` flag, kind name, or tuple of these.
+
+        Returns:
+            bool: Whether the dtype matches the given kind(s).
+
+        References:
+            - [Array API `isdtype`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isdtype.html)
+            - [PyArrow data types](https://arrow.apache.org/docs/python/api/datatypes.html)
+        """
+
+    def result_type(self, /, *arrays_and_dtypes: ArrayType | DataType) -> DataType:
+        r"""Return the common dtype for one or more arrays or dtype objects.
+
+        The [type promotion rules][tsdm.backend2.abstract--type-promotion-rules]
+        determine the result. Promotion across dtype families can vary by backend.
+
+        References:
+            - [Array API `result_type`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.result_type.html)
+        """
+
+
 class DataTypeFunctions[ArrayType, DataType](Protocol):
     r"""Array API dtype classification and promotion."""
 
     def isdtype(
         self,
         /,
-        dtype: DataType | str,
+        dtype: ArrayType | DataType | str,  # we also allow ArrayType
         kind: DataType | (Kind | str) | tuple[DataType | (Kind | str), ...],
     ) -> bool:
         r"""Return whether a dtype matches a dtype object or a named kind.
@@ -347,10 +383,10 @@ class DataTypeFunctions[ArrayType, DataType](Protocol):
                 if the dtype cannot be resolved by the backend.
         """
 
-    def get_kind(self, arg: DataType | str, /) -> Kind:
+    def get_kind(self, arg: ArrayType | DataType | str, /) -> Kind:
         r"""Return the kind of a registered dtype or dtype name."""
 
-    def supports_null(self, dtype: DataType | str, /) -> bool:
+    def supports_null(self, dtype: ArrayType | DataType | str, /) -> bool:
         r"""Return whether the dtype can store a null without changing dtype.
 
         The contract covers native dtypes and names recognized by the backend's
@@ -358,13 +394,42 @@ class DataTypeFunctions[ArrayType, DataType](Protocol):
         distinct from a NaN or NaT recognized by `isnan`.
         """
 
-    def supports_nan(self, dtype: DataType | str, /) -> bool:
+    def supports_nan(self, dtype: ArrayType | DataType | str, /) -> bool:
         r"""Return whether the dtype can store a NaN recognized by `isnan`.
 
         The contract covers native dtypes and names recognized by the backend's
         `DataTypeRegistry`. This includes NaT for temporal dtypes that represent
         it separately from stored nulls.
         """
+
+
+class DataTypeRegistry[DataType](Protocol):
+    r"""Lookup and iteration for registered native dtypes.
+
+    Index by a registered native dtype or a name, including aliases, to resolve
+    one dtype. Use `get` to return `None` for an unregistered key. Use `by_kind`
+    with a `Kind` flag or kind name to return a `frozenset` of matching dtypes.
+    Length, iteration, and membership operate on the distinct native dtypes.
+    """
+
+    # total number of data types
+    def __len__(self) -> int: ...
+    def __iter__(self) -> Iterator[DataType]: ...
+    def __reversed__(self) -> Iterator[DataType]: ...
+    def __contains__(self, value: object, /) -> bool: ...
+
+    # Look up individual dtypes by name or native dtype.
+    def __getitem__(self, key: DataType | str, /) -> DataType: ...
+    def get(self, key: DataType | str, /) -> DataType | None: ...
+
+    def canonical_name(self, key: DataType | str, /) -> str:
+        r"""Return the first class attribute name of a registered dtype.
+
+        The key can be the native dtype or any registered name for it.
+        """
+
+    # look up data type collections by kind
+    def by_kind(self, key: Kind | str, /) -> frozenset[DataType]: ...
 
 
 class NumericalDataTypeNamespace[Array, DataType](
@@ -409,7 +474,11 @@ class ArrayAPI_Overrides[
     Scalar = Any,
     DataType = Any,
     Device = Any,
-](DataTypeFunctions[A, DataType], Protocol):
+](
+    ArrayAPI_DataTypes[DataType],
+    ArrayAPI_DataTypeFunctions[A, DataType],
+    Protocol,
+):
     r"""Array API operations shared by all TSDM backends.
 
     This protocol forms the base of
