@@ -1213,10 +1213,14 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
     ) -> Array:
         r"""Construct an array of the requested dtype with checked conversion.
 
-        This function uses the following casting conventions:
+        Check the original values before any lossy dtype inference.
+        On success, array inputs retain their shape.
 
-        - when at least one of the dtypes is exact, casting must preserve values exactly
-        - casting between two inexact dtypes (e.g. float -> float) follows the following rules:
+        The casting conventions are:
+
+        - Conversions involving an exact dtype must preserve values exactly.
+        - Conversions between inexact dtypes permit floating-point rounding
+          according to the following rules.
 
         | Conversion behavior              | Accepted | Example (f32 → f16) |
         |----------------------------------|----------|---------------------|
@@ -1235,28 +1239,25 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         | change in NaN positions          | No       | NaN → 0             |
         | change in null positions         | No       | null → NaN          |
 
-        These rules can be summarized in the following formula:
-        For a target floating-point format with $m$ stored fraction bits, let
+        For a target binary floating-point format with $m$ stored fraction
+        bits, define:
 
-        - $t = 2^{e_{\min}}$ be the smallest positive normal (`finfo(dtype).tiny`),
-        - $ε = 2⁻ᵐ$ the gap above $1$ (`finfo(dtype).eps`), and
-        - $u = ε/2$ the unit roundoff.
-        - $δ = tu$
+        - $t = 2^{e_{\min}}$: smallest positive normal (`finfo(dtype).tiny`).
+        - $ε = 2⁻ᵐ$: gap above $1$ (`finfo(dtype).eps`).
+        - $u = ε/2$: unit roundoff.
+        - $δ = tu$: underflow-to-zero threshold.
+        - $Ω = (4-ε)/t$: overflow threshold (standard IEEE 754 binary formats).
 
-        Then, for non-null, non-nan values:
+        For regular real floating-point operands, the acceptance criterion is:
 
-        ```
-        x -> x̂ accepted  ⟺  isclose(x̂, x, atol=δ, rtol=u)
-                            and ((x == 0) == (x̂ == 0))
-                            and signbit(x) == signbit(x̂)
+        ```text
+        x → x̂ accepted  <=>  isclose(x̂, x, atol=δ, rtol=u)
+                             and ((x == 0) == (x̂ == 0))
+                             and signbit(x) == signbit(x̂)
+                             and (x == 0 or δ < abs(x) < Ω or isinf(x))
         ```
 
         ## Derivation of the maximum-based `isclose` criterion
-
-        Check the original values before any lossy dtype inference. On success,
-        an array input and its result have the same shape.
-        Floating-point rounding is permitted; other conversions must
-        preserve values exactly.
 
         In the normal range, rounding to nearest without overflow satisfies
         the sharp relative error bound
@@ -1267,11 +1268,9 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         can represent this midpoint.
 
         With gradual underflow, the subnormal spacing is $tε$.
-        For standard IEEE 754 binary formats under round-to-nearest,
-        ties-to-even, the thresholds for underflow to zero and overflow
-        to infinity are, respectively,
-
-        $$ δ = tu, \qquad Ω = \frac{4 - ε}{t} $$
+        Under round-to-nearest, ties-to-even, nonzero magnitudes at or
+        below $δ$ round to zero, while magnitudes at or above $Ω$ round
+        to infinity.
 
         Combining the normal and subnormal rounding bounds yields
 
@@ -1280,12 +1279,13 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
             |x̂ - x| &≤ ut   && \text{for } |x| ≤ t
         \end{aligned}$$
 
-        Equivalently, $|x̂ - x| ≤ u\max(t, |x|)$.
+        Equivalently,
 
-        This corresponds to the maximum-based `isclose` criterion with
-        the original value as reference, `rtol=u`, and `atol=δ`.
-        The criterion bounds the rounding error but does not guarantee
-        correct rounding.
+        $$ |x̂ - x| ≤ \max(δ, u|x|) $$
+
+        This is precisely the maximum-based `isclose` criterion with $x$
+        as the reference, `rtol=u`, and `atol=δ`. It bounds the rounding
+        error but does not guarantee correct rounding.
 
         | target (m,e) | rtol (u) | atol (δ) | overflow (Ω) |
         |--------------|----------|----------|--------------|
@@ -1293,20 +1293,15 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         | f32 (23, 8)  | 2⁻²⁴     | 2⁻¹⁵⁰    | 2¹²⁸ − 2¹⁰³  |
         | f64 (52, 11) | 2⁻⁵³     | 2⁻¹⁰⁷⁵   | 2¹⁰²⁴ − 2⁹⁷⁰ |
 
-        Exact preservation is always accepted. Floating-point conversions
-        additionally permit the following changes in value or representation:
-
         Invariants:
-            - Preserves ``isnull`, isnan`, `isinf` and`isfinite` predicates.
-            - Floating-to-floating conversions:
-                - Preserve `sign` and `signbit` at regular values.
-                - Require $δ < |x| < Ω$ for finite nonzero inputs.
-                - Satisfy `allclose(result, original, rtol=u, atol=δ, equal_nan=True)`.
-            - Complex-to-complex conversions apply the floating-point invariants componentwise.
-            - Complex-to-real floating conversions additionally require
-              an exactly zero imaginary component.
-            - All other conversions require exact value preservation,
-              equivalent to `array_equal(result, original, equal_nan=True)`.
+            - Preserve `isnull`, `isnan`, `isinf`, `isfinite` and `sign`.
+            - Floating-point conversions also preserve `signbit` (`-0.0 -> -0.0`).
+            - Complex conversions apply the floating-point criterion componentwise.
+              Added or discarded imaginary components must be exactly zero.
+            - Conversions involving exact dtypes preserve values exactly:
+              `array_equal(result, original, equal_nan=True)`.
+            - Comparisons, tolerances, and thresholds are evaluated
+              without loss of precision.
 
         Args:
             obj: The object to convert (e.g. array-like or scalar).
