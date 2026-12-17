@@ -19,24 +19,9 @@ from datetime import datetime, timedelta
 from enum import Enum, EnumType, Flag, auto
 from typing import TYPE_CHECKING, Final, Literal, NamedTuple, Never
 
-from .abstract import DataTypeExports
-
 
 class DTypeError(TypeError):
     r"""A dtype cannot be resolved or is unsupported by the operation."""
-
-
-def _lookup_dtype[Array, DType](
-    data_types: DataTypeExports[Array, DType], name: str, /
-) -> DType | None:
-    r"""Resolve an exported dtype, raising for explicitly unsupported names."""
-    try:
-        dtype = getattr(data_types, name)
-    except AttributeError:
-        return None
-    if dtype is None or name not in data_types:
-        raise DTypeError(f"data type {name} is explicitly marked as unsupported.")
-    return dtype
 
 
 if TYPE_CHECKING:
