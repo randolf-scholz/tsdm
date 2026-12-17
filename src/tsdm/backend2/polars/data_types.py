@@ -6,8 +6,11 @@ __all__ = [
     "get_kind",
     "isdtype",
     "result_type",
+    "supports_nan",
+    "supports_null",
 ]
 
+import builtins
 from typing import overload
 
 import polars as pl
@@ -99,8 +102,20 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
         frame = pl.concat(frames, how="vertical_relaxed")
         return frame.collect_schema()["x"]
 
+    @staticmethod
+    def supports_null(_dtype: DType | str, /) -> builtins.bool:
+        r"""Return true for Polars series dtypes."""
+        return True
+
+    @staticmethod
+    def supports_nan(dtype: DType | str, /) -> builtins.bool:
+        r"""Detect floating-point dtypes."""
+        return DataTypes[dtype].is_float()
+
 
 get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
 result_type = DataTypes.result_type
+supports_nan = DataTypes.supports_nan
+supports_null = DataTypes.supports_null

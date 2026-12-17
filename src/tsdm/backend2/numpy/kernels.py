@@ -16,8 +16,6 @@ __all__ = [
     "outside",
     "safe_cast",
     "split",
-    "supports_nan",
-    "supports_null",
     "to_list",
 ]
 

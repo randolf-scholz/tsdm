@@ -2,11 +2,13 @@ r"""PyTorch Array API namespace with TSDM extensions."""
 
 __all__ = [
     # krenels
+    "allclose",
     "array_equal",
     "between",
     "drop_nan",
     "drop_null",
     "is_null",
+    "isclose",
     "item",
     "masked_replace",
     "nanmax",
@@ -17,11 +19,10 @@ __all__ = [
     "safe_cast",
     "shape",
     "split",  # thin wrapper of tensor_split
-    "supports_nan",
-    "supports_null",
     "to_list",
 ]
 
+from math import inf
 from operator import ge, gt, le, lt
 from typing import Any
 
@@ -33,12 +34,61 @@ from tsdm.backend2.abstract import Axis, PyScalar
 from tsdm.backend2.common import (
     ShapeError,
     _validate_interval_bounds,
+    _validate_tolerances,
     generic_array_equal,
     generic_safe_cast,
 )
 from tsdm.backend2.dtypes import DTypeError
 
 from .aliases import Device, DType, ScalarType as Scalar
+
+
+def isclose(
+    x: Tensor,
+    y: Tensor,
+    /,
+    *,
+    rtol: float,
+    atol: float,
+    equal_nan: bool = False,
+) -> Tensor:
+    r"""Compare broadcast values using the larger of the two tolerances.
+
+    Raises:
+        DTypeError: If either tensor has an unsigned integer dtype.
+    """
+    _validate_tolerances(rtol=rtol, atol=atol)
+    if any(xp.isdtype(tensor.dtype, "unsigned integer") for tensor in (x, y)):
+        raise DTypeError("PyTorch closeness does not support unsigned integers.")
+    distance = (x - y).abs()
+    close = distance <= atol
+    if rtol == inf:
+        close = close | (y != 0)
+    elif rtol:
+        reference = y.abs()
+        overflow = distance.isinf() | reference.isinf()
+        xs, ys = x * 0.25, y * 0.25
+        scaled = (xs - ys).abs() <= rtol * ys.abs()
+        close = close | torch.where(overflow, scaled, distance <= rtol * reference)
+
+    finite = x.isfinite() & y.isfinite()
+    close = (finite & close) | (~finite & (x == y))
+    if equal_nan:
+        close = close | (x.isnan() & y.isnan())
+    return close
+
+
+def allclose(
+    x: Tensor,
+    y: Tensor,
+    /,
+    *,
+    rtol: float,
+    atol: float,
+    equal_nan: bool = False,
+) -> bool:
+    r"""Return whether all broadcast values compare close."""
+    return bool(isclose(x, y, rtol=rtol, atol=atol, equal_nan=equal_nan).all())
 
 
 def safe_cast(
@@ -128,18 +178,6 @@ def split(
 
 def is_null(x: Tensor, /) -> Tensor:
     return torch.zeros_like(x, dtype=torch.bool)
-
-
-def supports_null(_dtype: DType, /) -> bool:
-    r"""Return false for PyTorch tensor dtypes."""
-    return False
-
-
-def supports_nan(dtype: DType, /) -> bool:
-    r"""Detect floating-point and complex dtypes with a NaN representation."""
-    return dtype.is_complex or (
-        dtype.is_floating_point and dtype != torch.float4_e2m1fn_x2
-    )
 
 
 def masked_replace(x: Tensor, mask: Tensor, replacement: Tensor | Scalar, /) -> Tensor:

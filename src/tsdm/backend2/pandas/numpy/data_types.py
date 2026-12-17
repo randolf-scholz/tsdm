@@ -6,8 +6,11 @@ __all__ = [
     "get_kind",
     "isdtype",
     "result_type",
+    "supports_nan",
+    "supports_null",
 ]
 
+import builtins
 from typing import overload
 
 import numpy as np
@@ -68,8 +71,20 @@ class DataTypes(metaclass=DataTypesMeta[np.dtype]):
     def result_type(*arrays_and_dtypes: Series | DType) -> DType:
         return common.result_type(*arrays_and_dtypes, dtype_backend=DataTypes)
 
+    @staticmethod
+    def supports_null(dtype: DType | str, /) -> builtins.bool:
+        r"""Return whether the dtype can store a pandas null."""
+        return common.supports_null(DataTypes[dtype])
+
+    @staticmethod
+    def supports_nan(dtype: DType | str, /) -> builtins.bool:
+        r"""Return whether the dtype can store a NaN or native NaT."""
+        return common.supports_nan(DataTypes[dtype])
+
 
 get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
 result_type = DataTypes.result_type
+supports_nan = DataTypes.supports_nan
+supports_null = DataTypes.supports_null

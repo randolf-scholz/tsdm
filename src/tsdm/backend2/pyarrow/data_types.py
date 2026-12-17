@@ -6,8 +6,11 @@ __all__ = [
     "get_kind",
     "isdtype",
     "result_type",
+    "supports_nan",
+    "supports_null",
 ]
 
+import builtins
 from typing import overload
 
 import pyarrow as pa
@@ -104,8 +107,22 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
         schema = pa.unify_schemas(schemas, promote_options="permissive")
         return schema[0].type
 
+    @staticmethod
+    def supports_null(_dtype: DType | str, /) -> builtins.bool:
+        r"""Return true for PyArrow array dtypes."""
+        return True
+
+    @staticmethod
+    def supports_nan(dtype: DType | str, /) -> builtins.bool:
+        r"""Detect floating-point dtypes."""
+        if isinstance(dtype, str):
+            dtype = DataTypes[dtype]
+        return pa.types.is_floating(dtype)
+
 
 get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
 result_type = DataTypes.result_type
+supports_nan = DataTypes.supports_nan
+supports_null = DataTypes.supports_null

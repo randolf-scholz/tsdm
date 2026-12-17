@@ -158,6 +158,22 @@ class DataTypeFunctionExtensions[ArrayType, DataType](
     def get_kind(self, arg: DataType | str, /) -> Kind:
         r"""Return the kind of a registered dtype or dtype name."""
 
+    def supports_null(self, dtype: DataType | str, /) -> bool:
+        r"""Return whether the dtype can store a null without changing dtype.
+
+        The contract covers native dtypes and names recognized by the backend's
+        `DataTypeRegistry`. A null is a missing value recognized by `is_null`,
+        distinct from a NaN or NaT recognized by `isnan`.
+        """
+
+    def supports_nan(self, dtype: DataType | str, /) -> bool:
+        r"""Return whether the dtype can store a NaN recognized by `isnan`.
+
+        The contract covers native dtypes and names recognized by the backend's
+        `DataTypeRegistry`. This includes NaT for temporal dtypes that represent
+        it separately from stored nulls.
+        """
+
 
 class DataTypeRegistry[DataType](Protocol):
     r"""Lookup and iteration for registered native dtypes.
@@ -1019,20 +1035,6 @@ class ArrayAPI_Extension[
             - [Polars `Series.set`](https://docs.pola.rs/api/python/stable/reference/series/api/polars.Series.set.html)
             - [PyArrow `compute.replace_with_mask`](https://arrow.apache.org/docs/python/generated/pyarrow.compute.replace_with_mask.html)
             - [PyTorch `Tensor.masked_fill`](https://docs.pytorch.org/docs/main/generated/torch.Tensor.masked_fill.html)
-        """
-
-    def supports_null(self, dtype: DataType, /) -> bool:
-        r"""Return whether the dtype can store a null without changing dtype.
-
-        A null is a missing value recognized by `is_null`, distinct from a NaN
-        or NaT recognized by `isnan`.
-        """
-
-    def supports_nan(self, dtype: DataType, /) -> bool:
-        r"""Return whether the dtype can store a NaN recognized by `isnan`.
-
-        This includes NaT for temporal dtypes that represent it separately
-        from stored nulls.
         """
 
     def is_null(self, x: A, /) -> A:

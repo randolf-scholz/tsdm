@@ -6,8 +6,11 @@ __all__ = [
     "get_kind",
     "isdtype",
     "result_type",
+    "supports_nan",
+    "supports_null",
 ]
 
+import builtins
 from typing import TYPE_CHECKING, overload
 
 import numpy as np
@@ -87,8 +90,20 @@ class DataTypes(metaclass=DataTypesMeta[DType]):
 
     result_type = staticmethod(_result_type)
 
+    @staticmethod
+    def supports_null(_dtype: DType | str, /) -> builtins.bool:
+        r"""Return false for ordinary NumPy array dtypes."""
+        return False
+
+    @staticmethod
+    def supports_nan(dtype: DType | str, /) -> builtins.bool:
+        r"""Detect floating-point, complex, and temporal dtypes."""
+        return DataTypes[dtype].kind in "fcmM"
+
 
 get_dtype = DataTypes.get_dtype
 get_kind = DataTypes.get_kind
 isdtype = DataTypes.isdtype
 result_type = DataTypes.result_type
+supports_nan = DataTypes.supports_nan
+supports_null = DataTypes.supports_null

@@ -42,9 +42,10 @@ preserves input index labels.
 `split(x, indices, axis=0)` partitions an array at the given positions and
 returns a tuple of pieces. Tabular arrays support axis zero.
 
-The dtype predicates `supports_null(dtype)` and `supports_nan(dtype)` report
-whether a dtype can represent each kind of missing value. The latter includes
-temporal NaT where `isnan` recognizes it.
+The `DataTypes` predicates `supports_null(dtype)` and `supports_nan(dtype)`
+report which missing values a registered dtype can represent. Both accept
+registered names and are also available directly on each backend namespace.
+`supports_nan` includes temporal NaT where `isnan` recognizes it.
 
 `isnan(x)` detects NaNs and native NaTs and propagates stored nulls.
 

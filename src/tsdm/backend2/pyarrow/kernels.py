@@ -35,8 +35,6 @@ __all__ = [
     "safe_cast",
     "shape",
     "split",
-    "supports_nan",
-    "supports_null",
     "to_list",
     "where",
     "zeros_like",
