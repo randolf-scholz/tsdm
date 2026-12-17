@@ -1213,87 +1213,65 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
     ) -> Array:
         r"""Construct an array of the requested dtype with checked conversion.
 
-        Check the original values before any lossy dtype inference. On
-        success, an array input and its result have the same shape. In
-        particular, converting `1.1` to `float32` permits rounding to
-        the precision of `float32`.
+        Check the original values before any lossy dtype inference. On success,
+        an array input and its result have the same shape.
+        Floating-point rounding is permitted; other conversions must
+        preserve values exactly.
 
-        Let $m₁$ and $m₂$ be the source and target fraction widths, excluding
-        the implicit leading bit. For $m₁ > m₂$, let $u = 2^{-(m₂+1)}$.
-        In the shared normal ranges, rounding to the nearest target
-        value $\hat{x}$ without overflow gives the sharp relative error bound
+        For a target floating-point format with $m$ stored fraction bits, let
 
-        $$ \frac{|\hat{x} - x|}{|x|} ≤ \frac{u}{1+u} < u $$
+        - $t = 2^{e_{\min}}$ be the smallest positive normal (`finfo(dtype).tiny`),
+        - $ε = 2⁻ᵐ$ the gap above $1$ (`finfo(dtype).eps`), and
+        - $u = ε/2$ the unit roundoff.
 
-        The sharp bound is attained at $x = 1 + u$, the first midpoint
-        above $1$.
+        In the normal range, rounding to nearest without overflow satisfies
+        the sharp relative error bound
 
-        Let $t$ be `finfo(dtype).tiny`, the smallest positive normal, and let
-        $ε$ be `finfo(dtype).eps`, the gap above $1$. With gradual underflow,
-        the subnormal spacing is $tε$.
+        $$ \frac{|x̂ - x|}{|x|} ≤ \frac{u}{1+u} < u $$
 
-        Under round-to-nearest, ties-to-even, the exact overflow threshold
-        for the standard IEEE 754 binary formats is
+        The bound is attained at $x = 1 + u$, provided the source format
+        can represent this midpoint.
 
-        $$ Ω = \frac{4 - ε}{t} $$
+        With gradual underflow, the subnormal spacing is $tε$.
+        For standard IEEE 754 binary formats under round-to-nearest,
+        ties-to-even, the thresholds for underflow to zero and overflow
+        to infinity are, respectively,
 
-        At this threshold, rounding produces infinity. Magnitudes strictly
-        between the largest finite value and the threshold round to the
-        largest finite magnitude.
+        $$ δ = tu, \qquad Ω = \frac{4 - ε}{t} $$
 
-        Rounding to nearest without overflow satisfies
+        Combining the normal and subnormal rounding bounds yields
 
         $$\begin{aligned}
-        \frac{|\hat{x} - x|}{|x|} &≤ \frac{ε}{2} && \text{for } t ≤ |x| < Ω \\
-        |\hat{x} - x| &≤ \frac{tε}{2} && \text{for } |x| ≤ t
+            |x̂ - x| &≤ u|x| && \text{for } t ≤ |x| < Ω \\
+            |x̂ - x| &≤ ut   && \text{for } |x| ≤ t
         \end{aligned}$$
 
-        At $|x| = t$, both bounds give the same absolute tolerance $tε/2$.
-        Combining them yields the error envelope
+        Equivalently, $|x̂ - x| ≤ u\max(t, |x|)$, so
 
-        $$ |\hat{x} - x| ≤ \max(tε/2, |x|ε/2) $$
+        ```
+        x -> x̂ accepted  ⟺  isclose(x̂, x, atol=δ, rtol=u)
+                            and ((x == 0) == (x̂ == 0))
+                            and signbit(x) == signbit(x̂)
+        ```
 
-        This corresponds precisely to the maximum-based `isclose` criterion
-        with $x$ as the reference, `rtol=eps / 2`, and `atol=tiny * rtol`.
+        This corresponds to the maximum-based `isclose` criterion with
+        the original value as reference, `rtol=u`, and `atol=δ`.
+        The criterion bounds the rounding error but does not guarantee
+        correct rounding.
 
-        The bound is necessary but not sufficient for correctly rounded
-        conversion. It defines the admissible rounding error rather than
-        requiring the nearest representable target value.
+        | target (m,e) | rtol (u) | atol (δ) | overflow (Ω) |
+        |--------------|----------|----------|--------------|
+        | f16 (10, 5)  | 2⁻¹¹     | 2⁻²⁵     | 2¹⁶ − 2⁴     |
+        | f32 (23, 8)  | 2⁻²⁴     | 2⁻¹⁵⁰    | 2¹²⁸ − 2¹⁰³  |
+        | f64 (52, 11) | 2⁻⁵³     | 2⁻¹⁰⁷⁵   | 2¹⁰²⁴ − 2⁹⁷⁰ |
 
-        The following table lists the tolerances and overflow thresholds
-        for the standard binary floating-point formats, where $m$ and $e$
-        denote the stored fraction and exponent widths, respectively.
-
-        | target (m,e) | rtol  | atol    | Overflow threshold |
-        |--------------|-------|---------|--------------------|
-        | f16 (10, 5)  | 2⁻¹¹  | 2⁻²⁵    | 2¹⁶ − 2⁴           |
-        | f32 (23, 8)  | 2⁻²⁴  | 2⁻¹⁵⁰   | 2¹²⁸ − 2¹⁰³        |
-        | f64 (52, 11) | 2⁻⁵³  | 2⁻¹⁰⁷⁵  | 2¹⁰²⁴ − 2⁹⁷⁰       |
-
-        Let $δ = ½tε$ be half the subnormal spacing and let $Ω$ be
-        the overflow threshold defined above.
-
-        Under round-to-nearest, ties-to-even, narrowing conversions have
-        the following expected outcomes:
-
-        | Source x              | Rounded result   | Accepted |
-        |-----------------------|------------------|----------|
-        | null                  | null             | Yes      |
-        | NaN                   | NaN              | Yes      |
-        | ±Inf                  | ±Inf (same sign) | Yes      |
-        | 0                     | 0                | Yes      |
-        | `0 < abs(x) ≤ δ`      | 0                | No       |
-        | `δ < abs(x) < t - δ`  | Subnormal        | Yes      |
-        | `t - δ ≤ abs(x) < Ω`  | Normal           | Yes      |
-        | `abs(x) ≥ Ω` (finite) | ±Inf             | No       |
-
-        Gradual underflow into the subnormal range is permitted, but
-        underflow to zero and overflow to infinity are prohibited.
+        Exact preservation is always accepted. Floating-point conversions
+        additionally permit the following changes in value or representation:
 
         | Conversion behavior              | Accepted | Example (f32 → f16) |
         |----------------------------------|----------|---------------------|
         | rounding within tolerance        | Yes      | 1 + 2⁻¹² → 1        |
-        | underflow to a nonzero subnormal | Yes      | 3⋅2⁻²⁵ → 2⁻²³       |
+        | gradual underflow to subnormal   | Yes      | 3⋅2⁻²⁵ → 2⁻²³       |
         | rounding to largest finite value | Yes      | 65519 → 65504       |
         | change of NaN payload or sign    | Yes      | −NaN → +NaN         |
         | rounding beyond tolerance        | No       | 1 → 1 + 2⁻¹⁰        |
@@ -1307,28 +1285,17 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         | change in NaN positions          | No       | NaN → 0             |
         | change in null positions         | No       | null → NaN          |
 
-
         Invariants:
-            - preserves `isnull`, `isnan`, `isinf`, `isfinite`, `sign` and `signbit`.
-            - Floating-to-floating conversions satisfy `allclose` with the
-              original values as the reference, `equal_nan=True`,
-              `rtol=eps / 2`, and `atol=tiny * rtol` for the target dtype.
-              Evaluate the tolerances in a dtype that can represent them.
-              Conversions that are lossless by construction may instead
-              use exact comparison.
-            - Complex-to-complex conversions apply the same check separately
-              to the real and imaginary components, using the tolerances of
-              the target component dtype. Complex-to-real floating conversions
-              require an exactly zero imaginary component and apply the
-              floating-point tolerances to the real component.
-            - Every other conversion, including conversions involving a
-              discrete dtype, preserves values exactly using zero tolerance.
-              Comparisons preserve the precision of both operands.
-            - Gradual underflow is permitted, but nonzero floating-point values
-              and nonzero complex components must remain nonzero.
-            - Stored nulls and NaNs retain their respective positions.
-            - Infinities retain their positions and signs. Finite values must
-              remain finite.
+            - Preserves ``isnull`, isnan`, `isinf` and`isfinite` predicates.
+            - Floating-to-floating conversions:
+                - Preserve `sign` and `signbit` at regular values.
+                - Require $δ < |x| < Ω$ for finite nonzero inputs.
+                - Satisfy `allclose(result, original, rtol=u, atol=δ, equal_nan=True)`.
+            - Complex-to-complex conversions apply the floating-point invariants componentwise.
+            - Complex-to-real floating conversions additionally require
+              an exactly zero imaginary component.
+            - All other conversions require exact value preservation,
+              equivalent to `array_equal(result, original, equal_nan=True)`.
 
         Raises:
             UnsafeCastError(ValueError): If a conversion violates these invariants.
