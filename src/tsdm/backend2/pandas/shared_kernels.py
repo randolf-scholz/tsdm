@@ -3,26 +3,24 @@ r"""Common numerical operations on pandas series."""
 
 __all__ = [
     "abs",
-    "array_equal",
+    "allclose",
     "between",
     "clip",
     "concat",
     "drop_nan",
     "drop_null",
     "full_like",
-    "is_null",
-    "isfinite",
-    "isinf",
-    "isnan",
+    "isclose",
     "item",
     "masked_replace",
+    "maximum",
+    "minimum",
     "nanmax",
     "nanmean",
     "nanmin",
     "nanstd",
     "ones_like",
     "outside",
-    "safe_cast",
     "shape",
     "split",
     "to_list",
@@ -30,10 +28,11 @@ __all__ = [
     "zeros_like",
 ]
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from itertools import pairwise
 from math import inf, sqrt
 from operator import ge, gt, le, lt
+from typing import cast
 
 import numpy as np
 import pandas as pd
@@ -43,6 +42,7 @@ from numpy.typing import NDArray
 from pandas import Series
 from pandas.api.types import pandas_dtype
 from pandas.core.dtypes.common import is_object_dtype
+from pandas.core.dtypes.dtypes import BaseMaskedDtype
 
 from tsdm.backend2.abstract import Axis, PyScalar
 from tsdm.backend2.common import (
@@ -50,21 +50,24 @@ from tsdm.backend2.common import (
     UnsafeCastError,
     _validate_interval_bounds,
     _validate_tabular_reduction,
-    generic_array_equal,
+    _validate_tolerances,
     map_optional,
 )
-from tsdm.backend2.dtypes import DTypeError
+from tsdm.backend2.dtypes import DataTypesMeta, DTypeError
 
 from .aliases import (
     DataType,
     DeviceType as Device,
+    DTypeBackend,
     ScalarType as Scalar,
 )
 from .common import (
-    DTypeBackend,
     asarray,
+    astype,
     broadcast_arrays,
     broadcast_to,
+    is_null,
+    isnan,
     result_type,
     supports_nan,
     supports_null,
@@ -88,6 +91,8 @@ def _select_dtype_backend(
 
     dtype = arg.dtype if isinstance(arg, Series) else arg
 
+    if isinstance(dtype, BaseMaskedDtype):
+        return NullableNumpyTypes
     if is_object_dtype(dtype):
         raise DTypeError("pandas object dtype is unsupported.")
     match getattr(dtype, "storage", None):
@@ -101,124 +106,90 @@ def _select_dtype_backend(
             raise DTypeError(f"Unsupported dtype: {dtype}")
 
 
-def is_null(x: Series, /) -> Series:
-    r"""Detect stored nulls while excluding NaNs and NaTs."""
-    nan_mask = isnan(x)
-    return nan_mask.isna().astype(nan_mask.dtype)
+def _numeric_buffer(x: Series, /) -> tuple[NDArray, NDArray[np.bool_]]:
+    dtype = x.dtype
+    if isinstance(dtype, np.dtype):
+        return x.to_numpy(), np.zeros(len(x), dtype=np.bool_)
 
-
-def isnan(x: Series, /) -> Series:
-    r"""Detect floating-point NaNs and temporal NaTs while preserving stored nulls."""
-    return x != x
-
-
-def isfinite(x: Series, /) -> Series:
-    r"""Detect finite values while preserving stored nulls and index labels."""
     if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
         arrow = values.__arrow_array__()
-        finite = (
-            pc.is_finite(arrow)
-            if pa.types.is_floating(arrow.type)
-            else pc.if_else(pc.is_valid(arrow), True, None)
-        )
-        return finite.to_pandas(types_mapper=pd.ArrowDtype)
+        if pa.types.is_decimal(arrow.type) or pa.types.is_null(arrow.type):
+            return pc.cast(arrow, pa.float64()).to_numpy(), x.isna().to_numpy()
 
-    return np.isfinite(x)
-
-
-def isinf(x: Series, /) -> Series:
-    r"""Detect infinities while preserving stored nulls and index labels."""
-    if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
-        arrow = values.__arrow_array__()
-        infinite = (
-            pc.is_inf(arrow)
-            if pa.types.is_floating(arrow.type)
-            else pc.if_else(pc.is_valid(arrow), False, None)
-        )
-        return infinite.to_pandas(types_mapper=pd.ArrowDtype)
-
-    return np.isinf(x)
-
-
-def _equal_values(x: Series, y: Series, /, *, equal_nan: bool) -> bool:
-    r"""Compare values of identically indexed series using native operations."""
-    # Compare stored nulls and NaNs separately.
-    x_null = is_null(x)
-    y_null = is_null(y)
-
-    if (x_null != y_null).any():
-        return False
-
-    if not equal_nan:
-        return bool((x[~x_null] == y[~y_null]).all())
-
-    x_nan = isnan(x).fillna(False)
-    y_nan = isnan(y).fillna(False)
-
-    if not (x_nan == y_nan).all():
-        return False
-
-    valid = ~(x_null | x_nan)
-    return bool((x[valid] == y[valid]).all())
-
-
-def safe_cast(
-    x: Series,
-    dtype: DataType,
-    /,
-    *,
-    copy: bool = True,
-    device: Device | None = None,
-) -> Series:
-    r"""Cast to the requested dtype and check that values are preserved."""
-    if not copy or device is not None:
-        raise NotImplementedError("pandas astype requires copy=True and device=None.")
-
-    return generic_safe_cast(
-        x,
-        x.dtype,
-        dtype,
-        copy=copy,
-        device=device,
-        cast_fn=lambda series, target, **_: series.astype(target),
-        equal_fn=_equal_values,
-        cast_failed=ValueError,
-        cast_unsupported=(TypeError, NotImplementedError),
-        equal_unsupported=NotImplementedError,
+    buffer = x.to_numpy(
+        dtype=dtype.numpy_dtype, na_value=False if dtype.kind == "b" else 0
     )
+    return buffer, x.isna().to_numpy()
 
 
-def array_equal(
+def isclose(
     x: Series,
     y: Series,
     /,
     *,
+    rtol: float,
+    atol: float,
+    equal_nan: bool = False,
+) -> Series:
+    r"""Compare label-aligned values, matching stored nulls and optionally NaNs."""
+    _validate_tolerances(rtol=rtol, atol=atol)
+    x, y = broadcast_arrays(x, y)
+    x_values, x_null = _numeric_buffer(x)
+    y_values, y_null = _numeric_buffer(y)
+    numeric_dtype = np.result_type(x_values.dtype, y_values.dtype, np.float64)
+    if any(
+        values.dtype.kind in "iu" and values.itemsize == 8
+        for values in (x_values, y_values)
+    ):
+        numeric_dtype = np.result_type(numeric_dtype, np.longdouble)
+    a = x_values.astype(numeric_dtype, copy=False)
+    b = y_values.astype(numeric_dtype, copy=False)
+
+    with np.errstate(invalid="ignore", over="ignore", under="ignore"):
+        finite = np.isfinite(a) & np.isfinite(b)
+        distance = np.abs(a - b)
+        if (
+            isinstance(x.dtype, pd.ArrowDtype)
+            and isinstance(y.dtype, pd.ArrowDtype)
+            and pa.types.is_decimal(x.dtype.pyarrow_dtype)
+            and pa.types.is_decimal(y.dtype.pyarrow_dtype)
+        ):
+            distance = (x - y).abs().astype(pd.ArrowDtype(pa.float64())).to_numpy()
+        close = distance <= atol
+        if rtol == inf:
+            close = close | (b != 0)
+        elif rtol:
+            reference = np.abs(b)
+            relative = distance <= rtol * reference
+            overflow = finite & (np.isinf(distance) | np.isinf(reference))
+            if overflow.any():
+                lhs, rhs = a[overflow] * 0.25, b[overflow] * 0.25
+                relative[overflow] = np.abs(lhs - rhs) <= rtol * np.abs(rhs)
+            close = close | relative
+
+    close = (~finite & (a == b)) | (finite & close)
+    if equal_nan:
+        close = close | (np.isnan(a) & np.isnan(b))
+    close = np.where(x_null | y_null, x_null & y_null, close)
+    dtype = (
+        ArrowTypes.bool
+        if isinstance(x.dtype, pd.ArrowDtype)
+        else NullableNumpyTypes.bool
+    )
+    return Series(close, index=x.index, dtype=dtype, name=x.name)
+
+
+def allclose(
+    x: Series,
+    y: Series,
+    /,
+    *,
+    rtol: float,
+    atol: float,
     equal_nan: bool = False,
 ) -> bool:
-    r"""Compare series indexes, dtypes, and values, optionally matching NaNs and NaTs.
-
-    Compare NaN and NaT positions separately, then compare the remaining values
-    with pandas' native null-aware equality.
-
-    See the [equality table][tsdm.backend2.abstract.ArrayAPI_Checked.array_equal].
-    """
-    if len(x) != len(y):
-        return False
-
-    # pandas specific conditions
-    if not x.index.equals(y.index):
-        return False
-
-    return generic_array_equal(
-        x,
-        y,
-        x_dtype=x.dtype,
-        y_dtype=y.dtype,
-        equal_nan=equal_nan,
-        result_type_fn=result_type,
-        cast_fn=safe_cast,
-        equal_fn=_equal_values,
-    )
+    r"""Return whether all label-aligned values compare close."""
+    return bool(isclose(x, y, rtol=rtol, atol=atol, equal_nan=equal_nan).all())
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)
@@ -357,6 +328,99 @@ def clip(
             update = update | isnan(limit).fillna(False)
         values = values.mask(update & values.notna(), limit)
     return values
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)
+def _elementwise_extremum(
+    x1: Series | Scalar,
+    x2: Series | Scalar,
+    /,
+    *,
+    compare: Callable[[Series, Series], Series],
+    skip_nulls: bool,
+    skip_nans: bool,
+) -> Series:
+    reference = x1 if isinstance(x1, Series) else x2
+    if not isinstance(reference, Series):
+        raise TypeError("At least one operand must be a Series.")
+    if skip_nulls and any(value is None or value is pd.NA for value in (x1, x2)):
+        return reference
+
+    backend = cast("DataTypesMeta[DataType]", _select_dtype_backend(reference))
+    null_dtype = backend.get("null")
+
+    def as_operand(value: Series | Scalar, /) -> Series:
+        if isinstance(value, Series):
+            return value
+
+        dtype = reference.dtype
+        if value is not None and value is not pd.NA:
+            promoted = (
+                np.result_type(value)
+                if null_dtype is not None and dtype == null_dtype
+                else np.result_type(getattr(dtype, "numpy_dtype", dtype), value)
+            )
+            dtype = backend[promoted.name]
+        return asarray(
+            value,
+            dtype=dtype,
+            index=reference.index,
+            name=reference.name,
+            dtype_backend=backend,
+        )
+
+    a, b = as_operand(x1), as_operand(x2)
+    dtype = result_type(a, b, dtype_backend=backend)
+    left, right = broadcast_arrays(
+        astype(a, dtype, dtype_backend=backend),
+        astype(b, dtype, dtype_backend=backend),
+    )
+    name = left.name if left.name == right.name else None
+    if null_dtype is not None and dtype == null_dtype:
+        return left.rename(name)
+
+    take_left = compare(left, right).fillna(False)
+    if supports_nan(dtype):
+        # IEEE comparisons with a NaN are false. Select the non-NaN or NaN side.
+        take_left = take_left | isnan(right if skip_nans else left).fillna(False)
+
+    if supports_null(dtype):
+        left_null, right_null = left.isna(), right.isna()
+        take_left = (
+            (take_left & ~left_null) | right_null
+            if skip_nulls
+            else (take_left | left_null) & ~right_null
+        )
+
+    return left.where(take_left, right).rename(name)
+
+
+def maximum(
+    x1: Series | Scalar,
+    x2: Series | Scalar,
+    /,
+    *,
+    skip_nulls: bool = False,
+    skip_nans: bool = False,
+) -> Series:
+    r"""Return the label-aligned element-wise maximum."""
+    return _elementwise_extremum(
+        x1, x2, compare=ge, skip_nulls=skip_nulls, skip_nans=skip_nans
+    )
+
+
+def minimum(
+    x1: Series | Scalar,
+    x2: Series | Scalar,
+    /,
+    *,
+    skip_nulls: bool = False,
+    skip_nans: bool = False,
+) -> Series:
+    r"""Return the label-aligned element-wise minimum."""
+    return _elementwise_extremum(
+        x1, x2, compare=le, skip_nulls=skip_nulls, skip_nans=skip_nans
+    )
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)

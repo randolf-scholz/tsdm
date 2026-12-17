@@ -1,26 +1,31 @@
 __all__ = [
-    "DTypeBackend",
-    "broadcast_to",
-    "broadcast_arrays",
-    "supports_nan",
-    "supports_null",
-    # extra function
     "asarray",
     "astype",
+    "broadcast_arrays",
+    "broadcast_to",
     "get_dtype",
+    "is_null",
+    "isfinite",
+    "isinf",
+    "isnan",
     "result_type",
+    "safe_cast",
+    "supports_nan",
+    "supports_null",
 ]
 
 from copy import deepcopy
-from enum import StrEnum
-from typing import Any, Never, cast, overload
+from typing import Any, cast, overload
 
 import numpy as np
 import pandas as pd
+import pyarrow as pa
 from pandas import ArrowDtype, Index, Series
 from pandas.core.dtypes.cast import find_common_type
 from pandas.core.dtypes.dtypes import BaseMaskedDtype
+from pyarrow import compute as pc
 
+from tsdm.backend2 import generic_safe_cast
 from tsdm.backend2.common import BroadcastError
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError
 
@@ -28,17 +33,6 @@ from .aliases import (
     DataType,
     DeviceType as Device,
 )
-
-
-class DTypeBackend(StrEnum):
-    r"""Storage families supported by the pandas kernels."""
-
-    ARROW = "pyarrow"
-    NUMPY = "numpy_nullable"
-
-    @classmethod
-    def _missing_(cls, value: object) -> Never:
-        raise DTypeError(f"Unknown dtype backend: {value!r}")
 
 
 def supports_null(dtype: DataType, /) -> bool:
@@ -55,6 +49,45 @@ def supports_nan(dtype: DataType, /) -> bool:
             return kind in "fc"  # floating, complex
         case _:
             return False
+
+
+def is_null(x: Series, /) -> Series:
+    r"""Detect stored nulls while excluding NaNs and NaTs."""
+    nan_mask = isnan(x)
+    return nan_mask.isna().astype(nan_mask.dtype)
+
+
+def isnan(x: Series, /) -> Series:
+    r"""Detect floating-point NaNs and temporal NaTs while preserving stored nulls."""
+    return x != x
+
+
+def isfinite(x: Series, /) -> Series:
+    r"""Detect finite values while preserving stored nulls and index labels."""
+    if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
+        arrow = values.__arrow_array__()
+        finite = (
+            pc.is_finite(arrow)
+            if pa.types.is_floating(arrow.type)
+            else pc.if_else(pc.is_valid(arrow), True, None)  # noqa: FBT003
+        )
+        return finite.to_pandas(types_mapper=ArrowDtype)
+
+    return np.isfinite(x)
+
+
+def isinf(x: Series, /) -> Series:
+    r"""Detect infinities while preserving stored nulls and index labels."""
+    if isinstance(values := x.array, pd.arrays.ArrowExtensionArray):
+        arrow = values.__arrow_array__()
+        infinite = (
+            pc.is_inf(arrow)
+            if pa.types.is_floating(arrow.type)
+            else pc.if_else(pc.is_valid(arrow), False, None)  # noqa: FBT003
+        )
+        return infinite.to_pandas(types_mapper=ArrowDtype)
+
+    return np.isinf(x)
 
 
 def _assert_broadcastable(x: Series, index: Index):
@@ -266,3 +299,51 @@ def asarray(
     if isinstance(obj, Series):
         series = Series(obj, dtype=dtype, copy=copy, name=name)
         return series if index is None else broadcast_to(series, index)
+
+
+def _equal_values(x: Series, y: Series, /, *, equal_nan: bool) -> bool:
+    r"""Compare values of identically indexed series using native operations."""
+    # Compare stored nulls and NaNs separately.
+    x_null = is_null(x)
+    y_null = is_null(y)
+
+    if (x_null != y_null).any():
+        return False
+
+    if not equal_nan:
+        return bool((x[~x_null] == y[~y_null]).all())
+
+    x_nan = isnan(x).fillna(False)
+    y_nan = isnan(y).fillna(False)
+
+    if not (x_nan == y_nan).all():
+        return False
+
+    valid = ~(x_null | x_nan)
+    return bool((x[valid] == y[valid]).all())
+
+
+def safe_cast(
+    x: Series,
+    dtype: DataType,
+    /,
+    *,
+    copy: bool = True,
+    device: Device | None = None,
+) -> Series:
+    r"""Cast to the requested dtype and check that values are preserved."""
+    if not copy or device is not None:
+        raise NotImplementedError("pandas astype requires copy=True and device=None.")
+
+    return generic_safe_cast(
+        x,
+        x.dtype,
+        dtype,
+        copy=copy,
+        device=device,
+        cast_fn=lambda series, target, **_: series.astype(target),
+        equal_fn=_equal_values,
+        cast_failed=ValueError,
+        cast_unsupported=(TypeError, NotImplementedError),
+        equal_unsupported=NotImplementedError,
+    )

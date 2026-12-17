@@ -3,6 +3,7 @@ r"""Type aliases shared by both pandas storage namespaces."""
 __all__ = [
     "ArrayType",
     "DTypeArg",
+    "DTypeBackend",
     "DataType",
     "DeviceType",
     "NamespaceType",
@@ -11,6 +12,7 @@ __all__ = [
     "SupportedDataTypes",
 ]
 
+from enum import StrEnum
 from typing import Never, Protocol
 
 import pandas as pd
@@ -23,6 +25,7 @@ from tsdm.backend2.abstract import (
     NumericalDataTypes,
     StringDataTypes,
 )
+from tsdm.backend2.dtypes import DTypeError
 
 type ArrayType = pd.Series
 type ScalarType = pdt.Scalar | NAType | NaTType | None
@@ -50,3 +53,14 @@ class NamespaceType(  # ruff: ignore[D101]
     SupportedDataTypes,
     Protocol,
 ): ...
+
+
+class DTypeBackend(StrEnum):
+    r"""Storage families supported by the pandas kernels."""
+
+    ARROW = "pyarrow"
+    NUMPY = "numpy_nullable"
+
+    @classmethod
+    def _missing_(cls, value: object) -> Never:
+        raise DTypeError(f"Unknown dtype backend: {value!r}")

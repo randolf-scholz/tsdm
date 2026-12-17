@@ -1,16 +1,22 @@
 r"""Kernels for the Arrow-backed pandas namespace."""
 
-__all__ = ["astype", "asarray", "sign"]
+__all__ = [
+    "array_equal",
+    "asarray",
+    "astype",
+    "sign",
+]
 
 from typing import Any
 
 import pyarrow.compute as pc
 from pandas import Index, Series
 
+from tsdm.backend2 import generic_array_equal
 from tsdm.backend2.pandas import common
 
 from .aliases import DataType, DeviceType as Device
-from .data_types import DataTypes
+from .data_types import DataTypes, result_type
 
 
 def asarray(
@@ -59,3 +65,36 @@ def sign(x: Series, /) -> Series:
     signed = pc.sign(array).cast(array.type)
     result = Series(signed, dtype=x.dtype, index=x.index, name=x.name)
     return result.__finalize__(x)
+
+
+def array_equal(
+    x: Series,
+    y: Series,
+    /,
+    *,
+    equal_nan: bool = False,
+) -> bool:
+    r"""Compare series indexes, dtypes, and values, optionally matching NaNs and NaTs.
+
+    Compare NaN and NaT positions separately, then compare the remaining values
+    with pandas' native null-aware equality.
+
+    See the [equality table][tsdm.backend2.abstract.ArrayAPI_Checked.array_equal].
+    """
+    if len(x) != len(y):
+        return False
+
+    # pandas specific conditions
+    if not x.index.equals(y.index):
+        return False
+
+    return generic_array_equal(
+        x,
+        y,
+        x_dtype=x.dtype,
+        y_dtype=y.dtype,
+        equal_nan=equal_nan,
+        result_type_fn=result_type,
+        cast_fn=common.safe_cast,
+        equal_fn=common._equal_values,
+    )
