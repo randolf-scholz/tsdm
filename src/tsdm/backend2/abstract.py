@@ -1213,16 +1213,50 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
     ) -> Array:
         r"""Construct an array of the requested dtype with checked conversion.
 
-        Check the original values before any lossy dtype inference. On success,
-        an array input and its result have the same shape.
-        Floating-point rounding is permitted; other conversions must
-        preserve values exactly.
+        This function uses the following casting conventions:
 
+        - when at least one of the dtypes is exact, casting must preserve values exactly
+        - casting between two inexact dtypes (e.g. float -> float) follows the following rules:
+
+        | Conversion behavior              | Accepted | Example (f32 → f16) |
+        |----------------------------------|----------|---------------------|
+        | rounding within tolerance        | Yes      | 1 + 2⁻¹² → 1        |
+        | gradual underflow to subnormal   | Yes      | 3⋅2⁻²⁵ → 2⁻²³       |
+        | rounding to largest finite value | Yes      | 65519 → 65504       |
+        | change of NaN payload or sign    | Yes      | −NaN → +NaN         |
+        | rounding beyond tolerance        | No       | 1 → 1 + 2⁻¹⁰        |
+        | underflow to zero                | No       | 2⁻²⁵ → 0            |
+        | zero becoming nonzero            | No       | 0 → 2⁻²⁴            |
+        | change of zero sign              | No       | −0 → +0             |
+        | overflow to infinity             | No       | 65520 → +Inf        |
+        | saturating overflow              | No       | 65520 → 65504       |
+        | change of infinity sign          | No       | +Inf → −Inf         |
+        | loss of infinity                 | No       | +Inf → 65504        |
+        | change in NaN positions          | No       | NaN → 0             |
+        | change in null positions         | No       | null → NaN          |
+
+        These rules can be summarized in the following formula:
         For a target floating-point format with $m$ stored fraction bits, let
 
         - $t = 2^{e_{\min}}$ be the smallest positive normal (`finfo(dtype).tiny`),
         - $ε = 2⁻ᵐ$ the gap above $1$ (`finfo(dtype).eps`), and
         - $u = ε/2$ the unit roundoff.
+        - $δ = tu$
+
+        Then, for non-null, non-nan values:
+
+        ```
+        x -> x̂ accepted  ⟺  isclose(x̂, x, atol=δ, rtol=u)
+                            and ((x == 0) == (x̂ == 0))
+                            and signbit(x) == signbit(x̂)
+        ```
+
+        ## Derivation of the maximum-based `isclose` criterion
+
+        Check the original values before any lossy dtype inference. On success,
+        an array input and its result have the same shape.
+        Floating-point rounding is permitted; other conversions must
+        preserve values exactly.
 
         In the normal range, rounding to nearest without overflow satisfies
         the sharp relative error bound
@@ -1246,13 +1280,7 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
             |x̂ - x| &≤ ut   && \text{for } |x| ≤ t
         \end{aligned}$$
 
-        Equivalently, $|x̂ - x| ≤ u\max(t, |x|)$, so for regular values:
-
-        ```
-        x -> x̂ accepted  ⟺  isclose(x̂, x, atol=δ, rtol=u)
-                            and ((x == 0) == (x̂ == 0))
-                            and signbit(x) == signbit(x̂)
-        ```
+        Equivalently, $|x̂ - x| ≤ u\max(t, |x|)$.
 
         This corresponds to the maximum-based `isclose` criterion with
         the original value as reference, `rtol=u`, and `atol=δ`.
@@ -1268,23 +1296,6 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         Exact preservation is always accepted. Floating-point conversions
         additionally permit the following changes in value or representation:
 
-        | Conversion behavior              | Accepted | Example (f32 → f16) |
-        |----------------------------------|----------|---------------------|
-        | rounding within tolerance        | Yes      | 1 + 2⁻¹² → 1        |
-        | gradual underflow to subnormal   | Yes      | 3⋅2⁻²⁵ → 2⁻²³       |
-        | rounding to largest finite value | Yes      | 65519 → 65504       |
-        | change of NaN payload or sign    | Yes      | −NaN → +NaN         |
-        | rounding beyond tolerance        | No       | 1 → 1 + 2⁻¹⁰        |
-        | underflow to zero                | No       | 2⁻²⁵ → 0            |
-        | zero becoming nonzero            | No       | 0 → 2⁻²⁴            |
-        | change of zero sign              | No       | −0 → +0             |
-        | overflow to infinity             | No       | 65520 → +Inf        |
-        | saturating overflow              | No       | 65520 → 65504       |
-        | change of infinity sign          | No       | +Inf → −Inf         |
-        | loss of infinity                 | No       | +Inf → 65504        |
-        | change in NaN positions          | No       | NaN → 0             |
-        | change in null positions         | No       | null → NaN          |
-
         Invariants:
             - Preserves ``isnull`, isnan`, `isinf` and`isfinite` predicates.
             - Floating-to-floating conversions:
@@ -1296,6 +1307,15 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
               an exactly zero imaginary component.
             - All other conversions require exact value preservation,
               equivalent to `array_equal(result, original, equal_nan=True)`.
+
+        Args:
+            obj: The object to convert (e.g. array-like or scalar).
+            dtype: The target data type.
+            device: The target device.
+            copy: Whether to force a copy of the data.
+
+        Returns:
+            The new array.
 
         Raises:
             UnsafeCastError(ValueError): If a conversion violates these invariants.
