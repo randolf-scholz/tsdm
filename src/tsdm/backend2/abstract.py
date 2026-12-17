@@ -1246,7 +1246,7 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
             |x̂ - x| &≤ ut   && \text{for } |x| ≤ t
         \end{aligned}$$
 
-        Equivalently, $|x̂ - x| ≤ u\max(t, |x|)$, so
+        Equivalently, $|x̂ - x| ≤ u\max(t, |x|)$, so for regular values:
 
         ```
         x -> x̂ accepted  ⟺  isclose(x̂, x, atol=δ, rtol=u)
