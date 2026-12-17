@@ -89,18 +89,18 @@ Example:
 
 __all__ = [
     "abstract",
-    "kernels",
+    "dispatch",
+    "numpy",
     "pandas",
     "polars",
-    "numpy",
     "pyarrow",
     "torch",
 ]
 
-from . import abstract, common, kernels
+from . import abstract, common, dispatch
 from .common import *  # ruff: ignore[F403]
-from .kernels import *  # ruff: ignore[F403]
+from .dispatch import *  # ruff: ignore[F403]
 lazy from . import numpy, pandas, polars, pyarrow, torch
 
-__all__ += kernels.__all__
+__all__ += dispatch.__all__
 __all__ += common.__all__
