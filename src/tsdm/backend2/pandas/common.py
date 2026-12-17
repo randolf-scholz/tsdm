@@ -148,8 +148,6 @@ def get_dtype(arg: None, /, *, dtype_backend: DataTypesMeta[DataType]) -> None: 
 def get_dtype(
     arg: Series | DataType | str, /, *, dtype_backend: DataTypesMeta[DataType]
 ) -> DataType: ...
-
-
 def get_dtype(
     arg: Series | DataType | str | None, /, *, dtype_backend: DataTypesMeta[DataType]
 ) -> DataType | None:
