@@ -795,16 +795,16 @@ class ArrayAPI_Kernels[
         An em dash marks a side left unbounded by `None` or a null bound.
         *Other* includes positive and negative infinity.
 
-        | `xᵢ`  | `minᵢ` | `maxᵢ` | Result                         |
-        |-------|--------|--------|--------------------------------|
-        | null  | any    | any    | null                           |
-        | NaN   | any    | any    | NaN                            |
-        | other | NaN    | any    | NaN                            |
-        | other | any    | NaN    | NaN                            |
-        | other | —      | —      | `xᵢ`                           |
-        | other | other  | —      | `max(xᵢ, minᵢ)`                |
-        | other | —      | other  | `min(xᵢ, maxᵢ)`                |
-        | other | other  | other  | `xᵢ` clamped to `[minᵢ, maxᵢ]` |
+        | xᵢ      | minᵢ    | maxᵢ    | `clip`                     |
+        |---------|---------|---------|----------------------------
+        | null    | any     | any     | null                       |
+        | NaN     | any     | any     | NaN                        |
+        | regular | null    | null    | `xᵢ`                       |
+        | regular | NaN     | any     | NaN                        |
+        | regular | any     | NaN     | NaN                        |
+        | regular | regular | null    | `max(xᵢ, minᵢ)`            |
+        | regular | null    | regular | `min(xᵢ, maxᵢ)`            |
+        | regular | regular | regular | `min(max(xᵢ, minᵢ), maxᵢ)` |
 
         As in the Array API, behavior is unspecified if two present bounds
         satisfy `minᵢ > maxᵢ`.
@@ -841,14 +841,14 @@ class ArrayAPI_Kernels[
         Regular values are non-null, non-NaN values, including positive and
         negative infinity.
 
-        | x       | y       | default   | `skip_nulls` | `skip_nans` | both      |
-        |---------|---------|-----------|--------------|-------------|-----------|
-        | null    | null    | null      | null         | null        | null      |
-        | null    | NaN     | null      | NaN          | null        | NaN       |
-        | null    | regular | null      | y            | null        | y         |
-        | NaN     | NaN     | NaN       | NaN          | NaN         | NaN       |
-        | NaN     | regular | NaN       | NaN          | y           | y         |
-        | regular | regular | max(x, y) | max(x, y)    | max(x, y)   | max(x, y) |
+        | x       | y       | default     | `skip_nulls` | `skip_nans` | both        |
+        |---------|---------|-------------|--------------|-------------|-------------|
+        | null    | null    | null        | null         | null        | null        |
+        | null    | NaN     | null        | NaN          | null        | NaN         |
+        | null    | regular | null        | `y`          | null        | `y`         |
+        | NaN     | NaN     | NaN         | NaN          | NaN         | NaN         |
+        | NaN     | regular | NaN         | NaN          | `y`         | `y`         |
+        | regular | regular | `max(x, y)` | `max(x, y)`  | `max(x, y)` | `max(x, y)` |
 
         Args:
             x1: First real-valued array or scalar.
@@ -888,14 +888,14 @@ class ArrayAPI_Kernels[
         Regular values are non-null, non-NaN values, including positive and
         negative infinity.
 
-        | x       | y       | default   | `skip_nulls` | `skip_nans` | both      |
-        |---------|---------|-----------|--------------|-------------|-----------|
-        | null    | null    | null      | null         | null        | null      |
-        | null    | NaN     | null      | NaN          | null        | NaN       |
-        | null    | regular | null      | y            | null        | y         |
-        | NaN     | NaN     | NaN       | NaN          | NaN         | NaN       |
-        | NaN     | regular | NaN       | NaN          | y           | y         |
-        | regular | regular | min(x, y) | min(x, y)    | min(x, y)   | min(x, y) |
+        | x       | y       | default     | `skip_nulls` | `skip_nans` | both        |
+        |---------|---------|-------------|--------------|-------------|-------------|
+        | null    | null    | null        | null         | null        | null        |
+        | null    | NaN     | null        | NaN          | null        | NaN         |
+        | null    | regular | null        | `y`          | null        | `y`         |
+        | NaN     | NaN     | NaN         | NaN          | NaN         | NaN         |
+        | NaN     | regular | NaN         | NaN          | `y`         | `y`         |
+        | regular | regular | `min(x, y)` | `min(x, y)`  | `min(x, y)` | `min(x, y)` |
 
         Args:
             x1: First real-valued array or scalar.
@@ -929,14 +929,13 @@ class ArrayAPI_Kernels[
 
         Must accept arrays of any shape and numeric dtype.
 
-        | `xᵢ`       | result |
-        |------------|--------|
-        | null       | null   |
-        | NaN / NaT  | False  |
-        | ±Inf       | False  |
-        | ±Inf ± b⋅𝑖 | False  |
-        | ±a ± INF⋅𝒾 | False  |
-        | other      | True   |
+        | xᵢ        | isfinite                    |
+        |-----------|-----------------------------|
+        | null      | null                        |
+        | NaN / NaT | False                       |
+        | ±Inf      | False                       |
+        | a + b⋅𝑖   | isfinite(a) and isfinite(b) |
+        | finite    | True                        |
 
         References:
             - [Array API `isfinite`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isfinite.html)
@@ -953,16 +952,13 @@ class ArrayAPI_Kernels[
         negative infinity, even if the other component is NaN. Stored nulls
         propagate to the result.
 
-        | `xᵢ`         | result |
-        |--------------|--------|
-        | null         | null   |
-        | ±Inf         | True   |
-        | NaN / NaT    | False  |
-        | ±Inf ± NaN⋅𝒾 | True   |
-        | ±Inf ± b⋅𝒾   | True   |
-        | ±NaN ± Inf⋅𝒾 | True   |
-        | ±a ± Inf⋅𝒾   | True   |
-        | Other        | False  |
+        | xᵢ        | isinf                |
+        |-----------|----------------------|
+        | null      | null                 |
+        | NaN / NaT | False                |
+        | ±Inf      | True                 |
+        | a + b⋅𝑖   | isinf(a) or isinf(b) |
+        | finite    | False                |
 
         References:
             - [Array API `isinf`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isinf.html)
@@ -978,14 +974,13 @@ class ArrayAPI_Kernels[
         Complex values return `True` if either real or imaginary part is `NaN`.
         Stored nulls propagate to the result.
 
-        | `xᵢ`       | result |
-        |------------|--------|
-        | null       | null   |
-        | NaN / NaT  | True   |
-        | ±NaN ± b⋅𝑖 | True   |
-        | ±a ± NaN⋅𝒾 | True   |
-        | ±Inf       | False  |
-        | other      | False  |
+        | xᵢ        | isnan                |
+        |-----------|----------------------|
+        | null      | null                 |
+        | NaN / NaT | True                 |
+        | ±Inf      | False                |
+        | a + b⋅𝑖   | isnan(a) or isnan(b) |
+        | finite    | False                |
 
         References:
             - [Array API `isnan`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.isnan.html)
@@ -1049,13 +1044,11 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         Returns:
             bool: Whether the arrays are equal.
 
-        | Values at one position                     | Result            |
-        |--------------------------------------------|-------------------|
-        | `null`, `null`                             | `True`            |
-        | `null`, any present value, including `NaN` | `False`           |
-        | `NaN`, `NaN`                               | `equal_nan`       |
-        | `NaN`, any other present value             | `False`           |
-        | Two other present values                   | Ordinary equality |
+        | xᵢ ∖ yᵢ | null  | NaN         | regular    |
+        |---------|-------|-------------|------------|
+        | null    | True  | False       | False      |
+        | NaN     | False | `equal_nan` | False      |
+        | regular | False | False       | `xᵢ == yᵢ` |
 
         References:
             - [`pandas.Series.equals`](https://pandas.pydata.org/docs/reference/api/pandas.Series.equals.html)
@@ -1086,16 +1079,18 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         compare close when `equal_nan=True`. Other pairs involving a null,
         NaN, or infinity compare false.
 
-        | x      | y      | result                              |
-        |--------|--------|-------------------------------------|
-        | finite | finite | `abs(x-y) ≤ max(atol, rtol⋅abs(y))` |
-        | aₓ+𝒾bₓ | a₞+𝒾b₞ | `isclose(aₓ,a₞) & isclose(bₓ,b₞)`   |
-        | ±Inf   | ±Inf   | `sign(x) == sign(y)`                |
-        | nan    | nan    | `equal_nan`                         |
-        | null   | any    | null                                |
-        | any    | null   | null                                |
-        | nan    | other  | False                               |
-        | other  | nan    | False                               |
+        | x         | y         | `isclose`                           |
+        |-----------|-----------|-------------------------------------|
+        | null      | any       | null                                |
+        | any       | null      | null                                |
+        | NaN       | NaN       | `equal_nan`                         |
+        | NaN       | regular   | False                               |
+        | regular   | NaN       | False                               |
+        | ±Inf      | ±Inf      | `x == y`                            |
+        | ±Inf      | finite    | False                               |
+        | finite    | ±Inf      | False                               |
+        | finite    | finite    | `abs(x-y) ≤ max(atol, rtol⋅abs(y))` |
+        | a + b⋅𝑖   | c + d⋅𝑖   | `isclose(a, c) and isclose(b, d)`   |
 
         Args:
             x: Values to compare.
@@ -1201,11 +1196,11 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
         the stored fraction and exponent widths. The absolute bound applies
         near zero, for $|x| ≤ t$ in the target format.
 
-        | Source (m,e) | Target (m,e) | Source range | Target range | Relative bound | Absolute bound near zero |
-        |--------------|--------------|--------------|--------------|----------------|-------------------------|
-        | f64(52, 11) | f32(23, 8) | [2⁻¹⁰²², 2¹⁰²³] | [2⁻¹²⁶, 2¹²⁷] | 2⁻²⁴ | 2⁻¹⁵⁰ |
-        | f64(52, 11) | f16(10, 5) | [2⁻¹⁰²², 2¹⁰²³] | [2⁻¹⁴, 2¹⁵] | 2⁻¹¹ | 2⁻²⁵ |
-        | f32(23, 8) | f16(10, 5) | [2⁻¹²⁶, 2¹²⁷] | [2⁻¹⁴, 2¹⁵] | 2⁻¹¹ | 2⁻²⁵ |
+        | source (m,e) | target (m,e) | source range    | target range  | rtol | atol  |
+        |--------------|--------------|-----------------|---------------|------|-------|
+        | f64(52, 11)  | f32(23, 8)   | [2⁻¹⁰²², 2¹⁰²³] | [2⁻¹²⁶, 2¹²⁷] | 2⁻²⁴ | 2⁻¹⁵⁰ |
+        | f64(52, 11)  | f16(10, 5)   | [2⁻¹⁰²², 2¹⁰²³] | [2⁻¹⁴, 2¹⁵]   | 2⁻¹¹ | 2⁻²⁵  |
+        | f32(23, 8)   | f16(10, 5)   | [2⁻¹²⁶, 2¹²⁷]   | [2⁻¹⁴, 2¹⁵]   | 2⁻¹¹ | 2⁻²⁵  |
 
         Invariants:
             - Floating-to-floating conversions satisfy `allclose` with the
@@ -1331,12 +1326,11 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
         its value arguments and returns null for a null condition. With
         `masked_replace`, a null mask entry keeps the original element.
 
-        | `maskᵢ` | `xᵢ` | `replacementᵢ` | Result         |
-        |---------|------|----------------|----------------|
-        | `True`  | any  | present        | `replacementᵢ` |
-        | `True`  | any  | null           | null           |
-        | `False` | any  | any            | `xᵢ`           |
-        | null    | any  | any            | `xᵢ`           |
+        | maskᵢ | xᵢ  | replacementᵢ | `masked_replace` |
+        |-------|-----|--------------|------------------|
+        | null  | any | any          | `xᵢ`             |
+        | False | any | any          | `xᵢ`             |
+        | True  | any | any          | `replacementᵢ`   |
 
         Note:
             Backend-specific [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
@@ -1477,18 +1471,16 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
         *Other* includes positive and negative infinity. NaN also covers NaT
         where supported.
 
-        | `xᵢ`  | `minᵢ`      | `maxᵢ`      | Result                |
-        |-------|-------------|-------------|-----------------------|
-        | null  | any         | any         | `null`[^1]            |
-        | NaN   | any         | any         | `False`               |
-        | other | NaN         | any         | `False`               |
-        | other | any         | NaN         | `False`               |
-        | other | —           | —           | `True`                |
-        | other | other       | —           | `xᵢ ≥ minᵢ`           |
-        | other | —           | other       | `xᵢ ≤ maxᵢ`           |
-        | other | other       | other       | `minᵢ ≤ xᵢ ≤ maxᵢ`    |
-
-        [^1]: `null` if the boolean dtype supports nulls, otherwise `False`.
+        | xᵢ      | minᵢ    | maxᵢ    | `between`          |
+        |---------|---------|---------|--------------------|
+        | null    | any     | any     | null               |
+        | NaN     | any     | any     | False              |
+        | regular | null    | null    | True               |
+        | regular | NaN     | any     | False              |
+        | regular | any     | NaN     | False              |
+        | regular | null    | regular | `xᵢ ≤ maxᵢ`        |
+        | regular | regular | null    | `xᵢ ≥ minᵢ`        |
+        | regular | regular | regular | `minᵢ ≤ xᵢ ≤ maxᵢ` |
 
         Args:
             x: Input array to compare with the bounds.
@@ -1529,18 +1521,16 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
         Bounds and table notation follow
         [`between`][tsdm.backend2.abstract.ExtendedArrayKernels.between].
 
-        | `xᵢ`  | `minᵢ`      | `maxᵢ`      | Result                     |
-        |-------|-------------|-------------|----------------------------|
-        | null  | any         | any         | `null`[^2]                 |
-        | NaN   | any         | any         | `False`                    |
-        | other | NaN         | any         | `False`                    |
-        | other | any         | NaN         | `False`                    |
-        | other | —           | —           | `False`                    |
-        | other | other       | —           | `xᵢ < minᵢ`                |
-        | other | —           | other       | `xᵢ > maxᵢ`                |
-        | other | other       | other       | `xᵢ < minᵢ` or `xᵢ > maxᵢ` |
-
-        [^2]: `null` if the boolean dtype supports nulls, otherwise `False`.
+        | xᵢ      | minᵢ    | maxᵢ    | `outside`                |
+        |---------|---------|---------|--------------------------|
+        | null    | any     | any     | null[^2]                 |
+        | NaN     | any     | any     | False                    |
+        | regular | null    | null    | False                    |
+        | regular | NaN     | any     | False                    |
+        | regular | any     | NaN     | False                    |
+        | regular | null    | regular | `xᵢ > maxᵢ`              |
+        | regular | regular | null    | `xᵢ < minᵢ`              |
+        | regular | regular | regular | `xᵢ < minᵢ or xᵢ > maxᵢ` |
 
         Args:
             x: Input array to compare with the bounds.
