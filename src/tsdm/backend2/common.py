@@ -82,6 +82,11 @@ def _broadcast_length(arrays: Iterable[Sized], /) -> int:
     return lengths.pop()
 
 
+def _validate_tolerances(*, rtol: float, atol: float) -> None:
+    if not (rtol >= 0 and atol >= 0):
+        raise ValueError("Closeness tolerances must be nonnegative.")
+
+
 def _validate_interval_bounds(
     *,
     min: object,  # ruff: ignore[A002]

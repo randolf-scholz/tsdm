@@ -1,12 +1,13 @@
 r"""NumPy Array API namespace with TSDM extensions."""
 
 __all__ = [
-    # kernels
+    "allclose",
     "array_equal",
     "between",
     "drop_nan",
     "drop_null",
     "is_null",
+    "isclose",
     "item",
     "masked_replace",
     "nanmax",  # thin wrapper that always returns NDArray
@@ -32,6 +33,7 @@ from tsdm.backend2.common import (
     ShapeError,
     UnsafeCastError,
     _validate_interval_bounds,
+    _validate_tolerances,
     generic_array_equal,
 )
 
@@ -41,6 +43,61 @@ from .aliases import (
     ScalarType as Scalar,
 )
 from .data_types import result_type
+
+
+def isclose(
+    x: NDArray,
+    y: NDArray,
+    /,
+    *,
+    rtol: float,
+    atol: float,
+    equal_nan: bool = False,
+) -> NDArray[np.bool_]:
+    r"""Compare broadcast values using the larger of the two tolerances."""
+    _validate_tolerances(rtol=rtol, atol=atol)
+    x, y = np.broadcast_arrays(x, y)
+
+    dtype = np.result_type(x.dtype, y.dtype, np.float64)
+    if any(a.dtype.kind in "iu" and a.itemsize == 8 for a in (x, y)):
+        # The extended significand holds every signed or unsigned 64-bit integer.
+        dtype = np.result_type(dtype, np.longdouble)
+    x, y = x.astype(dtype, copy=False), y.astype(dtype, copy=False)
+
+    with np.errstate(invalid="ignore", over="ignore", under="ignore"):
+        finite = np.isfinite(x) & np.isfinite(y)
+        distance = np.abs(x - y)
+        close = distance <= atol
+        if rtol == inf:
+            close = close | (y != 0)
+        elif rtol:
+            reference = np.abs(y)
+            relative = distance <= rtol * reference
+            overflow = finite & (np.isinf(distance) | np.isinf(reference))
+            if np.any(overflow):
+                # Scale both magnitudes before performing overflow-prone arithmetic.
+                xs, ys = x[overflow] * 0.25, y[overflow] * 0.25
+                relative = np.asarray(relative)
+                relative[overflow] = np.abs(xs - ys) <= rtol * np.abs(ys)
+            close = close | relative
+
+    close = (x == y) | (finite & close)
+    if equal_nan:
+        close = close | (np.isnan(x) & np.isnan(y))
+    return np.asarray(close)
+
+
+def allclose(
+    x: NDArray,
+    y: NDArray,
+    /,
+    *,
+    rtol: float,
+    atol: float,
+    equal_nan: bool = False,
+) -> bool:
+    r"""Return whether all broadcast values compare close."""
+    return bool(isclose(x, y, rtol=rtol, atol=atol, equal_nan=equal_nan).all())
 
 
 def safe_cast(

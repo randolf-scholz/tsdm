@@ -3,6 +3,7 @@ r"""Common numerical operations on Polars series."""
 
 __all__ = [
     "abs",
+    "allclose",
     "array_equal",
     "asarray",
     "astype",
@@ -15,11 +16,14 @@ __all__ = [
     "drop_null",
     "full_like",
     "is_null",
+    "isclose",
     "isfinite",
     "isinf",
     "isnan",
     "item",
     "masked_replace",
+    "maximum",
+    "minimum",
     "nanmax",
     "nanmean",
     "nanmin",
@@ -35,7 +39,7 @@ __all__ = [
     "zeros_like",
 ]
 
-from collections.abc import Sequence
+from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from itertools import pairwise
 from math import inf, sqrt
@@ -52,6 +56,7 @@ from tsdm.backend2.common import (
     _broadcast_length,
     _validate_interval_bounds,
     _validate_tabular_reduction,
+    _validate_tolerances,
     generic_array_equal,
     generic_safe_cast,
 )
@@ -68,6 +73,86 @@ sign = Series.sign
 is_null = Series.is_null
 drop_null = Series.drop_nulls
 drop_nan = Series.drop_nans
+
+
+def _closeness_limbs(
+    x: Series, base: Series, /
+) -> tuple[Series, Series, Series | float]:
+    r"""Split an operand into base-2⁶⁴ integer limbs and a fractional remainder."""
+    if x.dtype.is_integer() or x.dtype == pl.Boolean:
+        dtype = pl.UInt128 if x.dtype == pl.UInt128 else pl.Int128
+        x, base = x.cast(dtype), base.cast(dtype)
+        return (x // base).cast(pl.Int128), (x % base).cast(pl.Int128), 0.0
+
+    x = x.cast(pl.Float64)
+    high = (x / 2.0**64).cast(pl.Int128, strict=False)
+    remainder = x - high.cast(pl.Float64) * 2.0**64
+    low = remainder.cast(pl.Int128, strict=False)
+    return high, low, remainder - low.cast(pl.Float64)
+
+
+def isclose(
+    x: Series,
+    y: Series,
+    /,
+    *,
+    rtol: float,
+    atol: float,
+    equal_nan: bool = False,
+) -> Series:
+    r"""Compare broadcast values, matching stored nulls and optionally NaNs."""
+    _validate_tolerances(rtol=rtol, atol=atol)
+    x, y = broadcast_arrays(x, y)
+    a, b = x.cast(pl.Float64), y.cast(pl.Float64)
+    distance = (a - b).abs()
+    if {x.dtype, y.dtype} & {pl.Int64(), pl.UInt64(), pl.Int128(), pl.UInt128()}:
+        # Subtract with integer limbs before converting the difference to float.
+        base = pl.repeat(2**64, 1, dtype=pl.Int128, eager=True)
+        x_hi, x_lo, x_fraction = _closeness_limbs(x, base)
+        y_hi, y_lo, y_fraction = _closeness_limbs(y, base)
+        low = x_lo - y_lo
+        high = x_hi - y_hi + low // base
+        low = low % base
+        # Give both limbs the same sign so conversion cannot erase a small difference.
+        adjust = ((high < 0) & (low != 0)).cast(pl.Int128)
+        precise = (
+            (high + adjust).cast(pl.Float64) * 2.0**64
+            + (low - adjust * base).cast(pl.Float64)
+            + (x_fraction - y_fraction)
+        )
+        # Large floating operands can lie outside the integer limb range.
+        use_limbs = (a.abs() <= 2.0**130) & (b.abs() <= 2.0**130)
+        distance = precise.abs().zip_with(use_limbs, distance)
+    elif x.dtype.is_decimal() and y.dtype.is_decimal():
+        distance = (x - y).abs().cast(pl.Float64)
+
+    close = distance <= atol
+    if rtol == inf:
+        close = close | (b != 0)
+    elif rtol:
+        reference = b.abs()
+        relative = distance <= rtol * reference
+        scaled = (a * 0.25 - b * 0.25).abs() <= rtol * (b * 0.25).abs()
+        close = close | relative.zip_with(distance.is_finite(), scaled)
+
+    finite = a.is_finite() & b.is_finite()
+    close = (finite & close) | (a.is_infinite() & (a == b))
+    if equal_nan:
+        close = close | (a.is_nan() & b.is_nan())
+    return (close.fill_null(False) | (x.is_null() & y.is_null())).rename(x.name)
+
+
+def allclose(
+    x: Series,
+    y: Series,
+    /,
+    *,
+    rtol: float,
+    atol: float,
+    equal_nan: bool = False,
+) -> bool:
+    r"""Return whether all broadcast values compare close."""
+    return isclose(x, y, rtol=rtol, atol=atol, equal_nan=equal_nan).all()
 
 
 def astype(
@@ -358,6 +443,75 @@ def clip(
             update = (~values.is_nan() & update) | limit.is_nan()
         values = pl.when(values.is_not_null() & update).then(limit).otherwise(values)
     return pl.select(values.alias(x.name)).to_series()
+
+
+def _elementwise_extremum(
+    x1: Series | Scalar,
+    x2: Series | Scalar,
+    /,
+    *,
+    compare: Callable[[pl.Expr, pl.Expr], pl.Expr],
+    skip_nulls: bool,
+    skip_nans: bool,
+) -> Series:
+    reference = x1 if isinstance(x1, Series) else x2
+    if not isinstance(reference, Series):
+        raise TypeError("At least one operand must be a Series.")
+
+    def as_operand(value: Series | Scalar, /) -> Series:
+        if isinstance(value, Series):
+            return value
+        dtype = reference.dtype
+        if dtype == pl.Null or (isinstance(value, float) and not dtype.is_float()):
+            return asarray(value, name=reference.name)
+        return asarray(value, dtype=dtype, name=reference.name)
+
+    a, b = as_operand(x1), as_operand(x2)
+    dtype = result_type(a, b)
+    a, b = broadcast_arrays(a.cast(dtype), b.cast(dtype))
+    left, right = pl.lit(a), pl.lit(b)
+
+    take_left = compare(left, right)
+    if supports_nan(dtype):
+        # Polars orders NaN above non-NaN values. Handle both NaN cases explicitly.
+        left_nan, right_nan = left.is_nan(), right.is_nan()
+        take_left = (take_left & ~(left_nan | right_nan)) | (
+            right_nan if skip_nans else left_nan
+        )
+
+    selected = pl.when(take_left).then(left).otherwise(right)
+    fallback = pl.coalesce(left, right) if skip_nulls else None
+    result = pl.when(left.is_not_null() & right.is_not_null()).then(selected)
+    name = a.name if a.name == b.name else ""
+    return pl.select(result.otherwise(fallback).alias(name)).to_series()
+
+
+def maximum(
+    x1: Series | Scalar,
+    x2: Series | Scalar,
+    /,
+    *,
+    skip_nulls: bool = False,
+    skip_nans: bool = False,
+) -> Series:
+    r"""Return the broadcast element-wise maximum."""
+    return _elementwise_extremum(
+        x1, x2, compare=ge, skip_nulls=skip_nulls, skip_nans=skip_nans
+    )
+
+
+def minimum(
+    x1: Series | Scalar,
+    x2: Series | Scalar,
+    /,
+    *,
+    skip_nulls: bool = False,
+    skip_nans: bool = False,
+) -> Series:
+    r"""Return the broadcast element-wise minimum."""
+    return _elementwise_extremum(
+        x1, x2, compare=le, skip_nulls=skip_nulls, skip_nans=skip_nans
+    )
 
 
 def where(

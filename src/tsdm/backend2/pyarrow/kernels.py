@@ -3,6 +3,7 @@ r"""Common numerical operations on PyArrow arrays."""
 
 __all__ = [
     "abs",
+    "allclose",
     "array_equal",
     "asarray",
     "astype",
@@ -15,11 +16,14 @@ __all__ = [
     "drop_null",
     "full_like",
     "is_null",
+    "isclose",
     "isfinite",
     "isinf",
     "isnan",
     "item",
     "masked_replace",
+    "maximum",
+    "minimum",
     "nanmax",
     "nanmean",
     "nanmin",
@@ -52,6 +56,7 @@ from tsdm.backend2.common import (
     _broadcast_length,
     _validate_interval_bounds,
     _validate_tabular_reduction,
+    _validate_tolerances,
     generic_array_equal,
     generic_safe_cast,
 )
@@ -69,16 +74,78 @@ is_null: Callable[[Array], pa.BooleanArray] = pc.is_null
 drop_null = Array.drop_null
 
 
-def supports_null(_dtype: DType, /) -> bool:
-    r"""Return true for PyArrow array dtypes."""
-    return True
+def _closeness_parts(x: Array, /) -> tuple[Array, Array | None]:
+    r"""Convert to float64 and retain any integer rounding error."""
+    if x.type not in (pa.int64(), pa.uint64()):
+        return x.cast(pa.float64()), None
+
+    high = pc.shift_right(x, pa.scalar(32, type=x.type))
+    low = pc.bit_wise_and(x, pa.scalar(0xFFFFFFFF, type=x.type))
+    upper = pc.multiply(high.cast(pa.float64()), 2.0**32)
+    lower = low.cast(pa.float64())
+    rounded = pc.add(upper, lower)
+    return rounded, pc.subtract(lower, pc.subtract(rounded, upper))
 
 
-def supports_nan(dtype: DType, /) -> bool:
-    r"""Detect floating-point dtypes, accepting Arrow type aliases."""
-    if isinstance(dtype, str):
-        dtype = pa.type_for_alias(dtype)
-    return pa.types.is_floating(dtype)
+def isclose(
+    x: Array,
+    y: Array,
+    /,
+    *,
+    rtol: float,
+    atol: float,
+    equal_nan: bool = False,
+) -> pa.BooleanArray:
+    r"""Compare broadcast values, matching stored nulls and optionally NaNs."""
+    _validate_tolerances(rtol=rtol, atol=atol)
+    x, y = broadcast_arrays(x, y)
+
+    a, a_error = _closeness_parts(x)
+    b, b_error = _closeness_parts(y)
+    difference = pc.subtract(a, b)
+    if a_error is not None or b_error is not None:
+        correction = pc.subtract(
+            0.0 if a_error is None else a_error, 0.0 if b_error is None else b_error
+        )
+        difference = pc.add(difference, correction)
+    distance = pc.abs(difference)
+    if pa.types.is_decimal(x.type) and pa.types.is_decimal(y.type):
+        # Decimal subtraction retains the stored fixed-point difference.
+        distance = pc.abs(pc.subtract(x, y)).cast(pa.float64())
+    close = pc.less_equal(distance, atol)
+    if rtol == inf:
+        close = pc.or_(close, pc.not_equal(b, 0))
+    elif rtol:
+        reference = pc.abs(b)
+        relative = pc.less_equal(distance, pc.multiply(reference, rtol))
+        # Scale the difference and reference when subtraction overflows.
+        xs, ys = pc.multiply(a, 0.25), pc.multiply(b, 0.25)
+        scaled = pc.less_equal(
+            pc.abs(pc.subtract(xs, ys)),
+            pc.multiply(pc.abs(ys), rtol),
+        )
+        close = pc.or_(close, pc.if_else(pc.is_finite(distance), relative, scaled))
+
+    finite = pc.and_(pc.is_finite(a), pc.is_finite(b))
+    close = pc.if_else(finite, close, pc.equal(a, b))
+    if equal_nan:
+        close = pc.or_(close, pc.and_(pc.is_nan(a), pc.is_nan(b)))
+    return pc.fill_null(close, pc.and_(x.is_null(), y.is_null()))
+
+
+def allclose(
+    x: Array,
+    y: Array,
+    /,
+    *,
+    rtol: float,
+    atol: float,
+    equal_nan: bool = False,
+) -> bool:
+    r"""Return whether all broadcast values compare close."""
+    return pc.all(
+        isclose(x, y, rtol=rtol, atol=atol, equal_nan=equal_nan), min_count=0
+    ).as_py()
 
 
 @overload
@@ -388,6 +455,79 @@ def clip(
 
     # A non-singleton array bound broadcasts a scalar input back to an array.
     return cast("Array", values)
+
+
+def _elementwise_extremum(
+    x1: Array | Scalar,
+    x2: Array | Scalar,
+    /,
+    *,
+    compare: Callable[[Array, Array], pa.BooleanArray],
+    skip_nulls: bool,
+    skip_nans: bool,
+) -> Array:
+    def as_scalar_array(value: Scalar, dtype: DataType, /) -> Array:
+        if (
+            dtype == pa.null()
+            or isinstance(value, pa.Scalar)
+            or (isinstance(value, float) and not pa.types.is_floating(dtype))
+        ):
+            return asarray(value)
+        return asarray(value, dtype=dtype)
+
+    match x1, x2:
+        case Array(), Array():
+            a, b = x1, x2
+        case Array(), scalar2:
+            a, b = x1, as_scalar_array(scalar2, x1.type)
+        case scalar1, Array():
+            a, b = as_scalar_array(scalar1, x2.type), x2
+        case scalar1, scalar2:
+            raise TypeError("At least one operand must be an Arrow array.")
+
+    dtype = result_type(a, b)
+    # Promotion can round integers to floats, but must never wrap an integer.
+    options = pc.CastOptions(dtype, allow_float_truncate=True)
+    left, right = broadcast_arrays(
+        pc.cast(a, options=options), pc.cast(b, options=options)
+    )
+    if dtype == pa.null():
+        return left
+
+    take_left = compare(left, right)
+    if supports_nan(dtype):
+        # IEEE comparisons with a NaN are false. Arrow's OR preserves nulls.
+        take_left = pc.or_(take_left, pc.is_nan(right if skip_nans else left))
+    result = pc.if_else(take_left, left, right)
+    return pc.coalesce(result, left, right) if skip_nulls else result
+
+
+def maximum(
+    x1: Array | Scalar,
+    x2: Array | Scalar,
+    /,
+    *,
+    skip_nulls: bool = False,
+    skip_nans: bool = False,
+) -> Array:
+    r"""Return the broadcast element-wise maximum."""
+    return _elementwise_extremum(
+        x1, x2, compare=pc.greater_equal, skip_nulls=skip_nulls, skip_nans=skip_nans
+    )
+
+
+def minimum(
+    x1: Array | Scalar,
+    x2: Array | Scalar,
+    /,
+    *,
+    skip_nulls: bool = False,
+    skip_nans: bool = False,
+) -> Array:
+    r"""Return the broadcast element-wise minimum."""
+    return _elementwise_extremum(
+        x1, x2, compare=pc.less_equal, skip_nulls=skip_nulls, skip_nans=skip_nans
+    )
 
 
 def _nan_mask(x: Array | pa.Scalar, /) -> pa.BooleanArray | pa.BooleanScalar:
