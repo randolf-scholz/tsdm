@@ -5,7 +5,6 @@ __all__ = ["aliases", "data_types"]
 from typing import TYPE_CHECKING
 
 from tsdm.backend2.pandas import shared_kernels
-from tsdm.backend2.pandas.aliases import *  # ruff: ignore[F403]
 from tsdm.backend2.pandas.shared_kernels import *  # ruff: ignore[F403]
 
 from . import aliases, data_types, kernels
