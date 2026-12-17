@@ -8,6 +8,7 @@ from tsdm.backend2.pandas import shared_kernels
 from tsdm.backend2.pandas.shared_kernels import *  # ruff: ignore[F403]
 
 from . import aliases, data_types, kernels
+from .aliases import *  # ruff: ignore[F403]
 from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
 
