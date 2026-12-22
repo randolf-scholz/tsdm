@@ -3,29 +3,35 @@
 requires = ["hatchling>=1.33"]
 build-backend = "hatchling.build"
 
+
 [tool.hatch.build.targets.sdist]
 # Walk only the package: hatchling visits each real directory once, so walking the
 # whole repository could reach `pkg/` first and skip the `typed_trinkets` symlink.
 only-include = ["src/tsdm"]
 
+
 [tool.hatch.build.targets.wheel]
 packages = ["src/tsdm"]
 dev-mode-dirs = ["src"]
+
 
 [tool.uv]
 required-environments = [
     "sys_platform == 'linux' and platform_machine == 'x86_64'",
 ]
 
+
 [tool.uv.sources]
 pytest-xfail = { workspace = true }
 typed-trinkets = { workspace = true }
+
 
 [tool.uv.workspace]
 members = [
     "pkg/typed-trinkets",
     "tests/pytest-xfail",
 ]
+
 
 [project]
 requires-python = ">=3.15,<3.16"
@@ -66,6 +72,7 @@ dependencies = [
     "tqdm>=4.70.2",
 ]
 
+
 [dependency-groups]
 dev = [
     { include-group = "docs" },
@@ -83,7 +90,7 @@ misc = [
 ]
 docs = [
     "mkdocstrings[python]>=1.0.8",
-    "pygments>=2.21.0",
+    "pygments>=2.21.1",
     "zensical>=0.1.7",
 ]
 linters = [
@@ -138,6 +145,7 @@ format.rules.array-bracket-space-width = 1
 format.rules.indent-width = 4
 format.rules.inline-table-brace-space-width = 1
 format.rules.table-blank-lines = 2
+
 
 [[tool.tombi.schemas]]
 # XREF: https://tombi-toml.github.io/tombi/docs/formatter/auto-sorting/
@@ -302,9 +310,11 @@ max-doc-length = 120
 max-line-length = 120
 ignore-overlong-task-comments = true
 
+
 [tool.ruff.lint.flake8-tidy-imports.banned-api]
 "numbers".msg = "Avoid using the numbers module."
 "decimal".msg = "Avoid using the decimal module."
+
 
 [tool.ruff.lint.flake8-pytest-style]
 fixture-parentheses = false
@@ -314,7 +324,6 @@ mark-parentheses = false
 [tool.ruff.lint.isort]
 combine-as-imports = true
 # endregion ruff
-
 
 
 [tool.ty]
@@ -353,6 +362,7 @@ replace_imports_with_any = [
     "pytest_benchmark.*",
     "sklearn.*",
 ]
+
 
 [tool.pyrefly.errors]
 unused-ignore = "error"
