@@ -7,7 +7,6 @@ __all__ = [
     "timetools",
     "hooks",
     # classes
-    "Interval",
     "LazyDict",
     "LazyValue",
     "decorator",
@@ -17,13 +16,11 @@ __all__ = [
     "repr_object",
 ]
 
-from tsdm.typed_trinkets import timer
+from tsdm.typed_trinkets import decorator, timer
+from tsdm.typed_trinkets.lazydict import LazyDict, LazyValue
+from tsdm.typed_trinkets.pprint import pretty_repr, repr_compact, repr_object
 
 from . import helpers, hooks, remote, timetools
-from .decorator import decorator
 from .helpers import *  # ruff: ignore[F403]
-from .interval import Interval
-from .lazydict import LazyDict, LazyValue
-from .pprint import pretty_repr, repr_compact, repr_object
 
 __all__ += helpers.__all__
