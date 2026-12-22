@@ -5,10 +5,7 @@ __all__ = [
     "FilePath",
     "FileStream",
     # argument types
-    "DictArg",
     "Axis",
-    "IndexArg1D",
-    "IndexArgND",
     # nested
     "JSON",
     "TOML",
@@ -16,9 +13,7 @@ __all__ = [
 ]
 
 import os
-from collections.abc import Iterable, Mapping
 from datetime import datetime
-from types import EllipsisType
 from typing import IO
 
 type FilePath = str | os.PathLike[str]  # includes pathlib.Path
@@ -27,13 +22,6 @@ type FileStream = IO[bytes]  # Note: io.BytesIO <: IO[bytes]
 r"""Type alias for binary file-like objects."""
 type Axis = tuple[int, ...] | int | None
 r"""Type alias for a single axis, a tuple of axes, or `None` for all axes."""
-type DictArg[K, V] = Mapping[K, V] | Iterable[tuple[K, V]]
-r"""Type alias for mappings or iterables of key-value pairs."""
-type IndexArg1D = None | int | slice | range | list[int] | list[bool] | EllipsisType
-r"""Type alias for a tensor index along a single dimension."""
-type IndexArgND = IndexArg1D | tuple[IndexArg1D, ...]
-r"""Type alias for a single tensor index or a tuple of indices."""
-
 
 type JSON = list[JSON] | dict[str, JSON] | (None | bool | int | float | str)
 r"""Type alias for JSON values with recursively nested lists and string-keyed dictionaries."""

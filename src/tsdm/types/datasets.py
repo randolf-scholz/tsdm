@@ -10,7 +10,7 @@ from abc import abstractmethod
 from collections.abc import Callable, Collection, Iterator, Mapping
 from typing import Protocol, overload, runtime_checkable
 
-from .protocols import protocol_exclude
+from tsdm.typed_trinkets.types import protocol_exclude
 
 
 @runtime_checkable
