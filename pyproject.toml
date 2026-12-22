@@ -133,9 +133,10 @@ exact = true
 [tool.tombi]
 # XREF: https://tombi-toml.github.io/tombi/main/docs/configuration
 lint.rules.tables-out-of-order = "off"
+format.rules.array-bracket-space-width = 1
 format.rules.indent-width = 4
+format.rules.inline-table-brace-space-width = 1
 format.rules.table-blank-lines = 2
-
 
 [[tool.tombi.schemas]]
 # XREF: https://tombi-toml.github.io/tombi/docs/formatter/auto-sorting/
