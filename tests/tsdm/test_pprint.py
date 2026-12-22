@@ -15,9 +15,13 @@ import pytest
 import torch
 from numpy.typing import NDArray
 
-from tsdm.types import HasDTypes, SupportsArray, SupportsDataFrame
-from tsdm.types.dataclass import DataclassType
-from tsdm.types.namedtuple import NamedTupleType
+from tsdm.types import (
+    DataclassType,
+    HasDTypes,
+    NamedTupleType,
+    SupportsArray,
+    SupportsDataFrame,
+)
 from tsdm.utils.pprint import (
     INDENT,
     Identifier,
