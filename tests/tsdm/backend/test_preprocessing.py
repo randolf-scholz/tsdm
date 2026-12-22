@@ -18,7 +18,7 @@ type Values[T] = list[T] | dict[str, list[T]]
 type OutlierBounds = Mapping[str, float | bool | None]
 
 
-class TestCase(NamedTuple):
+class Case(NamedTuple):
     factory: Callable[[], Tabular]
     limits: OutlierBounds | Mapping[str, OutlierBounds]
     expected_values: Values[int | None]
@@ -103,46 +103,46 @@ class TestOutliers:
         "first": SERIES_MASK,
         "second": [False, True, False, True, True, False],
     }
-    CASES: dict[str, TestCase] = {
-        "pyarrow-chunked-array": TestCase(
+    CASES: dict[str, Case] = {
+        "pyarrow-chunked-array": Case(
             factory=partial(pa.chunked_array, [SERIES_DATA[:3], SERIES_DATA[3:]]),
             limits=SERIES_LIMITS,
             expected_values=SERIES_EXPECTED,
             expected_mask=SERIES_MASK,
             mask_type=pa.BooleanArray,
         ),
-        "pyarrow-array": TestCase(
+        "pyarrow-array": Case(
             factory=partial(pa.array, SERIES_DATA),
             limits=SERIES_LIMITS,
             expected_values=SERIES_EXPECTED,
             expected_mask=SERIES_MASK,
             mask_type=pa.BooleanArray,
         ),
-        "pyarrow-table": TestCase(
+        "pyarrow-table": Case(
             factory=partial(pa.table, TABLE_DATA),
             limits=TABLE_LIMITS,
             expected_values=TABLE_EXPECTED,
             expected_mask=TABLE_MASK,
         ),
-        "pandas-series": TestCase(
+        "pandas-series": Case(
             factory=partial(pd.Series, SERIES_DATA, name="first"),
             limits=SERIES_LIMITS,
             expected_values=SERIES_EXPECTED,
             expected_mask=SERIES_MASK,
         ),
-        "pandas-dataframe": TestCase(
+        "pandas-dataframe": Case(
             factory=partial(pd.DataFrame, TABLE_DATA),
             limits=TABLE_LIMITS,
             expected_values=TABLE_EXPECTED,
             expected_mask=TABLE_MASK,
         ),
-        "polars-series": TestCase(
+        "polars-series": Case(
             factory=partial(pl.Series, "first", SERIES_DATA),
             limits=SERIES_LIMITS,
             expected_values=SERIES_EXPECTED,
             expected_mask=SERIES_MASK,
         ),
-        "polars-dataframe": TestCase(
+        "polars-dataframe": Case(
             factory=partial(pl.DataFrame, TABLE_DATA),
             limits=TABLE_LIMITS,
             expected_values=TABLE_EXPECTED,
