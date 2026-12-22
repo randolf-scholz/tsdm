@@ -12,7 +12,7 @@ from typing import Any
 import pyarrow.compute as pc
 from pandas import Index, Series
 
-from tsdm.backend2 import generic_array_equal
+from tsdm.backend2.common import generic_array_equal
 from tsdm.backend2.pandas import common
 
 from .aliases import DataType, DeviceType as Device

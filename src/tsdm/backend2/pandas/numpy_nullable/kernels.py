@@ -12,7 +12,7 @@ from typing import Any
 import numpy as np
 from pandas import Index, Series, option_context
 
-from tsdm.backend2 import generic_array_equal
+from tsdm.backend2.common import generic_array_equal
 from tsdm.backend2.pandas import common
 
 from .aliases import DataType, DeviceType as Device

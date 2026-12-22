@@ -25,8 +25,7 @@ from pandas.core.dtypes.cast import find_common_type
 from pandas.core.dtypes.dtypes import BaseMaskedDtype
 from pyarrow import compute as pc
 
-from tsdm.backend2 import generic_safe_cast
-from tsdm.backend2.common import BroadcastError
+from tsdm.backend2.common import BroadcastError, generic_safe_cast
 from tsdm.backend2.dtypes import DataTypesMeta, DTypeError
 
 from .aliases import (
