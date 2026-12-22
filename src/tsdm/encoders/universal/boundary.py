@@ -8,7 +8,7 @@ from enum import StrEnum
 from typing import Any, ClassVar
 
 from tsdm.backend2 import array_namespace
-from tsdm.backend2.abstract import ArrayAPI_Extension
+from tsdm.backend2.abstract import ArrayNamespace
 from tsdm.encoders.base import UNDEFINED, FittableEncoder
 from tsdm.utils import pretty_repr
 
@@ -78,7 +78,7 @@ class BoundaryEncoder[Arr](FittableEncoder[Arr, Arr]):
     upper_mode: MODES = field(init=False)
 
     # fitted fields
-    backend: ArrayAPI_Extension[Arr, Any] = field(init=False, default=UNDEFINED)
+    backend: ArrayNamespace[Arr, Any] = field(init=False, default=UNDEFINED)
 
     def __post_init__(
         self, mode: MODES | str | tuple[MODES | str, MODES | str]

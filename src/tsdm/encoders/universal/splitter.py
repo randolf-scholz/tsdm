@@ -11,7 +11,7 @@ from itertools import accumulate
 from typing import ClassVar
 
 from tsdm.backend2 import array_namespace
-from tsdm.backend2.abstract import ArrayAPI_Extension
+from tsdm.backend2.abstract import ArrayNamespace
 from tsdm.encoders.base import UNDEFINED, FittableEncoder
 from tsdm.utils import pretty_repr
 
@@ -36,7 +36,7 @@ class TensorSplitter[Arr](FittableEncoder[tuple[Arr, list[int]], tuple[Arr, ...]
     axis: int = 0
 
     # fitted fields
-    backend: ArrayAPI_Extension[Arr] = UNDEFINED
+    backend: ArrayNamespace[Arr] = UNDEFINED
 
     def __invert__(self) -> TensorConcatenator[Arr]:
         return TensorConcatenator[Arr](axis=self.axis, backend=self.backend)
@@ -76,7 +76,7 @@ class TensorConcatenator[Arr](FittableEncoder[tuple[Arr, ...], tuple[Arr, list[i
     axis: int = 0
 
     # fitted fields
-    backend: ArrayAPI_Extension[Arr] = UNDEFINED
+    backend: ArrayNamespace[Arr] = UNDEFINED
 
     def __invert__(self) -> TensorSplitter[Arr]:
         return TensorSplitter[Arr](axis=self.axis, backend=self.backend)
