@@ -2,6 +2,8 @@
 <project version="4">
   <component name="VcsDirectoryMappings">
     <mapping directory="" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/pkg/typed-trinkets" vcs="Git" />
+    <mapping directory="$PROJECT_DIR$/tests/pytest-xfail" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/third_party/NCDSSM" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/third_party/gru_ode_bayes" vcs="Git" />
     <mapping directory="$PROJECT_DIR$/third_party/neural-flows-experiments" vcs="Git" />
