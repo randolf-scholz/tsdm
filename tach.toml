@@ -40,7 +40,7 @@ depends_on = [
     "tsdm.backend2.polars",
     "tsdm.backend2.torch",
     "tsdm.backend2.pyarrow",
-    "tsdm.backend2.kernels",
+    "tsdm.backend2.dispatch",
 ]
 
 
@@ -75,7 +75,6 @@ depends_on = [
     "tsdm.backend",
     "tsdm.backend2",
     "tsdm.encoders",
-    "tsdm.types",
 ]
 
 
@@ -118,6 +117,12 @@ depends_on = [
 [[modules]]
 path = "tsdm.timeseries"
 depends_on = ["tsdm.datasets", "tsdm.types"]
+
+
+[[modules]]
+path = "tsdm.typed_trinkets"
+depends_on = []
+utility = true
 
 
 [[modules]]
@@ -185,13 +190,13 @@ depends_on = []
 
 
 [[modules]]
-path = "tsdm.backend2.kernels"
+path = "tsdm.backend2.dispatch"
 depends_on = [
-    "tsdm.backend2.pandas",
-    "tsdm.backend2.torch",
-    "tsdm.backend2.pyarrow",
-    "tsdm.backend2.polars",
     "tsdm.backend2.numpy",
+    "tsdm.backend2.pandas",
+    "tsdm.backend2.polars",
+    "tsdm.backend2.pyarrow",
+    "tsdm.backend2.torch",
 ]
 
 
