@@ -121,7 +121,7 @@ from typing import (
     overload,
 )
 
-from tsdm.types import DictArg, FilePath
+from tsdm.types import FilePath
 from tsdm.utils import pretty_repr
 from tsdm.utils.hooks import install_default_method_hooks
 
@@ -134,6 +134,9 @@ from .abstract import (
 
 UNDEFINED: Final[Any] = sentinel("UNDEFINED")
 r"""Sentinel distinguishing an omitted argument from an explicitly supplied value."""
+
+type DictArg[K, V] = Mapping[K, V] | Iterable[tuple[K, V]]
+r"""Type alias for mappings or iterables of key-value pairs."""
 
 
 class Reduction[Xs: tuple, Y](Protocol):
