@@ -12,7 +12,7 @@ site_author = "Randolf Scholz"
 repo_url = "https://github.com/randolf-scholz/tsdm"
 repo_name = "randolf-scholz/tsdm"
 # mkdocstrings reads ../src, which is outside Zensical's automatic source watch.
-watch = ["../src"]
+watch = [ "../src" ]
 extra_css = [
     "static/css/adjacent-navigation.css",
     "static/css/layout.css",
@@ -36,6 +36,7 @@ nav = [
     { "License" = "LICENSE.md" },
 ]
 
+
 [project.theme]
 custom_dir = "templates"
 language = "en"
@@ -52,10 +53,12 @@ features = [
     "toc.follow",
 ]
 
+
 [[project.theme.palette]]
 media = "(prefers-color-scheme)"
 toggle.icon = "lucide/sun-moon"
 toggle.name = "Switch to light mode"
+
 
 [[project.theme.palette]]
 media = "(prefers-color-scheme: light)"
@@ -63,11 +66,13 @@ scheme = "default"
 toggle.icon = "lucide/sun"
 toggle.name = "Switch to dark mode"
 
+
 [[project.theme.palette]]
 media = "(prefers-color-scheme: dark)"
 scheme = "slate"
 toggle.icon = "lucide/moon"
 toggle.name = "Switch to system preference"
+
 
 [project.theme.icon.admonition]
 # See: https://zensical.org/docs/authoring/admonitions/#admonition-icons
@@ -84,34 +89,37 @@ bug = "octicons/bug-16"
 example = "octicons/beaker-16"
 quote = "octicons/quote-16"
 
+
 [project.plugins.mkdocstrings]
 default_handler = "python"
 custom_templates = "templates"
 
+
 [project.plugins.mkdocstrings.handlers.python]
-paths = ["../src"]
+paths = [ "../src" ]
 inventories = [
-    "https://data-apis.org/array-api-compat/objects.inv", # array-api-compat
-    "https://pydantic.dev/docs/httpx2/objects.inv", # httpx2
-    "https://matplotlib.org/stable/objects.inv", # matplotlib
-    "https://numpy.org/doc/stable/objects.inv", # numpy
-    "https://pandas.pydata.org/docs/objects.inv", # pandas
+    "https://data-apis.org/array-api-compat/objects.inv",  # array-api-compat
+    "https://pydantic.dev/docs/httpx2/objects.inv",  # httpx2
+    "https://matplotlib.org/stable/objects.inv",  # matplotlib
+    "https://numpy.org/doc/stable/objects.inv",  # numpy
+    "https://pandas.pydata.org/docs/objects.inv",  # pandas
     # FIXME: polars lacks some symbols https://github.com/pola-rs/polars/issues/7027
-    "https://docs.pola.rs/api/python/stable/objects.inv", # polars
+    "https://docs.pola.rs/api/python/stable/objects.inv",  # polars
     { url = "file:polars.local.inv", base_url = "https://docs.pola.rs/api/python/stable/" },
-    "https://arrow.apache.org/docs/objects.inv", # pyarrow
-    "https://docs.pytest.org/en/stable/objects.inv", # pytest
-    "https://docs.python.org/3/objects.inv", # python
-    "https://docs.scipy.org/doc/scipy/objects.inv", # scipy
-    "https://scikit-learn.org/stable/objects.inv", # scikit-learn
-    "https://docs.pytorch.org/docs/stable/objects.inv", # torch
-    "https://typing-extensions.readthedocs.io/en/latest/objects.inv", # typing-extensions
-    "https://data-apis.org/array-api/latest/objects.inv", # array-api
+    "https://arrow.apache.org/docs/objects.inv",  # pyarrow
+    "https://docs.pytest.org/en/stable/objects.inv",  # pytest
+    "https://docs.python.org/3/objects.inv",  # python
+    "https://docs.scipy.org/doc/scipy/objects.inv",  # scipy
+    "https://scikit-learn.org/stable/objects.inv",  # scikit-learn
+    "https://docs.pytorch.org/docs/stable/objects.inv",  # torch
+    "https://typing-extensions.readthedocs.io/en/latest/objects.inv",  # typing-extensions
+    "https://data-apis.org/array-api/latest/objects.inv",  # array-api
 ]
+
 
 [project.plugins.mkdocstrings.handlers.python.options]
 # general
-extensions = ["prepare_sources.py:ResolveVersionGuards"]
+extensions = [ "prepare_sources.py:ResolveVersionGuards" ]
 show_bases = true
 show_source = true
 # headings
@@ -139,21 +147,23 @@ show_signature_type_parameters = true
 signature_crossrefs = true
 type_parameter_headings = true
 
+
 [project.plugins.literate-nav]
 nav_file = "SUMMARY.md"
 
+
 [project.markdown_extensions]
-footnotes = { }
-admonition = { }
-attr_list = { }
-md_in_html = { }
+footnotes = {}
+admonition = {}
+attr_list = {}
+md_in_html = {}
 toc.permalink = true
 pymdownx.arithmatex.generic = true
-pymdownx.details = { }
+pymdownx.details = {}
 pymdownx.highlight.anchor_linenums = true
 pymdownx.highlight.line_spans = "__span"
 pymdownx.highlight.pygments_lang_class = true
-pymdownx.inlinehilite = { }
-pymdownx.snippets = { }
-pymdownx.superfences = { }
+pymdownx.inlinehilite = {}
+pymdownx.snippets = {}
+pymdownx.superfences = {}
 pymdownx.tabbed.alternate_style = true
