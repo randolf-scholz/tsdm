@@ -13,7 +13,7 @@ _*/
 !.idea/
 !.vscode/
 !.github/
-
+scratch/
 # jupyter notebooks
 *.ipynb
 # zip files
