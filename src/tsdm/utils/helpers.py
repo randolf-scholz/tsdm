@@ -6,17 +6,13 @@ __all__ = [
     "NestedMapping",
     # Functions
     "flatten_dict",
-    "get_return_typehint",
-    "is_classvar",
     "prompt_choice",
     "prompt_yes_no",
     "unflatten_dict",
 ]
 
-import inspect
-from annotationlib import ForwardRef
 from collections.abc import Callable, Iterable, Mapping
-from typing import Any, ClassVar, TypeForm, cast, overload
+from typing import Any, cast, overload
 
 type NestedMapping[K, V] = Mapping[K, V | NestedMapping[K, V]]
 r"""Type alias for mappings whose values are leaves or recursively nested mappings."""
@@ -288,33 +284,3 @@ def prompt_choice(
             return ids[int(choice)]
 
     raise RuntimeError("Too many invalid responses.")
-
-
-def is_classvar(tp: TypeForm, /) -> bool:
-    r"""Check if the type annotation is a ClassVar."""
-    if tp is ClassVar:
-        return True
-    if isinstance(tp, str | ForwardRef):
-        # TODO: add support for ForwardRef
-        raise NotImplementedError("ForwardRef / string annotation is not supported.")
-    if (origin := getattr(tp, "__origin__", None)) is not None:
-        return is_classvar(origin)
-    return False
-
-
-def get_return_typehint(func: Callable, /) -> Any:
-    r"""Return a function's return annotation for display.
-
-    Return `"Unknown"` when no annotation is present and the type's name when
-    the annotation is a type. Other annotations are returned unchanged.
-    """
-    sig = inspect.signature(func)
-    ann = sig.return_annotation
-
-    match ann:
-        case sig.empty:
-            return "Unknown"
-        case type():
-            return ann.__name__
-        case _:
-            return ann
