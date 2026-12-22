@@ -69,6 +69,7 @@ from math import prod
 from types import BuiltinFunctionType, FunctionType
 from typing import Any, Final, Protocol, Self, TypedDict, Unpack, cast
 
+from tsdm.typed_trinkets import decorator
 from tsdm.types import (
     DataclassType,
     HasDevice,
@@ -82,8 +83,6 @@ from tsdm.types import (
     is_dataclass,
     is_namedtuple,
 )
-
-from .decorator import decorator
 
 MAXITEMS: Final[int] = 20
 r"""Default item limit for multiline representations."""
@@ -1053,7 +1052,7 @@ class Identifier(StrEnum):
     SEQUENCE = "sequence", Sequence, _repr_sequence
     SET = "set", AbstractSet, _repr_set
 
-    def __new__(
+    def __new__(  # pyrefly: ignore[missing-super-call]
         cls, label: str, kind: type | tuple[type, ...], formatter: ReprProtocol
     ) -> Self:
         entry = str.__new__(cls, label)
