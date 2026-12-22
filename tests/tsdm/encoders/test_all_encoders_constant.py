@@ -6,7 +6,7 @@ from dataclasses import fields
 import pytest
 
 from tsdm.encoders import ENCODERS, pandas, polars, torch
-from tsdm.types.dataclass import DataclassType
+from tsdm.types import DataclassType
 
 
 @pytest.mark.parametrize("name", ENCODERS)
