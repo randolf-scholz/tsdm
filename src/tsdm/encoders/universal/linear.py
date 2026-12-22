@@ -11,14 +11,20 @@ __all__ = [
 ]
 
 from dataclasses import KW_ONLY, dataclass, field
+from types import EllipsisType
 from typing import Any, ClassVar, cast, overload
 
 from tsdm.backend import get_backend
 from tsdm.encoders.base import UNDEFINED, FittableEncoder, StaticEncoder
-from tsdm.types import Axis, IndexArgND
 from tsdm.utils import pretty_repr
 
 type FloatArray = Any
+type Axis = tuple[int, ...] | int | None
+r"""Type alias for a single axis, a tuple of axes, or `None` for all axes."""
+type IndexArg1D = None | int | slice | range | list[int] | list[bool] | EllipsisType
+r"""Type alias for a tensor index along a single dimension."""
+type IndexArgND = IndexArg1D | tuple[IndexArg1D, ...]
+r"""Type alias for a single tensor index or a tuple of indices."""
 
 
 def invert_axis_selection(axis: Axis, /, *, ndim: int) -> tuple[int, ...]:
