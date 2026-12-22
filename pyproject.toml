@@ -314,11 +314,6 @@ combine-as-imports = true
 # endregion ruff
 
 
-[tool.uv]
-required-environments = [
-    "sys_platform == 'linux' and platform_machine == 'x86_64'",
-]
-
 
 [tool.ty]
 # XREF: https://docs.astral.sh/ty/configuration/
