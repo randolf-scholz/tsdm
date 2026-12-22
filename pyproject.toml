@@ -590,10 +590,9 @@ required_plugins = [
     "pytest-xdist",
 ]
 addopts = [
-    "-p",
-    "no:tach", # FIXME: https://github.com/tach-org/tach/issues/903
-    "--import-mode=importlib", # Collect multiple packages with their own tests directories.
+    "--disable-plugin-autoload",
     "--doctest-modules",
+    "--import-mode=importlib", # Collect multiple packages with their own tests directories.
     # Skip doctests for backend implementations: they re-export third-party namespaces,
     # whose dynamic attributes (e.g. `torch.classes`) can break doctest collection.
     "--ignore-glob=src/tsdm/backend*/numpy*",
@@ -603,19 +602,6 @@ addopts = [
     "--ignore-glob=src/tsdm/backend*/python*",
     "--ignore-glob=src/tsdm/backend*/torch*",
     # "--junit-xml=.reports/pytest.xml",
-    # xdists options
-    "--numprocesses=0", # number of parallel processes
-    "--dist=loadfile", # distribute tests by scope (module or class)
-    # coverage options
-    #    "--cov=tsdm",
-    #    "--cov-report=term:skip-covered",
-    #    "--cov-report=xml:.reports/coverage.xml",
-    #    "--cov-report=annotate:.reports/coverage",
-    # benchmark options
-    "--benchmark-group-by=group",
-    "--benchmark-autosave",
-    "--benchmark-compare",
-    "--benchmark-sort=mean",
 ]
 
 
