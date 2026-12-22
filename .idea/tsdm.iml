@@ -8,7 +8,9 @@
       <excludeFolder url="file://$MODULE_DIR$/docs/build" />
       <excludeFolder url="file://$MODULE_DIR$/tests/.results" />
     </content>
-    <orderEntry type="jdk" jdkName="uv (tsdm)" jdkType="Python SDK" />
     <orderEntry type="sourceFolder" forTests="false" />
+    <orderEntry type="module" module-name="pytest-xfail" exported="" />
+    <orderEntry type="module" module-name="typed-trinkets" exported="" />
+    <orderEntry type="jdk" jdkName="uv (tsdm)" jdkType="Python SDK" />
   </component>
 </module>

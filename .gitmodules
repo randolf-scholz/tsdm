@@ -2,7 +2,6 @@
 	path = third_party/neural-flows-experiments
 	url = git@github.com:mbilos/neural-flows-experiments.git
 	ignore = dirty
-
 [submodule "third_party/gru_ode_bayes"]
 	path = third_party/gru_ode_bayes
 	url = git@github.com:edebrouwer/gru_ode_bayes.git
@@ -10,3 +9,9 @@
 [submodule "third_party/NCDSSM"]
 	path = third_party/NCDSSM
 	url = https://github.com/clear-nus/NCDSSM.git
+[submodule "pkg/typed-trinkets"]
+	path = pkg/typed-trinkets
+	url = git@github.com:randolf-scholz/typed-trinkets.git
+[submodule "tests/pytest-xfail"]
+	path = tests/pytest-xfail
+	url = git@github.com:randolf-scholz/pytest-xfail.git
