@@ -37,9 +37,9 @@ import pyarrow as pa
 import pyarrow.compute as pc
 import pytest
 import torch
+from pytest_xfail import skipif, xfail
 
 import tsdm.backend2 as B
-from tests.test_utils.xfail import skipif, xfail
 from tsdm.backend2 import (
     BroadcastError,
     ShapeError,
