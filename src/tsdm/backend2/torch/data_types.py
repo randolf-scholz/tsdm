@@ -16,7 +16,6 @@ __all__ = [
 
 from typing import overload
 
-import array_api_compat.torch as xp
 import torch as pt
 from array_api_compat.torch import result_type
 from torch import Tensor
@@ -28,8 +27,6 @@ from .aliases import DataType
 
 class DataTypes(metaclass=DataTypesMeta[DataType]):
     r"""Native numeric and boolean dtypes exposed by the PyTorch backend."""
-
-    result_type = staticmethod(xp.result_type)
 
     # Array API default types
     # fmt: off
