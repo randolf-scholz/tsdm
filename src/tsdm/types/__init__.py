@@ -14,11 +14,18 @@ __all__ = [
     "is_namedtuple",
 ]
 
-from . import aliases, dataclass, datasets, namedtuple, protocols
+from tsdm.typed_trinkets import (
+    DataclassType,
+    NamedTupleType,
+    dataclass,
+    is_dataclass,
+    is_namedtuple,
+    namedtuple,
+)
+
+from . import aliases, datasets, protocols
 from .aliases import *  # ruff: ignore[F403]
-from .dataclass import DataclassType, is_dataclass
 from .datasets import *  # ruff: ignore[F403]
-from .namedtuple import NamedTupleType, is_namedtuple
 from .protocols import *  # ruff: ignore[F403]
 
 __all__ += aliases.__all__

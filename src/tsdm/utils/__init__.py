@@ -17,7 +17,7 @@ __all__ = [
     "repr_object",
 ]
 
-from typed_trinkets import timer
+from tsdm.typed_trinkets import timer
 
 from . import helpers, hooks, remote, timetools
 from .decorator import decorator
