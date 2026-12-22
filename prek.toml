@@ -3,7 +3,7 @@
 #:schema https://www.schemastore.org/prek.json
 
 exclude = '\.idea/|\.vscode/'
-minimum_prek_version = "0.6.0"
+minimum_prek_version = "0.6.2"
 fail_fast = false
 update.cooldown_days = 7
 default_language_version = { python = "3.15", node = "26.13.0" }
@@ -63,20 +63,6 @@ hooks = [
 
 
 [[repos]]
-repo = "local"
-hooks = [
-    {
-        id = "tach",
-        name = "tach",
-        description = "Check that the pyproject.toml and setup.cfg versions match.",
-        entry = "tach check",
-        pass_filenames = false,
-        language = "system",
-    },
-]
-
-
-[[repos]]
 repo = "https://github.com/randolf-scholz/assorted-hooks.git"
 rev = "v0.9.1"
 hooks = [
@@ -111,12 +97,48 @@ hooks = [
         ],
     },
     { id = "check-clean-interface", files = "^src/" },
+    {
+        id = "pyright-concise",
+        files = "^src/|^tests/",
+        groups = ["unused"],
+        stages = ["manual"],
+    },
+]
+
+
+[[repos]]
+repo = "https://github.com/igorshubovych/markdownlint-cli"
+rev = "v0.50.1"
+hooks = [
+    {
+        id = "markdownlint",
+        args = ["--disable", "MD013", "MD033", "MD010", "--"],
+    },
+]
+
+
+[[repos]]
+repo = "https://github.com/koalaman/shellcheck-precommit"
+rev = "v0.12.0"
+hooks = [
+    {
+        id = "shellcheck",
+        args = ["-x", "--shell=bash", "--color=always", "--format=gcc", "--"],
+    },
 ]
 
 
 [[repos]]
 repo = "local"
 hooks = [
+    {
+        id = "tach",
+        name = "tach",
+        description = "Check that the pyproject.toml and setup.cfg versions match.",
+        entry = "tach check",
+        pass_filenames = false,
+        language = "system",
+    },
     {
         id = "unknown-inline-pragma",
         name = "unknown-inline-pragma",
@@ -151,47 +173,6 @@ hooks = [
         types = ["python"],
         files = "^src/|^tests/",
     },
-]
-
-
-[[repos]]
-repo = "https://github.com/igorshubovych/markdownlint-cli"
-rev = "v0.50.1"
-hooks = [
-    {
-        id = "markdownlint",
-        args = ["--disable", "MD013", "MD033", "MD010", "--"],
-    },
-]
-
-
-[[repos]]
-repo = "https://github.com/koalaman/shellcheck-precommit"
-rev = "v0.12.0"
-hooks = [
-    {
-        id = "shellcheck",
-        args = ["-x", "--shell=bash", "--color=always", "--format=gcc", "--"],
-    },
-]
-
-
-[[repos]]
-repo = "https://github.com/randolf-scholz/assorted-hooks.git"
-rev = "v0.9.0"
-hooks = [
-    {
-        id = "pyright-concise",
-        files = "^src/|^tests/",
-        groups = ["unused"],
-        stages = ["manual"],
-    }
-]
-
-
-[[repos]]
-repo = "local"
-hooks = [
     {
         id = "pyrefly",
         name = "pyrefly",
