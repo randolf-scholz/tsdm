@@ -49,7 +49,7 @@ from torch.utils.data import DataLoader
 from torch.utils.tensorboard.writer import SummaryWriter
 
 from tsdm.types import JSON, FilePath
-from tsdm.utils.pprint import Identifier, pretty_repr, repr_object
+from tsdm.utils import pretty_repr, repr_object
 
 from .callbacks import (
     BestEpochTracker,
@@ -105,7 +105,7 @@ class BaseLogger(Mapping[str, CallbackList]):
 
     def __repr__(self) -> str:
         r"""Display the callback groups as a mapping."""
-        return repr_object(self.callbacks, wrapped=self, identifier=Identifier.MAPPING)
+        return repr_object(self.callbacks, wrapped=self, identifier="mapping")
 
     def __len__(self) -> int:
         return len(self.callbacks)

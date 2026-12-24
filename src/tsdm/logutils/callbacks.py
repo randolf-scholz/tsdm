@@ -79,7 +79,7 @@ from torch.utils.tensorboard.writer import SummaryWriter
 from tqdm.auto import tqdm
 
 from tsdm.types import JSON, FilePath
-from tsdm.utils.pprint import Identifier, pretty_repr, repr_object
+from tsdm.utils import pretty_repr, repr_object
 
 from .logfuncs import (
     log_config,
@@ -260,7 +260,7 @@ class CallbackList(MutableSequence[Callback], BaseCallback):
 
     def __repr__(self) -> str:
         r"""Display the callbacks as a sequence."""
-        return repr_object(self.callbacks, wrapped=self, identifier=Identifier.SEQUENCE)
+        return repr_object(self.callbacks, wrapped=self, identifier="sequence")
 
     def __len__(self) -> int:
         return len(self.callbacks)

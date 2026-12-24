@@ -6,6 +6,7 @@ __all__ = [
     "remote",
     "timetools",
     "hooks",
+    "pprint",
     # classes
     "LazyDict",
     "LazyValue",
@@ -16,7 +17,7 @@ __all__ = [
     "repr_object",
 ]
 
-from tsdm.typed_trinkets import decorator, timer
+from tsdm.typed_trinkets import decorator, pprint, timer
 from tsdm.typed_trinkets.lazydict import LazyDict, LazyValue
 from tsdm.typed_trinkets.pprint import pretty_repr, repr_compact, repr_object
 
