@@ -1,16 +1,6 @@
 [build-system]
-# FIXME: https://github.com/astral-sh/uv/issues/15243
-requires = ["hatchling>=1.33"]
-build-backend = "hatchling.build"
-
-
-[tool.hatch.build.targets.sdist]
-only-include = ["src/tsdm"]
-
-
-[tool.hatch.build.targets.wheel]
-packages = ["src/tsdm"]
-dev-mode-dirs = ["src"]
+requires = ["uv_build>=0.14.0,<0.15"]
+build-backend = "uv_build"
 
 
 [tool.uv]
@@ -19,16 +9,7 @@ required-environments = [
 ]
 
 
-[tool.uv.sources]
-pytest-xfail = { workspace = true }
-typed-trinkets = { workspace = true }
 
-
-[tool.uv.workspace]
-members = [
-    "pkg/typed-trinkets",
-    "tests/pytest-xfail",
-]
 
 
 [project]
@@ -38,8 +19,8 @@ name = "tsdm"
 version = "0.9.0"
 description = "Time-Series Datasets and Models"
 readme = "README.md"
-license = "MIT AND Apache-2.0"
-license-files = ["LICENSE", "pkg/typed-trinkets/LICENSE"]
+license = "MIT"
+license-files = ["LICENSE"]
 urls = { repository = "https://github.com/randolf-scholz/tsdm.git" }
 import-names = ["tsdm"]
 
@@ -74,31 +55,23 @@ dependencies = [
 [dependency-groups]
 dev = [
     { include-group = "docs" },
-    { include-group = "linters" },
-    { include-group = "misc" },
-    { include-group = "tests" },
+    { include-group = "lint" },
+    { include-group = "test" },
     { include-group = "typing" },
-]
-misc = [
-    "ipympl>=0.10.0",
-    "ipywidgets>=8.1.9",
-    "jupyterlab-execute-time>=3.4.0",
-    "jupyterlab>=4.7.0",
-    "psutil>=7.2.2",
 ]
 docs = [
     "mkdocstrings[python]>=1.0.8",
     "pygments>=2.21.1",
     "zensical>=0.1.8",
 ]
-linters = [
+lint = [
     "mdformat>=1.0.0",
     "packaging>=26.4", # for some git hooks
     "prek>=0.6.2",
     "ruff>=0.17.8",
     "tach>=0.35.3",
 ]
-tests = [
+test = [
     "array-api-strict>=2.6.1",
     "coverage>=7.18.0",
     "hypothesis[numpy,pandas,pytest]>=6.178.0",
@@ -108,6 +81,7 @@ tests = [
     "pytest-cov>=7.1.0",
     "pytest-xdist>=3.9.0",
     "pytest>=9.2.0",
+    "pytest-xfail>=0.1.1",
     "scikit-learn>=1.10.0",
 ]
 typing = [
@@ -128,6 +102,7 @@ typing = [
     "types-tqdm>=4.70.0.20261217",
     "typing-extensions>=4.16.0",
 ]
+
 
 
 [tool.tach]
@@ -591,11 +566,6 @@ markers = [
     "serial",
     "interactive",
     "flaky: mark tests that may be retried when pytest-rerunfailures is installed",
-]
-required_plugins = [
-    "pytest-benchmark",
-    "pytest-cov",
-    "pytest-xdist",
 ]
 addopts = [
     "--disable-plugin-autoload",

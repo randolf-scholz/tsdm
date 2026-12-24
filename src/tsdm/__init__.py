@@ -20,7 +20,7 @@ __all__ = [
     "utils",
 ]
 
-__version__: str = "0.8.1"
+__version__: str = "0.9.0"
 
 lazy from . import (
     backend,

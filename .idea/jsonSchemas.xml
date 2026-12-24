@@ -46,9 +46,6 @@
                   <Item>
                     <option name="path" value="prek.toml" />
                   </Item>
-                  <Item>
-                    <option name="path" value="pkg/typed-trinkets/prek.toml" />
-                  </Item>
                 </list>
               </option>
             </SchemaInfo>
