@@ -120,12 +120,6 @@ depends_on = ["tsdm.datasets", "tsdm.types"]
 
 
 [[modules]]
-path = "tsdm.typed_trinkets"
-depends_on = []
-utility = true
-
-
-[[modules]]
 path = "tsdm.types"
 depends_on = []
 

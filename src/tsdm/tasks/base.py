@@ -85,7 +85,7 @@ from typing import (
 from torch.utils.data import DataLoader
 
 from tsdm.random.samplers import Sampler
-from tsdm.types.protocols import SupportsGetItem
+from tsdm.types import SupportsGetItem
 from tsdm.utils import pretty_repr
 from tsdm.utils.lazydict import LazyDict
 

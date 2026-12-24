@@ -10,6 +10,8 @@ __all__ = [
     "HORIZON",
     # Classes
     "SlidingWindowSampler",
+    "Interval",
+    "HalfOpenInterval",
     # Functions
     "compute_grid",
 ]
@@ -17,8 +19,9 @@ __all__ = [
 
 import datetime as dt
 from collections.abc import Callable, Iterable, Iterator
+from dataclasses import KW_ONLY, dataclass
 from enum import StrEnum
-from typing import TYPE_CHECKING, Any, Final, Literal, cast, overload
+from typing import TYPE_CHECKING, Any, Final, Literal, Literal as L, cast, overload
 
 import numpy as np
 from numpy.lib.stride_tricks import sliding_window_view
@@ -26,7 +29,7 @@ from numpy.random import Generator
 from numpy.typing import NDArray
 
 from tsdm.types import IndexableDataset, Seq
-from tsdm.utils.interval import HalfOpenInterval, Interval
+from tsdm.utils import pretty_repr
 from tsdm.utils.timetools import timedelta, timestamp
 
 from .base import BaseSampler
@@ -34,6 +37,21 @@ from .base import BaseSampler
 # TODO: consider using numerical_types.scalars.{SpanLikeScalar, TimeLikeScalar}
 type TimeLikeScalar[SpanT] = Any
 type SpanLikeScalar = Any
+
+
+@pretty_repr
+@dataclass(slots=True, frozen=True)
+class Interval[T, Left: bool, Right: bool]:
+    r"""Simple interval class."""
+
+    left: T
+    right: T
+    _: KW_ONLY
+    left_closed: Left
+    right_closed: Right
+
+
+type HalfOpenInterval[T] = Interval[T, L[True], L[False]]
 
 
 # region helper functions --------------------------------------------------------------
