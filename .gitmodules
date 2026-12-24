@@ -9,9 +9,6 @@
 [submodule "third_party/NCDSSM"]
 	path = third_party/NCDSSM
 	url = https://github.com/clear-nus/NCDSSM.git
-[submodule "pkg/typed-trinkets"]
-	path = pkg/typed-trinkets
-	url = git@github.com:randolf-scholz/typed-trinkets.git
 [submodule "tests/pytest-xfail"]
 	path = tests/pytest-xfail
 	url = git@github.com:randolf-scholz/pytest-xfail.git
