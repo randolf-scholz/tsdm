@@ -434,7 +434,7 @@ def matrix_norm(
         - [Matrix norms: Entry-wise norms](https://en.wikipedia.org/wiki/Matrix_norm#L2,1_and_Lp,q_norms).
     """
     # convert to tuple
-    dim = (dim[0] % x.ndim, dim[1] % x.ndim)  # absolufy dim
+    dim = (dim[0] % x.ndim, dim[1] % x.ndim)
     # if keepdim[0] is `False`, then we need to adjust dim[1] accordingly:
     # this only happens if dim[0] < dim[1], otherwise dim[1] is already correct
     # 1 if dim[1] needs to change, 0 otherwise
