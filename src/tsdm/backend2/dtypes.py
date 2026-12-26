@@ -230,7 +230,7 @@ class AbstractDType(NamedTuple):
     size: int = 1
     unit: Literal["s", "ms", "us", "ns"] | None = None
 
-    def __le__(self, other: object) -> bool:
+    def __le__(self, other: object, /) -> bool:
         # XREF: https://data-apis.org/array-api/latest/_images/dtype_promotion_lattice.png
         if not isinstance(other, type(self)):
             return NotImplemented

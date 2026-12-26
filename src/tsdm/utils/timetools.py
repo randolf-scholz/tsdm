@@ -23,7 +23,7 @@ _MISSING = sentinel("_MISSING")
 
 
 @wraps(Timedelta)
-def timedelta(value: Any = ..., unit: str | None = None, **kwargs: Any) -> Timedelta:
+def timedelta(value: Any = ..., /, unit: str | None = None, **kwargs: Any) -> Timedelta:
     r"""Construct a `pandas.Timedelta`, raising `TypeError` if it returns `NaT`."""
     td = (
         Timedelta(unit=unit, **kwargs)
@@ -36,7 +36,7 @@ def timedelta(value: Any = ..., unit: str | None = None, **kwargs: Any) -> Timed
 
 
 @wraps(Timestamp)
-def timestamp(value: Any = ..., **kwargs: Any) -> Timestamp:
+def timestamp(value: Any = ..., /, **kwargs: Any) -> Timestamp:
     r"""Construct a `pandas.Timestamp`, raising `TypeError` if it returns `NaT`."""
     ts = Timestamp(**kwargs) if value is Ellipsis else Timestamp(value, **kwargs)
     if isinstance(ts, NaTType):
