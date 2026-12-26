@@ -2,7 +2,6 @@
 # See https://prek.j178.dev for more information.
 #:schema https://www.schemastore.org/prek.json
 
-exclude = '\.idea/|\.vscode/'
 minimum_prek_version = "0.6.2"
 fail_fast = false
 update.cooldown_days = 7
@@ -49,29 +48,29 @@ hooks = [
 
 [[repos]]
 repo = "https://github.com/astral-sh/ruff-pre-commit"
-rev = "v0.17.7"
+rev = "v0.17.8"
 hooks = [
     {
         id = "ruff-check",
         name = "ruff isort",
-        files = "^src/|^tests/",
+        files = { glob = "**/{src,tests}/**" },
         args = ["--select", "I", "--fix"],
     },
-    { id = "ruff-format", files = "^src/|^tests/" },
-    { id = "ruff-check", files = "^src/|^tests/" },
+    { id = "ruff-format", files = { glob = "**/{src,tests}/**" } },
+    { id = "ruff-check", files = { glob = "**/{src,tests}/**" } },
 ]
 
 
 [[repos]]
 repo = "https://github.com/randolf-scholz/assorted-hooks.git"
-rev = "v0.10.0"
+rev = "v0.11.2"
 hooks = [
     { id = "check-archived-hooks" },
     { id = "update-requirements" },
     { id = "check-requirements-maintained" },
     { id = "check-requirements-used", args = ["--exclude", "tensorboard"] },
     { id = "check-requirements-valid" },
-    { id = "check-resolved-github-issues", files = "^src/|^tests/" },
+    { id = "check-resolved-github-issues", files = { glob = "**/{src,tests}/**" } },
     # python hooks
     { id = "check-separator-length-88" },
     { id = "numpy-rename-axes-axis" },
@@ -80,26 +79,14 @@ hooks = [
     { id = "python-double-comment", exclude = "experimental/" },
     { id = "python-match-case-builtins" },
     { id = "check-direct-imports" },
-    { id = "check-dunder-all", files = "^src/" },
-    { id = "use-relative-imports", files = "^src/|^tests/" },
-    {
-        id = "check-signatures",
-        files = "^src/",
-        args = [
-            "--ignore-names",
-            "forward",
-            "predict",
-            "--ignore-decorators",
-            "jit.script",
-            "jit.export",
-            "torch.no_grad",
-            "--",
-        ],
-    },
-    { id = "check-clean-interface", files = "^src/" },
+    { id = "check-dunder-all", files = { glob = "**/src/**" } },
+    { id = "use-relative-imports", files = { glob = "**/{src,tests}/**" } },
+    { id = "check-signatures", files = { glob = "**/src/**" } },
+    { id = "check-clean-interface", files = { glob = "**/src/**" } },
     {
         id = "pyright-concise",
-        files = "^src/|^tests/",
+        files = { glob = "**/{src,tests}/**" },
+        exclude = "^experimental/",
         groups = ["unused"],
         stages = ["manual"],
     },
@@ -157,7 +144,7 @@ hooks = [
             [^\n]+$          # Require content after the colon.
         ''',
         types = ["python"],
-        files = "^src/|^tests/",
+        files = { glob = "**/{src,tests}/**" },
     },
     {
         id = "multiline-assert",
@@ -171,7 +158,7 @@ hooks = [
             [^\n\#]* [\(\[\{]\x20* (\#.*)? $
         ''',
         types = ["python"],
-        files = "^src/|^tests/",
+        files = { glob = "**/{src,tests}/**" },
     },
     {
         id = "pyrefly",
@@ -180,7 +167,8 @@ hooks = [
         require_serial = true,
         types_or = ["python", "pyi"],
         entry = "pyrefly",
-        files = "^src/|^tests/",
+        files = { glob = "**/{src,tests}/**" },
+        exclude = "^experimental/",
         args = ["check", "--output-format=min-text", "--"],
     },
     {
@@ -189,7 +177,8 @@ hooks = [
         language = "system",
         require_serial = true,
         types_or = ["python", "pyi"],
-        files = "^src/|^tests/",
+        files = { glob = "**/{src,tests}/**" },
+        exclude = "^experimental/",
         entry = "mypy",
         groups = ["unused"],
         stages = ["manual"],
