@@ -132,6 +132,7 @@ format.rules.table-keys-order.enabled = false
 [tool.ruff]
 # XREF: https://docs.astral.sh/ruff/configuration/
 src = ["src/", "tests/"]
+exclude = ["third_party/"]
 indent-width = 4
 line-length = 88
 target-version = "py315"
