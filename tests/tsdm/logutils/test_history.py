@@ -472,7 +472,7 @@ def test_tracker_failed_write_preserves_shared_tables(
 
 @pytest.mark.parametrize("finalize", [False, True])
 def test_callback_frequencies_and_final_reporting(
-    tmp_path: Path, *, finalize: bool, writers: WriterFactory
+    tmp_path: Path, *, finalize: bool
 ) -> None:
     model = nn.Linear(1, 1, bias=False)
     logger = DefaultLogger(
@@ -637,9 +637,7 @@ def test_hparam_reporting_requires_an_existing_step(
 
 
 @pytest.mark.parametrize("track", [False, True])
-def test_default_logger_optional_tracking(
-    tmp_path: Path, *, track: bool, writers: WriterFactory
-) -> None:
+def test_default_logger_optional_tracking(tmp_path: Path, *, track: bool) -> None:
     loader = make_loader()
     logger = DefaultLogger(
         tmp_path,
