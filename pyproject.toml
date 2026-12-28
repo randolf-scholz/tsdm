@@ -336,6 +336,7 @@ replace_imports_with_any = [
     "pytest_benchmark.*",
     "sklearn.*",
 ]
+project-excludes = ["experimental", "third_party"]
 
 
 [tool.pyrefly.errors]
