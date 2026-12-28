@@ -48,7 +48,7 @@ LOGFUNCS: dict[str, logfuncs.LogFunction] = {
     "log_model"        : logfuncs.log_model,
     "log_optimizer"    : logfuncs.log_optimizer,
     "log_plot"         : logfuncs.log_plot,
-    "log_table"        : logfuncs.log_table,
+    "log_table"        : logfuncs.log_table,  # pyrefly: ignore[bad-assignment]
     "log_values"       : logfuncs.log_values,
 }  # fmt: skip
 r"""Dictionary of all available log functions."""

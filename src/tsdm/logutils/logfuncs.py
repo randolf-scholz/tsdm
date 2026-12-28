@@ -62,7 +62,7 @@ def _eval_loss(loss: Loss, *, targets: Tensor, predictions: Tensor) -> float:
         return float(loss(predictions, targets).cpu().item())
 
 
-class LogFunction[T](Protocol):
+class LogFunction[T, **P = ...](Protocol):
     r"""Shared signature for logging functions with function-specific options."""
 
     def __call__(
@@ -71,9 +71,8 @@ class LogFunction[T](Protocol):
         writer: SummaryWriter,
         logged_object: T,
         /,
-        *args: Any,
-        identifier: str,
-        **kwargs: Any,
+        *args: P.args,
+        **kwargs: P.kwargs,
     ) -> None:
         r"""Log the supplied object at `step` under `identifier`."""
         ...
