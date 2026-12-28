@@ -133,6 +133,8 @@ def get_exports(nodes: Sequence[ast.stmt]) -> list[str]:
                 except ValueError:
                     return []
                 return [name for name in names if isinstance(name, str)]
+            case _:
+                continue
     return []
 
 
@@ -163,6 +165,8 @@ def get_kinds(nodes: Sequence[ast.stmt], exports: Collection[str]) -> dict[str, 
             ):
                 if name in exports or (not name.startswith("_") and name.isupper()):
                     kinds[name] = "constants"
+            case _:
+                continue
     return kinds
 
 
@@ -183,6 +187,8 @@ def get_class_members(nodes: Sequence[ast.stmt]) -> list[str]:
             case ast.AnnAssign(target=ast.Name(id=name)) | ast.ClassDef(name=name):
                 if not name.startswith("_"):
                     members.append(name)
+            case _:
+                continue
     return list(dict.fromkeys(members))
 
 
