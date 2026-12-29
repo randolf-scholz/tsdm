@@ -1,12 +1,9 @@
-# region custom ------------------------------------------------------------------------
-# local files
-*.local.*
-
-# hidden/private directories
-__*/
+# Hidden and dunder directories
 .*/
-!/**/.config/
-!/**/.github/
+__*__/
+!.config/
+!.github/
+
 # PyCharm and VS Code do not reliably separate machine-specific state from
 # shareable project settings. Ignore .idea and .vscode until this is resolved.
 # https://youtrack.jetbrains.com/issue/IJPL-8639
@@ -14,22 +11,34 @@ __*/
 # https://youtrack.jetbrains.com/issue/PY-89311
 # https://youtrack.jetbrains.com/issue/PY-87091
 # https://github.com/microsoft/vscode/issues/40233
-#!/**/.idea/
-#!/**/.vscode/
+#!.idea/
+#!.vscode/
 
-# for local development
-**/scratch/
-# build
-**/build/
-**/dist/
+# Python bytecode
+*.py[cod]
+*$py.class
+
+# Distribution and packaging
+build/
+dist/
+*.egg-info/
+*.egg
+
+# Environment variables and secrets
+.pypirc
+.env
+.env.*
+!.env.example
+
+# Local, temporary and log files
+*.local.*
+*.tmp.*
+*.log
 
 # tensorboard
 *events.out.tfevents*
-# logfiles
-*.log
 # zip files
 *.zip
-!src/**/*.zip
 # pickle files
 *.pk
 *.pickle
@@ -37,4 +46,3 @@ __*/
 *.pt
 *.torch
 *.pt.trace.json
-# endregion custom ---------------------------------------------------------------------
