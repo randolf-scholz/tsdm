@@ -27,52 +27,54 @@ type TimestampKey = PY_TS | NP_TS | PD_TS
 
 # region test data ---------------------------------------------------------------------
 TIMEDELTAS: dict[DurationKey, SpanLikeScalar] = {
-    "numpy[types0d.py.float]"  : SCALARS.NP.FLOAT,
-    "numpy[types0d.py.int]"    : SCALARS.NP.INT,
-    "numpy[timedelta]"         : SCALARS.NP.TIMEDELTA,
-    "pandas[timedelta]"        : SCALARS.PD.TIMEDELTA,
-    "python[types0d.py.float]" : SCALARS.PY.FLOAT,
-    "python[types0d.py.int]"   : SCALARS.PY.INT,
-    "python[timedelta]"        : SCALARS.PY.TIMEDELTA,
+    "numpy[types0d.py.float]": SCALARS.NP.FLOAT,
+    "numpy[types0d.py.int]": SCALARS.NP.INT,
+    "numpy[timedelta]": SCALARS.NP.TIMEDELTA,
+    "pandas[timedelta]": SCALARS.PD.TIMEDELTA,
+    "python[types0d.py.float]": SCALARS.PY.FLOAT,
+    "python[types0d.py.int]": SCALARS.PY.INT,
+    "python[timedelta]": SCALARS.PY.TIMEDELTA,
 }  # fmt: skip
 r"""Dictionary of timedelta scalars."""
 
 DURATION_TIMEDELTAS: dict[DurationKey, SpanLikeScalar] = {
-    "numpy[timedelta]"  : SCALARS.NP.TIMEDELTA,
-    "pandas[timedelta]" : SCALARS.PD.TIMEDELTA,
-    "python[timedelta]" : SCALARS.PY.TIMEDELTA,
+    "numpy[timedelta]": SCALARS.NP.TIMEDELTA,
+    "pandas[timedelta]": SCALARS.PD.TIMEDELTA,
+    "python[timedelta]": SCALARS.PY.TIMEDELTA,
 }  # fmt: skip
 r"""Dictionary of timedelta-like durations."""
 
 TIMESTAMPS: dict[TimestampKey, TimeLikeScalar] = {
-    "numpy[datetime]"          : SCALARS.NP.DATETIME,
-    "numpy[types0d.py.float]"  : SCALARS.NP.FLOAT,
-    "numpy[types0d.py.int]"    : SCALARS.NP.INT,
-    "pandas[datetime]"         : SCALARS.PD.DATETIME,
-    "python[datetime]"         : SCALARS.PY.DATETIME,
-    "python[types0d.py.float]" : SCALARS.PY.FLOAT,
-    "python[types0d.py.int]"   : SCALARS.PY.INT,
+    "numpy[datetime]": SCALARS.NP.DATETIME,
+    "numpy[types0d.py.float]": SCALARS.NP.FLOAT,
+    "numpy[types0d.py.int]": SCALARS.NP.INT,
+    "pandas[datetime]": SCALARS.PD.DATETIME,
+    "python[datetime]": SCALARS.PY.DATETIME,
+    "python[types0d.py.float]": SCALARS.PY.FLOAT,
+    "python[types0d.py.int]": SCALARS.PY.INT,
 }  # fmt: skip
 r"""Dictionary of timestamp scalars."""
 
 DATE_TIMESTAMPS: dict[TimestampKey, TimeLikeScalar] = {
-    "numpy[datetime]"  : SCALARS.NP.DATETIME,
-    "pandas[datetime]" : SCALARS.PD.DATETIME,
-    "python[datetime]" : SCALARS.PY.DATETIME,
+    "numpy[datetime]": SCALARS.NP.DATETIME,
+    "pandas[datetime]": SCALARS.PD.DATETIME,
+    "python[datetime]": SCALARS.PY.DATETIME,
 }  # fmt: skip
 r"""Dictionary of datetime-like timestamps."""
 
 FLOAT_TIMESTAMPS: dict[TimestampKey, TimeLikeScalar] = {
-    "numpy[types0d.py.float]"  : SCALARS.NP.FLOAT,
-    "python[types0d.py.float]" : SCALARS.PY.FLOAT,
+    "numpy[types0d.py.float]": SCALARS.NP.FLOAT,
+    "python[types0d.py.float]": SCALARS.PY.FLOAT,
 }  # fmt: skip
 r"""Dictionary of float-like timestamps."""
 
 INT_TIMESTAMPS: dict[TimestampKey, TimeLikeScalar] = {
-    "numpy[types0d.py.int]"  : SCALARS.NP.INT,
-    "python[types0d.py.int]" : SCALARS.PY.INT,
+    "numpy[types0d.py.int]": SCALARS.NP.INT,
+    "python[types0d.py.int]": SCALARS.PY.INT,
 }  # fmt: skip
 r"""Dictionary of int-like timestamps."""
+
+
 # endregion test data ------------------------------------------------------------------
 
 

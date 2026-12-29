@@ -85,12 +85,12 @@ class PreTrainedMetaClass(ProtocolMeta):
     r"""Metaclass for PreTrained."""
 
     def __init__(
-        cls,  # ruff: ignore[N805]
-        name: str,
-        bases: tuple[type, ...],
-        namespace: dict[str, Any],
-        /,
-        **kwds: Any,
+            cls,  # ruff: ignore[N805]
+            name: str,
+            bases: tuple[type, ...],
+            namespace: dict[str, Any],
+            /,
+            **kwds: Any,
     ) -> None:
         r"""When a new class/subclass is created, this method is called."""
         super().__init__(name, bases, namespace, **kwds)
@@ -140,22 +140,22 @@ class PreTrainedBase(metaclass=PreTrainedMetaClass):
 
     __component_files: dict[str, FilePath]
 
-    __component_aliases: dict[str, Collection[str]] = {
+    __component_aliases: dict[str, Collection[str]] = frozendict({
         "model": ["model", "Model", "LinODEnet"],
         "encoder": ["encoder", "Encoder"],
         "hyperparameters": ["hyperparameters", "hparams", "hyperparameter", "hparam"],
-    }
+    })
     r"""Mapping of potential component aliases for the model."""
 
     def __init__(
-        self,
-        *,
-        device: str | torch.device = "cpu",
-        initialize: bool = True,
-        reset: bool = False,
-        rawdata_file: FilePath | None = None,
-        rawdata_hash: dict[str, str] | None = None,
-        download_url: str | None = None,
+            self,
+            *,
+            device: str | torch.device = "cpu",
+            initialize: bool = True,
+            reset: bool = False,
+            rawdata_file: FilePath | None = None,
+            rawdata_hash: dict[str, str] | None = None,
+            download_url: str | None = None,
     ) -> None:
         if rawdata_file is not None:
             self.rawdata_path = Path(rawdata_file)
@@ -208,7 +208,7 @@ class PreTrainedBase(metaclass=PreTrainedMetaClass):
 
     @classmethod
     def from_path(
-        cls, file_or_directory: str | Path, /, *args: Any, **kwargs: Any
+            cls, file_or_directory: str | Path, /, *args: Any, **kwargs: Any
     ) -> Any:
         r"""Create model from directory."""
         path = Path(file_or_directory)
@@ -227,7 +227,7 @@ class PreTrainedBase(metaclass=PreTrainedMetaClass):
 
     @classmethod
     def from_remote_checkpoint(
-        cls, checkpoint: str, /, *args: Any, **kwargs: Any
+            cls, checkpoint: str, /, *args: Any, **kwargs: Any
     ) -> Self:
         r"""Create model from local."""
         if cls.DOWNLOAD_URL is None:
@@ -352,7 +352,7 @@ class PreTrainedBase(metaclass=PreTrainedMetaClass):
         raise ValueError(f"{component=} is not supported!")
 
     def __load_torch_component(
-        self, file: FilePath | FileStream, /, *, component: str, **kwargs: Any
+            self, file: FilePath | FileStream, /, *, component: str, **kwargs: Any
     ) -> TorchModule:
         r"""Load a torch component."""
         logger = self.LOGGER.getChild(component)
@@ -427,7 +427,7 @@ class PreTrainedBase(metaclass=PreTrainedMetaClass):
         )
 
     def __load_torch_lr_scheduler(
-        self, file: FilePath | FileStream, /
+            self, file: FilePath | FileStream, /
     ) -> TorchLRScheduler:
         r"""Load a torch learning rate scheduler."""
         return cast(
@@ -460,7 +460,7 @@ def initialize_from_config(config: dict[str, Any], /) -> nn.Module:
 
 
 def import_module_from_path(
-    module_dir: FilePath, /, *, module_name: str | None = None
+        module_dir: FilePath, /, *, module_name: str | None = None
 ) -> ModuleType:
     r"""Return python module imported from the path.
 
@@ -506,11 +506,11 @@ class _insert_system_path(ContextDecorator):
         return self
 
     def __exit__(
-        self,
-        exc_type: type[BaseException] | None,
-        exc_val: BaseException | None,
-        exc_tb: TracebackType | None,
-        /,
+            self,
+            exc_type: type[BaseException] | None,
+            exc_val: BaseException | None,
+            exc_tb: TracebackType | None,
+            /,
     ) -> L[False]:
         sys.path = self.previous_path
         return False
@@ -530,11 +530,11 @@ def _strip_leading_dir_from_zip(filepath: FilePath, /) -> None:
         top = contents[0]
 
         requirements = (
-            top.endswith("/")
-            # zip file name must match top directory name
-            and original_path.stem == top[:-1]
-            # all items must start with top directory name
-            and all(item.startswith(top) for item in contents)
+                top.endswith("/")
+                # zip file name must match top directory name
+                and original_path.stem == top[:-1]
+                # all items must start with top directory name
+                and all(item.startswith(top) for item in contents)
         )
 
         if not requirements:
@@ -568,11 +568,11 @@ def is_zipfile(path: FilePath, /) -> bool:
 
 
 def download_from_kaggle(
-    url: str,
-    fname: FilePath,
-    /,
-    timeout: float | None = _DEFAULT_TIMEOUT_SECONDS,
-    **kaggle_options: Any,
+        url: str,
+        fname: FilePath,
+        /,
+        timeout: float | None = _DEFAULT_TIMEOUT_SECONDS,
+        **kaggle_options: Any,
 ) -> None:
     r"""Import a dataset from Kaggle.
 
@@ -649,7 +649,7 @@ def download_from_github(url: str, fname: FilePath, /, **svn_options: Any) -> No
 
 
 def import_from_url(
-    url: str, fname: FilePath | None = None, /, *args: Any, **kwargs: Any
+        url: str, fname: FilePath | None = None, /, *args: Any, **kwargs: Any
 ) -> None:
     r"""Wrap download so that it works with Kaggle and GitHub."""
     parsed_url = urlparse(url)

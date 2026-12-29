@@ -7,11 +7,15 @@ import numpy as np
 
 
 class SupportsBool(Protocol):
+    r"""A protocol for objects that support the boolean context."""
+
     def __bool__(self) -> bool: ...
 
 
 @dataclass
 class MyBool:
+    r"""A custom boolean class that supports boolean context."""
+
     b: bool
 
     def __bool__(self) -> bool:
