@@ -89,6 +89,10 @@ terms whenever the preceding term ends in an uppercase letter.
 
 - Use `uv run <tool>` for all project-local Python commands, including `python`, `pytest`, and `ruff`.
 - Run `uv run pyrefly check` for type checking. Use `uv run ty check` when Pyrefly is unavailable.
+- Do not use `pytest-xdist`. It does not pin workers to CPUs, so PyTorch and BLAS threads oversubscribe the CPU, which
+  can make tests slower. See <https://github.com/pytest-dev/pytest-xdist/issues/1479>.
+- To run tests in parallel, start separate `pytest` processes for disjoint test files and pin each one to its own CPUs:
+  `OMP_NUM_THREADS=4 timeout 30s taskset -c 0-3 uv run pytest <tests>`
 
 ## Shell commands and approvals
 
