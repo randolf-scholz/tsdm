@@ -46,7 +46,7 @@ class RandomSampler[T](BaseSampler[T]):  # +T
             case MapDataset() as dataset:
                 self.index = list(dataset.keys())
             case IndexableDataset() as dataset:
-                self.index = list(range(len(dataset)))
+                self.index = range(len(dataset))
             case _:
                 raise TypeError(f"Got unsupported data type {type(self.data)}.")
 
@@ -62,7 +62,7 @@ class RandomSampler[T](BaseSampler[T]):  # +T
         data = self.data
         index = self.index
         size = len(index)
-        perm = self.rng.permutation(size) if self.shuffle else range(size)
+        perm = self.rng.permutation(size).tolist() if self.shuffle else range(size)
 
         for n in perm:
             yield data[index[n]]
