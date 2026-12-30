@@ -1292,7 +1292,7 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
     """
 
     def array_equal(self, x: Array, y: Array, /, *, equal_nan: bool = False) -> bool:
-        r"""Compare whole arrays using exact `same_value` semantics.
+        r"""Compare whole arrays for identical values, without broadcasting.
 
         Arrays compare equal when their shapes and corresponding values match.
         For pandas Series, the indexes must also match. Series names are ignored.
@@ -1334,6 +1334,70 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
             - [`torch.equal`](https://docs.pytorch.org/docs/stable/generated/torch.equal.html)
         """
 
+    def array_allclose(
+        self,
+        x: Array,
+        y: Array,
+        /,
+        *,
+        rtol: float,
+        atol: float,
+        equal_nan: bool = False,
+    ) -> bool:
+        r"""Compare whole arrays up to a tolerance, without broadcasting.
+
+        For finite arrays of the same shape, the result is true when
+
+        $$ |xᵢ - yᵢ| ≤ \max(\mathrm{atol}, \mathrm{rtol} |yᵢ|) \quad \text{for all } i $$
+
+        **This differs from NumPy and PyTorch**, whose `allclose` uses the sum
+        $\mathrm{atol} + \mathrm{rtol} |yᵢ|$ and broadcasts its operands.
+        For complex values, $|⋅|$ is the modulus.
+
+        Arrays of different shapes compare false. For pandas Series, the indexes
+        must also match. Series names are ignored. Empty arrays of the same shape
+        compare close.
+
+        Closeness depends on the values represented by the operands, even when
+        their dtypes have no lossless common dtype.
+
+        | xᵢ ∖ yᵢ | null  | NaN         | regular           |
+        |---------|-------|-------------|-------------------|
+        | null    | True  | False       | False             |
+        | NaN     | False | `equal_nan` | False             |
+        | regular | False | False       | `isclose(xᵢ, yᵢ)` |
+
+        Args:
+            x: Values to compare.
+            y: Reference values that scale the relative tolerance.
+            rtol: Nonnegative relative tolerance.
+            atol: Nonnegative absolute tolerance.
+            equal_nan: Whether matching NaNs compare close.
+
+        Returns:
+            bool: Whether the arrays are close. Returns `False` if the shapes
+                or pandas indexes differ.
+
+        Invariants:
+            - `array_allclose(x, y, rtol=0, atol=0, equal_nan=e)` equals
+              `array_equal(x, y, equal_nan=e)` for numeric dtypes.
+            - `array_equal(x, y, equal_nan=e)` implies
+              `array_allclose(x, y, rtol=r, atol=a, equal_nan=e)` for numeric dtypes.
+
+        Note: Implementation
+            `safe_asarray` relies on this kernel to validate conversions.
+            To avoid a circular dependency, implementations must not use kernels
+            that convert scalars, such as `isclose` and `allclose`.
+
+        See Also:
+            - [`array_equal`][tsdm.backend2.abstract.CheckedArrayKernels.array_equal]
+              for exact comparison.
+            - [`allclose`][tsdm.backend2.abstract.CheckedArrayKernels.allclose]
+              for comparison with broadcasting and scalar operands.
+            - [`isclose`][tsdm.backend2.abstract.CheckedArrayKernels.isclose]
+              for the elementwise closeness criterion.
+        """
+
     def isclose(
         self,
         x: Array | Scalar,
@@ -1351,22 +1415,21 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
 
         $$ |x - y| ≤ \max(\mathrm{atol}, \mathrm{rtol} |y|) $$
 
-        A pair with a null operand returns null. Same-sign infinities compare
-        close, and matching NaNs compare close when `equal_nan=True`. Other
-        pairs involving NaN or infinity compare false.
+        For complex values, $|⋅|$ is the modulus. A complex value is finite
+        when both of its components are finite.
 
-        | xᵢ        | yᵢ        | `isclose`                              |
-        |-----------|-----------|----------------------------------------|
-        | null      | any       | null                                   |
-        | any       | null      | null                                   |
-        | NaN       | NaN       | `equal_nan`                            |
-        | NaN       | regular   | False                                  |
-        | regular   | NaN       | False                                  |
-        | ±Inf      | ±Inf      | `xᵢ == yᵢ`                             |
-        | ±Inf      | finite    | False                                  |
-        | finite    | ±Inf      | False                                  |
-        | finite    | finite    | `abs(xᵢ-yᵢ) ≤ max(atol, rtol⋅abs(yᵢ))` |
-        | a + b⋅𝑖   | c + d⋅𝑖   | `isclose(a, c) and isclose(b, d)`      |
+        A pair with a null operand returns null. Pairs with a non-finite operand
+        compare like `equal`: same-sign infinities compare close, and matching
+        NaNs compare close when `equal_nan=True`. For complex values, `equal`
+        compares the components separately.
+
+        | xᵢ         | yᵢ         | `isclose`                              |
+        |------------|------------|----------------------------------------|
+        | null       | any        | null                                   |
+        | any        | null       | null                                   |
+        | finite     | finite     | `abs(xᵢ-yᵢ) ≤ max(atol, rtol⋅abs(yᵢ))` |
+        | non-finite | non-null   | `equal(xᵢ, yᵢ, equal_nan=equal_nan)`   |
+        | non-null   | non-finite | `equal(xᵢ, yᵢ, equal_nan=equal_nan)`   |
 
         Args:
             x: Values to compare.
@@ -1385,7 +1448,7 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
 
             - monotonicity: if `a ≤ A` and `r ≤ R`, then
               `isclose(x, y, a, r) ⇒ isclose(x, y, A, R)`
-            - scale equivariance: for finite nonzero real `s`,
+            - scale equivariance: for finite nonzero real or complex `s`,
               `isclose(x, y, a, r) ⟺ isclose(s*x, s*y, abs(s)*a, r)`
             - relaxed transitivity: `isclose(x, y, a, r) and isclose(y, z, a, r)`
               implies `isclose(x, z, (2+r)*a, (2+r)*r)`
@@ -1399,7 +1462,7 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
             applies near zero, and the relative bound applies at larger
             magnitudes, with the original higher-precision value as `y`.
 
-            For finite real inputs, a match here passes `numpy.isclose` at the
+            For finite inputs, a match here passes `numpy.isclose` at the
             same tolerances. A `numpy.isclose` match passes here with both
             `atol` and `rtol` doubled.
 
@@ -1444,6 +1507,8 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
 
         See Also:
             - [`isclose`][tsdm.backend2.abstract.CheckedArrayKernels.isclose]
+            - [`array_allclose`][tsdm.backend2.abstract.CheckedArrayKernels.array_allclose]
+              for comparison without broadcasting.
             - [`safe_asarray`][tsdm.backend2.abstract.CheckedArrayKernels.safe_asarray]
 
         References:
@@ -1506,6 +1571,9 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
                              and (x == 0 or δ < abs(x) < Ω or isinf(x))
         ```
 
+        For complex operands, this criterion is checked componentwise, on the real
+        and imaginary parts separately, rather than via the modulus.
+
         ## Derivation of the maximum-based `isclose` criterion
 
         In the normal range, rounding to nearest without overflow satisfies
@@ -1567,7 +1635,7 @@ class CheckedArrayKernels[Array, Scalar, DataType, Device](Protocol):
                 conversion or the checks it requires.
 
         See Also:
-            - [`allclose`][tsdm.backend2.abstract.CheckedArrayKernels.allclose]
+            - [`array_allclose`][tsdm.backend2.abstract.CheckedArrayKernels.array_allclose]
 
         References:
             - On Relative Errors of Floating-Point Operations <br>
