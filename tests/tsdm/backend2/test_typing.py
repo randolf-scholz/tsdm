@@ -53,12 +53,15 @@ class TestAPI_Compatible:
 
         # static typing checks that check that our api is compatible with the array api
         checker("abs", xps.abs)(api.abs)
+        checker("all", xps.all)(api.all)
+        checker("any", xps.any)(api.any)
         checker("asarray", xps.asarray)(api.asarray)
         checker("astype", xps.astype)(api.astype)
         checker("broadcast_arrays", xps.broadcast_arrays)(api.broadcast_arrays)
         checker("broadcast_to", xps.broadcast_to)(api.broadcast_to)
         checker("clip", xps.clip)(api.clip)
         checker("concat", xps.concat)(api.concat)
+        checker("equal", xps.equal)(api.equal)
         checker("full_like", xps.full_like)(api.full_like)
         checker("isdtype", xps.isdtype)(api.isdtype)
         checker("isfinite", xps.isfinite)(api.isfinite)
@@ -66,6 +69,7 @@ class TestAPI_Compatible:
         checker("isnan", xps.isnan)(api.isnan)
         checker("maximum", xps.maximum)(api.maximum)
         checker("minimum", xps.minimum)(api.minimum)
+        checker("not_equal", xps.not_equal)(api.not_equal)
         checker("ones_like", xps.ones_like)(api.ones_like)
         checker("result_type", xps.result_type)(api.result_type)
         checker("sign", xps.sign)(api.sign)

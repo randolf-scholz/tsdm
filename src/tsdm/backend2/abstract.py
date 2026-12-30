@@ -929,6 +929,94 @@ class ArrayAPI_Kernels[
             - [Array API `minimum`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.minimum.html#minimum)
         """
 
+    def equal(
+        self,
+        x1: Array | Scalar,
+        x2: Array | Scalar,
+        /,
+        *,
+        equal_nan: bool = False,
+    ) -> Array:
+        r"""Test two broadcastable operands for element-wise equality.
+
+        At least one operand must be an array. Backend-specific
+        [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
+
+        A pair with a null operand returns null, even if both are null.
+
+        | xᵢ      | yᵢ      | `equal`                       |
+        |---------|---------|-------------------------------|
+        | null    | any     | null                          |
+        | any     | null    | null                          |
+        | NaN     | NaN     | `equal_nan`                   |
+        | NaN     | regular | False                         |
+        | regular | NaN     | False                         |
+        | regular | regular | `xᵢ == yᵢ`                    |
+        | a + b⋅𝑖 | c + d⋅𝑖 | `equal(a, c) and equal(b, d)` |
+
+        Args:
+            x1: First array or scalar.
+            x2: Second array or scalar, broadcastable with `x1`.
+            equal_nan: Whether matching NaNs compare equal.
+
+        Returns:
+            A boolean array with the broadcast shape.
+
+        See Also:
+            - [`array_equal`][tsdm.backend2.abstract.CheckedArrayKernels.array_equal]
+              for comparing whole arrays, where matching nulls compare equal.
+            - [`isclose`][tsdm.backend2.abstract.CheckedArrayKernels.isclose]
+              for comparison up to a tolerance.
+
+        References:
+            - [Array API `equal`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.equal.html)
+        """
+
+    def not_equal(
+        self,
+        x1: Array | Scalar,
+        x2: Array | Scalar,
+        /,
+        *,
+        equal_nan: bool = False,
+    ) -> Array:
+        r"""Test two broadcastable operands for element-wise inequality.
+
+        At least one operand must be an array. Backend-specific
+        [broadcasting rules][tsdm.backend2.abstract--broadcasting] apply.
+
+        A pair with a null operand returns null, even if both are null.
+
+        | xᵢ      | yᵢ      | `not_equal`                          |
+        |---------|---------|--------------------------------------|
+        | null    | any     | null                                 |
+        | any     | null    | null                                 |
+        | NaN     | NaN     | `not equal_nan`                      |
+        | NaN     | regular | True                                 |
+        | regular | NaN     | True                                 |
+        | regular | regular | `xᵢ != yᵢ`                           |
+        | a + b⋅𝑖 | c + d⋅𝑖 | `not_equal(a, c) or not_equal(b, d)` |
+
+        Args:
+            x1: First array or scalar.
+            x2: Second array or scalar, broadcastable with `x1`.
+            equal_nan: Whether matching NaNs compare equal.
+
+        Returns:
+            A boolean array with the broadcast shape.
+
+        Invariants:
+            - complement: for the same `equal_nan`, `not_equal(x, y)` is the
+              negation of `equal(x, y)` at every non-null position, and both
+              are null at the same positions.
+
+        See Also:
+            - [`equal`][tsdm.backend2.abstract.ArrayAPI_Kernels.equal]
+
+        References:
+            - [Array API `not_equal`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.not_equal.html)
+        """
+
     # A read-only callable also accepts NumPy's ufunc.
     @property
     def isfinite(self) -> Callable[[Array], Array]:
@@ -1050,6 +1138,87 @@ class ArrayAPI_Kernels[
             - [`masked_replace`][tsdm.backend2.abstract.ExtendedArrayKernels.masked_replace]
               for replacement that preserves the input dtype and keeps the original
               value where the mask is null.
+        """
+
+    # reductions
+    def all(
+        self,
+        x: Array,
+        /,
+        *,
+        axis: Axis = None,
+        keepdims: bool = False,
+        skip_nulls: bool = False,
+    ) -> Array | Scalar:
+        r"""Test whether all elements are true along the given axes.
+
+        Numeric elements are tested as `x != zeros_like(x)`. Hence NaNs and
+        infinities are true, negative zero is false, and complex values are
+        true if either component is nonzero. Nulls remain null.
+
+        By default, nulls follow Kleene logic: the result is null exactly when
+        the nulls could change the outcome. The table lists truth values.
+
+        | x                       | default | `skip_nulls` |
+        |-------------------------|---------|--------------|
+        | any False               | False   | False        |
+        | True and null, no False | null    | True         |
+        | only null               | null    | True         |
+        | only True               | True    | True         |
+        | empty                   | True    | True         |
+
+        Args:
+            x: Input array of boolean or numeric dtype.
+            axis: Axis or axes to reduce. Defaults to reducing over all axes.
+            keepdims: Whether to keep the reduced axes with length one.
+            skip_nulls: If true, ignore nulls. Defaults to false, which uses
+                Kleene logic.
+
+        Returns:
+            The boolean result. Reducing over zero elements yields `True`.
+
+        References:
+            - [Array API `all`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.all.html)
+        """
+
+    def any(
+        self,
+        x: Array,
+        /,
+        *,
+        axis: Axis = None,
+        keepdims: bool = False,
+        skip_nulls: bool = False,
+    ) -> Array | Scalar:
+        r"""Test whether any element is true along the given axes.
+
+        Numeric elements are tested as `x != zeros_like(x)`. Hence NaNs and
+        infinities are true, negative zero is false, and complex values are
+        true if either component is nonzero. Nulls remain null.
+
+        By default, nulls follow Kleene logic: the result is null exactly when
+        the nulls could change the outcome. The table lists truth values.
+
+        | x                       | default | `skip_nulls` |
+        |-------------------------|---------|--------------|
+        | any True                | True    | True         |
+        | False and null, no True | null    | False        |
+        | only null               | null    | False        |
+        | only False              | False   | False        |
+        | empty                   | False   | False        |
+
+        Args:
+            x: Input array of boolean or numeric dtype.
+            axis: Axis or axes to reduce. Defaults to reducing over all axes.
+            keepdims: Whether to keep the reduced axes with length one.
+            skip_nulls: If true, ignore nulls. Defaults to false, which uses
+                Kleene logic.
+
+        Returns:
+            The boolean result. Reducing over zero elements yields `False`.
+
+        References:
+            - [Array API `any`](https://data-apis.org/array-api/latest/API_specification/generated/array_api.any.html)
         """
 
 
