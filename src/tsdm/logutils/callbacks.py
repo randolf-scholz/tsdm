@@ -139,39 +139,30 @@ class CallbackSequence[CallbackT: Callback](Callback, Protocol):
     """
 
     def __len__(self) -> int: ...
-
     def __iter__(self) -> Iterator[CallbackT]: ...
-
     def __contains__(self, value: object, /) -> bool: ...
 
     @overload
     def __getitem__(self, index: int, /) -> CallbackT: ...
-
     @overload
     def __getitem__(self, index: slice, /) -> Self: ...
 
     @overload
     def __setitem__(self, index: int, value: CallbackT, /) -> None: ...
-
     @overload
     def __setitem__(self, index: slice, value: Iterable[CallbackT], /) -> None: ...
 
     @overload
     def __delitem__(self, index: int, /) -> None: ...
-
     @overload
     def __delitem__(self, index: slice, /) -> None: ...
 
     def __iadd__(self, values: Iterable[CallbackT], /) -> Self: ...
 
     def insert(self, index: int, value: CallbackT, /) -> None: ...
-
     def append(self, value: CallbackT, /) -> None: ...
-
     def extend(self, values: Iterable[CallbackT], /) -> None: ...
-
     def pop(self, index: int = -1, /) -> CallbackT: ...
-
     def clear(self, /) -> None: ...
 
 
@@ -273,10 +264,8 @@ class CallbackList(MutableSequence[Callback], BaseCallback):
 
     @overload
     def __getitem__(self, index: int, /) -> Callback: ...
-
     @overload
     def __getitem__(self, index: slice, /) -> Self: ...
-
     def __getitem__(self, index: int | slice, /) -> Callback | Self:
         if isinstance(index, SupportsIndex):
             return self.callbacks[index]
@@ -284,19 +273,15 @@ class CallbackList(MutableSequence[Callback], BaseCallback):
 
     @overload
     def __setitem__(self, index: int, value: Callback, /) -> None: ...
-
     @overload
     def __setitem__(self, index: slice, value: Iterable[Callback], /) -> None: ...
-
     def __setitem__(self, index: int | slice, value, /) -> None:
         self.callbacks[index] = value
 
     @overload
     def __delitem__(self, index: int, /) -> None: ...
-
     @overload
     def __delitem__(self, index: slice, /) -> None: ...
-
     def __delitem__(self, index: int | slice, /) -> None:
         del self.callbacks[index]
 
