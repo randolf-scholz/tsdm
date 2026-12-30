@@ -38,6 +38,8 @@ standard leaves it unspecified.
 """
 
 __all__ = [
+    # abstract aliases
+    "Array",
     # Type Alias Exports
     "BackendTypeAliases",
     # global namespaces
@@ -74,6 +76,7 @@ lazy from .dtypes import Kind
 
 type Axis = tuple[int, ...] | int | None
 type PyScalar = Any  # AnyOf[int, float, bool, str, bytes, datetime, timedelta]
+type Array[DataType] = Any
 
 
 class DataTypeRegistry[DataType](Protocol):
@@ -102,6 +105,7 @@ class DataTypeRegistry[DataType](Protocol):
 
     # Look up individual dtypes by name or native dtype.
     def __getitem__(self, key: DataType | str, /) -> DataType: ...
+
     def get(self, key: DataType | str, /) -> DataType | None: ...
 
     def canonical_name(self, key: DataType | str, /) -> str:
@@ -396,7 +400,6 @@ class _GetDType[Array, DataType](Protocol):
     """
 
     # FIXME: workaround for pyrefly bug https://github.com/pyrefly-org/pyrefly/issues/5898
-
     @overload
     def __call__(self, arg: None, /) -> None: ...
     @overload
