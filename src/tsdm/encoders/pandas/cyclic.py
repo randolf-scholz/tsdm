@@ -213,12 +213,23 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
         | ℤ₈     | 0, 1/8, 2/8, 3/8, 4/8 | 1/8, 2/8, 3/8    |
         """
         _check_integer(k, lower=2)
+        match k:
+            case _ if k <= np.iinfo(np.uint8).max:
+                target_dtype = np.dtype(np.uint8)
+            case _ if k <= np.iinfo(np.uint16).max:
+                target_dtype = np.dtype(np.uint16)
+            case _ if k <= np.iinfo(np.uint32).max:
+                target_dtype = np.dtype(np.uint32)
+            case _ if k <= np.iinfo(np.uint64).max:
+                target_dtype = np.dtype(np.uint64)
+            case _:
+                raise ValueError(f"k must be smaller than {np.iinfo(np.uint64).max}.")
         encoder = CyclicEncoder(
             frequencies=(Fraction(i, k) for i in range(1, k // 2 + 1)),
             include_constant=True,
             integer_domain=True,
         )
-        encoder.original_dtype = int
+        encoder.original_dtype = target_dtype
         return encoder
 
     @classmethod
