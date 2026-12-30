@@ -69,7 +69,7 @@ class LinODEnet(PreTrainedBase):
         return self.get_predictions(ts)
 
     def clean_timeseries(
-            self, ts: DataFrame, /, *, ffill_controls: bool = True
+        self, ts: DataFrame, /, *, ffill_controls: bool = True
     ) -> DataFrame:
         r"""Preprocess the time-series input."""
         encoder_cols = Index(self.encoder[-1].column_encoders)
@@ -140,7 +140,7 @@ class LinODEnet(PreTrainedBase):
 
     @staticmethod
     def make_dataframes_from_pickle(
-            file_or_path: FilePath, /
+        file_or_path: FilePath, /
     ) -> tuple[DataFrame, DataFrame, DataFrame]:
         r"""Return DataFrames from pickle.
 
