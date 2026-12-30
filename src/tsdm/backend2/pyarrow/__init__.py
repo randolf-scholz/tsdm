@@ -1,13 +1,14 @@
 r"""Common numerical operations on PyArrow arrays."""
 
-__all__ = ["aliases", "data_types", "kernels"]
+__all__ = ["aliases", "data_types", "kernels", "reductions"]
 
 from typing import TYPE_CHECKING
 
-from . import aliases, data_types, kernels
+from . import aliases, data_types, kernels, reductions
 from .aliases import *  # ruff: ignore[F403]
 from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
+from .reductions import *  # ruff: ignore[F403]
 
 __all__ += aliases.__all__
 __all__ += data_types.__all__
@@ -30,6 +31,7 @@ __all__ += [
     "timestamp_ms_utc", "timestamp_us_utc", "timestamp_ns_utc",
 ]  # fmt: skip
 __all__ += kernels.__all__
+__all__ += reductions.__all__
 
 if not TYPE_CHECKING:
     __all__ = list(dict.fromkeys(__all__))

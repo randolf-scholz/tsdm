@@ -1,7 +1,8 @@
 r"""Native numeric and boolean dtypes exposed by the PyTorch backend.
 
-Contains native numeric and boolean dtypes exposed by the PyTorch backend.
-
+References:
+    - [Array API data types](https://data-apis.org/array-api/latest/API_specification/data_types.html)
+    - [Array API data type functions](https://data-apis.org/array-api/latest/API_specification/data_type_functions.html)
 """
 
 __all__ = [

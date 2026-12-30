@@ -6,14 +6,12 @@ __all__ = [
     "between",
     "drop_nan",
     "drop_null",
+    "equal",
     "is_null",
     "isclose",
     "item",
     "masked_replace",
-    "nanmax",  # thin wrapper that always returns NDArray
-    "nanmean",  # thin wrapper that always returns NDArray
-    "nanmin",  # thin wrapper that always returns NDArray
-    "nanstd",  # thin wrapper that always returns NDArray
+    "not_equal",
     "outside",
     "safe_cast",
     "split",
@@ -28,7 +26,7 @@ from typing import Any, SupportsIndex
 import numpy as np
 from numpy.typing import NDArray
 
-from tsdm.backend2.abstract import Axis, PyScalar
+from tsdm.backend2.abstract import PyScalar
 from tsdm.backend2.common import (
     ShapeError,
     UnsafeCastError,
@@ -140,6 +138,28 @@ def array_equal(
         cast_fn=safe_cast,
         equal_fn=np.array_equal,
     )
+
+
+def equal(
+    x1: NDArray | Scalar, x2: NDArray | Scalar, /, *, equal_nan: bool = False
+) -> NDArray[np.bool_]:
+    r"""Compare broadcast values, optionally matching NaNs and NaTs."""
+    if equal_nan and (np.iscomplexobj(x1) or np.iscomplexobj(x2)):
+        real = equal(np.real(x1), np.real(x2), equal_nan=True)
+        imag = equal(np.imag(x1), np.imag(x2), equal_nan=True)
+        return np.asarray(real & imag)
+
+    result = np.equal(x1, x2)
+    if equal_nan:
+        result = result | ((x1 != x1) & (x2 != x2))
+    return np.asarray(result)
+
+
+def not_equal(
+    x1: NDArray | Scalar, x2: NDArray | Scalar, /, *, equal_nan: bool = False
+) -> NDArray[np.bool_]:
+    r"""Return the complement of `equal`."""
+    return np.asarray(~equal(x1, x2, equal_nan=equal_nan))
 
 
 def item(x: NDArray, /) -> PyScalar:
@@ -257,40 +277,3 @@ def drop_nan[S: np.generic](x: NDArray[S], /) -> NDArray[S]:
     if x.ndim != 1:
         raise ShapeError("drop_nan requires a one-dimensional array.")
     return x[~np.isnan(x)] if x.dtype.kind in "fcmM" else x
-
-
-def nanmax[S: np.number | np.datetime64 | np.timedelta64](
-    x: NDArray[S], /, *, axis: Axis = None, keepdims: bool = False
-) -> NDArray[S]:
-    r"""Return the maximum along the selected axes, ignoring NaNs."""
-    return np.asarray(np.nanmax(x, axis=axis, keepdims=keepdims), dtype=x.dtype)
-
-
-def nanmin[S: np.number | np.datetime64 | np.timedelta64](
-    x: NDArray[S], /, *, axis: Axis = None, keepdims: bool = False
-) -> NDArray[S]:
-    r"""Return the minimum along the selected axes, ignoring NaNs."""
-    return np.asarray(np.nanmin(x, axis=axis, keepdims=keepdims), dtype=x.dtype)
-
-
-def nanmean(
-    x: NDArray[np.number | np.timedelta64],
-    /,
-    *,
-    axis: Axis = None,
-    keepdims: bool = False,
-) -> NDArray[np.inexact]:
-    r"""Return the mean along the selected axes, ignoring NaNs."""
-    return np.asarray(np.nanmean(x, axis=axis, keepdims=keepdims))
-
-
-def nanstd(
-    x: NDArray[np.number],  # not timedelta, because squared units.
-    /,
-    *,
-    axis: Axis = None,
-    correction: float = 0,
-    keepdims: bool = False,
-) -> NDArray[np.floating]:
-    r"""Return the standard deviation along the selected axes, ignoring NaNs."""
-    return np.asarray(np.nanstd(x, axis=axis, ddof=correction, keepdims=keepdims))

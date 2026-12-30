@@ -1,4 +1,9 @@
-r"""Native dtype instances exposed by the Polars backend."""
+r"""Native dtype instances exposed by the Polars backend.
+
+References:
+    - [Array API data types](https://data-apis.org/array-api/latest/API_specification/data_types.html)
+    - [Array API data type functions](https://data-apis.org/array-api/latest/API_specification/data_type_functions.html)
+"""
 
 __all__ = [
     "DataTypes",

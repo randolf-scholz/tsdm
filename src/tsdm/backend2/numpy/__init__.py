@@ -1,6 +1,6 @@
 r"""NumPy Array API namespace with TSDM extensions."""
 
-__all__ = ["aliases", "data_types", "kernels"]
+__all__ = ["aliases", "data_types", "kernels", "reductions"]
 
 from typing import TYPE_CHECKING
 
@@ -21,10 +21,11 @@ if TYPE_CHECKING:
         where as where,
     )
 
-from . import aliases, data_types, kernels
+from . import aliases, data_types, kernels, reductions
 from .aliases import *  # ruff: ignore[F403]
 from .data_types import *  # ruff: ignore[F403]
 from .kernels import *  # ruff: ignore[F403]
+from .reductions import *  # ruff: ignore[F403]
 
 __all__ += aliases.__all__
 __all__ += data_types.__all__
@@ -46,6 +47,7 @@ __all__ += [
     "timestamp_ms", "timestamp_us", "timestamp_ns",
 ]  # fmt: skip
 __all__ += kernels.__all__
+__all__ += reductions.__all__
 __all__ += xp.__all__
 
 if not TYPE_CHECKING:

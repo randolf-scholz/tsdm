@@ -14,6 +14,7 @@ __all__ = [
     "concat",
     "drop_nan",
     "drop_null",
+    "equal",
     "full_like",
     "is_null",
     "isclose",
@@ -24,10 +25,7 @@ __all__ = [
     "masked_replace",
     "maximum",
     "minimum",
-    "nanmax",
-    "nanmean",
-    "nanmin",
-    "nanstd",
+    "not_equal",
     "ones_like",
     "outside",
     "safe_cast",
@@ -42,20 +40,19 @@ __all__ = [
 from collections.abc import Callable, Sequence
 from datetime import datetime, timedelta
 from itertools import pairwise
-from math import inf, sqrt
+from math import inf
 from operator import ge, gt, le, lt
-from typing import Any
+from typing import Any, cast
 
 import polars as pl
 from polars import Series
 
-from tsdm.backend2.abstract import Axis, PyScalar
+from tsdm.backend2.abstract import PyScalar
 from tsdm.backend2.common import (
     BroadcastError,
     ShapeError,
     _broadcast_length,
     _validate_interval_bounds,
-    _validate_tabular_reduction,
     _validate_tolerances,
     generic_array_equal,
     generic_safe_cast,
@@ -239,6 +236,29 @@ def array_equal(
     )
 
 
+def equal(
+    x1: Series | Scalar, x2: Series | Scalar, /, *, equal_nan: bool = False
+) -> Series:
+    r"""Compare broadcast values, propagating nulls and optionally matching NaNs."""
+    reference = x1 if isinstance(x1, Series) else x2
+    if not isinstance(reference, Series):
+        raise TypeError("At least one operand must be a Series.")
+
+    result = cast("Series", x1 == x2)
+    if equal_nan or not supports_nan(reference.dtype):
+        return result
+    # Polars compares NaNs equal, so an equal pair with one NaN has two.
+    both_nan = result & reference.is_nan()
+    return result.set(both_nan.fill_null(False), False)
+
+
+def not_equal(
+    x1: Series | Scalar, x2: Series | Scalar, /, *, equal_nan: bool = False
+) -> Series:
+    r"""Return the complement of `equal`, propagating nulls."""
+    return ~equal(x1, x2, equal_nan=equal_nan)
+
+
 def isnan(x: Series, /) -> Series:
     r"""Detect NaNs while preserving stored nulls."""
     if supports_nan(x.dtype):
@@ -347,46 +367,6 @@ def split(
         raise ValueError(f"Polars split requires axis=0, got {axis!r}.")
     points = (None, *indices, None)
     return tuple(x[start:stop] for start, stop in pairwise(points))
-
-
-def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar | None:
-    r"""Return the Polars maximum, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    return x.max()
-
-
-def nanmin(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar | None:
-    r"""Return the Polars minimum, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    return x.min()
-
-
-def nanmean(
-    x: Series, /, *, axis: Axis = None, keepdims: bool = False
-) -> Scalar | None:
-    r"""Return the Polars mean, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    return x.drop_nans().mean()
-
-
-def nanstd(
-    x: Series,
-    /,
-    *,
-    axis: Axis = None,
-    correction: float = 0,
-    keepdims: bool = False,
-) -> Scalar | None:
-    r"""Return the Polars standard deviation, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    x = x.drop_nans()
-    if correction.is_integer():  # also captures 0.0, 1.0, etc.
-        return x.std(ddof=int(correction))
-
-    estimate = x.std(ddof=0)
-    count = len(x) - x.null_count()
-    dof = count - correction
-    return None if estimate is None else estimate * sqrt(count / dof)
 
 
 def full_like(

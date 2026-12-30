@@ -9,16 +9,14 @@ __all__ = [
     "concat",
     "drop_nan",
     "drop_null",
+    "equal",
     "full_like",
     "isclose",
     "item",
     "masked_replace",
     "maximum",
     "minimum",
-    "nanmax",
-    "nanmean",
-    "nanmin",
-    "nanstd",
+    "not_equal",
     "ones_like",
     "outside",
     "shape",
@@ -30,9 +28,9 @@ __all__ = [
 
 from collections.abc import Callable, Sequence
 from itertools import pairwise
-from math import inf, sqrt
+from math import inf
 from operator import ge, gt, le, lt
-from typing import cast
+from typing import Any, cast
 
 import numpy as np
 import pandas as pd
@@ -44,12 +42,11 @@ from pandas.api.types import pandas_dtype
 from pandas.core.dtypes.common import is_object_dtype
 from pandas.core.dtypes.dtypes import BaseMaskedDtype
 
-from tsdm.backend2.abstract import Axis, PyScalar
+from tsdm.backend2.abstract import PyScalar
 from tsdm.backend2.common import (
     ShapeError,
     UnsafeCastError,
     _validate_interval_bounds,
-    _validate_tabular_reduction,
     _validate_tolerances,
     map_optional,
 )
@@ -190,6 +187,43 @@ def allclose(
 ) -> bool:
     r"""Return whether all label-aligned values compare close."""
     return bool(isclose(x, y, rtol=rtol, atol=atol, equal_nan=equal_nan).all())
+
+
+def _complex_parts(x: Any, /) -> tuple[Any, Any]:
+    r"""Split a series or scalar into its real and imaginary components."""
+    parts = np.real(x), np.imag(x)
+    if not isinstance(x, Series):
+        return parts
+    real, imag = (Series(part, index=x.index, name=x.name) for part in parts)
+    return real, imag
+
+
+@pd.option_context("future.distinguish_nan_and_na", True)
+def equal(
+    x1: Series | Scalar, x2: Series | Scalar, /, *, equal_nan: bool = False
+) -> Series:
+    r"""Compare label-aligned values, propagating nulls and optionally matching NaNs."""
+    # pandas compares None unequal to masked values, but propagates NA.
+    x: Any = pd.NA if x1 is None else x1
+    y: Any = pd.NA if x2 is None else x2
+    if isinstance(x, Series) and isinstance(y, Series):
+        x, y = broadcast_arrays(x, y)
+
+    if equal_nan and (np.iscomplexobj(x) or np.iscomplexobj(y)):
+        (a, b), (c, d) = _complex_parts(x), _complex_parts(y)
+        return equal(a, c, equal_nan=True) & equal(b, d, equal_nan=True)
+
+    result = x == y
+    if equal_nan:
+        result = result | ((x != x) & (y != y))
+    return result
+
+
+def not_equal(
+    x1: Series | Scalar, x2: Series | Scalar, /, *, equal_nan: bool = False
+) -> Series:
+    r"""Return the complement of `equal`, propagating nulls."""
+    return ~equal(x1, x2, equal_nan=equal_nan)
 
 
 @pd.option_context("future.distinguish_nan_and_na", True)
@@ -562,41 +596,3 @@ def drop_null(x: Series, /) -> Series:
 def drop_nan(x: Series, /) -> Series:
     r"""Remove NaNs and NaTs, retaining stored nulls."""
     return x[~isnan(x).fillna(False)]
-
-
-def nanmax(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar:
-    r"""Return the pandas maximum, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    return x.mask(isnan(x)).max(skipna=True)
-
-
-def nanmin(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar:
-    r"""Return the pandas minimum, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    return x.mask(isnan(x)).min(skipna=True)
-
-
-def nanmean(x: Series, /, *, axis: Axis = None, keepdims: bool = False) -> Scalar:
-    r"""Return the pandas mean, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    return x.mask(isnan(x)).mean(skipna=True)
-
-
-def nanstd(
-    x: Series,
-    /,
-    *,
-    axis: Axis = None,
-    correction: float = 0,
-    keepdims: bool = False,
-) -> Scalar:
-    r"""Return the pandas standard deviation, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    x = x.mask(isnan(x))
-    if correction.is_integer():  # also captures 0.0, 1.0, etc.
-        return x.std(skipna=True, ddof=int(correction))
-
-    estimate = x.std(skipna=True, ddof=0)
-    count = x.count()
-    dof = count - correction
-    return estimate * sqrt(count / dof)

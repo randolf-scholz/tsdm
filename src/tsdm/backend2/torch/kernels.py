@@ -6,14 +6,12 @@ __all__ = [
     "between",
     "drop_nan",
     "drop_null",
+    "equal",
     "is_null",
     "isclose",
     "item",
     "masked_replace",
-    "nanmax",
-    "nanmean",  # thin wrapper of nanmean
-    "nanmin",
-    "nanstd",
+    "not_equal",
     "outside",
     "safe_cast",
     "shape",
@@ -29,7 +27,7 @@ import array_api_compat.torch as xp
 import torch
 from torch import Tensor
 
-from tsdm.backend2.abstract import Axis, PyScalar
+from tsdm.backend2.abstract import PyScalar
 from tsdm.backend2.common import (
     ShapeError,
     _validate_interval_bounds,
@@ -153,6 +151,35 @@ def array_equal(
     )
 
 
+def equal(
+    x1: Tensor | Scalar, x2: Tensor | Scalar, /, *, equal_nan: bool = False
+) -> Tensor:
+    r"""Compare broadcast values, optionally matching NaNs."""
+    reference = x1 if isinstance(x1, Tensor) else x2
+    if not isinstance(reference, Tensor):
+        raise TypeError("At least one operand must be a Tensor.")
+
+    if equal_nan and (dtype := xp.result_type(x1, x2)).is_complex:
+        device = reference.device
+        a = torch.as_tensor(x1, dtype=dtype, device=device)
+        b = torch.as_tensor(x2, dtype=dtype, device=device)
+        real = equal(a.real, b.real, equal_nan=True)
+        imag = equal(a.imag, b.imag, equal_nan=True)
+        return real & imag
+
+    result = xp.equal(x1, x2)
+    if equal_nan:
+        result = result | ((x1 != x1) & (x2 != x2))
+    return result
+
+
+def not_equal(
+    x1: Tensor | Scalar, x2: Tensor | Scalar, /, *, equal_nan: bool = False
+) -> Tensor:
+    r"""Return the complement of `equal`."""
+    return ~equal(x1, x2, equal_nan=equal_nan)
+
+
 def item(x: Tensor, /) -> PyScalar:
     r"""Return the only element of the tensor."""
     try:
@@ -257,72 +284,3 @@ def drop_nan(x: Tensor, /) -> Tensor:
     if x.ndim != 1:
         raise ShapeError("drop_nan requires a one-dimensional tensor.")
     return x[~x.isnan()] if x.is_floating_point() or x.is_complex() else x
-
-
-def nanmax(x: Tensor, /, *, axis: Axis = None, keepdims: bool = False) -> Tensor:
-    r"""Return the maximum along the selected axes, ignoring NaNs."""
-    dim = axis if axis is not None else tuple(range(x.ndim))
-    if dim == ():
-        return x
-    if not x.is_floating_point():
-        return x.amax(dim=dim, keepdim=keepdims)
-
-    mask = x.isnan()
-    return (
-        x
-        .masked_fill(mask, -torch.inf)
-        .amax(dim=dim, keepdim=keepdims)
-        .masked_fill(mask.all(dim=dim, keepdim=keepdims), torch.nan)
-    )
-
-
-def nanmin(x: Tensor, /, *, axis: Axis = None, keepdims: bool = False) -> Tensor:
-    r"""Return the minimum along the selected axes, ignoring NaNs."""
-    dim = axis if axis is not None else tuple(range(x.ndim))
-    if dim == ():
-        return x
-    if not x.is_floating_point():
-        return x.amin(dim=dim, keepdim=keepdims)
-
-    mask = x.isnan()
-    return (
-        x
-        .masked_fill(mask, torch.inf)
-        .amin(dim=dim, keepdim=keepdims)
-        .masked_fill(mask.all(dim=dim, keepdim=keepdims), torch.nan)
-    )
-
-
-def nanmean(x: Tensor, /, *, axis: Axis = None, keepdims: bool = False) -> Tensor:
-    r"""Return the mean along the selected axes, ignoring NaNs."""
-    if axis == ():
-        # PyTorch reduces all dimensions for dim=(). Reduce a singleton instead.
-        x, axis, keepdims = x.unsqueeze(-1), -1, False
-    return torch.nanmean(x, dim=axis, keepdim=keepdims)
-
-
-def nanstd(
-    x: Tensor,
-    /,
-    *,
-    axis: Axis = None,
-    correction: float = 0,
-    keepdims: bool = False,
-) -> Tensor:
-    r"""Return the standard deviation along the selected axes, ignoring NaNs."""
-    dim = axis if axis is not None else tuple(range(x.ndim))
-    assert correction >= 0
-    if not (x.is_floating_point() or x.is_complex()):
-        raise DTypeError("Expected a floating-point or complex tensor.")
-    if dim == ():
-        x, dim, keepdims = x.unsqueeze(-1), -1, False
-
-    mask = x.isnan()
-    count = (~mask).sum(dim=dim, keepdim=True)
-    dof = count - correction
-
-    mu = nanmean(x, axis=dim, keepdims=True)
-    r = (x - mu).masked_fill(mask, 0).abs()
-    scaled = r / dof.sqrt()
-    result = scaled.square().sum(dim=dim, keepdim=True).sqrt()
-    return result if keepdims else result.squeeze(dim)

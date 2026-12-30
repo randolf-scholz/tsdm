@@ -43,12 +43,12 @@ ROOT = Path(__file__).parents[1] / "src" / "tsdm" / "backend2"
 PACKAGE = "tsdm.backend2"
 HELPER_MODULE = "common"
 
-_PANDAS = ("pandas.common", "pandas.shared_kernels")
+_PANDAS = ("pandas.common", "pandas.shared_kernels", "pandas.reductions")
 BACKENDS: dict[str, tuple[str, ...]] = {
-    "numpy": ("numpy.data_types", "numpy.kernels"),
-    "torch": ("torch.data_types", "torch.kernels"),
-    "polars": ("polars.data_types", "polars.kernels"),
-    "pyarrow": ("pyarrow.data_types", "pyarrow.kernels"),
+    "numpy": ("numpy.data_types", "numpy.kernels", "numpy.reductions"),
+    "torch": ("torch.data_types", "torch.kernels", "torch.reductions"),
+    "polars": ("polars.data_types", "polars.kernels", "polars.reductions"),
+    "pyarrow": ("pyarrow.data_types", "pyarrow.kernels", "pyarrow.reductions"),
     "pandas.numpy": (
         *_PANDAS,
         "pandas.numpy.data_types",

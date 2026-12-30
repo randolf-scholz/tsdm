@@ -14,6 +14,7 @@ __all__ = [
     "concat",
     "drop_nan",
     "drop_null",
+    "equal",
     "full_like",
     "is_null",
     "isclose",
@@ -24,10 +25,7 @@ __all__ = [
     "masked_replace",
     "maximum",
     "minimum",
-    "nanmax",
-    "nanmean",
-    "nanmin",
-    "nanstd",
+    "not_equal",
     "ones_like",
     "outside",
     "safe_cast",
@@ -42,20 +40,19 @@ __all__ = [
 import datetime as dt
 from collections.abc import Callable, Sequence
 from itertools import pairwise
-from math import inf, sqrt
+from math import inf
 from typing import Any, cast, overload
 
 import pyarrow as pa
 import pyarrow.compute as pc
 from pyarrow import Array, ChunkedArray
 
-from tsdm.backend2.abstract import Axis, PyScalar
+from tsdm.backend2.abstract import PyScalar
 from tsdm.backend2.common import (
     BroadcastError,
     ShapeError,
     _broadcast_length,
     _validate_interval_bounds,
-    _validate_tabular_reduction,
     _validate_tolerances,
     generic_array_equal,
     generic_safe_cast,
@@ -272,6 +269,27 @@ def array_equal(
         cast_fn=safe_cast,
         equal_fn=_equal_values,
     )
+
+
+def equal(
+    x1: Array | Scalar, x2: Array | Scalar, /, *, equal_nan: bool = False
+) -> pa.BooleanArray:
+    r"""Compare broadcast values, propagating nulls and optionally matching NaNs."""
+    if isinstance(x1, Array) and isinstance(x2, Array):
+        x1, x2 = broadcast_arrays(x1, x2)
+
+    result = pc.equal(x1, x2)
+    if equal_nan:
+        both_nan = pc.and_(pc.not_equal(x1, x1), pc.not_equal(x2, x2))
+        result = pc.or_(result, both_nan)
+    return result
+
+
+def not_equal(
+    x1: Array | Scalar, x2: Array | Scalar, /, *, equal_nan: bool = False
+) -> pa.BooleanArray:
+    r"""Return the complement of `equal`, propagating nulls."""
+    return pc.invert(equal(x1, x2, equal_nan=equal_nan))
 
 
 def asarray(
@@ -597,47 +615,3 @@ def outside(
 ) -> pa.BooleanArray:
     r"""Return a boolean mask of present values outside the interval."""
     return _interval_mask(x, min, max, above=above, below=below, inside=False)
-
-
-def nanmax(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
-    r"""Return the Arrow maximum, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    x = pc.if_else(isnan(x), None, x)
-    return pc.max(x, skip_nulls=True).as_py()
-
-
-def nanmin(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
-    r"""Return the Arrow minimum, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    x = pc.if_else(isnan(x), None, x)
-    return pc.min(x, skip_nulls=True).as_py()
-
-
-def nanmean(x: Array, /, *, axis: Axis = None, keepdims: bool = False) -> pa.Scalar:
-    r"""Return the Arrow mean, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    x = pc.if_else(isnan(x), None, x)
-    return pc.mean(x, skip_nulls=True).as_py()
-
-
-def nanstd(
-    x: Array,
-    /,
-    *,
-    axis: Axis = None,
-    correction: float = 0,
-    keepdims: bool = False,
-) -> pa.Scalar:
-    r"""Return the Arrow standard deviation, ignoring NaNs and nulls."""
-    _validate_tabular_reduction(axis, keepdims=keepdims)
-    x = pc.if_else(isnan(x), None, x)
-    if correction.is_integer():  # also captures 0.0, 1.0, etc.
-        return pc.stddev(x, skip_nulls=True, ddof=int(correction))
-
-    # float ddof not supported. Instead, compute the
-    # max-likelihood estimate (ddof=0) and rescale it
-    estimate = pc.stddev(x, skip_nulls=True, ddof=0)
-    count = len(x) - x.null_count
-    dof = count - correction
-    scale = pa.scalar(sqrt(count / dof), type=estimate.type)
-    return pc.multiply(estimate, scale).as_py()
