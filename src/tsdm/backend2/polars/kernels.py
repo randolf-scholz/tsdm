@@ -16,11 +16,11 @@ __all__ = [
     "drop_null",
     "equal",
     "full_like",
-    "is_null",
     "isclose",
     "isfinite",
     "isinf",
     "isnan",
+    "isnull",
     "item",
     "masked_replace",
     "maximum",
@@ -67,7 +67,7 @@ from .data_types import result_type, supports_nan
 
 abs = Series.abs  # ruff: ignore[A001]
 sign = Series.sign
-is_null = Series.is_null
+isnull = Series.is_null
 drop_null = Series.drop_nulls
 drop_nan = Series.drop_nans
 

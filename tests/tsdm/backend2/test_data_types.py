@@ -353,7 +353,7 @@ class TestTemporalTypes:
         ones = xp.ones_like(condition, dtype=dtype)
         assert xp.array_equal(xp.where(condition, ones, zeros), expected)
         nulls = xp.full_like(expected, None, dtype=dtype)
-        assert list(map(bool, xp.is_null(nulls))) == [True, True, True]
+        assert list(map(bool, xp.isnull(nulls))) == [True, True, True]
 
         assert xp.array_equal(xp.drop_nan(expected), expected)
         assert xp.array_equal(xp.drop_null(expected), expected[:2])

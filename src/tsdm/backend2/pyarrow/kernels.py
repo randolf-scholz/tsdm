@@ -16,11 +16,11 @@ __all__ = [
     "drop_null",
     "equal",
     "full_like",
-    "is_null",
     "isclose",
     "isfinite",
     "isinf",
     "isnan",
+    "isnull",
     "item",
     "masked_replace",
     "maximum",
@@ -67,7 +67,7 @@ from .data_types import DataTypes, result_type, supports_nan
 
 abs: Callable[[Array], Array] = pc.abs  # ruff: ignore[A001]
 where: Callable[[Array, Array | Scalar, Array | Scalar], Array] = pc.if_else
-is_null: Callable[[Array], pa.BooleanArray] = pc.is_null
+isnull: Callable[[Array], pa.BooleanArray] = pc.is_null
 drop_null = Array.drop_null
 
 

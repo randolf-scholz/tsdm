@@ -7,8 +7,8 @@ __all__ = [
     "drop_nan",
     "drop_null",
     "equal",
-    "is_null",
     "isclose",
+    "isnull",
     "item",
     "masked_replace",
     "not_equal",
@@ -188,7 +188,7 @@ def split[S: np.generic](
     return tuple(np.split(x, indices, axis=axis))
 
 
-def is_null(x: NDArray, /) -> NDArray[np.bool_]:
+def isnull(x: NDArray, /) -> NDArray[np.bool_]:
     return np.zeros_like(x, dtype=np.bool_)
 
 

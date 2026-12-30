@@ -7,8 +7,8 @@ __all__ = [
     "drop_nan",
     "drop_null",
     "equal",
-    "is_null",
     "isclose",
+    "isnull",
     "item",
     "masked_replace",
     "not_equal",
@@ -206,7 +206,7 @@ def split(
     return torch.tensor_split(x, indices, dim=axis)
 
 
-def is_null(x: Tensor, /) -> Tensor:
+def isnull(x: Tensor, /) -> Tensor:
     return torch.zeros_like(x, dtype=torch.bool)
 
 

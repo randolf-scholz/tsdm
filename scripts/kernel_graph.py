@@ -91,7 +91,7 @@ r"""Groups of kernels that may only use their own group, earlier groups, and
 kernels that are not listed. Unlisted kernels may only use each other."""
 
 PLANNED: Graph = {
-    "array_allclose": {"is_null", "isnan"},
+    "array_allclose": {"isnan", "isnull"},
     "safe_asarray": {"array_allclose", "array_equal", "asarray"},
     "as_array_like": {"asarray", "astype", "result_type", "safe_asarray"},
     "allclose": {"array_allclose", "as_array_like", "broadcast_arrays"},

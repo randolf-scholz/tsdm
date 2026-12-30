@@ -191,6 +191,7 @@ ignore = [
     "N817", # camelcase imported as acronym
     # pandas
     "PD002", # pandas-use-of-inplace-argument
+    "PD003", # pandas-use-of-dot-is-null
     "PD010", # pandas-use-of-dot-pivot-or-unstack
     "PD011", # pandas-use-of-dot-values
     "PD013", # pandas-use-of-dot-stack

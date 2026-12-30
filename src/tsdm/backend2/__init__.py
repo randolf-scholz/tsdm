@@ -49,7 +49,7 @@ registered names and are also available directly on each backend namespace.
 
 `isnan(x)` detects NaNs and native NaTs and propagates stored nulls.
 
-The `is_null` kernel identifies
+The `isnull` kernel identifies
 stored nulls and returns all false for ordinary NumPy arrays and PyTorch
 tensors. For pandas, null detection follows the dtype's representation.
 For example, NumPy-backed float series store missing values as NaNs.

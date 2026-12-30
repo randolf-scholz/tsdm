@@ -525,7 +525,7 @@ class DataTypeKernels[Array, DataType](
         r"""Return whether the dtype can store a null without changing dtype.
 
         The contract covers native dtypes and names recognized by the backend's
-        `DataTypeRegistry`. A null is a missing value recognized by `is_null`,
+        `DataTypeRegistry`. A null is a missing value recognized by `isnull`,
         distinct from a NaN or NaT recognized by `isnan`.
         """
 
@@ -1752,7 +1752,7 @@ class ExtendedArrayKernels[Array, Scalar, DataType, Device](
             - [PyTorch `Tensor.masked_fill`](https://docs.pytorch.org/docs/main/generated/torch.Tensor.masked_fill.html)
         """
 
-    def is_null(self, x: Array, /) -> Array:
+    def isnull(self, x: Array, /) -> Array:
         r"""Return where the array is null (but not NaN)."""
 
     def drop_null(self, x: Array, /) -> Array:

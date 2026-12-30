@@ -4,10 +4,10 @@ __all__ = [
     "broadcast_arrays",
     "broadcast_to",
     "get_dtype",
-    "is_null",
     "isfinite",
     "isinf",
     "isnan",
+    "isnull",
     "result_type",
     "safe_cast",
     "supports_nan",
@@ -50,7 +50,7 @@ def supports_nan(dtype: DataType, /) -> bool:
             return False
 
 
-def is_null(x: Series, /) -> Series:
+def isnull(x: Series, /) -> Series:
     r"""Detect stored nulls while excluding NaNs and NaTs."""
     nan_mask = isnan(x)
     return nan_mask.isna().astype(nan_mask.dtype)
@@ -303,8 +303,8 @@ def asarray(
 def _equal_values(x: Series, y: Series, /, *, equal_nan: bool) -> bool:
     r"""Compare values of identically indexed series using native operations."""
     # Compare stored nulls and NaNs separately.
-    x_null = is_null(x)
-    y_null = is_null(y)
+    x_null = isnull(x)
+    y_null = isnull(y)
 
     if (x_null != y_null).any():
         return False

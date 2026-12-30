@@ -63,8 +63,8 @@ from .common import (
     astype,
     broadcast_arrays,
     broadcast_to,
-    is_null,
     isnan,
+    isnull,
     result_type,
     supports_nan,
     supports_null,
@@ -590,7 +590,7 @@ def outside(
 
 def drop_null(x: Series, /) -> Series:
     r"""Remove stored nulls, retaining NaNs and NaTs."""
-    return x[~is_null(x)]
+    return x[~isnull(x)]
 
 
 def drop_nan(x: Series, /) -> Series:
