@@ -927,7 +927,7 @@ class WrappedEncoder[X, Y](FittableEncoder[X, Y]):
     def fit(self, x: X, /) -> None:
         r"""Fit the encoder if it is a `FittableEncoder`."""
         match self.encoder:
-            case SupportsFit() as fittable:
+            case SupportsFit() as fittable:  # pyrefly: ignore[unreachable-match-case]
                 fittable.fit(x)
             case _:
                 pass

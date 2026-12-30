@@ -375,7 +375,7 @@ class BoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
         return np.log(data + self.offset)  # type: ignore
 
     def decode[Arr: SupportsArrayUfunc](self, data: Arr, /) -> Arr:
-        return np.maximum(np.exp(data) - self.offset, 0)  # pyrefly: ignore[bad-return]
+        return np.maximum(np.exp(data) - self.offset, 0)  # pyrefly: ignore[bad-return, unsupported-operation]
 
     def fit(self, data: SupportsArrayUfunc, /) -> None:
         array = np.asanyarray(data)
@@ -512,7 +512,7 @@ class LogitBoxCoxEncoder[T: SupportsArrayUfunc](FittableEncoder[T, T]):
 
     def decode[Arr: SupportsArrayUfunc](self, data: Arr, /) -> Arr:
         ey = np.exp(data)
-        r = (ey + (ey - 1) * self.offset) / (1 + ey)
+        r = (ey + (ey - 1) * self.offset) / (1 + ey)  # pyrefly: ignore[unsupported-operation]
         return np.clip(r, 0, 1)  # type: ignore
 
     def fit(self, data: SupportsArrayUfunc, /) -> None:
