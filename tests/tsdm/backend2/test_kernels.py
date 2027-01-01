@@ -1,4 +1,5 @@
 __all__ = [
+    "TestAggregation",
     "TestArrayEqual",
     "TestAsarray",
     "TestAstype",
@@ -9,6 +10,7 @@ __all__ = [
     "TestCloseness",
     "TestConcat",
     "TestDropMissing",
+    "TestEqual",
     "TestExtrema",
     "TestItem",
     "TestMaskedReplace",
@@ -142,7 +144,7 @@ def _arrow_null_comparison_unsupported(
 
 
 class TestPredicates:
-    PREDICATES = ["isfinite", "isinf", "isnan", "is_null"]
+    PREDICATES = ["isfinite", "isinf", "isnan", "isnull"]
     SIGN_DTYPES = [
         (backend, dtype)
         for backend, dtype in SAMPLE_DATA
@@ -154,7 +156,7 @@ class TestPredicates:
         lambda *_, backend, dtype, predicate, **__: (
             backend in Backend.pandas_pyarrow
             and dtype == "null"
-            and predicate in ("isnan", "is_null")
+            and predicate in ("isnan", "isnull")
         ),
         reason="https://github.com/pandas-dev/pandas/issues/73094",
     )
@@ -179,8 +181,8 @@ class TestPredicates:
                 result = xp.isnan(array)
                 actual = to_list(backend, result)
                 expected = py_is_nan(values)
-            case "is_null":
-                result = xp.is_null(array)
+            case "isnull":
+                result = xp.isnull(array)
                 actual = to_list(backend, result)
                 expected = py_is_null(values)
             case _:
@@ -285,8 +287,8 @@ class TestPredicates:
             case "isnan":
                 result = xp.isnan(arg)
                 [expected] = py_is_nan([value])
-            case "is_null":
-                result = xp.is_null(arg)
+            case "isnull":
+                result = xp.isnull(arg)
                 [expected] = py_is_null([value])
             case _:
                 raise AssertionError(f"Unknown predicate {predicate!r}.")
@@ -686,7 +688,7 @@ class TestAstype:
         assert xp.get_dtype(result) == xp.get_dtype("f32")
         expected_null = py_is_null(values)
         expected_nan = py_is_nan(values)
-        assert list(map(bool, xp.is_null(result))) == expected_null
+        assert list(map(bool, xp.isnull(result))) == expected_null
         assert to_list(backend, xp.isnan(result)) == expected_nan
 
 
@@ -982,7 +984,7 @@ class TestAsarray:
 
         result = xp.asarray([0.0, None, nan], dtype=xp.get_dtype("f32"))
         assert xp.get_dtype(result) == xp.get_dtype("f32")
-        assert list(map(bool, xp.is_null(result))) == [False, True, False]
+        assert list(map(bool, xp.isnull(result))) == [False, True, False]
         assert to_list(backend, xp.isnan(result)) == [False, None, True]
 
         scalar = xp.asarray(3)
@@ -1080,7 +1082,7 @@ class TestNewLikeMethods:
             assert xp.get_dtype(result) == xp.bool
             assert list(map(bool, result)) == [value] * len(array)
         expected_null = py_is_null(values)
-        assert list(map(bool, xp.is_null(array))) == expected_null
+        assert list(map(bool, xp.isnull(array))) == expected_null
 
     @pytest.mark.parametrize("backend", Backend)
     def test_full_like(self, backend: Backend) -> None:
@@ -1101,7 +1103,7 @@ class TestNewLikeMethods:
         result = xp.full_like(series, nan)
         assert result.dtype == series.dtype
         assert xp.isnan(result).to_list() == [True, True]
-        assert xp.is_null(result).to_list() == [False, False]
+        assert xp.isnull(result).to_list() == [False, False]
 
     def test_pandas_full_like_dtype_override(self) -> None:
         r"""Use the input dtype by default and honor an explicit dtype."""
@@ -1362,7 +1364,7 @@ class TestBroadcastArrays:
         pd.testing.assert_series_equal(first, anchor)
         pd.testing.assert_series_equal(aligned, expected)
         assert aligned.dtype == subset.dtype
-        assert xp.is_null(aligned).tolist() == [False, True, False, True, False]
+        assert xp.isnull(aligned).tolist() == [False, True, False, True, False]
 
     @pytest.mark.parametrize("name", ["i64", "u64", "bool", "f64"])
     def test_pandas_index_subset_requires_nullable_dtype(self, name: str) -> None:
@@ -2323,12 +2325,12 @@ class TestDropMissing:
         non_null = xp.drop_null(array)
         expected_non_null = list(compress(nans, map(not_, nulls)))
         assert to_list(backend, xp.isnan(non_null)) == expected_non_null
-        assert list(map(bool, xp.is_null(non_null))) == [False] * len(expected_non_null)
+        assert list(map(bool, xp.isnull(non_null))) == [False] * len(expected_non_null)
 
         non_nan = xp.drop_nan(array)
         expected_null = list(compress(nulls, map(not_, nans)))
         expected_non_nan = list(compress(nans, map(not_, nans)))
-        assert list(map(bool, xp.is_null(non_nan))) == expected_null
+        assert list(map(bool, xp.isnull(non_nan))) == expected_null
         assert to_list(backend, xp.isnan(non_nan)) == expected_non_nan
 
     @pytest.mark.parametrize("backend", Backend.IMPORTED)
