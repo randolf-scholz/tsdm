@@ -1,11 +1,6 @@
 r"""Test `module.class`."""
 
-import random
-from collections.abc import Iterable, Iterator
-from string import ascii_letters
-
-import pytest
-from pytest_benchmark.fixture import BenchmarkFixture
+from collections.abc import Iterable
 
 from tsdm.random.samplers import HierarchicalSampler, RandomSampler
 from tsdm.types import SupportsKeysAndGetItem
@@ -50,40 +45,3 @@ def test_hierarchical_sampler_dict() -> None:
     assert list(sampler.keys()) == ["first", "second"]
     assert list(sampler) == [("first", 1), ("first", 2), ("second", 3)]
     assert len(sampler) == 3
-
-
-@pytest.fixture
-def benchmark_data() -> dict[str, list[int]]:
-    # for each letter in the alphabet, list of random digits of size range(100, 1000)
-    return {
-        letter: [random.randint(0, 9) for _ in range(random.randint(100, 1000))]
-        for letter in ascii_letters
-    }
-
-
-@pytest.mark.benchmark
-@pytest.mark.parametrize("method", ["iter_with_iter", "iter_with_yield"])
-def test_iter_speed(benchmark: BenchmarkFixture, method: str) -> None:
-    class Foo:
-        def __init__(self) -> None:
-            self.data = list(range(100))
-
-        def __iter__(self) -> Iterator[int]:
-            return iter(self.data)
-
-    class Bar:
-        def __init__(self) -> None:
-            self.data = list(range(100))
-
-        def __iter__(self) -> Iterator[int]:
-            yield from self.data
-
-    match method:
-        case "iter_with_iter":
-            foo = Foo()
-            benchmark(exhaust_iterable, foo)
-        case "iter_with_yield":
-            bar = Bar()
-            benchmark(exhaust_iterable, bar)
-        case _:
-            raise AssertionError
