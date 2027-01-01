@@ -89,7 +89,7 @@ class SIR(BaseIVP_Generator):
         if x.max() > (self.X_MAX + tol):
             raise RuntimeError("Integrator produced vastly positive values.")
         if not np.allclose(x.sum(axis=-1), 1, atol=tol):
-            raise RuntimeError("Constraints vioalted.")
+            raise RuntimeError("Constraints violated.")
 
         x = x.clip(min=self.X_MIN, max=self.X_MAX)
         x /= x.sum(axis=-1, keepdims=True)

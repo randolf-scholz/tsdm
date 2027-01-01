@@ -88,7 +88,7 @@ def float_gcd(a: ArrayLike, /) -> float:
     z = x * np.float_power(2, fac)  # <- use float_power to avoid overflow!
 
     if not np.allclose(z, np.rint(z)):
-        raise ValueError("Numerical error accured during conversion!")
+        raise ValueError("Numerical error occured during conversion!")
 
     gcd = np.gcd.reduce(np.rint(z).astype(int))
     gcd *= 2 ** (-fac)
