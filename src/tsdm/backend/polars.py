@@ -396,8 +396,8 @@ def strip_whitespace[F: DataFrame](obj: F, /, *cols: str) -> F: ...
 def strip_whitespace(obj: Series | DataFrame, /, *cols: str) -> Series | DataFrame:
     r"""Trim string values, optionally restricting processing to selected columns.
 
-    Nonstrings and null values are preserved. Column names are only accepted
-    for DataFrames.
+    Nulls and non-string values are preserved.
+    Column names are only accepted for DataFrames.
     """
     match obj:
         case DataFrame():
