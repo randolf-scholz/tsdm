@@ -1,43 +1,103 @@
-r"""Pretty printing utility for generic types.
+r"""Concise, readable representations of nested Python objects.
 
-Provides functions for pretty printing:
+Large arrays, tables, and deeply nested containers make the builtin `repr` hard to
+read. This module summarizes them instead: arrays and tables are reduced to their
+shape and dtypes, long containers are truncated in the middle, and nested values
+are abbreviated beyond a configurable depth.
 
-- Sequences
-- Mappings
-- Sets
-- Dataclasses
-- Namedtuples
-- Arrays (NumPy, PyTorch, pandas, Polars), summarized by shape and dtype;
-    single-element arrays also show their value.
-- DTypes (numpy, torch, pandas, polars)
+There are three entry points:
 
-The general output format is `Type@Modifier<Identifier>(values)`, with optional
-components depending on the object and formatting options. Builtin containers
-use their usual delimiters without a type prefix.
+- `repr_object` formats any object, selecting a formatter based on its type.
+- `repr_compact` gives a short summary that never expands containers.
+- `pretty_repr` is a class decorator that installs `repr_object` as `__repr__`.
+
+Output follows the pattern `Title@Modifier<Identifier>(values)`, where
+
+- `Title` is the type name by default. Builtin lists, tuples, dicts, and sets omit it
+  and use their usual delimiters. Other containers from `builtins` and `collections`
+  add inner brackets like their native `repr`, for example `deque([1, 2])`.
+- `Modifier` is an optional annotation, such as a device.
+- `Identifier` is the category of the object, such as `mapping` or `dataclass`.
+  Arrays and tables show their shape here. Types from `builtins` and
+  `collections` omit it by default.
+
+See `ReprOptions` for the available options. The most commonly used ones are:
+
+- `recursive`: Nesting depth to expand, or `True` for no limit. With `False`, nested
+  containers are abbreviated, and dataclasses and named tuples only list field names.
+- `linebreaks`: Whether to place each item on its own line.
+- `maxitems`: Number of items to show before truncating.
 
 Examples:
-    ```text
-    Type<mapping>(
-        key1: value1,
-        key2: value2,
-        ...,
-        keyN: valueN,
-    )
+    Mappings are aligned by key. By default, only the outermost level is split
+    across lines:
 
-    Type<sequence>(
-        value1,
-        value2,
-        ...,
-        valueN,
-    )
+    >>> config = {"lr": 0.1, "layers": [64, 32]}
+    >>> print(repr_object(config))
+    {
+        lr    : 0.1,
+        layers: [64, 32],
+    }
 
-    Type<set>(
-        value1,
-        value2,
-        ...,
-        valueN,
+    Use `recursive` and `linebreaks` to control the level of detail:
+
+    >>> print(repr_object(config, recursive=True))
+    {
+        lr    : 0.1,
+        layers: [
+            64,
+            32,
+        ],
+    }
+    >>> print(repr_object(config, linebreaks=False))
+    {lr: 0.1, layers: [64, 32]}
+    >>> print(repr_object(config, recursive=False))
+    {lr: 0.1, layers: [...]}
+
+    Long containers keep their first and last items:
+
+    >>> print(repr_object(list(range(100)), linebreaks=False, maxitems=4))
+    [0, 1, ..., 98, 99]
+
+    Arrays and tables are summarized by shape and dtype. Arrays with a single
+    element show its value instead of the dtype:
+
+    >>> import numpy as np
+    >>> import pandas as pd
+    >>> print(repr_object(np.zeros((2, 3))))
+    ndarray<2,3>[float64]
+    >>> print(repr_object(np.array([1.5])))
+    ndarray<1>(1.5)
+    >>> print(repr_object(pd.DataFrame({"ID": [1, 2], "value": [0.2, 0.3]})))
+    DataFrame<2,2>[int64, float64]
+
+    The title, modifier, and identifier can be customized:
+
+    >>> from typing import NamedTuple
+    >>> class Point(NamedTuple):
+    ...     x: float
+    ...     y: float
+    >>> point = Point(1.0, 2.0)
+    >>> print(repr_object(point, linebreaks=False))
+    Point<namedtuple>(x: 1.0, y: 2.0)
+    >>> print(repr_object(point, linebreaks=False, modifier="cpu", identifier="2D"))
+    Point@cpu<2D>(x: 1.0, y: 2.0)
+
+    Decorate a class with `pretty_repr` to use this format everywhere. Dataclass
+    fields declared with `repr=False` stay hidden:
+
+    >>> from dataclasses import dataclass, field
+    >>> @pretty_repr
+    ... @dataclass
+    ... class Batch:
+    ...     name: str
+    ...     data: np.ndarray
+    ...     cache: dict = field(default_factory=dict, repr=False)
+    >>> Batch("train", np.zeros((32, 8)))
+    Batch<dataclass>(
+        name: 'train',
+        data: ndarray<32,8>[float64],
     )
-    ```
 """
 
 __all__ = [
@@ -61,12 +121,22 @@ __all__ = [
 
 import dataclasses
 import datetime as dt
+from collections import (
+    ChainMap,
+    Counter,
+    OrderedDict,
+    UserDict,
+    UserList,
+    UserString,
+    defaultdict,
+    deque,
+)
 from collections.abc import Callable, Mapping, Sequence, Set as AbstractSet, Sized
 from enum import StrEnum
 from functools import partial
 from itertools import islice
 from math import prod
-from types import BuiltinFunctionType, FunctionType
+from types import BuiltinFunctionType, FunctionType, MappingProxyType
 from typing import Any, Final, Protocol, Self, TypedDict, Unpack, cast
 
 from tsdm.types import (
@@ -97,6 +167,35 @@ RECURSIVE: Final[bool | int] = 1
 r"""Default recursion depth for nested representations."""
 ALIGN: Final[bool] = True
 r"""Whether mapping keys are aligned by default."""
+
+_LITERAL_BRACKETS: Final[dict[type, tuple[str, str]]] = {
+    list: ("[", "]"),
+    tuple: ("(", ")"),
+    dict: ("{", "}"),
+    set: ("{", "}"),
+}
+r"""Brackets of containers with literal syntax, which are shown without a title."""
+
+_WRAPPED_BRACKETS: Final[dict[type, tuple[str, str]]] = {
+    # mappings
+    frozendict: ("({", "})"),
+    MappingProxyType: ("({", "})"),
+    ChainMap: ("({", "})"),
+    Counter: ("({", "})"),
+    OrderedDict: ("({", "})"),
+    UserDict: ("({", "})"),
+    defaultdict: ("({", "})"),
+    # sequences
+    UserList: ("([", "])"),
+    deque: ("([", "])"),
+    # sets
+    frozenset: ("({", "})"),
+    type({}.keys()): ("([", "])"),
+    type({}.items()): ("([", "])"),
+    type(OrderedDict().keys()): ("([", "])"),
+    type(OrderedDict().items()): ("([", "])"),
+}
+r"""Brackets of nonempty standard containers that are shown with a title."""
 
 
 class ReprOptions(TypedDict, closed=True, total=False):
@@ -154,7 +253,7 @@ def _is_builtin_singleton(obj: object, /) -> bool:
 
 
 def _repr_python_scalar(arg: object, /) -> str | None:
-    r"""Format known scalars, using native repr for datetime and timedelta subclasses."""
+    r"""Format scalars, strings, and ranges by value."""
     if _is_builtin_singleton(arg):
         return repr(arg)
 
@@ -163,6 +262,11 @@ def _repr_python_scalar(arg: object, /) -> str | None:
         return str.__repr__(cast("str", arg))
     if issubclass(cls, bytes):
         return bytes.__repr__(cast("bytes", arg))
+    if issubclass(cls, bytearray):
+        return bytearray.__repr__(cast("bytearray", arg))
+    if issubclass(cls, UserString):
+        # Items of a UserString are UserStrings, so it cannot be shown as a sequence.
+        return f"{cls.__name__}({cast('UserString', arg).data!r})"
     if issubclass(cls, bool):
         return bool.__repr__(cast("bool", arg))
     if issubclass(cls, int):
@@ -174,7 +278,8 @@ def _repr_python_scalar(arg: object, /) -> str | None:
     if issubclass(cls, (dt.datetime, dt.timedelta)):
         # Subclasses can carry state the builtin repr loses, such as nanoseconds.
         return repr(arg)
-    if issubclass(cls, sentinel):
+    if issubclass(cls, (sentinel, range)):
+        # Listing the items of a range would read as its start, stop, and step.
         return repr(arg)
     return None
 
@@ -233,6 +338,31 @@ def _repr_dtype(dtype: object, /) -> str:
 def _repr_identifier(label: str, /) -> str:
     r"""Enclose a nonempty label in angle brackets."""
     return f"<{label}>" if label else ""
+
+
+def _default_identifier(obj: object, /) -> str | None:
+    r"""Return the category label, or `None` for `builtins` and `collections` types."""
+    if type(obj).__module__ in {"builtins", "collections"}:
+        return None
+    return Identifier.get(obj)
+
+
+def _title_and_brackets(
+    cls: type, /, *, size: int, title: str | None = None
+) -> tuple[str, str, str]:
+    r"""Return the title and the opening and closing brackets of a container.
+
+    Containers with literal syntax have no title. Other empty containers are shown
+    as `Title()`, including the empty set, since `{}` denotes an empty dictionary.
+    """
+    if cls is set and size == 0:
+        return "", "set(", ")"
+    if cls in _LITERAL_BRACKETS:
+        left, right = _LITERAL_BRACKETS[cls]
+        return "", left, right
+    title = cls.__name__ if title is None else title
+    left, right = _WRAPPED_BRACKETS.get(cls, ("(", ")")) if size else ("(", ")")
+    return title, left, right
 
 
 def _item_bounds(size: int, maxitems: int, /) -> tuple[int, int]:
@@ -312,30 +442,37 @@ def _repr_mapping(
         wrapped: Object whose type supplies the default title and delimiters.
 
     Note:
-        Unless `repr_fn` is supplied, recursive formatting uses `repr_generic`
-        for values; nonrecursive formatting uses `repr_shortform`. Keys are
-        rendered with `str`. Builtin dictionaries use braces and only display
-        explicitly supplied identifiers.
+        Unless `repr_fn` is supplied, recursive formatting uses `repr_object`
+        for values; nonrecursive formatting uses `repr_compact`. Keys are
+        rendered with `str`. Builtin dictionaries use braces. Types from
+        `builtins` and `collections` only display explicitly supplied identifiers.
 
     Examples:
-        Schematic output for a custom mapping:
+        Custom mapping types show their name and category:
 
-        ```text
-        Name<mapping>(
-            key1: value1,
-            key2: value2,
+        >>> from collections import UserDict
+        >>> class MyDict(UserDict): ...
+        >>> config = MyDict(lr=0.1, layers=[64, 32])
+        >>> print(_repr_mapping(config))
+        MyDict<mapping>(
+            lr    : 0.1,
+            layers: [64, 32],
         )
-        ```
+
+        Nonrecursive output is inline and abbreviates nested containers:
+
+        >>> print(_repr_mapping(config, recursive=False))
+        MyDict(lr: 0.1, layers: [...])
     """
     # set type & wrapped
     wrapped = obj if wrapped is None else wrapped
     cls = type(wrapped)
 
-    title = title if title is not None else cls.__name__
-
     modifier = f"@{modifier}" if modifier is not None else ""
 
     size = len(obj)
+
+    title, left, right = _title_and_brackets(cls, size=size, title=title)
 
     multiline = (
         False if size == 0  # always inline if empty mapping
@@ -355,14 +492,8 @@ def _repr_mapping(
         else 0
     )  # fmt: skip
 
-    left, right = "(", ")"
-
-    # special treatment for dict:
-    if cls is dict:
-        left, right = "{", "}"
-        title = ""
-    elif identifier is None and recursive:
-        identifier = Identifier.get(wrapped)
+    if identifier is None and recursive:
+        identifier = _default_identifier(wrapped)
 
     # set repr_func
     repr_func = _child_formatter(
@@ -439,45 +570,49 @@ def _repr_sequence(
     r"""Return a string representation of a sequence object.
 
     Unless `repr_fn` is supplied, `recursive=False` formats items with
-    `repr_shortform`, while `recursive=True` uses `repr_generic`. A positive
+    `repr_compact`, while `recursive=True` uses `repr_object`. A positive
     integer limits the recursion depth. With `linebreaks=None`, recursive
     representations use line breaks; empty sequences are always inline.
 
-    Builtin lists use brackets and tuples use parentheses, without a title or
-    identifier. Custom sequences use their type name and an optional
-    `<sequence>` identifier. Long sequences show head and tail items separated
-    by an ellipsis.
+    Builtin lists use brackets and tuples use parentheses, without a title. Other
+    sequences use their type name. Types from `builtins` and `collections` only
+    display explicitly supplied identifiers, while other types are labeled
+    `<sequence>` by default. Long sequences show head and tail items separated by an
+    ellipsis.
 
     Examples:
-        Schematic nonrecursive output abbreviates nested containers:
+        Nonrecursive output abbreviates nested containers:
 
-        ```text
-        Name<sequence>(list(), dict())
-        ```
+        >>> from collections import UserList
+        >>> class MyList(UserList): ...
+        >>> items = MyList([[1, 2], {"key": "value"}])
+        >>> print(_repr_sequence(items, recursive=False))
+        MyList([...], {...})
 
-        Recursive output expands nested values, with line breaks when enabled:
+        Recursive output expands nested values, with line breaks by default:
 
-        ```text
-        Name<sequence>(
+        >>> print(_repr_sequence(items, recursive=True))
+        MyList<sequence>(
             [
                 1,
                 2,
             ],
             {
-                key: value,
+                key: 'value',
             },
         )
-        ```
+        >>> print(_repr_sequence(items, recursive=True, linebreaks=False))
+        MyList<sequence>([1, 2], {key: 'value'})
     """
     # set type & wrapped
     wrapped = obj if wrapped is None else wrapped
     cls = type(wrapped)
 
-    title = title if title is not None else cls.__name__
-
     modifier = f"@{modifier}" if modifier is not None else ""
 
     size = len(obj)
+
+    title, left, right = _title_and_brackets(cls, size=size, title=title)
 
     multiline = (
         False if size == 0  # always inline if empty sequence
@@ -491,16 +626,8 @@ def _repr_sequence(
         else MAXITEMS_INLINE
     )  # fmt: skip
 
-    left, right = "(", ")"
-
-    # special case list and tuple
-    if cls is list:
-        left, right = "[", "]"
-        title = ""
-    elif cls is tuple:
-        title = ""
-    elif identifier is None and recursive:
-        identifier = Identifier.get(wrapped)
+    if identifier is None and recursive:
+        identifier = _default_identifier(wrapped)
 
     # set repr_fun
     repr_func = _child_formatter(
@@ -535,8 +662,9 @@ def _repr_sequence(
 
     # compute the item representations
     head_end, tail_start = _item_bounds(size, item_limit)
-    head = [to_string(i, value) for i, value in enumerate(obj[:head_end])]
-    tail = [to_string(i, value) for i, value in enumerate(obj[tail_start:], tail_start)]
+    # Index items individually, since sequences like `deque` do not support slicing.
+    head = [to_string(i, obj[i]) for i in range(head_end)]
+    tail = [to_string(i, obj[i]) for i in range(tail_start, size)]
     body = _join_items(
         head,
         tail,
@@ -544,6 +672,8 @@ def _repr_sequence(
         linebreaks=multiline,
         padding=padding,
     )
+    if cls is tuple and size == head_end == 1 and not multiline:
+        body += ","  # `(x)` is not a tuple
 
     # assemble the string and add indentation
     label = _repr_identifier(identifier or "")
@@ -569,16 +699,20 @@ def _repr_set(
     title: str | None = None,
     wrapped: object | None = None,
 ) -> str:
-    r"""Return a string representation of a set-like object."""
+    r"""Return a string representation of a set-like object.
+
+    Builtin sets use braces, except that the empty set is shown as `set()` to
+    distinguish it from an empty dictionary.
+    """
     # set type & wrapped
     wrapped = obj if wrapped is None else wrapped
     cls = type(wrapped)
 
-    title = title if title is not None else cls.__name__
-
     modifier = f"@{modifier}" if modifier is not None else ""
 
     size = len(obj)
+
+    title, left, right = _title_and_brackets(cls, size=size, title=title)
 
     multiline = (
         False if size == 0  # always inline if empty set
@@ -592,14 +726,8 @@ def _repr_set(
         else MAXITEMS_INLINE
     )  # fmt: skip
 
-    left, right = "(", ")"
-
-    # special case set
-    if cls is set:
-        left, right = "{", "}"
-        title = ""
-    elif cls is not frozenset and identifier is None and recursive:
-        identifier = Identifier.get(wrapped)
+    if identifier is None and recursive:
+        identifier = _default_identifier(wrapped)
 
     # set repr_fun
     repr_func = _child_formatter(
@@ -690,7 +818,7 @@ def _repr_dataclass(
     )  # fmt: skip
 
     if identifier is None:
-        identifier = (Identifier.get(wrapped) if recursive else None) or ""
+        identifier = (_default_identifier(wrapped) if recursive else None) or ""
 
     fields = dataclasses.fields(obj)
 
@@ -759,7 +887,7 @@ def _repr_namedtuple(
     )  # fmt: skip
 
     if identifier is None:
-        identifier = (Identifier.get(wrapped) if recursive else None) or ""
+        identifier = (_default_identifier(wrapped) if recursive else None) or ""
 
     if recursive:
         return _repr_mapping(
@@ -969,7 +1097,27 @@ def repr_compact(
     /,
     **options: Unpack[ReprOptions],
 ) -> str:
-    r"""Return a compact representation using a value or its type name."""
+    r"""Return a short representation that never expands containers.
+
+    Scalars, strings, and ranges are shown by value, and types and functions by name.
+    Containers from `builtins` and `collections` show their brackets, with an ellipsis
+    if they are nonempty. All other objects, including subclasses of these containers,
+    are shown as their type name followed by `()`.
+
+    Examples:
+        >>> repr_compact(3.14)
+        '3.14'
+        >>> repr_compact([1, 2, 3])
+        '[...]'
+        >>> repr_compact({"a": 1})
+        '{...}'
+        >>> repr_compact([])
+        '[]'
+        >>> repr_compact(frozenset({1, 2}))
+        'frozenset({...})'
+        >>> repr_compact(range(3))
+        'range(0, 3)'
+    """
     identifier = options.get("identifier")
     obj_type = type(obj)
     for entry in (Identifier.TYPE, Identifier.FUNCTION):
@@ -984,9 +1132,14 @@ def repr_compact(
 
     wrapped = options.get("wrapped")
     displayed = obj if wrapped is None else wrapped
+    cls = type(displayed)
+    if cls in _LITERAL_BRACKETS or cls in _WRAPPED_BRACKETS:
+        size = len(cast("Sized", displayed))
+        title, left, right = _title_and_brackets(cls, size=size)
+        return f"{title}{label}{left}{'...' if size else ''}{right}"
     if identifier is None and options.get("recursive"):
-        label = _repr_identifier(Identifier.get(displayed) or "")
-    return f"{type(displayed).__name__}{label}()"
+        label = _repr_identifier(_default_identifier(displayed) or "")
+    return f"{cls.__name__}{label}()"
 
 
 def repr_object(

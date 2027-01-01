@@ -2,9 +2,19 @@ r"""Test tsdm.utils.pprint."""
 
 import datetime as dt
 import math
+from collections import (
+    ChainMap,
+    Counter,
+    OrderedDict,
+    UserDict,
+    UserList,
+    UserString,
+    defaultdict,
+    deque,
+)
 from collections.abc import Callable, Iterator, Mapping, Sequence, Set as AbstractSet
 from dataclasses import dataclass
-from types import SimpleNamespace
+from types import MappingProxyType, SimpleNamespace
 from typing import Any, NamedTuple
 
 import numpy as np
@@ -25,6 +35,7 @@ from tsdm.types import (
 from tsdm.utils.pprint import (
     INDENT,
     Identifier,
+    ReprOptions,
     _repr_array,
     _repr_dataclass,
     _repr_mapping,
@@ -232,6 +243,146 @@ def test_builtins(case: str) -> None:
 
 
 @pytest.mark.parametrize(
+    ("obj", "expected", "expected_compact"),
+    [
+        ([1], "[1]", "[...]"),
+        ((1,), "(1,)", "(...)"),
+        ((1, 2), "(1, 2)", "(...)"),
+        ({"a": 1}, "{a: 1}", "{...}"),
+        ({1}, "{1}", "{...}"),
+        (frozenset({1}), "frozenset({1})", "frozenset({...})"),
+        (frozendict(a=1), "frozendict({a: 1})", "frozendict({...})"),
+        (MappingProxyType({"a": 1}), "mappingproxy({a: 1})", "mappingproxy({...})"),
+        ({"a": 1}.keys(), "dict_keys(['a'])", "dict_keys([...])"),
+        ({"a": 1}.items(), "dict_items([('a', 1)])", "dict_items([...])"),
+        (OrderedDict(a=1).keys(), "odict_keys(['a'])", "odict_keys([...])"),
+        (OrderedDict(a=1).items(), "odict_items([('a', 1)])", "odict_items([...])"),
+        (memoryview(b"ab"), "memoryview(97, 98)", "memoryview()"),
+        (OrderedDict(a=1), "OrderedDict({a: 1})", "OrderedDict({...})"),
+        (Counter("a"), "Counter({a: 1})", "Counter({...})"),
+        (defaultdict(int, a=1), "defaultdict({a: 1})", "defaultdict({...})"),
+        (ChainMap({"a": 1}, {"b": 2}), "ChainMap({b: 2, a: 1})", "ChainMap({...})"),
+        (UserDict(a=1), "UserDict({a: 1})", "UserDict({...})"),
+        (UserList([1]), "UserList([1])", "UserList([...])"),
+        (deque([1]), "deque([1])", "deque([...])"),
+    ],
+)
+def test_standard_containers(obj: object, expected: str, expected_compact: str) -> None:
+    r"""Use native brackets and no automatic identifier for standard containers."""
+    assert repr_object(obj, linebreaks=False, recursive=True) == expected
+    assert repr_compact(obj) == expected_compact
+    assert repr_compact(obj, recursive=True) == expected_compact
+
+
+@pytest.mark.parametrize(
+    ("obj", "expected"),
+    [
+        ([], "[]"),
+        ((), "()"),
+        ({}, "{}"),
+        (set(), "set()"),
+        (frozenset(), "frozenset()"),
+        (frozendict(), "frozendict()"),
+        ({}.keys(), "dict_keys()"),
+        (OrderedDict(), "OrderedDict()"),
+        (UserList(), "UserList()"),
+        (deque(), "deque()"),
+    ],
+)
+def test_empty_standard_containers(obj: object, expected: str) -> None:
+    r"""Distinguish empty containers from nonempty ones."""
+    assert repr_object(obj) == expected
+    assert repr_compact(obj) == expected
+
+
+def test_standard_container_identifier() -> None:
+    r"""Place the identifier after the title, if there is one."""
+    options: ReprOptions = {"identifier": "custom", "linebreaks": False}
+    assert repr_object([1], **options) == "<custom>[1]"
+    assert repr_compact([1], **options) == "<custom>[...]"
+    assert repr_object(frozenset({1}), **options) == "frozenset<custom>({1})"
+    assert repr_compact(frozenset({1}), **options) == "frozenset<custom>({...})"
+
+
+def test_standard_container_multiline() -> None:
+    r"""Keep both brackets on the same line in multiline output."""
+    assert repr_object(deque([1, 2])) == "deque([\n    1,\n    2,\n])"
+    assert repr_object((1,)) == "(\n    1,\n)"
+
+
+def test_standard_container_subclass() -> None:
+    r"""Label subclasses defined outside of the standard library."""
+
+    class CustomList(UserList):
+        r"""A `UserList` subclass."""
+
+    assert repr_object(CustomList([1]), linebreaks=False) == "CustomList<sequence>(1)"
+
+
+@pytest.mark.parametrize(
+    ("obj", "expected"),
+    [
+        (bytearray(b"ab"), "bytearray(b'ab')"),
+        (bytearray(), "bytearray(b'')"),
+        (UserString("ab"), "UserString('ab')"),
+        (UserString(""), "UserString('')"),
+    ],
+)
+def test_string_like_types(obj: object, expected: str) -> None:
+    r"""Show string-like types by value rather than by item."""
+    assert repr_object(obj) == expected
+    assert repr_compact(obj) == expected
+
+
+@pytest.mark.parametrize(
+    ("size", "expected"),
+    [
+        (0, "deque()"),
+        (3, "deque([0, 1, 2])"),
+        (10, "deque([0, 1, ..., 9])"),
+    ],
+)
+def test_sequence_without_slicing(size: int, expected: str) -> None:
+    r"""Format and truncate sequences that only support integer indexing."""
+    obj = deque(range(size))
+    assert repr_object(obj, linebreaks=False, maxitems=3) == expected
+
+
+@pytest.mark.parametrize("obj", [range(0), range(3), range(1, 100, 2)])
+def test_range_native_repr(obj: range) -> None:
+    r"""Show ranges by their bounds rather than their items."""
+    assert repr_object(obj) == repr(obj)
+    assert repr_compact(obj) == repr(obj)
+    assert repr_object([obj], linebreaks=False) == f"[{obj!r}]"
+
+
+@pytest.mark.parametrize("recursive", [True, False])
+def test_repr_object_empty_set(recursive: bool) -> None:
+    r"""Distinguish empty sets from empty dictionaries."""
+    assert repr_object(set(), recursive=recursive) == "set()"
+    assert repr_object(frozenset(), recursive=recursive) == "frozenset()"
+    assert repr_object({}, recursive=recursive) == "{}"
+
+
+def test_repr_compact_container_subclass() -> None:
+    r"""Show the type name for subclasses of builtin containers."""
+
+    class CustomList(list):
+        r"""A list subclass."""
+
+    assert repr_compact(CustomList([1])) == "CustomList()"
+    assert repr_compact(CustomList([1]), recursive=True) == "CustomList<sequence>()"
+
+
+def test_nonrecursive_nested_containers() -> None:
+    r"""Abbreviate nested containers in nonrecursive representations."""
+    nested = [[1], [], {"a": 1}, {}]
+    assert repr_object(nested, recursive=False) == "[[...], [], {...}, {}]"
+    mapping = {"x": [1], "y": {}}
+    assert repr_object(mapping, recursive=False) == "{x: [...], y: {}}"
+
+
+@pytest.mark.parametrize(
     ("tup", "expected"),
     [
         (
@@ -321,8 +472,8 @@ def test_pprint_sequence(seq: Sequence, expected: str) -> None:
         (
             frozenset({1, "a"}),
             {
-                "frozenset(\n\t1,\n\t'a',\n)",
-                "frozenset(\n\t'a',\n\t1,\n)",
+                "frozenset({\n\t1,\n\t'a',\n})",
+                "frozenset({\n\t'a',\n\t1,\n})",
             },
         ),
     ],
@@ -363,7 +514,7 @@ def test_pprint_item_limit(
     assert repr_object(data, maxitems=limit, linebreaks=False) == sequence
     assert repr_object(entries, maxitems=limit, linebreaks=False) == mapping
     actual = repr_object(entries.keys(), maxitems=limit, linebreaks=False)
-    assert actual == f"dict_keys<set>({set_items})"
+    assert actual == f"dict_keys([{set_items}])"
 
 
 def test_pprint_item_limit_multiline() -> None:
