@@ -477,7 +477,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
 
         Write $fₖ = pₖ/qₖ$ and $f∗ = p/q$, and let $x$ be the original
         integer input. For the measured phase $uₖ$, the rounded residue
-        $rₖ = \operatorname{round}(qₖ uₖ)$ satisfies $rₖ ≡ pₖ x \pmod{qₖ}$
+        $rₖ = \round(qₖ uₖ)$ satisfies $rₖ ≡ pₖ x \pmod{qₖ}$
         when the absolute phase error is less than $1/(2qₖ)$ cycles.
         Since $qₖ ∣ q$ and $∑ₖ cₖ fₖ = p/q$, use the inverse $p⁻¹$ modulo $q$
         to recover the representative $x̂ ∈ [0, q)$.

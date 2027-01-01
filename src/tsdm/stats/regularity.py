@@ -28,7 +28,7 @@ def approx_float_gcd(
 
     The intended quantity is
 
-    $$ \operatorname{gcd}_ϵ(x) = \max\{y > 0 ∣ ∀i : \operatorname{dist}(xᵢ, yℤ) ≤ ϵ\} $$
+    $$ \gcd_ϵ(x) = \max\{y > 0 ∣ ∀i : \dist(xᵢ, yℤ) ≤ ϵ\} $$
 
     Warning:
         This experimental implementation is not reliable for all inputs and emits

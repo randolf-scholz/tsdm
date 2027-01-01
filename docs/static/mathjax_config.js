@@ -171,11 +171,18 @@ const unicodeLetterModifiersToTeX = (s) => s.replace(
 // SEE: https://www.sphinx-doc.org/en/master/usage/extensions/math.html#module-sphinx.ext.mathjax
 // SEE: https://docs.mathjax.org/en/v4.0/advanced/synchronize/filters.html#converting-unicode-numeric-superscripts-to-tex-ones
 window.MathJax = {
-    loader: {load: ["[tex]/ams", "[tex]/mathtools", "[tex]/physics", "[tex]/newcommand"]},
+    loader: {
+        load: [
+            "[tex]/mathtools",
+            "[mathoperators]/mathoperators.js",
+        ],
+        // Resolve relative to this file, since pages live at different depths.
+        paths: {mathoperators: new URL(".", document.currentScript.src).href.replace(/\/$/, "")},
+    },
     tex: {
         processEscapes: true,  // https://zensical.org/docs/authoring/math/
         processEnvironments: true,  // https://zensical.org/docs/authoring/math/
-        packages: {"[+]": ["ams", "mathtools", "physics", "newcommand"]},
+        packages: {"[+]": ["ams", "mathtools", "newcommand", "mathoperators"]},
         preFilters: [
             // Define pre-filter to convert Unicode superscripts to TeX syntax
             // NOTE: math is a MathItem object, math.math is a string.
@@ -191,78 +198,34 @@ window.MathJax = {
         ],
         inlineMath: [["\\(", "\\)"]],
         displayMath: [["\\[", "\\]"]],
-        macros: {
-            // constants
-            emp: "\\mathsf{emp}",  // empirical distribution
-            obs: "\\mathsf{obs}",  // observed distribution
-            nan: "\\texttt{NaN}",
-            // operators
-            Cov: "\\operatorname{Cov}",  // covariance
-            E: "\\operatorname{\\mathbf{E}}",  // expected value
-            KL: "\\operatorname{KL}",  // kullback-leibler divergence
-            Median: "\\operatorname{Median}",
-            NdtriExp: "\\operatorname{ndtri\\_exp}",
-            Seq: "\\operatorname{Seq}",  // sequence space
-            Var: "\\operatorname{\\mathbf{Var}}",  // variance
-            argmax: "\\operatorname*{arg\\,max}",
-            argmin: "\\operatorname*{arg\\,min}",
-            chol: "\\operatorname{chol}",  // cholesky decomposition
-            clip: "\\operatorname{clip}",
-            diag: "\\operatorname{diag}",
-            dist: "\\operatorname{dist}",
-            logsumexp: "\\operatorname{logsumexp}",
-            mae: "\\operatorname{\\mathbf{MAE}}",  // mean absolute error
-            mse: "\\operatorname{\\mathbf{MSE}}",  // mean squared error
-            nd: "\\operatorname{\\mathbf{ND}}",
-            nrmse: "\\operatorname{\\mathbf{NRMSE}}",
-            orth: "\\operatorname{orth}",  // orthogonal projection / QR decom
-            rank: "\\operatorname{rank}",
-            relu: "\\operatorname{ReLU}",
-            rsme: "\\operatorname{\\mathbf{RSME}}",
-            sign: "\\operatorname{sign}",
-            softplus: "\\operatorname{softplus}",
-            sym: "\\operatorname{sym}",  // symmetric part
-            tr: "\\operatorname{tr}",  // trace
-            tril: "\\operatorname{tril}",  // lower triangular
-            triu: "\\operatorname{triu}",  // upper triangular
-            // macros
-            bmat: ["\\begin{bmatrix} #1 \\end{bmatrix}", 1],
-            norm: ["\\left\\lVert #1\\right\\rVert", 1],
-            abs: ["\\left\\lvert #1\\right\\rvert", 1],
-            set: ["\\left\\{ #1 \\right\\}", 1],
-            seq: ["\\left( #1 \\right)", 1],
-            tuple: ["\\left( #1 \\right)", 1],
-            floor: ["\\left\\lfloor #1 \\right\\rfloor", 1],
-            ceil: ["\\left\\lceil #1 \\right\\rceil", 1],
-            op: ["\\operatorname{#1}", 1],
+        active: {
+            "√": "\\sqrt",  // U+221A Square Root
+            "∛": "\\sqrt[3]",  // U+221B Cube Root
+            "∜": "\\sqrt[4]",  // U+221C Fourth Root
+            "⁄": "\\over",  // U+2044 Fraction Slash
         },
-
-    },
-    output: {
-        linebreaks: {inline: false},
+        // NOTE: TeX macros are defined in mathoperators.js
     },
     options: {  // added for https://zensical.org/docs/authoring/math/
         ignoreHtmlClass: ".*|",
         processHtmlClass: "arithmatex",
-        // Zensical's search highlighting can insert a <mark> inside a formula.
-        // For example, ?h=uniform turns \op{Uniform} into \op{<mark>Uniform</mark>}.
-        // The tag interrupts MathJax's scan between the TeX delimiters, leaving raw TeX.
-        // Pass the tag's text to the scanner so it sees the original formula.
-        includeHtmlTags: {mark: (node, adaptor) => adaptor.textContent(node)},
     }
 };
 
-// This integrates MathJax with instant navigation.
+// NOTE: Uncomment this block if `navigation.instant` is enabled in zensical.toml.
+// Without instant navigation, MathJax typesets each page on load by itself.
+// The first event must be skipped: clearCache() would delete the CSS of the math
+// that MathJax has just rendered.
 // See: https://zensical.org/docs/authoring/math/
-// Adapted for MathJax 4: await startup to avoid refresh races, and await typesetting
-// so this callback completes after rendering. Omit clearCache() to preserve the
-// layout styles needed by equations already rendered during startup.
-document$.subscribe(async () => {
-    await MathJax.startup.promise;
-    MathJax.typesetClear()
-    MathJax.texReset()
-    await MathJax.typesetPromise()
-})
+// let firstLoad = true;
+// document$.subscribe(async () => {
+//     if (firstLoad) { firstLoad = false; return; }
+//     await MathJax.startup.promise;
+//     MathJax.startup.output.clearCache();
+//     MathJax.typesetClear();
+//     MathJax.texReset();
+//     await MathJax.typesetPromise();
+// });
 
 component$.subscribe(({ref}) => {
     if (ref.classList.contains("md-annotation"))

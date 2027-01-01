@@ -78,7 +78,7 @@ def fisher_rao_distance(p: ArrayLike, q: ArrayLike, /) -> NDArray[np.float64]:
 
     The implementation uses the equivalent chord formula
 
-    $$ d_{FR}(p,q) = 4\operatorname{atan2}(‖√p - √q‖₂,‖√p + √q‖₂)$$
+    $$ d_{FR}(p,q) = 4\opn{atan2}(‖√p - √q‖₂,‖√p + √q‖₂)$$
 
     to avoid cancellation in arccos near identical distributions.
 
