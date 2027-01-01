@@ -95,7 +95,7 @@ class datatype[T](NamedTuple):
     aliases: tuple[str, ...] = ()
 
     def __get__(self, instance: object | None, owner: type, /) -> T:
-        # this alloes INT = DTypeEntry(int, Kind.INT) to return `int`
+        # this allows INT = DTypeEntry(int, Kind.INT) to return `int`
         return self.dtype
 
 
