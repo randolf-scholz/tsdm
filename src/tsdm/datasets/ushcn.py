@@ -10,7 +10,7 @@ __all__ = [
     "RAWDATA_STATIC_COVARIATES_SCHEMA",
     "RAWDATA_TIMESERIES_SCHEMA",
     "STATIC_COVARIATES_SCHEMA",
-    "RAWTIMESERIES_SCHEMA",
+    "RAW_TIMESERIES_SCHEMA",
     "METADATA_SCHEMA",
     # Classes
     "USHCN",
@@ -41,17 +41,17 @@ METADATA_SCHEMA = {
 }  # fmt: skip
 
 TIMESERIES_METADATA = [
-    ("COOP_ID", "Int32"  , None, None, None, None,      None, "station identifier"),
-    ("DATE"   , "Date"   , None, None, None, None,      None, "observation date"  ),
-    ("PRCP", "Float32",    0, None,  True,  True, "0.01 in", "precipitation"      ),
-    ("SNOW", "Float32",    0, None,  True,  True, "0.1 in" , "snowfall"           ),
-    ("SNWD", "Float32",    0, None,  True,  True, "in"     , "snow depth"         ),
-    ("TMAX", "Float32", -100,  150, False, False, "℉"      , "maximum temperature"),
-    ("TMIN", "Float32", -100,  150, False, False, "℉"      , "minimum temperature"),
+    ("COOP_ID", "Int32", None, None,  None,  None,      None, "station identifier" ),
+    ("DATE"   ,  "Date", None, None,  None,  None,      None, "observation date"   ),
+    ("PRCP",  "Float32",    0, None,  True,  True, "0.01 in", "precipitation"      ),
+    ("SNOW",  "Float32",    0, None,  True,  True,  "0.1 in", "snowfall"           ),
+    ("SNWD",  "Float32",    0, None,  True,  True,      "in", "snow depth"         ),
+    ("TMAX",  "Float32", -100,  150, False, False,       "℉", "maximum temperature"),
+    ("TMIN",  "Float32", -100,  150, False, False,       "℉", "minimum temperature"),
 ]  # fmt: skip
 
 STATIC_COVARIATES_METADATA = [
-    ("COOP_ID"   , "Int32"  , None, None, None, None,  None, "station identifier"),
+    ("COOP_ID"    , "Int32"  , None,  None, None, None,  None, "station identifier"),
     ("LATITUDE"   , "Float32",  -90,    90, True, True,  "°" , "latitude"   ),
     ("LONGITUDE"  , "Float32", -180,   180, True, True,  "°" , "longitude"  ),
     ("ELEVATION"  , "Float32", -100, 10000, True, True,  "m" , "elevation"  ),
@@ -137,7 +137,7 @@ RAWDATA_STATIC_COVARIATES_SCHEMA = {
     "COMPONENT_3": pl.Int32,
     "UTC_OFFSET": pl.String,
 }
-RAWTIMESERIES_SCHEMA = {
+RAW_TIMESERIES_SCHEMA = {
     "COOP_ID": pl.Int32,
     "DATE": pl.Date,
     "ELEMENT": pl.Categorical,
@@ -384,7 +384,7 @@ class USHCN(PolarsDataset[Key]):
         "static_covariates"          : STATIC_COVARIATES_SCHEMA,
         "static_covariates_metadata" : METADATA_SCHEMA,
         "state_codes"                : STATE_CODES_SCHEMA,
-        "raw_timeseries"             : RAWTIMESERIES_SCHEMA,
+        "raw_timeseries"             : RAW_TIMESERIES_SCHEMA,
     }  # fmt: skip
     table_shapes = {  # pyright: ignore[reportAssignmentType]
         "timeseries"                 : (44497877, 7),
@@ -604,7 +604,7 @@ class USHCN(PolarsDataset[Key]):
                     )
                     .drop("YEAR", "MONTH", "DAY")
                     .drop_nulls(["DATE", "VALUE"])
-                    .select(*RAWTIMESERIES_SCHEMA)
+                    .select(*RAW_TIMESERIES_SCHEMA)
                     .sort("COOP_ID", "DATE", "ELEMENT")
                     .collect(engine="streaming")
                 )
