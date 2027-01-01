@@ -1,8 +1,6 @@
 # Hidden and dunder directories
 .*/
 __*__/
-!.config/
-!.github/
 
 # PyCharm and VS Code do not reliably separate machine-specific state from
 # shareable project settings. Ignore .idea and .vscode until this is resolved.
@@ -13,6 +11,13 @@ __*__/
 # https://github.com/microsoft/vscode/issues/40233
 #!.idea/
 #!.vscode/
+!.config/
+!.github/
+
+# Local, temporary and log files
+*.local.*
+*.tmp.*
+*.log
 
 # Python bytecode
 *.py[cod]
@@ -29,11 +34,6 @@ dist/
 .env
 .env.*
 !.env.example
-
-# Local, temporary and log files
-*.local.*
-*.tmp.*
-*.log
 
 # tensorboard
 *events.out.tfevents*
