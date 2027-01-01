@@ -925,6 +925,116 @@ class TestArrayEqual:
         assert not xp.array_equal(array[:1], array[1:], equal_nan=True)
 
 
+class TestEqual:
+    r"""Test the element-wise kernels `equal` and `not_equal`."""
+
+    X = [1.0, 1.0, inf, inf, nan, nan]
+    Y = [1.0, 2.0, inf, -inf, nan, 1.0]
+    NUMERIC_DTYPES = [
+        (backend, dtype) for backend, dtype in SAMPLE_DATA if dtype in DTypes.NUMERIC
+    ]
+    FLOATING_DTYPES = [
+        (backend, dtype) for backend, dtype in SAMPLE_DATA if dtype in DTypes.FLOATING
+    ]
+
+    @pytest.mark.parametrize(("backend", "dtype"), NUMERIC_DTYPES)
+    def test_regular_values(self, backend: Backend, dtype: DtypeName) -> None:
+        r"""Return boolean masks for every numeric dtype."""
+        xp = backend.namespace
+        kind = bool if dtype == "bool" else int
+        x = make_array([kind(0), kind(1), kind(1)], backend, dtype=dtype)
+        y = make_array([kind(0), kind(1), kind(0)], backend, dtype=dtype)
+
+        equal, not_equal = xp.equal(x, y), xp.not_equal(x, y)
+
+        assert to_list(backend, equal) == [True, True, False]
+        assert to_list(backend, not_equal) == [False, False, True]
+        assert xp.get_dtype(equal) == xp.bool
+        assert xp.get_dtype(not_equal) == xp.bool
+
+    @pytest.mark.parametrize("equal_nan", [False, True])
+    @pytest.mark.parametrize(("backend", "dtype"), FLOATING_DTYPES)
+    def test_nans(self, backend: Backend, dtype: DtypeName, *, equal_nan: bool) -> None:
+        r"""Match NaNs only on request, independently of operand order."""
+        xp = backend.namespace
+        left = make_array(self.X, backend, dtype=dtype)
+        right = make_array(self.Y, backend, dtype=dtype)
+        expected = [True, False, True, False, equal_nan, False]
+
+        for x, y in ((left, right), (right, left)):
+            equal = xp.equal(x, y, equal_nan=equal_nan)
+            not_equal = xp.not_equal(x, y, equal_nan=equal_nan)
+            assert to_list(backend, equal) == expected
+            assert to_list(backend, not_equal) == [not value for value in expected]
+
+    @pytest.mark.parametrize("equal_nan", [False, True])
+    @pytest.mark.parametrize("backend", Backend.NULLABLE)
+    def test_nulls(self, backend: Backend, *, equal_nan: bool) -> None:
+        r"""Return null if either operand is null, including pairs with NaN."""
+        xp = backend.namespace
+        left = make_array([None, None, None, 1.0], backend, dtype="f64")
+        right = make_array([None, nan, 1.0, 1.0], backend, dtype="f64")
+
+        for x, y in ((left, right), (right, left)):
+            equal = xp.equal(x, y, equal_nan=equal_nan)
+            not_equal = xp.not_equal(x, y, equal_nan=equal_nan)
+            assert to_list(backend, equal) == [None, None, None, True]
+            assert to_list(backend, not_equal) == [None, None, None, False]
+
+    @pytest.mark.parametrize("equal_nan", [False, True])
+    @pytest.mark.parametrize("backend", Backend.IMPORTED | {Backend.pandas_numpy})
+    def test_complex(self, backend: Backend, *, equal_nan: bool) -> None:
+        r"""Compare the real and imaginary components separately."""
+        xp = backend.namespace
+        x_values = [1 + 2j, 1 + 2j, complex(nan, 1), complex(nan, 1), complex(1, nan)]
+        y_values = [1 + 2j, 1 + 3j, complex(nan, 1), complex(nan, 2), complex(nan, 1)]
+        x = make_array(x_values, backend, dtype="c64")
+        y = make_array(y_values, backend, dtype="c64")
+
+        result = xp.equal(x, y, equal_nan=equal_nan)
+        assert to_list(backend, result) == [True, False, equal_nan, False, False]
+
+    @pytest.mark.parametrize("equal_nan", [False, True])
+    @pytest.mark.parametrize("backend", Backend)
+    def test_scalar(self, backend: Backend, *, equal_nan: bool) -> None:
+        r"""Accept a Python scalar as either operand."""
+        xp = backend.namespace
+        array = make_array([1.0, 2.0, nan], backend, dtype="f64")
+
+        for x, y in ((array, 1.0), (1.0, array)):
+            result = xp.equal(x, y, equal_nan=equal_nan)
+            assert to_list(backend, result) == [True, False, False]
+        for x, y in ((array, nan), (nan, array)):
+            result = xp.equal(x, y, equal_nan=equal_nan)
+            assert to_list(backend, result) == [False, False, equal_nan]
+
+    @pytest.mark.parametrize(
+        "backend", sorted(Backend.IMPORTED | {Backend.polars, Backend.pyarrow})
+    )
+    def test_positional_singleton_broadcast(self, backend: Backend) -> None:
+        r"""Repeat a length-one operand, including to length zero."""
+        xp = backend.namespace
+        array = make_array([1.0, nan], backend, dtype="f64")
+        singleton = make_array([nan], backend, dtype="f64")
+
+        for x, y in ((array, singleton), (singleton, array)):
+            assert to_list(backend, xp.equal(x, y)) == [False, False]
+            result = xp.equal(x, y, equal_nan=True)
+            assert to_list(backend, result) == [False, True]
+        assert to_list(backend, xp.equal(array[:0], singleton)) == []
+
+    def test_pandas_aligns_by_label(self) -> None:
+        r"""Align operands by label and fill absent labels with nulls."""
+        x = pd.Series({"a": 1, "b": 3}, dtype="Int16")
+        y = pd.Series({"b": 3}, dtype="Int16")
+        xp = array_namespace(x)
+        expected = pd.Series({"a": pd.NA, "b": True}, dtype="boolean")
+
+        pd.testing.assert_series_equal(xp.equal(x, y), expected)
+        pd.testing.assert_series_equal(xp.equal(y, x), expected)
+        pd.testing.assert_series_equal(xp.not_equal(x, y), ~expected)
+
+
 class TestAsarray:
     @pytest.mark.parametrize("backend", Backend.PANDAS)
     def test_pandas_asarray_infers_namespace_dtype(self, backend: Backend) -> None:
