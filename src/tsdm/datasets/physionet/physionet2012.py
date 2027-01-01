@@ -347,9 +347,7 @@ class PhysioNet2012(PolarsDataset[Key]):
         "static_covariates_metadata" :       (6,  8),
     }  # fmt: skip
 
-    def _clean_single_rawdataset(
-        self, fname: str, /
-    ) -> tuple[pl.DataFrame, pl.DataFrame]:
+    def _process_file(self, fname: str, /) -> tuple[pl.DataFrame, pl.DataFrame]:
         static_columns = list(STATIC_COVARIATES_SCHEMA)[1:]
         timeseries_columns = list(TIMESERIES_SCHEMA)[2:]
         static_frames: list[pl.DataFrame] = []
@@ -470,11 +468,11 @@ class PhysioNet2012(PolarsDataset[Key]):
         )
         return ts, md
 
-    def _clean_all_rawdatasets(self) -> None:
+    def _process_all_files(self) -> None:
         timeseries_frames: list[pl.DataFrame] = []
         static_frames: list[pl.DataFrame] = []
         for fname in self.rawdata_files:
-            ts, md = self._clean_single_rawdataset(fname)
+            ts, md = self._process_file(fname)
             timeseries_frames.append(ts)
             static_frames.append(md)
         ts = pl.concat(timeseries_frames)
@@ -511,6 +509,6 @@ class PhysioNet2012(PolarsDataset[Key]):
                     self.static_covariates_metadata,
                 )
             case "raw_timeseries" | "raw_metadata":
-                return self._clean_all_rawdatasets()
+                return self._process_all_files()
             case _:
                 raise KeyError(f"Unknown table: {key!r} not in {self.table_names}")

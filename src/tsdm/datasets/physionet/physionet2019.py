@@ -341,7 +341,7 @@ class PhysioNet2019(PolarsDataset[Key]):
         self.LOGGER.info("Concatenating DataFrames")
         return pl.concat(frames)
 
-    def _clean_all_rawdatasets(self) -> None:
+    def _process_all_files(self) -> None:
         table = pl.concat([self._get_frame(fname) for fname in self.rawdata_files])
 
         self.LOGGER.info("Creating Timeseries Table.")
@@ -423,7 +423,7 @@ class PhysioNet2019(PolarsDataset[Key]):
                     self.raw_metadata, self.static_covariates_metadata
                 )
             case "raw_timeseries" | "raw_metadata":
-                return self._clean_all_rawdatasets()
+                return self._process_all_files()
             case _:
                 raise KeyError(f"Unknown table: {key!r} not in {self.table_names}")
 
