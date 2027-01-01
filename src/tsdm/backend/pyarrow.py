@@ -35,6 +35,7 @@ from typing import Any, Literal, cast, overload
 
 import pyarrow as pa
 import pyarrow.compute as pc
+import pyarrow.lib as pyarrow_lib
 from pyarrow import (
     NA,
     Array,
@@ -47,7 +48,6 @@ from pyarrow import (
     Scalar,
     Table,
 )
-from pyarrow.types import lib as pyarrow_lib
 from tqdm import tqdm
 
 from .generic import get_outlier_options
@@ -576,7 +576,7 @@ def table_info(table: Table, /) -> None:
     r"""Print information about a table."""
     size = table.nbytes / (1024 * 1024 * 1024)
     print(f"shape={table.shape}  {size=:.3f} GiB")
-    max_keylen = max(map(len, table.column_names)) + 1
+    max_key_len = max(map(len, table.column_names)) + 1
     for name, col in tqdm(zip(table.column_names, table.columns, strict=True)):
         num_total = len(col)
         num_null = pc.sum(pc.is_null(col)).as_py()
@@ -591,7 +591,7 @@ def table_info(table: Table, /) -> None:
         entropy = compute_entropy(value_counts)
         dtype = str(col.type)[:10]
         print(
-            f"{name:{max_keylen}s}  {nulls=:s}  {num_uniques=:9d} ({uniques:8.3%})"
+            f"{name:{max_key_len}s}  {nulls=:s}  {num_uniques=:9d} ({uniques:8.3%})"
             f"  {entropy=:8.3%}  {dtype=:s}"
         )
 
