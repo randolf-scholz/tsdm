@@ -105,7 +105,7 @@ _UNIT_MAPPING = {
     **dict.fromkeys(("h", "hr", "hrs", "hour", "hours"), Unit.HOURS),
     **dict.fromkeys(("m", "min", "mins", "minute", "minutes"), Unit.MINUTES),
     **dict.fromkeys(("s", "sec", "secs", "second", "seconds"), Unit.SECONDS),
-    **dict.fromkeys(("ms", "mili", "milis", "millisecond", "milliseconds"), Unit.MILLISECONDS),
+    **dict.fromkeys(("ms", "milli", "millis", "millisecond", "milliseconds"), Unit.MILLISECONDS),
     **dict.fromkeys(("us", "µs", "μs", "microsecond", "microseconds"), Unit.MICROSECONDS),
     **dict.fromkeys(("ns", "nano", "nanos", "nanosecond", "nanoseconds"), Unit.NANOSECONDS),
 }  # fmt: skip
