@@ -91,8 +91,8 @@ class MinMaxScaler[T: FloatArray](FittableEncoder[T, T]):
         "safe_computation",
         "xmin_learnable",
         "xmax_learnable",
-        "xbar",
-        "ybar",
+        "xmid",
+        "ymid",
         "scale",
     )
 
@@ -110,14 +110,14 @@ class MinMaxScaler[T: FloatArray](FittableEncoder[T, T]):
     xmin_learnable: bool = field(init=False)
     xmax_learnable: bool = field(init=False)
 
-    xbar: float = field(init=False, default=UNDEFINED)
-    ybar: float = field(init=False, default=UNDEFINED)
+    xmid: float = field(init=False, default=UNDEFINED)
+    ymid: float = field(init=False, default=UNDEFINED)
     scale: float = field(init=False, default=UNDEFINED)
 
     def __post_init__(self) -> None:
         assert self.ymin is not UNDEFINED
         assert self.ymax is not UNDEFINED
-        self.ybar = (self.ymax + self.ymin) / 2
+        self.ymid = (self.ymax + self.ymin) / 2
         self.xmin_learnable = self.xmin is UNDEFINED
         self.xmax_learnable = self.xmax is UNDEFINED
 
@@ -129,13 +129,13 @@ class MinMaxScaler[T: FloatArray](FittableEncoder[T, T]):
         if self.xmax_learnable:
             self.xmax = float(backend.nanmax(data))
 
-        self.xbar = (self.xmax + self.xmin) / 2
+        self.xmid = (self.xmax + self.xmin) / 2
         self.scale = (self.ymax - self.ymin) / (self.xmax - self.xmin)
 
     def encode[S: FloatArray](self, x: S, /) -> S:
         r"""Maps [xₘᵢₙ, xₘₐₓ] to [yₘᵢₙ, yₘₐₓ]."""
         x_any = cast("Any", x)
-        y = (x_any - self.xbar) * self.scale + self.ybar
+        y = (x_any - self.xmid) * self.scale + self.ymid
         if self.safe_computation:
             # x < x_min, set y to y_min, x > x_max, set y to y_max
             backend = get_backend(x_any)
@@ -147,7 +147,7 @@ class MinMaxScaler[T: FloatArray](FittableEncoder[T, T]):
     def decode[S: FloatArray](self, y: S, /) -> S:
         r"""Maps [yₘᵢₙ, yₘₐₓ] to [xₘᵢₙ, xₘₐₓ]."""
         y_any = cast("Any", y)
-        x = (y_any - self.ybar) / self.scale + self.xbar
+        x = (y_any - self.ymid) / self.scale + self.xmid
         if self.safe_computation:
             # y < y_min, set x to x_min, y > y_max, set x to x_max
             backend = get_backend(y_any)
