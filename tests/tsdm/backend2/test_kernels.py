@@ -2377,6 +2377,124 @@ class TestDropMissing:
         pd.testing.assert_series_equal(xp.drop_nan(series), series.iloc[1:])
 
 
+class TestAggregation:
+    r"""Test the boolean reductions `all` and `any`."""
+
+    # values, expected `all`, expected `any`
+    BOOLEAN_CASES = {
+        "empty": ([], True, False),
+        "all-true": ([True, True], True, True),
+        "mixed": ([True, False], False, True),
+        "all-false": ([False, False], False, False),
+    }
+    # values, `all`, `any`, `all` with skip_nulls, `any` with skip_nulls
+    NULL_CASES = {
+        "true-null": ([True, None], None, True, True, True),
+        "false-null": ([False, None], False, None, False, False),
+        "mixed-null": ([True, False, None], False, True, False, True),
+        "only-null": ([None, None], None, None, True, False),
+    }
+    NUMERIC_DTYPES = [
+        (backend, dtype) for backend, dtype in SAMPLE_DATA if dtype in DTypes.NUMERIC
+    ]
+    FLOATING_DTYPES = [
+        (backend, dtype) for backend, dtype in SAMPLE_DATA if dtype in DTypes.FLOATING
+    ]
+
+    @staticmethod
+    def as_bool(value: Array, /) -> bool | None:
+        r"""Convert a reduction result to a Python bool, or None if it is null."""
+        return None if value is None or value is pd.NA else bool(value)
+
+    @pytest.mark.parametrize("skip_nulls", [False, True])
+    @pytest.mark.parametrize("case", BOOLEAN_CASES)
+    @pytest.mark.parametrize("backend", Backend)
+    def test_boolean(self, backend: Backend, case: str, *, skip_nulls: bool) -> None:
+        r"""Ignore `skip_nulls` if the input has no nulls."""
+        xp = backend.namespace
+        values, expected_all, expected_any = self.BOOLEAN_CASES[case]
+        array = make_array(values, backend, dtype="bool")
+
+        assert self.as_bool(xp.all(array, skip_nulls=skip_nulls)) is expected_all
+        assert self.as_bool(xp.any(array, skip_nulls=skip_nulls)) is expected_any
+
+    @pytest.mark.parametrize("dtype", ["bool", "i32", "f64"])
+    @pytest.mark.parametrize("case", NULL_CASES)
+    @pytest.mark.parametrize("backend", Backend.NULLABLE)
+    def test_nulls(self, backend: Backend, case: str, dtype: DtypeName) -> None:
+        r"""Follow Kleene logic by default and ignore nulls on request."""
+        xp = backend.namespace
+        values, all_, any_, all_skip, any_skip = self.NULL_CASES[case]
+        if dtype != "bool":
+            values = [None if value is None else int(value) for value in values]
+        array = make_array(values, backend, dtype=dtype)
+
+        assert self.as_bool(xp.all(array)) is all_
+        assert self.as_bool(xp.any(array)) is any_
+        assert self.as_bool(xp.all(array, skip_nulls=True)) is all_skip
+        assert self.as_bool(xp.any(array, skip_nulls=True)) is any_skip
+
+    @pytest.mark.parametrize(("backend", "dtype"), NUMERIC_DTYPES)
+    def test_numeric(self, backend: Backend, dtype: DtypeName) -> None:
+        r"""Treat exactly the nonzero elements as true."""
+        xp = backend.namespace
+        kind = bool if dtype == "bool" else int
+        zero, one = kind(0), kind(1)
+        # values, expected `all`, expected `any`
+        cases = (
+            ([one, one], True, True),
+            ([zero, one], False, True),
+            ([zero, zero], False, False),
+        )
+        for values, expected_all, expected_any in cases:
+            array = make_array(values, backend, dtype=dtype)
+            assert self.as_bool(xp.all(array)) is expected_all
+            assert self.as_bool(xp.any(array)) is expected_any
+
+    @pytest.mark.parametrize(("backend", "dtype"), FLOATING_DTYPES)
+    def test_special_floats(self, backend: Backend, dtype: DtypeName) -> None:
+        r"""Treat NaNs and infinities as true, and negative zero as false."""
+        xp = backend.namespace
+        nonzero = make_array([nan, inf, -inf], backend, dtype=dtype)
+        zero = make_array([0.0, -0.0], backend, dtype=dtype)
+
+        assert self.as_bool(xp.all(nonzero)) is True
+        assert self.as_bool(xp.any(zero)) is False
+
+    @pytest.mark.parametrize("axis", [None, (), 0, -1, (0,), (0, 2)])
+    @pytest.mark.parametrize("keepdims", [False, True])
+    @pytest.mark.parametrize("backend", Backend.IMPORTED)
+    def test_multidimensional(
+        self, backend: Backend, axis: Axis, *, keepdims: bool
+    ) -> None:
+        r"""Match NumPy over all supported axes."""
+        data = np.arange(24).reshape(2, 3, 4) % 5
+        array = torch.from_numpy(data) if backend == Backend.torch else data
+        xp = array_namespace(array)
+
+        for name in ("all", "any"):
+            actual = getattr(xp, name)(array, axis=axis, keepdims=keepdims)
+            expected = getattr(np, name)(data, axis=axis, keepdims=keepdims)
+            assert xp.get_dtype(actual) == xp.bool
+            np.testing.assert_array_equal(np.asarray(actual), expected, strict=False)
+            assert tuple(actual.shape) == np.shape(expected)
+
+    @pytest.mark.parametrize("axis", [None, (), 0, (0,)])
+    @pytest.mark.parametrize("backend", Backend.NULLABLE)
+    def test_tabular_axes(self, backend: Backend, axis: Axis) -> None:
+        r"""Accept the axes of a one-dimensional array and reject `keepdims`."""
+        xp = backend.namespace
+        array = make_array([True, False], backend, dtype="bool")
+
+        assert self.as_bool(xp.all(array, axis=axis)) is False
+        assert self.as_bool(xp.any(array, axis=axis)) is True
+        for reduce in (xp.all, xp.any):
+            with pytest.raises(ValueError, match="keepdims=False"):
+                reduce(array, axis=axis, keepdims=True)
+            with pytest.raises(ValueError, match="Expected axis"):
+                reduce(array, axis=1)
+
+
 class TestNanReductions:
     @pytest.mark.parametrize("axis", [None, (), 0, -1, (0,), (0, 2)])
     @pytest.mark.parametrize("keepdims", [False, True])
