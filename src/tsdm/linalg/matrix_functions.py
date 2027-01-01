@@ -16,7 +16,6 @@ __all__ = [
     "reldist_orthogonal",
     "reldist_skew",
     "reldist_symmetric",
-    "relerank",
     "row_corr",
     "schatten_norm",
     "spectral_abscissa",
@@ -53,15 +52,6 @@ def erank(x: Tensor, /) -> Tensor:
     σ = σ / torch.linalg.norm(σ, ord=1, dim=-1)
     entropy = torch.special.entr(σ).sum(dim=-1)
     return torch.exp(entropy)
-
-
-# Float[..., m, n] -> Float[...]
-def relerank(x: Tensor, /) -> Tensor:
-    r"""Compute the relative effective rank of a matrix.
-
-    This is the effective rank divided by $\min(m,n)$ for an $m×n$ matrix.
-    """
-    return erank(x) / min(x.shape[-2:])
 
 
 # Float[..., m, n] -> Float[...]
@@ -212,9 +202,9 @@ def stiffness_ratio(x: Tensor, /) -> Tensor:
     λ = torch.linalg.eigvals(x)
     λ = λ.real
     # Get smallest non-zero eigenvalue.
-    maxvals = λ.amax(dim=-1)
-    minvals = λ.amin(dim=-1)
-    return torch.where(maxvals < 0, minvals / maxvals, torch.nan)
+    λ_max = λ.amax(dim=-1)
+    λ_min = λ.amin(dim=-1)
+    return torch.where(λ_max < 0, λ_min / λ_max, torch.nan)
 
 
 # Float[..., n, n] -> Float[...]
@@ -386,14 +376,14 @@ def schatten_norm(
 
     if p == torch.inf:
         σ = torch.where(m, σ, -torch.inf)
-        maxvals = σ.amax(dim=-1)
-        maxvals = torch.where(maxvals == -torch.inf, torch.nan, maxvals)
-        return _apply_keepdim(maxvals, dim=dim, keepdim=keepdim)
+        σ_max = σ.amax(dim=-1)
+        σ_max = torch.where(σ_max == -torch.inf, torch.nan, σ_max)
+        return _apply_keepdim(σ_max, dim=dim, keepdim=keepdim)
     if p == -torch.inf:
         σ = torch.where(m, σ, torch.inf)
-        minvals = σ.amin(dim=-1)
-        minvals = torch.where(minvals == torch.inf, torch.nan, minvals)
-        return _apply_keepdim(minvals, dim=dim, keepdim=keepdim)
+        σ_min = σ.amin(dim=-1)
+        σ_min = torch.where(σ_min == torch.inf, torch.nan, σ_min)
+        return _apply_keepdim(σ_min, dim=dim, keepdim=keepdim)
 
     σ = torch.where(m, σ, -torch.inf)
     σ_max = σ.amax(dim=-1)
