@@ -642,22 +642,22 @@ class EvaluationCallback(BaseCallback):
         leading dimension indexes sequences with compatible trailing shapes.
         The dataloader must yield at least one sequence.
         """
-        targets_list: list[Tensor] = []
-        predics_list: list[Tensor] = []
+        y_true_list: list[Tensor] = []
+        y_pred_list: list[Tensor] = []
 
         for batch in tqdm(dataloader, desc="Evaluation", leave=False):
-            target, predic = self.predict_fn(self.model, batch)
-            targets_list.append(target)
-            predics_list.append(predic)
+            y_true, y_pred = self.predict_fn(self.model, batch)
+            y_true_list.append(y_true)
+            y_pred_list.append(y_pred)
 
         targets = torch.nn.utils.rnn.pad_sequence(
-            list(chain.from_iterable(targets_list)),
+            list(chain.from_iterable(y_true_list)),
             batch_first=True,
             padding_value=torch.nan,
         ).squeeze()
 
         predictions = torch.nn.utils.rnn.pad_sequence(
-            list(chain.from_iterable(predics_list)),
+            list(chain.from_iterable(y_pred_list)),
             batch_first=True,
             padding_value=torch.nan,
         ).squeeze()
