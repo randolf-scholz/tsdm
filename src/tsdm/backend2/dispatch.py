@@ -36,11 +36,11 @@ lazy from . import (
 
 
 @lru_cache(maxsize=100)
-def _issubclass_fast(cls: type, modname: str, clsname: str, /) -> bool:
+def _issubclass_fast(cls: type, mod_name: str, cls_name: str, /) -> bool:
     # adapted from array-api-compat
-    if (mod := sys.modules.get(modname)) is None:
+    if (mod := sys.modules.get(mod_name)) is None:
         return False
-    return issubclass(cls, getattr(mod, clsname))
+    return issubclass(cls, getattr(mod, cls_name))
 
 
 def is_pandas_series(x: object, /) -> TypeIs[pd.Series]:
