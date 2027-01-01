@@ -13,7 +13,7 @@ import pytest
 from pandas import Series
 from pandas.testing import assert_series_equal
 
-from tsdm.encoders.pandas.cyclic import CyclicEncoder, _mulmod
+from tsdm.encoders.pandas.cyclic import CyclicEncoder, _mul_mod
 
 INT64_MIN = -(1 << 63)
 INT64_MAX = (1 << 63) - 1
@@ -50,7 +50,7 @@ def test_mulmod(dtype: str) -> None:
                 [pd.NA if v is pd.NA else (int(v) * p) % q for v in values],
                 dtype="Int64",
             )
-            assert_series_equal(_mulmod(x, p, q), expected)
+            assert_series_equal(_mul_mod(x, p, q), expected)
 
 
 CONFIGS = [

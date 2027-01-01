@@ -24,7 +24,7 @@ from tsdm.encoders.base import FittableEncoder
 from tsdm.utils import pretty_repr
 
 
-def _mulmod(x: Series, p: int, q: int, /) -> Series:
+def _mul_mod(x: Series, p: int, q: int, /) -> Series:
     r"""Compute px mod q for signed or unsigned integer Series.
 
     Assumes 0 < q < 2**63.
@@ -432,7 +432,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             if self.integer_domain:
                 # For fₖ = pₖ/qₖ, compute rₖ ≡ pₖ⋅x (mod qₖ) with 0 ≤ rₖ < qₖ.
                 pₖ, qₖ = fₖ.as_integer_ratio()
-                rₖ = _mulmod(x, pₖ, qₖ)
+                rₖ = _mul_mod(x, pₖ, qₖ)
                 # Shift rₖ into (−qₖ/2, qₖ/2] before dividing by qₖ, so the
                 # phase satisfies uₖ ≡ fₖ⋅x (mod 1) with uₖ ∈ (−½, ½].
                 uₖ = (rₖ - (rₖ > qₖ // 2) * qₖ) / qₖ
@@ -510,7 +510,7 @@ class CyclicEncoder(FittableEncoder[Series, DataFrame]):
             # Multiply the residue rₖ by its weight wₖ to get sₖ = (rₖ⋅wₖ) mod q.
             # The difference dₖ = x̂ₖ₋₁ − (q − sₖ) lies in [−q, q), so it fits
             # in int64 even when x̂ₖ₋₁ + sₖ would overflow.
-            dₖ = x̂ - (q - _mulmod(rₖ, wₖ, q))
+            dₖ = x̂ - (q - _mul_mod(rₖ, wₖ, q))
             x̂ = dₖ + (dₖ < 0) * q
 
         return x̂
